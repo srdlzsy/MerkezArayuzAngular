@@ -489,6 +489,11 @@
                         caseText
                       }}</small>
                       <small
+                        class="case-info case-info-muted"
+                        *ngIf="formatCaseAverage(item.caseInfo) as averageText"
+                        >{{ averageText }}</small
+                      >
+                      <small
                         class="case-info"
                         [class.case-info-warning]="isCaseReviewRecommended(item.caseInfo)"
                         [class.case-info-muted]="!isCaseReviewRecommended(item.caseInfo)"
@@ -597,6 +602,11 @@
                       <small class="case-info" *ngIf="formatCaseInfo(item.caseInfo) as caseText">{{
                         caseText
                       }}</small>
+                      <small
+                        class="case-info case-info-muted"
+                        *ngIf="formatCaseAverage(item.caseInfo) as averageText"
+                        >{{ averageText }}</small
+                      >
                       <small
                         class="case-info"
                         [class.case-info-warning]="isCaseReviewRecommended(item.caseInfo)"

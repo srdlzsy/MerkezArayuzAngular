@@ -524,6 +524,16 @@ export class ManavRaporlariListComponent {
     const inputMode = this.getInputModeLabel(caseInfo.inputMode);
     const microUnit = caseInfo.microUnit?.trim() || '';
 
+    if (
+      caseInfo.averageSource === 'StockUnitFactor' &&
+      caseInfo.inputMode === 'Piece' &&
+      inputQuantity !== null &&
+      estimatedQuantity !== null &&
+      Math.abs(inputQuantity - estimatedQuantity) < 0.0001
+    ) {
+      return '';
+    }
+
     if (inputQuantity !== null && estimatedQuantity !== null) {
       return `${this.quantityFormatter.format(inputQuantity)} ${inputMode} ~= ${this.quantityFormatter.format(estimatedQuantity)} ${microUnit}`.trim();
     }
