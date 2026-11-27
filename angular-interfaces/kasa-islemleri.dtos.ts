@@ -1133,7 +1133,7 @@ export interface SaveEtiketBasimAcceptanceRecordHttpRequest {
   supplierCode: string;
   supplierName: string;
   documentSeries?: string | null;
-  documentNo: string;
+  documentNo?: string | null;
   stockCode: string;
   stockName: string;
   stockBarcode: string;
@@ -1374,6 +1374,12 @@ export interface ManavMalKabulVeEtiketInvoiceDetailDto {
   canStartAcceptance?: boolean | null;
   lines?: ManavMalKabulVeEtiketInvoiceLineDto[] | null;
   warnings?: string[] | null;
+  alreadyInMicro?: boolean | null;
+  existingMicroDocument?: string | null;
+  suggestedDocumentSeries?: string | null;
+  suggestedDocumentOrderNo?: number | null;
+  canTransferToMicro?: boolean | null;
+  microTransferMessage?: string | null;
 }
 
 export interface ManavMalKabulVeEtiketMicroGoodsReceiptQueryHttpRequest {
@@ -1460,6 +1466,8 @@ export interface ManavMalKabulVeEtiketCreateMicroGoodsReceiptHttpRequest {
   documentSeries?: string | null;
   documentOrderNo?: number | null;
   documentNo?: string | null;
+  invoiceUuid?: string | null;
+  invoiceDocumentId?: string | null;
   mikroUserNo?: number | null;
   description?: string | null;
   markAcceptanceRecordsTransferred?: boolean | null;

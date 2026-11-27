@@ -102,7 +102,7 @@ function createEmptyDraft(): EtiketBasimDraft {
   return {
     supplierCode: '',
     supplierName: '',
-    documentSeries: DEFAULT_STOCK_PREFIX,
+    documentSeries: '',
     documentNo: '',
     stockCode: '',
     stockName: '',
@@ -313,7 +313,6 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
     const missing: string[] = [];
     if (!this.draft.supplierCode.trim()) missing.push('Cari kodu');
     if (!this.draft.supplierName.trim()) missing.push('Tedarikçi firma');
-    if (!this.draft.documentNo.trim()) missing.push('Evrak no');
     if (!this.draft.stockCode.trim()) missing.push('Stok kodu');
     if (!this.draft.stockName.trim()) missing.push('Stok adı');
     if (!this.draft.stockBarcode.trim()) missing.push('Barkod');
@@ -335,17 +334,34 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
   protected microTransferBlockReason(): string {
     const record = this.selectedRecord();
     const line = this.selectedInvoiceLine();
+    const detail = this.selectedInvoiceDetail();
     if (this.isTransferring()) return 'Mikro aktarım devam ediyor.';
     if (!this.canTransfer()) return 'Mikro aktarım yetkiniz bulunmuyor.';
     if (!record) return 'Önce kaydı kaydedip listeden seçin.';
     if (record.microTransferred) return 'Bu kayıt daha önce Mikro\'ya aktarılmış.';
-    if (!this.selectedInvoiceDetail()) return 'Mikro aktarımı için fatura detayı seçin.';
+    if (!detail) return 'Mikro aktarımı için fatura detayı seçin.';
+    if (detail.alreadyInMicro || detail.canTransferToMicro === false) {
+      return detail.microTransferMessage?.trim() || 'Bu fatura Mikro\'da zaten kayıtlı.';
+    }
     if (!line) return 'Mikro aktarımı için fatura kalemi seçin.';
     if (!this.draft.stockCode.trim()) return 'Fatura kalemi için MNV stok eşleştirin.';
     if (this.resolveTransferQuantity(record) <= 0) return 'Net kilo/miktar sıfırdan büyük olmalı.';
     if (this.toSafeNumber(line.unitPrice) <= 0) return 'Fatura kaleminde birim fiyat yok.';
     if (line.taxPointer == null && line.taxRatePercent == null) return 'Fatura kaleminde KDV bilgisi yok.';
     if (!this.draft.supplierCode.trim()) return 'Tedarikçi cari kodu seçili olmalı.';
+    const transferLines = this.buildMicroTransferLines(detail, record, line);
+    if (!transferLines.length) return 'Bu faturaya ait aktarılabilir kabul kaydı bulunamadı.';
+
+    const acceptedStockCodes = new Set(
+      transferLines.map((item) => item.stockCode.trim().toUpperCase()).filter(Boolean)
+    );
+    const missingInvoiceLine = (detail.lines ?? []).find((invoiceLine) => {
+      const stockCode = this.getInvoiceLineMicroStockCode(invoiceLine).trim().toUpperCase();
+      return invoiceLine.canCreateAcceptance !== false && stockCode && !acceptedStockCodes.has(stockCode);
+    });
+    if (missingInvoiceLine) {
+      return `${missingInvoiceLine.stockName || missingInvoiceLine.stockCode || 'Fatura kalemi'} için kabul kaydı tamamlanmalı.`;
+    }
     return '';
   }
 
@@ -976,8 +992,8 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
     }
 
     const confirmed = await this.confirmDialog.confirm({
-      title: 'Mikro mal kabul oluşturulsun mu?',
-      message: `${record.seriesAndNumber || record.id} kaydı Mikro alış/mal kabul evrağına aktarılacak.`,
+      title: 'Mikro alış faturası oluşturulsun mu?',
+      message: `${request.invoiceDocumentId || record.seriesAndNumber || record.id} faturası ${request.lines.length} kabul satırıyla tek Mikro evrakına aktarılacak. Bu işlem stok ve cari hareketi birlikte oluşturur.`,
       confirmText: 'Aktar',
       tone: 'warning'
     });
@@ -1594,7 +1610,6 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
     if (
       !supplierCode ||
       !supplierName ||
-      !documentNo ||
       !stockCode ||
       !stockName ||
       !stockBarcode ||
@@ -1611,8 +1626,8 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
     return {
       supplierCode,
       supplierName,
-      documentSeries: this.draft.documentSeries.trim() || DEFAULT_STOCK_PREFIX,
-      documentNo,
+      documentSeries: this.draft.documentSeries.trim() || null,
+      documentNo: documentNo || null,
       stockCode,
       stockName,
       stockBarcode,
@@ -1636,17 +1651,12 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
     const line = this.selectedInvoiceLine();
     const detail = this.selectedInvoiceDetail();
     const supplierCode = (detail?.matchedSupplierCode || this.draft.supplierCode).trim();
-    const stockCode = (line?.matchedStockCode || this.draft.stockCode).trim();
-    const quantity = record ? this.resolveTransferQuantity(record) : 0;
-    const unitPrice = this.toSafeNumber(line?.unitPrice);
-    const taxPointer = line?.taxPointer ?? null;
-    const taxRatePercent = line?.taxRatePercent ?? null;
-
-    if (!record || !line || !detail || !supplierCode || !stockCode || quantity <= 0 || unitPrice <= 0) {
+    if (!record || !line || !detail || !supplierCode) {
       return null;
     }
 
-    if (taxPointer === null && taxRatePercent === null) {
+    const lines = this.buildMicroTransferLines(detail, record, line);
+    if (!lines.length) {
       return null;
     }
 
@@ -1657,26 +1667,68 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
     return {
       date,
       supplierCode,
-      documentSeries: this.draft.documentSeries.trim() || DEFAULT_STOCK_PREFIX,
-      documentOrderNo: null,
+      documentSeries: detail.suggestedDocumentSeries?.trim() || null,
+      documentOrderNo: detail.suggestedDocumentOrderNo ?? null,
       documentNo: documentNo === '-' ? this.draft.documentNo.trim() || null : documentNo,
+      invoiceUuid: detail.invoiceId?.trim() || null,
+      invoiceDocumentId: detail.documentId?.trim() || null,
       mikroUserNo: null,
-      description: `Manav mal kabul ${record.seriesAndNumber || record.id}`,
+      description: `Manav mal kabul ${detail.documentId || record.seriesAndNumber || record.id}`,
       markAcceptanceRecordsTransferred: true,
-      lines: [
-        {
-          acceptanceRecordId: record.id,
-          stockCode,
-          quantity,
-          unitPrice,
-          unitPointer: 1,
-          taxPointer,
-          taxRatePercent,
-          taxAmount: line.taxAmount ?? null,
-          description: line.stockName?.trim() || this.draft.stockName.trim() || null
-        }
-      ]
+      lines
     };
+  }
+
+  private buildMicroTransferLines(
+    detail: ManavMalKabulVeEtiketInvoiceDetailDto,
+    selectedRecord: EtiketBasimAcceptanceRecordDto,
+    selectedLine: ManavMalKabulVeEtiketInvoiceLineDto
+  ): ManavMalKabulVeEtiketCreateMicroGoodsReceiptHttpRequest['lines'] {
+    const documentNo = this.getInvoiceDetailDocument(detail).trim();
+    const supplierCode = (detail.matchedSupplierCode || this.draft.supplierCode).trim();
+    const normalizedDocumentNo = documentNo.toUpperCase();
+    const normalizedSupplierCode = supplierCode.toUpperCase();
+    const invoiceLines = detail.lines ?? [];
+    const records = this.records().filter((record) =>
+      !record.microTransferred &&
+      record.supplierCode?.trim().toUpperCase() === normalizedSupplierCode &&
+      record.documentNo?.trim().toUpperCase() === normalizedDocumentNo
+    );
+
+    if (!records.some((record) => record.id === selectedRecord.id)) {
+      records.push(selectedRecord);
+    }
+
+    return records.flatMap((record) => {
+      const recordStockCode = record.stockCode?.trim() || '';
+      const matchingLine = record.id === selectedRecord.id
+        ? selectedLine
+        : invoiceLines.find(
+            (invoiceLine) => this.getInvoiceLineMicroStockCode(invoiceLine).trim() === recordStockCode
+          );
+      const stockCode = (matchingLine?.matchedStockCode || recordStockCode).trim();
+      const quantity = this.resolveTransferQuantity(record);
+      const unitPrice = this.toSafeNumber(matchingLine?.unitPrice);
+      const taxPointer = matchingLine?.taxPointer ?? null;
+      const taxRatePercent = matchingLine?.taxRatePercent ?? null;
+
+      if (!matchingLine || !stockCode || quantity <= 0 || unitPrice <= 0 ||
+          (taxPointer === null && taxRatePercent === null)) {
+        return [];
+      }
+
+      return [{
+        acceptanceRecordId: record.id,
+        stockCode,
+        quantity,
+        unitPrice,
+        unitPointer: 1,
+        taxPointer,
+        taxRatePercent,
+        taxAmount: null,
+        description: matchingLine.stockName?.trim() || record.stockName?.trim() || null
+      }];
+    });
   }
 
   private isDraftValid(): boolean {
@@ -1710,7 +1762,7 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
     this.draft = {
       supplierCode: record.supplierCode || '',
       supplierName: record.supplierName || '',
-      documentSeries: record.documentSeries || DEFAULT_STOCK_PREFIX,
+      documentSeries: record.documentSeries || '',
       documentNo: record.documentNo || '',
       stockCode: record.stockCode || '',
       stockName: record.stockName || '',

@@ -308,6 +308,16 @@
           {{ detail.warnings?.join(' ') }}
         </article>
 
+        <article class="invoice-warning" *ngIf="detail.alreadyInMicro">
+          <strong>Mikro kaydı mevcut:</strong>
+          {{ detail.existingMicroDocument || '-' }}. Tartım ve etiket işlemleri devam edebilir; ikinci alış faturası oluşturulamaz.
+        </article>
+
+        <article class="save-hint" *ngIf="!detail.alreadyInMicro && detail.suggestedDocumentSeries">
+          <strong>Önerilen Mikro evrakı:</strong>
+          {{ detail.suggestedDocumentSeries }}/{{ detail.suggestedDocumentOrderNo }}
+        </article>
+
         <div class="table-wrap invoice-lines-wrap" *ngIf="detail.lines?.length; else emptyInvoiceLines">
           <table class="record-table invoice-lines-table">
             <thead>
@@ -486,12 +496,12 @@
                 <input type="text" placeholder="Tedarikçi unvanı" [(ngModel)]="draft.supplierName" (ngModelChange)="onDraftTextChange()" />
               </label>
               <label class="field">
-                <span>Evrak Seri</span>
-                <input type="text" placeholder="MNV" [(ngModel)]="draft.documentSeries" (ngModelChange)="onDraftTextChange()" />
+                <span>Evrak Seri <small>(opsiyonel)</small></span>
+                <input type="text" placeholder="Yalnız belgeyle ilişkilendirilecekse" [(ngModel)]="draft.documentSeries" (ngModelChange)="onDraftTextChange()" />
               </label>
               <label class="field">
-                <span>Evrak No *</span>
-                <input type="text" placeholder="Belge no" [(ngModel)]="draft.documentNo" (ngModelChange)="onDraftTextChange()" />
+                <span>Evrak No <small>(opsiyonel)</small></span>
+                <input type="text" placeholder="Yalnız belgeyle ilişkilendirilecekse" [(ngModel)]="draft.documentNo" (ngModelChange)="onDraftTextChange()" />
               </label>
               <label class="field span-2">
                 <span>Teslim Alan *</span>
@@ -779,6 +789,9 @@
             </button>
             <small class="action-note" *ngIf="selectedRecord()?.microTransferred">
               Bu kayıt Mikro'ya aktarıldı.
+            </small>
+            <small class="action-note" *ngIf="selectedInvoiceDetail()?.alreadyInMicro">
+              Bu fatura {{ selectedInvoiceDetail()?.existingMicroDocument || '-' }} olarak Mikro'da kayıtlı.
             </small>
           </div>
 
