@@ -103,7 +103,7 @@ export const INTEGRATION_TASK_SOURCE = {
             {
               method: 'POST',
               path: '/api/integrations/axata-sync/c01/import',
-              description: 'Uygun C01 teslimatlarini Mikro sevk fisine cevirir; siparis link ve teslim etkisi Mikro tarafinda islenir',
+              description: 'Uygun C01 teslimatlarini Mikro sevk fisine cevirir; siparis silinmisse duplicate kontrolunden sonra yeni siparis acmadan baglantisiz sevk yazar',
               payload: 'AxataOutboundDeliveryImportExecuteHttpRequest'
             },
             {

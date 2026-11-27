@@ -222,11 +222,11 @@ export class AxataDepoKokpitiComponent implements OnInit {
           ].sort((left, right) => left.documentReference.localeCompare(right.documentReference, 'tr')));
           const deliveryItems = deliveries.data?.documents ?? [];
           this.deliveryCandidates.set(deliveryItems.filter((item) =>
-            this.resolveDeliveryAction(item) === 'ImportToMikro'
+            this.isImportDeliveryAction(this.resolveDeliveryAction(item))
           ));
           this.interventionDeliveries.set(deliveryItems.filter((item) => {
             const action = this.resolveDeliveryAction(item);
-            return action !== 'ImportToMikro' && action !== 'NoAction';
+            return !this.isImportDeliveryAction(action) && action !== 'NoAction';
           }));
           const hiddenOrderCount =
             (warehouseOrders.data?.totalRecordCount ?? 0) + (companyOrders.data?.totalRecordCount ?? 0) -
@@ -338,6 +338,8 @@ export class AxataDepoKokpitiComponent implements OnInit {
   deliveryStateLabel(item: IAxataOutboundDeliveryImportDocumentApiDto): string {
     switch (item.mikroCheckState) {
       case 'MikroShipmentExistsPendingAck': return 'Mikro fişi var, AXATA onayı bekliyor';
+      case 'OrderMissingReadyForImport': return 'Sipariş silinmiş, güvenli sevk aktarımı hazır';
+      case 'ExistingMikroShipmentConflict': return 'Mevcut Mikro sevki AXATA ile uyuşmuyor';
       case 'OrderNotFound': return 'Mikro siparişi bulunamadı';
       case 'OrderLineMismatch': return 'Sipariş satırları eşleşmedi';
       case 'CancelledInAxata': return 'AXATA sevki iptal';
@@ -652,6 +654,10 @@ export class AxataDepoKokpitiComponent implements OnInit {
   private resolveDeliveryAction(item: IAxataOutboundDeliveryImportDocumentApiDto): string {
     if (item.allowedAction) return item.allowedAction;
     return item.canImport ? 'ImportToMikro' : 'InspectOnly';
+  }
+
+  private isImportDeliveryAction(action: string): boolean {
+    return action === 'ImportToMikro' || action === 'ImportWithoutOrder';
   }
 
   private recoverActionSource<T>(source: Observable<T>, label: string): Observable<ActionSourceResult<T>> {

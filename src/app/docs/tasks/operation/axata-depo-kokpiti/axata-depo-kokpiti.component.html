@@ -354,7 +354,12 @@
                       (change)="toggleDelivery(item)"
                     />
                   </td>
-                  <td><strong class="doc-ref">{{ item.documentSerie }}/{{ item.documentOrderNo }}</strong></td>
+                  <td>
+                    <strong class="doc-ref">{{ item.documentSerie }}/{{ item.documentOrderNo }}</strong>
+                    @if (item.mikroCheckState === 'OrderMissingReadyForImport') {
+                      <small class="text-warning">Sipariş silinmiş; AXATA çıkışı bağlantısız sevk olarak yazılacak.</small>
+                    }
+                  </td>
                   <td><span class="seq-pill">#{{ item.axataDeliveryNo }}</span></td>
                   <td class="muted-cell">{{ item.axataDate | date:'dd.MM.yyyy' }}</td>
                   <td><span class="route-pill">{{ item.sourceWarehouseNo }} → {{ item.targetWarehouseNo }}</span></td>
@@ -476,7 +481,7 @@
                     <span
                       class="pill-badge"
                       [class.badge-warning]="item.mikroCheckState === 'MikroShipmentExistsPendingAck'"
-                      [class.badge-danger]="item.mikroCheckState === 'OrderNotFound' || item.mikroCheckState === 'OrderLineMismatch'"
+                      [class.badge-danger]="item.mikroCheckState === 'OrderNotFound' || item.mikroCheckState === 'OrderLineMismatch' || item.mikroCheckState === 'ExistingMikroShipmentConflict'"
                       [class.badge-neutral]="item.mikroCheckState === 'CancelledInAxata' || item.mikroCheckState === 'EmptyAxataDelivery'"
                     >
                       {{ deliveryStateLabel(item) }}

@@ -117,6 +117,23 @@ describe('AxataDepoKokpitiComponent', () => {
     expect(component.canReconcileDelivery(blocked as never)).toBeFalse();
   });
 
+  it('lists deleted-order C01 documents as selectable Mikro imports', () => {
+    const recoverable = {
+      ...createDelivery(265238),
+      mikroCheckState: 'OrderMissingReadyForImport',
+      allowedAction: 'ImportWithoutOrder',
+      warning: 'Mikro siparisi silinmis; AXATA fiziksel cikisi aktarilabilir.'
+    };
+    const { component } = createComponent({ deliveries: [recoverable] });
+
+    component.loadActionDesk();
+
+    expect(component.deliveryCandidates()).toEqual([recoverable as never]);
+    expect(component.interventionDeliveries()).toEqual([]);
+    expect(component.deliveryStateLabel(recoverable as never))
+      .toBe('Sipariş silinmiş, güvenli sevk aktarımı hazır');
+  });
+
   it('offers reconcile only when API explicitly allows it', () => {
     const reconcilable = {
       ...createDelivery(265237),

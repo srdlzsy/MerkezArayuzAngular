@@ -1390,6 +1390,14 @@ tr.in-transit-row {
   color: var(--muted);
 }
 
+.text-warning {
+  display: block;
+  margin-top: 3px;
+  color: #9a6700;
+  font-size: 11px;
+  line-height: 1.25;
+}
+
 .wrap-cell {
   min-width: 210px;
   white-space: normal;

@@ -157,7 +157,7 @@ export const OPERATION_TASK_SOURCE = {
         'Mikro siparislerini AXATA terminaline ve tamamlanan AXATA sevklerini Mikroya tekli veya toplu aktarir',
         'Kokpit metrikleri AXATA kaynagindan salt okunur; aktarim komutlari mevcut guvenli senkronizasyon akisina gider',
         'Siparis, sevk, mal kabul ve yoldaki transferler tarih ve durum bazinda listelenir',
-        'Takilan C01 sevkleri gizlenmez; yalniz Mikro fisi dogrulanan kayitlarda kuyruk kapatma aksiyonu acilir',
+        'Takilan C01 sevkleri gizlenmez; silinmis Mikro siparisine ait kesin AXATA cikislari siparis baglantisiz sevk olarak aktarilir, mevcut Mikro fisi dogrulanan kayitlarda yalniz kuyruk kapatilir',
         'Gun ve tarih araligi kisayollari gercek sorgu araligiyla birebir eslesir; rapor yuzdeleri tasarimi bozmadan 0-100 araliginda cizilir',
         'SIPMASTER -> SIPDETAIL -> SEVK_LINK -> SEVK_DETAIL zincirini izler',
         'Toplayici ve rampa hareketlerini saniyesine kadar takip eder',

@@ -3969,19 +3969,20 @@ export class AxataSenkronizasyonuListComponent {
     }
 
     if (
-      (status === '0' && state === 'ReadyForImport') ||
+      (status === '0' && (state === 'ReadyForImport' || state === 'OrderMissingReadyForImport')) ||
       state === 'MikroShipmentExistsPendingAck'
     ) {
       return 'status-pill-warn';
     }
 
-    if (status === '1' && state === 'ReadyForImport') {
+    if (status === '1' && (state === 'ReadyForImport' || state === 'OrderMissingReadyForImport')) {
       return 'status-pill-danger';
     }
 
     if (
       state === 'OrderNotFound' ||
       state === 'OrderLineMismatch' ||
+      state === 'ExistingMikroShipmentConflict' ||
       state === 'Blocked'
     ) {
       return 'status-pill-danger';
@@ -4012,6 +4013,10 @@ export class AxataSenkronizasyonuListComponent {
       return 'Aktarilabilir';
     }
 
+    if (state === 'OrderMissingReadyForImport') {
+      return 'Siparissiz sevk aktarimi hazir';
+    }
+
     if (state === 'MikroShipmentExistsPendingAck') {
       return 'ACK bekliyor';
     }
@@ -4023,6 +4028,7 @@ export class AxataSenkronizasyonuListComponent {
     if (
       state === 'OrderNotFound' ||
       state === 'OrderLineMismatch' ||
+      state === 'ExistingMikroShipmentConflict' ||
       state === 'Blocked'
     ) {
       return 'Manuel inceleme';
@@ -4051,6 +4057,7 @@ export class AxataSenkronizasyonuListComponent {
       !!item.documentOrderNo &&
       (item.canIntervene ||
         state === 'ReadyForImport' ||
+        state === 'OrderMissingReadyForImport' ||
         state === 'MikroShipmentExistsPendingAck')
     );
   }
@@ -4059,7 +4066,9 @@ export class AxataSenkronizasyonuListComponent {
     const labels: Record<string, string> = {
       Synchronized: 'Senkron',
       ReadyForImport: 'Aktarilabilir',
+      OrderMissingReadyForImport: 'Siparis silinmis, aktarilabilir',
       MikroShipmentExistsPendingAck: 'Mikro var, ACK bekliyor',
+      ExistingMikroShipmentConflict: 'Mikro sevk izi uyusmuyor',
       OrderNotFound: 'Siparis bulunamadi',
       OrderLineMismatch: 'Satir eslesmedi',
       Blocked: 'Blokeli',
