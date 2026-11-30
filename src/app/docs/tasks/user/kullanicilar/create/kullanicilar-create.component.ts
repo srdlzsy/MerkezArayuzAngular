@@ -11,11 +11,12 @@ import type {
   IFurpaRoleApiDto,
   IFurpaSavePermissionRequestApiDto,
   IFurpaSaveRoleRequestApiDto,
-  IFurpaUserApiDto,
-  IFurpaUserRoleAssignRequestApiDto
+  IFurpaUserRoleAssignRequestApiDto,
+  WarehouseLookupItemDto
 } from '@interfaces';
-import { finalize, map, of, switchMap } from 'rxjs';
+import { catchError, finalize, forkJoin, map, of, switchMap } from 'rxjs';
 
+import { AramaService } from '../../../../../core/api/module-services/arama.service';
 import { KullaniciIslemleriService } from '../../../../../core/api/module-services/kullanici-islemleri.service';
 import { DOCS_PAGES } from '../../../../config/docs-pages.config';
 import { DocsContentPage } from '../../../../models/docs.models';
@@ -33,15 +34,23 @@ type UserAdminPageMode = 'users' | 'roles' | 'permissions';
 })
 export class KullanicilarCreateComponent implements OnInit {
   private readonly router = inject(Router);
+  private readonly aramaService = inject(AramaService);
   private readonly kullaniciIslemleriService = inject(KullaniciIslemleriService);
   private readonly docsTaskContext = injectDocsTaskContext();
   private readonly destroyRef = inject(DestroyRef);
+  private warehouseSearchRequestId = 0;
 
   protected readonly pageId = this.docsTaskContext.taskId ?? 'kullanicilar';
   protected readonly page: DocsContentPage =
     DOCS_PAGES[this.pageId] ?? DOCS_PAGES['kullanicilar'];
   protected readonly mode: UserAdminPageMode = this.resolveMode(this.pageId);
   protected readonly availableRoles = signal<IFurpaRoleApiDto[]>([]);
+  protected readonly availableWarehouses = signal<WarehouseLookupItemDto[]>([]);
+  protected readonly searchedWarehouses = signal<WarehouseLookupItemDto[] | null>(null);
+  protected readonly warehouseQuery = signal('');
+  protected readonly warehouseListOpen = signal(false);
+  protected readonly warehouseLoading = signal(false);
+  protected readonly warehouseError = signal('');
   protected readonly permissions = signal<IFurpaPermissionListItemApiDto[]>([]);
   protected readonly loadingDependencies = signal(false);
   protected readonly dependencyError = signal('');
@@ -49,6 +58,21 @@ export class KullanicilarCreateComponent implements OnInit {
   protected readonly submitError = signal('');
   protected readonly submitSuccess = signal('');
   protected readonly pageHeading = computed(() => this.resolvePageHeading());
+  protected readonly filteredWarehouses = computed(() => {
+    const query = this.warehouseQuery().trim().toLocaleLowerCase('tr-TR');
+    const source = this.searchedWarehouses() ?? this.availableWarehouses();
+
+    if (!query) {
+      return source;
+    }
+
+    return source.filter((warehouse) => {
+      const noText = String(warehouse.warehouseNo ?? '').toLocaleLowerCase('tr-TR');
+      const nameText = (warehouse.warehouseName ?? '').toLocaleLowerCase('tr-TR');
+      const locationText = `${warehouse.district ?? ''} ${warehouse.province ?? ''}`.toLocaleLowerCase('tr-TR');
+      return noText.includes(query) || nameText.includes(query) || locationText.includes(query);
+    });
+  });
 
   protected readonly userControls = {
     username: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -159,6 +183,120 @@ export class KullanicilarCreateComponent implements OnInit {
     return this.userControls.roleIds.value.length;
   }
 
+  protected onWarehouseQueryInput(event: Event): void {
+    const value = (event.target as HTMLInputElement).value ?? '';
+    this.warehouseQuery.set(value);
+    this.searchedWarehouses.set(null);
+    this.warehouseError.set('');
+
+    if (value.trim()) {
+      this.warehouseListOpen.set(true);
+    }
+  }
+
+  protected toggleWarehouseList(): void {
+    const nextOpen = !this.warehouseListOpen();
+    this.warehouseListOpen.set(nextOpen);
+
+    if (nextOpen && !this.availableWarehouses().length && !this.warehouseLoading()) {
+      this.searchWarehouses();
+    }
+  }
+
+  protected closeWarehouseList(): void {
+    this.warehouseListOpen.set(false);
+  }
+
+  protected searchWarehouses(): void {
+    const query = this.warehouseQuery().trim();
+    const numericNo = /^\d+$/.test(query) ? Number(query) : undefined;
+    const searchText = numericNo === undefined ? (query || undefined) : undefined;
+
+    if (searchText && searchText.length < 2) {
+      this.warehouseListOpen.set(true);
+      this.warehouseError.set('Sunucuda aramak icin en az 2 karakter veya depo no girin.');
+      return;
+    }
+
+    const requestId = ++this.warehouseSearchRequestId;
+    this.warehouseLoading.set(true);
+    this.warehouseError.set('');
+    this.warehouseListOpen.set(true);
+
+    this.aramaService
+      .searchWarehouses(searchText, 100, numericNo)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          if (requestId === this.warehouseSearchRequestId) {
+            this.warehouseLoading.set(false);
+          }
+        })
+      )
+      .subscribe({
+        next: (items: WarehouseLookupItemDto[]) => {
+          if (requestId !== this.warehouseSearchRequestId) {
+            return;
+          }
+
+          const normalized = this.normalizeWarehouses(items ?? []);
+
+          if (!query) {
+            this.availableWarehouses.set(normalized);
+            this.searchedWarehouses.set(null);
+          } else {
+            this.searchedWarehouses.set(normalized);
+          }
+
+          if (!normalized.length) {
+            this.warehouseError.set('Aramaya uygun depo bulunamadi.');
+          }
+        },
+        error: (error: HttpErrorResponse) => {
+          if (requestId !== this.warehouseSearchRequestId) {
+            return;
+          }
+
+          this.warehouseError.set(this.resolveErrorMessage(error, 'Depo listesi alinamadi.'));
+        }
+      });
+  }
+
+  protected selectWarehouse(warehouse: WarehouseLookupItemDto): void {
+    const warehouseNo = String(warehouse.warehouseNo);
+    const warehouseName = (warehouse.warehouseName ?? '').trim();
+
+    this.userControls.warehouseNo.setValue(warehouseNo);
+    this.userControls.warehouseName.setValue(warehouseName);
+    this.userControls.warehouseNo.markAsDirty();
+    this.userControls.warehouseName.markAsDirty();
+    this.warehouseQuery.set(`${warehouseNo} - ${warehouseName}`);
+    this.searchedWarehouses.set(null);
+    this.warehouseError.set('');
+    this.warehouseListOpen.set(false);
+  }
+
+  protected clearSelectedWarehouse(): void {
+    this.userControls.warehouseNo.setValue('');
+    this.userControls.warehouseName.setValue('');
+    this.warehouseQuery.set('');
+    this.searchedWarehouses.set(null);
+    this.warehouseError.set('');
+  }
+
+  protected isWarehouseSelected(warehouse: WarehouseLookupItemDto): boolean {
+    return this.userControls.warehouseNo.value.trim() === String(warehouse.warehouseNo);
+  }
+
+  protected formatWarehouseLocation(warehouse: WarehouseLookupItemDto): string {
+    return [warehouse.district?.trim(), warehouse.province?.trim()].filter(Boolean).join(' / ');
+  }
+
+  protected readonly trackByWarehouse = (
+    index: number,
+    warehouse: WarehouseLookupItemDto
+  ): string => `${warehouse.warehouseNo}-${index}`;
+
   protected suggestedPermissionCode(): string {
     const code = this.permissionControls.code.value.trim();
 
@@ -179,17 +317,34 @@ export class KullanicilarCreateComponent implements OnInit {
 
     const request$ =
       this.mode === 'users'
-        ? this.kullaniciIslemleriService.listRoles().pipe(
-            map((roles: IFurpaRoleApiDto[]) => ({ roles, permissions: [] as IFurpaPermissionListItemApiDto[] }))
+        ? forkJoin({
+            roles: this.kullaniciIslemleriService.listRoles(),
+            warehouses: this.aramaService.listAllWarehouses(100).pipe(
+              catchError(() => {
+                this.warehouseError.set('Depolar otomatik yuklenemedi; arama butonuyla tekrar deneyebilirsiniz.');
+                return of([] as WarehouseLookupItemDto[]);
+              })
+            )
+          }).pipe(
+            map(({ roles, warehouses }: { roles: IFurpaRoleApiDto[]; warehouses: WarehouseLookupItemDto[] }) => ({
+              roles,
+              warehouses,
+              permissions: [] as IFurpaPermissionListItemApiDto[]
+            }))
           )
         : this.mode === 'permissions'
           ? this.kullaniciIslemleriService.listPermissions().pipe(
               map((permissions: IFurpaPermissionListItemApiDto[]) => ({
                 roles: [] as IFurpaRoleApiDto[],
+                warehouses: [] as WarehouseLookupItemDto[],
                 permissions
               }))
             )
-          : of({ roles: [] as IFurpaRoleApiDto[], permissions: [] as IFurpaPermissionListItemApiDto[] });
+          : of({
+              roles: [] as IFurpaRoleApiDto[],
+              warehouses: [] as WarehouseLookupItemDto[],
+              permissions: [] as IFurpaPermissionListItemApiDto[]
+            });
 
     request$
       .pipe(
@@ -199,14 +354,17 @@ export class KullanicilarCreateComponent implements OnInit {
       .subscribe({
         next: ({
           roles,
+          warehouses,
           permissions
         }: {
           roles: IFurpaRoleApiDto[];
+          warehouses: WarehouseLookupItemDto[];
           permissions: IFurpaPermissionListItemApiDto[];
         }) => {
           this.availableRoles.set(
             [...roles].sort((left, right) => (left.name ?? '').localeCompare(right.name ?? '', 'tr'))
           );
+          this.availableWarehouses.set(this.normalizeWarehouses(warehouses ?? []));
           this.permissions.set(
             [...permissions].sort((left, right) => (left.code ?? '').localeCompare(right.code ?? '', 'tr'))
           );
@@ -302,6 +460,10 @@ export class KullanicilarCreateComponent implements OnInit {
           warehouseName: '',
           roleIds: []
         });
+        this.warehouseQuery.set('');
+        this.searchedWarehouses.set(null);
+        this.warehouseListOpen.set(false);
+        this.warehouseError.set('');
         break;
     }
   }
@@ -359,6 +521,20 @@ export class KullanicilarCreateComponent implements OnInit {
       default:
         return 'Gerekli destek verileri yuklenemedi.';
     }
+  }
+
+  private normalizeWarehouses(items: WarehouseLookupItemDto[]): WarehouseLookupItemDto[] {
+    const unique = new Map<number, WarehouseLookupItemDto>();
+
+    for (const item of items) {
+      if (!Number.isFinite(item.warehouseNo) || unique.has(item.warehouseNo)) {
+        continue;
+      }
+
+      unique.set(item.warehouseNo, item);
+    }
+
+    return Array.from(unique.values()).sort((left, right) => left.warehouseNo - right.warehouseNo);
   }
 
   private normalizeOptionalText(value: string): string | null {
