@@ -418,7 +418,7 @@ h3 { color: var(--sg-ink); font-size: 0.92rem; font-weight: 800; }
 
 .data-table th,
 .data-table td {
-  padding: 0.44rem 0.5rem;
+  padding: 0.46rem 0.6rem;
   border-bottom: 1px solid #edf2f0;
   color: var(--sg-ink);
   font-size: 0.79rem;
@@ -446,24 +446,30 @@ h3 { color: var(--sg-ink); font-size: 0.92rem; font-weight: 800; }
 .data-table tbody tr.is-selected { background: #e8faf4; box-shadow: inset 3px 0 0 var(--sg-accent); }
 .data-table tbody tr.is-converted { background: #f0fdf4; }
 
-.select-cell { width: 38px; text-align: center; }
-.select-cell input { width: 1rem; height: 1rem; accent-color: var(--sg-accent); cursor: pointer; }
-.col-stock { width: 27%; }
-.col-num { width: 7.2%; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.col-num-wide { width: 9.2%; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.col-center { width: 8.5%; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.col-koli { width: 6.8%; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.col-suggest { width: 7.4%; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.col-qty { width: 13.5%; text-align: right; }
+.data-table th.select-cell,
+.data-table td.select-cell { width: 42px; text-align: center; }
+.data-table .select-cell input { width: 1rem; height: 1rem; accent-color: var(--sg-accent); cursor: pointer; vertical-align: middle; }
+
+.data-table th.col-stock,
+.data-table td.col-stock { width: 29%; text-align: left; }
 
 .data-table th.col-num,
+.data-table td.col-num { width: 7.4%; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
 .data-table th.col-num-wide,
-.data-table th.col-suggest,
-.data-table th.col-qty { text-align: right; }
+.data-table td.col-num-wide { width: 9.4%; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .data-table th.col-center,
+.data-table td.col-center { width: 8.6%; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
 .data-table th.col-koli,
-.data-table th.select-cell { text-align: center; }
+.data-table td.col-koli { width: 6.8%; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.data-table th.col-suggest,
+.data-table td.col-suggest { width: 7.6%; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.data-table th.col-qty,
+.data-table td.col-qty { width: 13.5%; text-align: right; }
 
 .stock-title {
   display: block;
