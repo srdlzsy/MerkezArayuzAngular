@@ -15,7 +15,8 @@ import type {
   IFurpaWarehouseOrderItemApiDto,
   IFurpaProductSearchItemApiDto,
   IFurpaCreateWarehouseShippingRequestApiDto,
-  WarehouseOrderLineGreenGrocerCaseDto
+  WarehouseOrderLineGreenGrocerCaseDto,
+  WarehouseOrderLineGreenGrocerRequestDto
 } from '@interfaces';
 import { finalize } from 'rxjs';
 
@@ -62,6 +63,7 @@ interface KalemFormValue {
   skt: string;
   modelKodu: string;
   greenGrocerCase?: WarehouseOrderLineGreenGrocerCaseDto | null;
+  greenGrocerRequest?: WarehouseOrderLineGreenGrocerRequestDto | null;
   greenGrocerActualCaseCount?: number | null;
   greenGrocerOverDeliveryConfirmed?: boolean;
 }
@@ -96,6 +98,7 @@ type KalemFormGroup = FormGroup<{
   skt: FormControl<string>;
   modelKodu: FormControl<string>;
   greenGrocerCase: FormControl<WarehouseOrderLineGreenGrocerCaseDto | null>;
+  greenGrocerRequest: FormControl<WarehouseOrderLineGreenGrocerRequestDto | null>;
   greenGrocerActualCaseCount: FormControl<number | null>;
   greenGrocerOverDeliveryConfirmed: FormControl<boolean>;
 }>;
@@ -662,7 +665,7 @@ export class DepolarArasiNakliyeSevkFisleriCreateComponent extends DocsTaskDialo
   }
 
   private createKalemFormGroupFromValue(value: KalemFormValue): KalemFormGroup {
-    const isGreenGrocer = !!value.greenGrocerCase;
+    const isGreenGrocer = !!value.greenGrocerCase || !!value.greenGrocerRequest;
     const quantityValidators = [Validators.required, Validators.min(0.01)];
     if (!isGreenGrocer && Number(value.siparisMiktari ?? 0) > 0) {
       quantityValidators.push(Validators.max(Number(value.siparisMiktari)));
@@ -686,6 +689,7 @@ export class DepolarArasiNakliyeSevkFisleriCreateComponent extends DocsTaskDialo
       skt: new FormControl(value.skt, { nonNullable: true }),
       modelKodu: new FormControl(value.modelKodu, { nonNullable: true, validators: [Validators.maxLength(25)] }),
       greenGrocerCase: new FormControl<WarehouseOrderLineGreenGrocerCaseDto | null>(value.greenGrocerCase ?? null),
+      greenGrocerRequest: new FormControl<WarehouseOrderLineGreenGrocerRequestDto | null>(value.greenGrocerRequest ?? null),
       greenGrocerActualCaseCount: new FormControl<number | null>(value.greenGrocerActualCaseCount ?? null, {
         validators: [Validators.min(0.01)]
       }),
@@ -774,12 +778,14 @@ export class DepolarArasiNakliyeSevkFisleriCreateComponent extends DocsTaskDialo
 
     const incomingQuantity = this.getOrderLineRemainingQuantity(kalem);
     const greenGrocerCase = kalem.greenGrocerCase ?? null;
-    const isGreenGrocer = !!greenGrocerCase;
+    const greenGrocerRequest = kalem.greenGrocerRequest ?? null;
+    const isGreenGrocer = !!greenGrocerCase || !!greenGrocerRequest;
 
     if (existingControl) {
       const currentSevk = Number(existingControl.controls.miktar.value ?? 0);
       existingControl.controls.siparisMiktari.setValue(incomingQuantity);
       existingControl.controls.greenGrocerCase.setValue(greenGrocerCase);
+      existingControl.controls.greenGrocerRequest.setValue(greenGrocerRequest);
       const validators = [Validators.required, Validators.min(0.01)];
       if (!isGreenGrocer) {
         validators.push(Validators.max(incomingQuantity));
@@ -813,6 +819,7 @@ export class DepolarArasiNakliyeSevkFisleriCreateComponent extends DocsTaskDialo
         skt: '',
         modelKodu: kalem.modelCode?.trim() ?? '',
         greenGrocerCase,
+        greenGrocerRequest,
         greenGrocerActualCaseCount: null,
         greenGrocerOverDeliveryConfirmed: false
       })
@@ -956,14 +963,14 @@ export class DepolarArasiNakliyeSevkFisleriCreateComponent extends DocsTaskDialo
 
   private mapKalem(kalem: KalemFormValue, sourceWarehouseNo: number | undefined) {
     const orderGuid = this.normalizeOptionalText(kalem.siparisGuid);
-    const isGreenGrocer = sourceWarehouseNo === 56 || !!kalem.greenGrocerCase;
-    const isGreenGrocerModel = ['10', '11', '12', '23'].includes(kalem.modelKodu.trim());
+    const isCaseRequestReference = !!kalem.greenGrocerRequest;
+    const isGreenGrocer = !!kalem.greenGrocerCase || isCaseRequestReference;
     const canLinkGreenGrocerOrder =
-      kalem.greenGrocerCase?.allowOrderLinking === true ||
-      (sourceWarehouseNo === 56 && isGreenGrocerModel);
+      !isCaseRequestReference && kalem.greenGrocerCase?.allowOrderLinking === true;
     const warehouseOrderLineGuid =
       !isGreenGrocer || canLinkGreenGrocerOrder ? orderGuid : null;
-    const greenGrocerReferenceOrderLineGuid = isGreenGrocer && orderGuid ? orderGuid : null;
+    const greenGrocerReferenceOrderLineGuid =
+      !isCaseRequestReference && !!kalem.greenGrocerCase && orderGuid ? orderGuid : null;
     const enteredActualCaseCount =
       typeof kalem.greenGrocerActualCaseCount === 'number' && kalem.greenGrocerActualCaseCount > 0
         ? this.roundMetric(kalem.greenGrocerActualCaseCount)

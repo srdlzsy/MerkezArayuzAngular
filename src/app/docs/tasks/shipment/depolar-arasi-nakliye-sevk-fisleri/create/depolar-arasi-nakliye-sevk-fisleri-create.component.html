@@ -254,7 +254,9 @@
                   Siparis: {{ kalem.controls.siparisReferansi.value }}
                 </span>
                 <span class="kalem-barkod" *ngIf="!kalem.controls.greenGrocerCase.value && kalem.controls.siparisMiktari.value !== null">
-                  Kalan Miktar: {{ kalem.controls.siparisMiktari.value | number: '1.0-2' }}
+                  {{ kalem.controls.greenGrocerRequest.value ? 'Sube Talebi' : 'Kalan Miktar' }}:
+                  {{ (kalem.controls.greenGrocerRequest.value?.requestedCaseCount ?? kalem.controls.siparisMiktari.value) | number: '1.0-2' }}
+                  <ng-container *ngIf="kalem.controls.greenGrocerRequest.value"> kasa</ng-container>
                 </span>
                 <span class="kalem-barkod" *ngIf="kalem.controls.barkodu.value">Barkod: {{ kalem.controls.barkodu.value }}</span>
                 <span class="package-note" *ngIf="!kalem.controls.greenGrocerCase.value && (kalem.controls.birimKatsayisi.value ?? 0) > 1">Koli ici: {{ kalem.controls.birimKatsayisi.value }} {{ kalem.controls.birim.value || 'birim' }}</span>
@@ -291,12 +293,12 @@
                 [class.error]="kalem.controls.miktar.invalid && kalem.controls.miktar.touched"
               />
               <input
-                *ngIf="kalem.controls.greenGrocerCase.value"
+                *ngIf="kalem.controls.greenGrocerCase.value || kalem.controls.greenGrocerRequest.value"
                 type="number"
                 min="0.01"
                 step="1"
                 formControlName="greenGrocerActualCaseCount"
-                placeholder="Kasa (ops.)"
+                [placeholder]="kalem.controls.greenGrocerRequest.value ? 'Okutulan etiket' : 'Kasa (ops.)'"
                 class="gg-case-input"
               />
               <small class="field-error" *ngIf="kalem.controls.miktar.invalid && kalem.controls.miktar.touched">

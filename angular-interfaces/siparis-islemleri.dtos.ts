@@ -73,6 +73,7 @@ export interface WarehouseOrderLineItemDto {
   packageCode: string;
   projectCode: string;
   greenGrocerCase?: WarehouseOrderLineGreenGrocerCaseDto | null;
+  greenGrocerRequest?: WarehouseOrderLineGreenGrocerRequestDto | null;
   modelCode?: string;
   barcode?: string;
 }
@@ -261,6 +262,13 @@ export interface WarehouseOrderLineGreenGrocerCaseDto extends GreenGrocerOrderLi
   actualShippedCaseCount?: number | null;
   status?: string | null;
   isCaseCountEstimated?: boolean;
+}
+
+export interface WarehouseOrderLineGreenGrocerRequestDto {
+  mode: string;
+  requestedCaseCount: number;
+  displayUnit: string;
+  isReferenceOnly: boolean;
 }
 
 // ============================================================================

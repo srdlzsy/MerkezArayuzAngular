@@ -255,6 +255,9 @@ export interface GreenGrocerProductCaseCapabilitiesDto {
   modelCodes: string[];
   defaultOverDeliveryTolerancePercent: number;
   severeOverDeliveryMultiplier: number;
+  workflowMode?: string;
+  workflowEnabled?: boolean;
+  quantityConversionEnabled?: boolean;
 }
 
 export type GreenGrocerOperationsTypeCode = '10' | '11' | '12' | '23' | 'all' | 'tum' | string;

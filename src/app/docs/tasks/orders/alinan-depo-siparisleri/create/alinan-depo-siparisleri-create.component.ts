@@ -11,6 +11,7 @@ import {
 } from '@angular/forms';
 import type {
   GreenGrocerOrderLineSnapshotHttpRequest,
+  GreenGrocerProductCaseCapabilitiesDto,
   GreenGrocerProductCaseResolutionDto,
   IFurpaSourceWarehouseSearchItemApiDto,
   IFurpaCreateWarehouseOrderRequestApiDto,
@@ -111,6 +112,11 @@ export class AlinanDepoSiparisleriCreateComponent extends DocsTaskDialogBase {
   private readonly today = formatDateOnly(new Date());
   private readonly lineResolutionRequestIds = new WeakMap<KalemFormGroup, number>();
   private greenGrocerResolutionDisabled = false;
+  private greenGrocerCapabilitiesLoaded = false;
+  private greenGrocerQuantityConversionEnabled = false;
+  private greenGrocerCaseRequestReferenceMode = false;
+  private greenGrocerModelCodes = new Set(['10', '11', '12', '23']);
+  private greenGrocerSourceWarehouseNo = 56;
 
   protected readonly page: DocsContentPage = DOCS_PAGES['alinan-depo-siparisleri'];
   protected readonly isAdminUser = computed(() =>
@@ -163,6 +169,7 @@ export class AlinanDepoSiparisleriCreateComponent extends DocsTaskDialogBase {
 
   constructor() {
     super();
+    this.loadGreenGrocerCapabilities();
     effect(() => {
       const hasWarehouse = !!this.selectedWarehouse();
       if (hasWarehouse) {
@@ -419,7 +426,61 @@ export class AlinanDepoSiparisleriCreateComponent extends DocsTaskDialogBase {
   }
 
   protected isGreenGrocerOrder(): boolean {
-    return this.selectedWarehouse()?.sourceWarehouseNo === 56 && !this.greenGrocerResolutionDisabled;
+    return (
+      this.greenGrocerCapabilitiesLoaded &&
+      this.greenGrocerQuantityConversionEnabled &&
+      this.selectedWarehouse()?.sourceWarehouseNo === this.greenGrocerSourceWarehouseNo &&
+      !this.greenGrocerResolutionDisabled
+    );
+  }
+
+  protected isGreenGrocerCaseRequestOrder(): boolean {
+    return (
+      this.greenGrocerCapabilitiesLoaded &&
+      this.greenGrocerCaseRequestReferenceMode &&
+      this.selectedWarehouse()?.sourceWarehouseNo === this.greenGrocerSourceWarehouseNo
+    );
+  }
+
+  protected isGreenGrocerCaseRequestLine(control: KalemFormGroup): boolean {
+    if (!this.isGreenGrocerCaseRequestOrder()) {
+      return false;
+    }
+
+    const unitName = control.controls.birim.value.trim().toLocaleUpperCase('tr-TR');
+    const modelCode = control.controls.modelKodu.value.trim().toLocaleUpperCase('tr-TR');
+    return unitName === 'KG' && this.greenGrocerModelCodes.has(modelCode);
+  }
+
+  private loadGreenGrocerCapabilities(): void {
+    this.greenGrocerService
+      .getProductCaseCapabilities()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (capabilities: GreenGrocerProductCaseCapabilitiesDto) => {
+          this.greenGrocerCapabilitiesLoaded = true;
+          this.greenGrocerQuantityConversionEnabled =
+            capabilities.quantityConversionEnabled ?? capabilities.enabled;
+          this.greenGrocerCaseRequestReferenceMode =
+            capabilities.workflowEnabled === true &&
+            (capabilities.workflowMode ?? '').toLocaleLowerCase('tr-TR') ===
+              'caserequestreference';
+          if (capabilities.sourceWarehouseNo > 0) {
+            this.greenGrocerSourceWarehouseNo = capabilities.sourceWarehouseNo;
+          }
+          this.greenGrocerModelCodes = new Set(
+            (capabilities.modelCodes ?? ['10', '11', '12', '23'])
+              .map((code) => code.trim().toLocaleUpperCase('tr-TR'))
+              .filter((code) => code.length > 0),
+          );
+          for (const control of this.kalemler.controls) {
+            this.resolveGreenGrocerLine(control);
+          }
+        },
+        error: () => {
+          this.greenGrocerCapabilitiesLoaded = true;
+        }
+      });
   }
 
   protected resolveGreenGrocerLine(control: KalemFormGroup): void {
@@ -518,6 +579,10 @@ export class AlinanDepoSiparisleriCreateComponent extends DocsTaskDialogBase {
   }
 
   protected hasPackageInput(control: KalemFormGroup): boolean {
+    if (this.isGreenGrocerCaseRequestOrder()) {
+      return false;
+    }
+
     const packageFactor = Number(control.controls.koliKatsayisi.value ?? 0);
     return Number.isFinite(packageFactor) && packageFactor > 1;
   }
@@ -534,6 +599,10 @@ export class AlinanDepoSiparisleriCreateComponent extends DocsTaskDialogBase {
   }
 
   protected getPackageMultipleWarning(control: KalemFormGroup): string {
+    if (this.isGreenGrocerCaseRequestOrder()) {
+      return '';
+    }
+
     const packageFactor = Number(control.controls.koliKatsayisi.value ?? 0);
     const quantity = Number(control.controls.siparisMiktari.value ?? 0);
     const unitName = control.controls.birim.value.trim() || 'birim';

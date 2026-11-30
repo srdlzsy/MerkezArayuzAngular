@@ -150,6 +150,8 @@ export class VerilenDepoSiparisleriCreateComponent extends DocsTaskDialogBase {
   private greenGrocerSourceWarehouseNo = 56;
   private greenGrocerRequireOrderUserManualApproval = false;
   private greenGrocerAuthDbTrackingEnabled = false;
+  private greenGrocerCaseRequestReferenceMode = false;
+  private greenGrocerModelCodes = new Set(['10', '11', '12', '23']);
 
   protected readonly page: DocsContentPage = DOCS_PAGES['verilen-depo-siparisleri'];
   protected readonly isAdminUser = computed(() =>
@@ -732,6 +734,24 @@ export class VerilenDepoSiparisleriCreateComponent extends DocsTaskDialogBase {
     );
   }
 
+  protected isGreenGrocerCaseRequestOrder(): boolean {
+    return (
+      this.greenGrocerCapabilitiesLoaded &&
+      this.greenGrocerCaseRequestReferenceMode &&
+      this.selectedWarehouse()?.sourceWarehouseNo === this.greenGrocerSourceWarehouseNo
+    );
+  }
+
+  protected isGreenGrocerCaseRequestLine(control: KalemFormGroup): boolean {
+    if (!this.isGreenGrocerCaseRequestOrder()) {
+      return false;
+    }
+
+    const unitName = control.controls.birim.value.trim().toLocaleUpperCase('tr-TR');
+    const modelCode = control.controls.modelKodu.value.trim().toLocaleUpperCase('tr-TR');
+    return unitName === 'KG' && this.greenGrocerModelCodes.has(modelCode);
+  }
+
   private loadGreenGrocerCapabilities(): void {
     this.greenGrocerService
       .getProductCaseCapabilities()
@@ -739,10 +759,20 @@ export class VerilenDepoSiparisleriCreateComponent extends DocsTaskDialogBase {
       .subscribe({
         next: (capabilities: GreenGrocerProductCaseCapabilitiesDto) => {
           this.greenGrocerCapabilitiesLoaded = true;
-          this.greenGrocerFeatureEnabled = capabilities.enabled;
+          this.greenGrocerFeatureEnabled =
+            capabilities.quantityConversionEnabled ?? capabilities.enabled;
+          this.greenGrocerCaseRequestReferenceMode =
+            capabilities.workflowEnabled === true &&
+            (capabilities.workflowMode ?? '').toLocaleLowerCase('tr-TR') ===
+              'caserequestreference';
           this.greenGrocerRequireOrderUserManualApproval =
             capabilities.requireOrderUserManualApproval;
           this.greenGrocerAuthDbTrackingEnabled = capabilities.authDbTrackingEnabled;
+          this.greenGrocerModelCodes = new Set(
+            (capabilities.modelCodes ?? ['10', '11', '12', '23'])
+              .map((code) => code.trim().toLocaleUpperCase('tr-TR'))
+              .filter((code) => code.length > 0),
+          );
 
           if (Number.isFinite(capabilities.sourceWarehouseNo) && capabilities.sourceWarehouseNo > 0) {
             this.greenGrocerSourceWarehouseNo = capabilities.sourceWarehouseNo;
@@ -880,6 +910,10 @@ export class VerilenDepoSiparisleriCreateComponent extends DocsTaskDialogBase {
   }
 
   protected hasPackageInput(control: KalemFormGroup): boolean {
+    if (this.isGreenGrocerCaseRequestOrder()) {
+      return false;
+    }
+
     const packageFactor = Number(control.controls.koliKatsayisi.value ?? 0);
     return Number.isFinite(packageFactor) && packageFactor > 1;
   }
@@ -896,6 +930,10 @@ export class VerilenDepoSiparisleriCreateComponent extends DocsTaskDialogBase {
   }
 
   protected getPackageMultipleWarning(control: KalemFormGroup): string {
+    if (this.isGreenGrocerCaseRequestOrder()) {
+      return '';
+    }
+
     const packageFactor = Number(control.controls.koliKatsayisi.value ?? 0);
     const quantity = Number(control.controls.siparisMiktari.value ?? 0);
     const unitName = control.controls.birim.value.trim() || 'birim';
@@ -1377,6 +1415,10 @@ export class VerilenDepoSiparisleriCreateComponent extends DocsTaskDialogBase {
   }
 
   private validateCentralWarehousePackageQuantities(): boolean {
+    if (this.isGreenGrocerCaseRequestOrder()) {
+      return true;
+    }
+
     if (this.selectedWarehouse()?.sourceWarehouseNo !== CENTRAL_WAREHOUSE_NO) {
       return true;
     }
