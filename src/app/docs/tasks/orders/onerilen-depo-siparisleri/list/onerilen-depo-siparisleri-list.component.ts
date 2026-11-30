@@ -110,6 +110,8 @@ export class OnerilenDepoSiparisleriListComponent {
   });
 
   protected readonly lines = signal<SuggestedWarehouseLineState[]>([]);
+  protected readonly searchTerm = signal('');
+  protected readonly lineFilter = signal<'all' | 'selected' | 'warning'>('all');
   protected readonly analysis = signal<SuggestedWarehouseOrderAnalysisDto | null>(null);
   protected readonly feedback = signal<PageFeedback | null>(null);
   protected readonly convertFeedback = signal<PageFeedback | null>(null);
@@ -122,8 +124,36 @@ export class OnerilenDepoSiparisleriListComponent {
   protected readonly isConvertDialogOpen = signal(false);
   protected readonly lastResponse = signal<CreateIssuedWarehouseOrderResponse | null>(null);
 
+  protected readonly targetWarehouseLabel = computed(() =>
+    formatCurrentWarehouseLabel(this.authService.currentUser()),
+  );
   protected readonly selectedLines = computed(() => this.lines().filter((line) => line.selected));
   protected readonly selectedCount = computed(() => this.selectedLines().length);
+  protected readonly warningCount = computed(
+    () => this.lines().filter((line) => !!this.getPackageQuantityWarning(line)).length,
+  );
+  protected readonly visibleLines = computed(() => {
+    const term = this.searchTerm().trim().toLocaleLowerCase('tr-TR');
+    const filter = this.lineFilter();
+    return this.lines().filter((line) => {
+      if (filter === 'selected' && !line.selected) {
+        return false;
+      }
+      if (filter === 'warning' && !this.getPackageQuantityWarning(line)) {
+        return false;
+      }
+      if (!term) {
+        return true;
+      }
+      const haystack = `${line.item.stockCode ?? ''} ${line.item.stockName ?? ''} ${line.item.barcode ?? ''} ${line.item.modelCode ?? ''}`
+        .toLocaleLowerCase('tr-TR');
+      return haystack.includes(term);
+    });
+  });
+  protected readonly allVisibleSelected = computed(() => {
+    const visible = this.visibleLines();
+    return visible.length > 0 && visible.every((line) => line.selected);
+  });
   protected readonly totalSuggested = computed(() =>
     this.lines().reduce(
       (total, line) => total + this.safeNumber(line.item.suggestedOrderQuantity),
@@ -459,8 +489,50 @@ export class OnerilenDepoSiparisleriListComponent {
   protected updateQuantity(stockCode: string, value: string): void {
     const quantity = Math.max(0, Number(value) || 0);
     this.lines.update((lines) =>
-      lines.map((line) => (line.item.stockCode === stockCode ? { ...line, quantity } : line)),
+      lines.map((line) =>
+        line.item.stockCode === stockCode ? { ...line, quantity, selected: quantity > 0 } : line,
+      ),
     );
+  }
+
+  protected resetQuantityToSuggested(stockCode: string): void {
+    this.lines.update((lines) =>
+      lines.map((line) => {
+        if (line.item.stockCode !== stockCode) {
+          return line;
+        }
+        const suggested = this.safeNumber(line.item.suggestedOrderQuantity);
+        return { ...line, quantity: suggested, selected: suggested > 0 };
+      }),
+    );
+  }
+
+  protected toggleSelectAllVisible(checked: boolean): void {
+    const visibleCodes = new Set(this.visibleLines().map((line) => line.item.stockCode));
+    this.lines.update((lines) =>
+      lines.map((line) =>
+        visibleCodes.has(line.item.stockCode)
+          ? { ...line, selected: checked && this.safeNumber(line.quantity) > 0 }
+          : line,
+      ),
+    );
+  }
+
+  protected onSearchInput(event: Event): void {
+    this.searchTerm.set((event.target as HTMLInputElement).value ?? '');
+  }
+
+  protected getPackageCountLabel(line: SuggestedWarehouseLineState): string {
+    const multiplier = this.getUnitMultiplier(line.item);
+    const quantity = this.safeNumber(line.quantity);
+    if (multiplier <= 1 || quantity <= 0) {
+      return '';
+    }
+    return `${this.formatNumber(quantity / multiplier)} koli`;
+  }
+
+  protected getSelectedSourceWarehouseDisplay(): string {
+    return this.resolveSelectedSourceWarehouseLabel(this.filterForm.controls.sourceWarehouseNo.value);
   }
 
   protected selectAll(): void {

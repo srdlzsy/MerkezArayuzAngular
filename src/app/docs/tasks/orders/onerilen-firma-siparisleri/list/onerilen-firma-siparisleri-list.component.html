@@ -2,35 +2,43 @@
   <article class="suggested-workspace company-suggested">
     <header class="page-head">
       <div class="title-block">
-        <span class="section-kicker">Siparis Islemleri</span>
-        <h2>{{ current.title }}</h2>
+        <span class="section-kicker">Sipariş İşlemleri</span>
+        <div class="title-row">
+          <h2>{{ current.title }}</h2>
+          <span class="scope-pill">Depo: {{ targetWarehouseLabel() }}</span>
+        </div>
       </div>
 
       <div class="metric-strip">
         <article>
-          <span>Satir</span>
+          <span>Öneri Satırı</span>
           <strong>{{ lines().length }}</strong>
         </article>
         <article>
-          <span>Secili</span>
+          <span>Seçili</span>
           <strong>{{ selectedCount() }}</strong>
         </article>
         <article>
-          <span>Ihtiyac</span>
+          <span>Toplam İhtiyaç</span>
           <strong>{{ formatNumber(totalNeed()) }}</strong>
         </article>
-        <article>
-          <span>Tutar</span>
+        <article class="is-accent">
+          <span>Seçili Tutar</span>
           <strong>{{ formatCurrency(selectedAmount()) }}</strong>
         </article>
       </div>
     </header>
 
-    <section class="selection-panel compact-panel">
-      <div class="query-grid">
+    <form class="query-card" [formGroup]="filterForm" (ngSubmit)="loadSuggestions()" novalidate>
+      <div class="query-grid-company">
         <label class="field">
-          <span>Tedarikci Ara</span>
-          <input [formControl]="supplierQuery" placeholder="Kod veya unvan" />
+          <span>Tedarikçi Ara</span>
+          <input
+            [formControl]="supplierQuery"
+            placeholder="Kod veya unvan ile ara (Enter)"
+            (keydown.enter)="$event.preventDefault(); searchSupplier()"
+            (keydown.escape)="clearSupplierResults()"
+          />
         </label>
 
         <button
@@ -39,93 +47,66 @@
           (click)="searchSupplier()"
           [disabled]="isSupplierLoading()"
         >
-          {{ isSupplierLoading() ? 'Araniyor...' : 'Ara' }}
+          {{ isSupplierLoading() ? 'Aranıyor...' : 'Ara' }}
         </button>
 
         <label class="field">
-          <span>Secili Kod</span>
+          <span>Seçili Kod</span>
           <input [formControl]="filterForm.controls.supplierCode" placeholder="Zorunlu" />
         </label>
-      </div>
 
-      <p class="state-card state-card-info" *ngIf="supplierFeedback()">
-        {{ supplierFeedback() }}
-      </p>
-
-      <div class="search-results" *ngIf="supplierResults().length">
-        <button
-          type="button"
-          class="result-button"
-          *ngFor="let supplier of supplierResults(); trackBy: trackBySupplier"
-          [disabled]="supplier.isLocked || supplier.isClosed"
-          [title]="
-            supplier.isLocked || supplier.isClosed ? 'Kilitli veya kapali cari secilemez.' : null
-          "
-          (click)="selectSupplier(supplier)"
-        >
-          <strong>{{ getSupplierLabel(supplier) }}</strong>
-          <span class="table-meta"
-            >{{ supplier.taxNumber || '-' }} {{ supplier.representativeName || '' }}</span
-          >
-          <span class="customer-result-status" *ngIf="supplier.isLocked || supplier.isClosed">
-            {{ supplier.isLocked ? 'Kilitli' : 'Kapali' }}
-          </span>
-        </button>
-      </div>
-    </section>
-
-    <form
-      class="query-card compact-panel"
-      [formGroup]="filterForm"
-      (ngSubmit)="loadSuggestions()"
-      novalidate
-    >
-      <div class="query-grid">
         <label class="field">
-          <span>Geri Gun</span>
+          <span>Geri Gün</span>
           <input type="number" min="1" max="365" formControlName="lookbackDays" />
         </label>
 
         <label class="field">
-          <span>Oneri Gun</span>
+          <span>Öneri Gün</span>
           <input type="number" min="1" max="60" formControlName="fallbackRecommendedDay" />
         </label>
 
         <button type="submit" class="task-action task-action-primary" [disabled]="isLoading()">
-          {{ isLoading() ? 'Yukleniyor...' : 'Listele' }}
-        </button>
-        <button type="button" class="task-action task-action-secondary" (click)="selectAll()">
-          Tumunu Sec
+          {{ isLoading() ? 'Yükleniyor...' : 'Listele' }}
         </button>
       </div>
 
-      <p class="deduction-note">Acik firma siparisleri ihtiyac hesabinda dikkate alinir.</p>
+      <div class="analysis-strip">
+        <span class="analysis-pill analysis-pill-muted">
+          Açık firma siparişleri ihtiyaç hesabından düşülür
+        </span>
+        <span class="analysis-pill" *ngIf="filterForm.controls.supplierCode.value.trim()">
+          Tedarikçi: {{ getSelectedSupplierSummary() }}
+        </span>
+        <span class="warning-text" *ngIf="supplierFeedback()">{{ supplierFeedback() }}</span>
+      </div>
+
+      <div class="supplier-results-box" *ngIf="supplierResults().length">
+        <div class="supplier-results-head">
+          <span>Tedarikçi Sonuçları ({{ supplierResults().length }}) — seçince öneriler otomatik yüklenir</span>
+          <button type="button" class="drawer-close" (click)="clearSupplierResults()">Kapat</button>
+        </div>
+        <div class="search-results">
+          <button
+            type="button"
+            class="result-button"
+            *ngFor="let supplier of supplierResults(); trackBy: trackBySupplier"
+            [disabled]="supplier.isLocked || supplier.isClosed"
+            [title]="
+              supplier.isLocked || supplier.isClosed ? 'Kilitli veya kapalı cari seçilemez.' : null
+            "
+            (click)="selectSupplier(supplier)"
+          >
+            <strong>{{ getSupplierLabel(supplier) }}</strong>
+            <span class="table-meta">
+              {{ supplier.taxNumber || '-' }} {{ supplier.representativeName || '' }}
+            </span>
+            <span class="customer-result-status" *ngIf="supplier.isLocked || supplier.isClosed">
+              {{ supplier.isLocked ? 'Kilitli' : 'Kapalı' }}
+            </span>
+          </button>
+        </div>
+      </div>
     </form>
-
-    <section class="selection-toolbar" *ngIf="lines().length">
-      <div class="selection-copy">
-        <span class="section-kicker">Secim Ozeti</span>
-        <strong>{{ selectedCount() }} satir secili</strong>
-        <p>
-          {{ formatNumber(selectedQuantity()) }} miktar,
-          {{ formatCurrency(selectedAmount()) }} tutar siparise cevrilecek.
-        </p>
-      </div>
-
-      <div class="selection-actions">
-        <button type="button" class="task-action task-action-secondary" (click)="clearSelection()">
-          Secimi Temizle
-        </button>
-        <button
-          type="button"
-          class="task-action task-action-primary"
-          (click)="openConvertDialog()"
-          [disabled]="selectedCount() === 0"
-        >
-          Siparise Cevir
-        </button>
-      </div>
-    </section>
 
     <article
       class="state-card"
@@ -134,116 +115,186 @@
       [class.state-card-success]="currentFeedback.tone === 'success'"
       [class.state-card-info]="currentFeedback.tone === 'info'"
     >
-      <h3>{{ currentFeedback.title }}</h3>
-      <p>{{ currentFeedback.message }}</p>
+      <div class="state-card-copy">
+        <h3>{{ currentFeedback.title }}</h3>
+        <p>{{ currentFeedback.message }}</p>
+      </div>
     </article>
 
-    <section class="content-grid content-grid-wide">
-      <div class="list-panel">
-        <article class="state-card" *ngIf="isLoading()">
-          <h3>Liste yukleniyor</h3>
-        </article>
+    <section class="table-toolbar" *ngIf="lines().length">
+      <div class="toolbar-left">
+        <div class="toolbar-search">
+          <input
+            type="search"
+            [value]="searchTerm()"
+            placeholder="Liste içinde stok adı, kodu veya barkod ara..."
+            (input)="onSearchInput($event)"
+          />
+        </div>
 
-        <div class="table-wrap" *ngIf="!isLoading() && lines().length">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th class="select-cell">Sec</th>
-                <th>Stok</th>
-                <th>Talep</th>
-                <th>Alim</th>
-                <th>Oneri</th>
-                <th>Miktar</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                *ngFor="let line of lines(); trackBy: trackByLine"
-                [class.is-selected]="line.selected"
-                [class.is-converted]="!!line.convertedOrderLabel"
-              >
-                <td class="select-cell">
-                  <input
-                    type="checkbox"
-                    [checked]="line.selected"
-                    (change)="
-                      setLineSelected(
-                        line.item.stockCode,
-                        line.item.supplierCode,
-                        $any($event.target).checked
-                      )
-                    "
-                  />
-                </td>
-                <td class="stacked-cell">
-                  <strong>{{ line.item.stockCode }}</strong>
-                  <div class="table-meta">{{ line.item.stockName }}</div>
-                  <div class="table-meta">
-                    {{ line.item.barcode || '-' }} / {{ line.item.modelCode || '-' }}
-                  </div>
-                  <div class="table-meta">
-                    {{ line.item.supplierCode }} {{ line.item.supplierName || '' }}
-                  </div>
-                  <span class="converted-pill" *ngIf="line.convertedOrderLabel as orderLabel">
-                    Siparise cevrildi: {{ orderLabel }}
-                  </span>
-                </td>
-                <td>
-                  <div class="metric-lines">
-                    <span
-                      >Mevcut <strong>{{ formatNumber(line.item.targetOnHand) }}</strong></span
-                    >
-                    <span
-                      >Satis <strong>{{ formatNumber(line.item.salesQuantity) }}</strong></span
-                    >
-                    <span
-                      >Acik
-                      <strong>{{ formatNumber(line.item.openCompanyOrderQuantity) }}</strong></span
-                    >
-                    <span
-                      >Ihtiyac
-                      <strong [class.warning-text]="line.item.needQuantity > 0">{{
-                        formatNumber(line.item.needQuantity)
-                      }}</strong></span
-                    >
-                  </div>
-                </td>
-                <td>
-                  <div class="metric-lines">
-                    <span
-                      >Koli <strong>{{ formatNumber(getUnitMultiplier(line.item)) }}</strong></span
-                    >
-                    <span
-                      >Asgari
-                      <strong>{{ formatNumber(line.item.minimumPurchaseQuantity) }}</strong></span
-                    >
-                    <span
-                      >Alis <strong>{{ formatCurrency(line.item.purchasePrice) }}</strong></span
-                    >
-                    <span
-                      >Teslim <strong>{{ line.item.deliveryDay ?? '-' }}</strong></span
-                    >
-                  </div>
-                </td>
-                <td>
-                  <div class="metric-lines">
-                    <span
-                      >Stok
-                      <strong>{{ formatNumber(line.item.recommendedStockQuantity) }}</strong></span
-                    >
-                    <span
-                      >Siparis
-                      <strong>{{ formatNumber(line.item.suggestedOrderQuantity) }}</strong></span
-                    >
-                    <span
-                      >Min <strong>{{ formatNumber(line.item.minDay) }}</strong></span
-                    >
-                    <span
-                      >Gun <strong>{{ formatNumber(line.item.recommendedDay) }}</strong></span
-                    >
-                  </div>
-                </td>
-                <td>
+        <div class="filter-pills" role="group" aria-label="Satır filtresi">
+          <button
+            type="button"
+            [class.is-active]="lineFilter() === 'all'"
+            (click)="lineFilter.set('all')"
+          >
+            Tümü ({{ lines().length }})
+          </button>
+          <button
+            type="button"
+            [class.is-active]="lineFilter() === 'selected'"
+            (click)="lineFilter.set('selected')"
+          >
+            Seçili ({{ selectedCount() }})
+          </button>
+        </div>
+      </div>
+
+      <div class="toolbar-right">
+        <span class="selection-summary-chip" *ngIf="selectedCount() > 0">
+          {{ selectedCount() }} satır · {{ formatNumber(selectedQuantity()) }} miktar ·
+          {{ formatCurrency(selectedAmount()) }}
+        </span>
+        <button
+          type="button"
+          class="task-action task-action-accent"
+          (click)="printSuggestions()"
+          [disabled]="isLoading() || !lines().length"
+        >
+          {{
+            selectedCount() > 0 && selectedCount() < lines().length
+              ? 'Seçilenleri Yazdır (A4)'
+              : 'Yazdır (A4)'
+          }}
+        </button>
+        <button
+          type="button"
+          class="task-action task-action-secondary"
+          *ngIf="selectedCount() > 0"
+          (click)="clearSelection()"
+        >
+          Seçimi Temizle
+        </button>
+        <button
+          type="button"
+          class="task-action task-action-primary"
+          (click)="openConvertDialog()"
+          [disabled]="selectedCount() === 0"
+        >
+          Siparişe Çevir ({{ selectedCount() }})
+        </button>
+      </div>
+    </section>
+
+    <div class="list-panel">
+      <article class="state-card" *ngIf="isLoading()">
+        <div class="state-card-copy">
+          <h3>Öneriler hesaplanıyor</h3>
+          <p>Seçilen tedarikçiye göre önerilen firma sipariş satırları getiriliyor.</p>
+        </div>
+      </article>
+
+      <div class="table-wrap" *ngIf="!isLoading() && visibleLines().length">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th class="select-cell">
+                <input
+                  type="checkbox"
+                  aria-label="Görünen tüm satırları seç"
+                  [checked]="allVisibleSelected()"
+                  (change)="toggleSelectAllVisible($any($event.target).checked)"
+                />
+              </th>
+              <th class="col-stock">Stok</th>
+              <th class="col-num">Mevcut</th>
+              <th class="col-num">Satış</th>
+              <th class="col-num">İhtiyaç</th>
+              <th class="col-num-wide">Alış / Tsl.</th>
+              <th class="col-koli">Koli / Asg.</th>
+              <th class="col-center" title="Minimum / Öneri Gün">Gün (M/Ö)</th>
+              <th class="col-suggest" title="Tıklayarak önerilen miktara sıfırla">Öneri</th>
+              <th class="col-qty">Miktar / Tutar</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              *ngFor="let line of visibleLines(); trackBy: trackByLine"
+              [class.is-selected]="line.selected"
+              [class.is-converted]="!!line.convertedOrderLabel"
+            >
+              <td class="select-cell">
+                <input
+                  type="checkbox"
+                  [checked]="line.selected"
+                  (change)="
+                    setLineSelected(
+                      line.item.stockCode,
+                      line.item.supplierCode,
+                      $any($event.target).checked
+                    )
+                  "
+                />
+              </td>
+              <td class="col-stock" [title]="line.item.stockName || ''">
+                <span class="stock-title">{{ line.item.stockName || '-' }}</span>
+                <span class="stock-sub">
+                  {{ line.item.stockCode }} · {{ line.item.barcode || '-' }}
+                  <ng-container *ngIf="line.item.modelCode"> · {{ line.item.modelCode }}</ng-container>
+                </span>
+                <span class="converted-pill" *ngIf="line.convertedOrderLabel as orderLabel">
+                  Siparişe çevrildi: {{ orderLabel }}
+                </span>
+              </td>
+              <td class="col-num">
+                <span class="cell-main">{{ formatNumber(line.item.targetOnHand) }}</span>
+              </td>
+              <td class="col-num">
+                <span class="cell-main">{{ formatNumber(line.item.salesQuantity) }}</span>
+                <span class="cell-sub cell-sub-info" *ngIf="line.item.openCompanyOrderQuantity > 0">
+                  Açık: {{ formatNumber(line.item.openCompanyOrderQuantity) }}
+                </span>
+              </td>
+              <td class="col-num">
+                <span class="cell-main" [class.warning-text]="line.item.needQuantity > 0">
+                  {{ formatNumber(line.item.needQuantity) }}
+                </span>
+                <span class="cell-sub" *ngIf="line.item.recommendedStockQuantity > 0">
+                  Hdf: {{ formatNumber(line.item.recommendedStockQuantity) }}
+                </span>
+              </td>
+              <td class="col-num-wide">
+                <span class="cell-main">{{ formatCurrency(line.item.purchasePrice) }}</span>
+                <span
+                  class="cell-sub"
+                  *ngIf="line.item.deliveryDay !== null && line.item.deliveryDay !== undefined"
+                >
+                  Teslim: {{ line.item.deliveryDay }} gün
+                </span>
+              </td>
+              <td class="col-koli">
+                <span class="koli-chip">{{ formatNumber(getUnitMultiplier(line.item)) }}</span>
+                <span class="cell-sub" *ngIf="line.item.minimumPurchaseQuantity > 0">
+                  Asg: {{ formatNumber(line.item.minimumPurchaseQuantity) }}
+                </span>
+              </td>
+              <td class="col-center">
+                <span class="day-chip">
+                  {{ formatNumber(line.item.minDay) }}/{{ formatNumber(line.item.recommendedDay) }}
+                </span>
+              </td>
+              <td class="col-suggest">
+                <button
+                  type="button"
+                  class="suggest-chip"
+                  title="Sipariş miktarını öneriye eşitle"
+                  (click)="resetQuantityToSuggested(line.item.stockCode, line.item.supplierCode)"
+                >
+                  {{ formatNumber(line.item.suggestedOrderQuantity) }}
+                </button>
+              </td>
+              <td class="col-qty">
+                <div class="qty-box">
                   <input
                     class="quantity-input"
                     type="number"
@@ -258,17 +309,37 @@
                       )
                     "
                   />
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <article class="state-card" *ngIf="!isLoading() && !lines().length">
-          <h3>Satir yok</h3>
-        </article>
+                  <span class="cell-sub" *ngIf="line.quantity > 0">
+                    {{ formatCurrency(getLineAmount(line)) }}
+                  </span>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
-    </section>
+
+      <article class="state-card" *ngIf="!isLoading() && lines().length && !visibleLines().length">
+        <div class="state-card-copy">
+          <h3>Filtreye uygun satır yok</h3>
+          <p>Arama veya durum filtresini temizleyerek tüm öneri satırlarını görebilirsiniz.</p>
+        </div>
+        <button
+          type="button"
+          class="task-action task-action-secondary"
+          (click)="searchTerm.set(''); lineFilter.set('all')"
+        >
+          Filtreyi Temizle
+        </button>
+      </article>
+
+      <article class="state-card" *ngIf="!isLoading() && !lines().length">
+        <div class="state-card-copy">
+          <h3>Öneri satırı yok</h3>
+          <p>Tedarikçi seçildikten sonra önerilen firma sipariş satırları burada listelenir.</p>
+        </div>
+      </article>
+    </div>
   </article>
 
   <div class="convert-dialog-backdrop" *ngIf="isConvertDialogOpen()" (click)="closeConvertDialog()">
@@ -281,9 +352,9 @@
     >
       <header class="convert-dialog-head">
         <div>
-          <span class="section-kicker">Onerilen Siparis</span>
-          <h3 id="company-convert-title">Siparise Cevir</h3>
-          <p>{{ selectedCount() }} satir, {{ formatCurrency(selectedAmount()) }} tutar secili.</p>
+          <span class="section-kicker">Önerilen Firma Siparişi</span>
+          <h3 id="company-convert-title">Siparişe Çevir</h3>
+          <p>{{ selectedCount() }} satır, {{ formatCurrency(selectedAmount()) }} tutar seçili.</p>
         </div>
 
         <button
@@ -300,35 +371,39 @@
       <div class="convert-dialog-body">
         <div class="summary-grid">
           <article class="summary-card">
-            <span class="mini-label">Tedarikci</span>
-            <strong class="summary-value">{{ selectedSupplierCodes().length || '-' }}</strong>
+            <span class="mini-label">Tedarikçi</span>
+            <strong class="summary-value" [title]="getSelectedSupplierSummary()">
+              {{ getSelectedSupplierSummary() }}
+            </strong>
           </article>
           <article class="summary-card">
-            <span class="mini-label">Secili Satir</span>
+            <span class="mini-label">Seçili Satır</span>
             <strong class="summary-value">{{ selectedCount() }}</strong>
           </article>
           <article class="summary-card">
-            <span class="mini-label">Secili Miktar</span>
+            <span class="mini-label">Seçili Miktar</span>
             <strong class="summary-value">{{ formatNumber(selectedQuantity()) }}</strong>
           </article>
           <article class="summary-card">
-            <span class="mini-label">Tutar</span>
+            <span class="mini-label">Toplam Tutar</span>
             <strong class="summary-value">{{ formatCurrency(selectedAmount()) }}</strong>
           </article>
         </div>
 
-        <label class="field">
-          <span>Siparis Tarihi</span>
-          <input type="date" [formControl]="filterForm.controls.orderDate" />
-        </label>
+        <div class="dialog-date-grid">
+          <label class="field">
+            <span>Sipariş Tarihi</span>
+            <input type="date" [formControl]="filterForm.controls.orderDate" />
+          </label>
+
+          <label class="field">
+            <span>Teslim Tarihi</span>
+            <input type="date" [formControl]="filterForm.controls.deliveryDate" />
+          </label>
+        </div>
 
         <label class="field">
-          <span>Teslim Tarihi</span>
-          <input type="date" [formControl]="filterForm.controls.deliveryDate" />
-        </label>
-
-        <label class="field">
-          <span>Aciklama</span>
+          <span>Açıklama</span>
           <input maxlength="250" [formControl]="filterForm.controls.description1" />
         </label>
 
@@ -339,13 +414,17 @@
           [class.state-card-success]="currentConvertFeedback.tone === 'success'"
           [class.state-card-info]="currentConvertFeedback.tone === 'info'"
         >
-          <h3>{{ currentConvertFeedback.title }}</h3>
-          <p>{{ currentConvertFeedback.message }}</p>
+          <div class="state-card-copy">
+            <h3>{{ currentConvertFeedback.title }}</h3>
+            <p>{{ currentConvertFeedback.message }}</p>
+          </div>
         </article>
 
         <article class="state-card state-card-success" *ngIf="lastResponse() as response">
-          <h3>{{ response.documentSerie }}-{{ response.documentOrderNo }}</h3>
-          <p>{{ response.lineCount }} satir, {{ formatNumber(response.totalQuantity) }} miktar.</p>
+          <div class="state-card-copy">
+            <h3>{{ response.documentSerie }}-{{ response.documentOrderNo }}</h3>
+            <p>{{ response.lineCount }} satır, {{ formatNumber(response.totalQuantity) }} miktar.</p>
+          </div>
         </article>
       </div>
 
@@ -356,7 +435,7 @@
           (click)="closeConvertDialog()"
           [disabled]="isConverting()"
         >
-          Vazgec
+          Vazgeç
         </button>
         <button
           *ngIf="safeCreateFailure()?.allowsNewAttempt"
@@ -365,7 +444,7 @@
           (click)="startNewCreateAttempt()"
           [disabled]="isConverting()"
         >
-          Yeni Islem Olarak Kaydet
+          Yeni İşlem Olarak Kaydet
         </button>
         <button
           type="button"
@@ -375,7 +454,7 @@
             isConverting() || selectedCount() === 0 || !!safeCreateFailure()?.blocksSubmit
           "
         >
-          {{ isConverting() ? 'Olusturuluyor...' : 'Siparis Olustur' }}
+          {{ isConverting() ? 'Oluşturuluyor...' : 'Sipariş Oluştur' }}
         </button>
       </footer>
     </section>

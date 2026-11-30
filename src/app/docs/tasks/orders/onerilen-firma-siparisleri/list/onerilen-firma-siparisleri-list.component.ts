@@ -17,7 +17,14 @@ import { SiparisIslemleriService } from '../../../../../core/api/module-services
 import { AuthService } from '../../../../../core/auth/services/auth.service';
 import { DOCS_PAGES } from '../../../../config/docs-pages.config';
 import { DocsContentPage } from '../../../../models/docs.models';
-import { getCurrentWarehouseNo } from '../../../core/admin-warehouse.helpers';
+import {
+  formatCurrentWarehouseLabel,
+  getCurrentWarehouseNo,
+} from '../../../core/admin-warehouse.helpers';
+import {
+  DocumentPrintColumn,
+  DocumentPrintService,
+} from '../../../core/document-print/document-print.service';
 import {
   SafeCreateFailure,
   SafeCreateRetryDraft,
@@ -54,6 +61,7 @@ export class OnerilenFirmaSiparisleriListComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly siparisIslemleriService = inject(SiparisIslemleriService);
   private readonly authService = inject(AuthService);
+  private readonly documentPrintService = inject(DocumentPrintService);
   private readonly pendingStore = inject(SafeCreatePendingStore);
   private readonly today = formatDateOnly(new Date());
   private readonly safeCreateRetry =
@@ -112,6 +120,8 @@ export class OnerilenFirmaSiparisleriListComponent {
 
   protected readonly lines = signal<SuggestedCompanyLineState[]>([]);
   protected readonly supplierResults = signal<CustomerLookupItemDto[]>([]);
+  protected readonly searchTerm = signal('');
+  protected readonly lineFilter = signal<'all' | 'selected'>('all');
   protected readonly feedback = signal<PageFeedback | null>(null);
   protected readonly convertFeedback = signal<PageFeedback | null>(null);
   protected readonly safeCreateFailure = signal<SafeCreateFailure | null>(null);
@@ -122,8 +132,40 @@ export class OnerilenFirmaSiparisleriListComponent {
   protected readonly isConvertDialogOpen = signal(false);
   protected readonly lastResponse = signal<CreateIssuedCompanyOrderResponse | null>(null);
 
+  protected readonly targetWarehouseLabel = computed(() =>
+    formatCurrentWarehouseLabel(this.authService.currentUser()),
+  );
   protected readonly selectedLines = computed(() => this.lines().filter((line) => line.selected));
   protected readonly selectedCount = computed(() => this.selectedLines().length);
+  protected readonly visibleLines = computed(() => {
+    const filter = this.lineFilter();
+    const term = this.searchTerm().trim().toLocaleLowerCase('tr-TR');
+
+    return this.lines().filter((line) => {
+      if (filter === 'selected' && !line.selected) {
+        return false;
+      }
+
+      if (!term) {
+        return true;
+      }
+
+      return [
+        line.item.stockCode,
+        line.item.stockName,
+        line.item.barcode,
+        line.item.modelCode,
+        line.item.supplierCode,
+        line.item.supplierName,
+      ]
+        .filter((part): part is string => !!part)
+        .some((part) => part.toLocaleLowerCase('tr-TR').includes(term));
+    });
+  });
+  protected readonly allVisibleSelected = computed(() => {
+    const visible = this.visibleLines();
+    return visible.length > 0 && visible.every((line) => line.selected);
+  });
   protected readonly totalSuggested = computed(() =>
     this.lines().reduce(
       (total, line) => total + this.safeNumber(line.item.suggestedOrderQuantity),
@@ -227,6 +269,12 @@ export class OnerilenFirmaSiparisleriListComponent {
   protected selectSupplier(supplier: CustomerLookupItemDto): void {
     this.filterForm.controls.supplierCode.setValue(supplier.customerCode ?? '');
     this.supplierQuery.setValue(this.getSupplierLabel(supplier));
+    this.supplierResults.set([]);
+    this.supplierFeedback.set('');
+    this.loadSuggestions();
+  }
+
+  protected clearSupplierResults(): void {
     this.supplierResults.set([]);
     this.supplierFeedback.set('');
   }
@@ -483,9 +531,53 @@ export class OnerilenFirmaSiparisleriListComponent {
     this.lines.update((lines) =>
       lines.map((line) =>
         line.item.stockCode === stockCode && line.item.supplierCode === supplierCode
-          ? { ...line, quantity }
+          ? { ...line, quantity, selected: quantity > 0 }
           : line,
       ),
+    );
+  }
+
+  protected resetQuantityToSuggested(stockCode: string, supplierCode: string): void {
+    this.lines.update((lines) =>
+      lines.map((line) => {
+        if (line.item.stockCode !== stockCode || line.item.supplierCode !== supplierCode) {
+          return line;
+        }
+        const suggested = this.safeNumber(line.item.suggestedOrderQuantity);
+        return { ...line, quantity: suggested, selected: suggested > 0 };
+      }),
+    );
+  }
+
+  protected toggleSelectAllVisible(checked: boolean): void {
+    const visibleKeys = new Set(
+      this.visibleLines().map((line) =>
+        this.buildLineKey(line.item.stockCode, line.item.supplierCode),
+      ),
+    );
+    this.lines.update((lines) =>
+      lines.map((line) =>
+        visibleKeys.has(this.buildLineKey(line.item.stockCode, line.item.supplierCode))
+          ? { ...line, selected: checked && this.safeNumber(line.quantity) > 0 }
+          : line,
+      ),
+    );
+  }
+
+  protected onSearchInput(event: Event): void {
+    this.searchTerm.set((event.target as HTMLInputElement).value ?? '');
+  }
+
+  protected getLineAmount(line: SuggestedCompanyLineState): number {
+    return this.safeNumber(line.quantity) * this.safeNumber(line.item.purchasePrice);
+  }
+
+  protected getSelectedSupplierSummary(): string {
+    return (
+      this.supplierQuery.value.trim() ||
+      this.filterForm.controls.supplierCode.value.trim() ||
+      this.selectedSupplierCodes().join(', ') ||
+      '-'
     );
   }
 
@@ -500,6 +592,114 @@ export class OnerilenFirmaSiparisleriListComponent {
 
   protected clearSelection(): void {
     this.lines.update((lines) => lines.map((line) => ({ ...line, selected: false })));
+  }
+
+  protected printSuggestions(): void {
+    const allLines = this.lines();
+    if (!allLines.length) {
+      return;
+    }
+
+    const selectedLines = this.selectedLines();
+    const isPartialSelection = selectedLines.length > 0 && selectedLines.length < allLines.length;
+    const targetLines = selectedLines.length > 0 ? selectedLines : allLines;
+    const formValue = this.filterForm.getRawValue();
+    const supplierLabel = this.getSelectedSupplierSummary();
+    const targetWarehouseLabel = formatCurrentWarehouseLabel(this.authService.currentUser());
+    const totalNeed = targetLines.reduce(
+      (total, line) => total + this.safeNumber(line.item.needQuantity),
+      0,
+    );
+    const totalSuggested = targetLines.reduce(
+      (total, line) => total + this.safeNumber(line.item.suggestedOrderQuantity),
+      0,
+    );
+    const totalQuantity = targetLines.reduce(
+      (total, line) => total + this.safeNumber(line.quantity),
+      0,
+    );
+    const totalAmount = targetLines.reduce(
+      (total, line) => total + this.getLineAmount(line),
+      0,
+    );
+    const scopeLabel = isPartialSelection
+      ? `Secili ${targetLines.length} / ${allLines.length} satir`
+      : `${targetLines.length} satir`;
+
+    const columns: readonly DocumentPrintColumn[] = [
+      { label: '#', width: '4%', align: 'center' },
+      { label: 'Stok Kodu', width: '10%' },
+      { label: 'Stok Ismi', width: '25%' },
+      { label: 'Barkod', width: '13%' },
+      { label: 'Mevcut', width: '7%', align: 'right' },
+      { label: 'Ihtiyac', width: '7%', align: 'right' },
+      { label: 'Alis', width: '9%', align: 'right' },
+      { label: 'Oneri', width: '7%', align: 'right' },
+      { label: 'Miktar', width: '8%', align: 'right' },
+      { label: 'Tutar', width: '10%', align: 'right' },
+    ];
+
+    const started = this.documentPrintService.print({
+      title: 'Onerilen Firma Siparisleri',
+      subtitle: `${supplierLabel} · ${scopeLabel}`,
+      branch: targetWarehouseLabel,
+      orientation: 'portrait',
+      density: 'dense',
+      sections: [
+        {
+          title: 'Siparis ve Analiz Bilgileri',
+          fields: [
+            { label: 'Tedarikci', value: supplierLabel },
+            { label: 'Depo', value: targetWarehouseLabel },
+            {
+              label: 'Geri / Oneri Gun',
+              value: `${formValue.lookbackDays} gun / ${formValue.fallbackRecommendedDay} gun`,
+            },
+            {
+              label: 'Siparis / Teslim Tarihi',
+              value: `${formValue.orderDate || '-'} / ${formValue.deliveryDate || '-'}`,
+            },
+            { label: 'Satir Sayisi', value: scopeLabel },
+            { label: 'Toplam Ihtiyac', value: this.formatNumber(totalNeed) },
+            { label: 'Toplam Oneri', value: this.formatNumber(totalSuggested) },
+            { label: 'Toplam Miktar', value: this.formatNumber(totalQuantity) },
+            { label: 'Toplam Tutar', value: this.formatCurrency(totalAmount) },
+            {
+              label: 'Aciklama',
+              value: formValue.description1.trim(),
+              wide: true,
+              optional: true,
+            },
+          ],
+        },
+      ],
+      lineTitle: isPartialSelection
+        ? `Secili Oneri Satirlari (${targetLines.length} / ${allLines.length})`
+        : `Oneri Satirlari (${targetLines.length})`,
+      columns,
+      rows: targetLines.map((line, index) => [
+        index + 1,
+        line.item.stockCode || '-',
+        line.convertedOrderLabel
+          ? `${line.item.stockName || '-'} [${line.convertedOrderLabel}]`
+          : line.item.stockName || '-',
+        line.item.barcode || '-',
+        this.formatNumber(line.item.targetOnHand),
+        this.formatNumber(line.item.needQuantity),
+        this.formatCurrency(line.item.purchasePrice),
+        this.formatNumber(line.item.suggestedOrderQuantity),
+        this.formatNumber(line.quantity),
+        this.formatCurrency(this.getLineAmount(line)),
+      ]),
+    });
+
+    if (!started) {
+      this.feedback.set({
+        tone: 'error',
+        title: 'Yazdirma baslatilamadi',
+        message: 'Tarayicinin acilir pencere iznini kontrol edin.',
+      });
+    }
   }
 
   protected getSupplierLabel(supplier: CustomerLookupItemDto): string {
