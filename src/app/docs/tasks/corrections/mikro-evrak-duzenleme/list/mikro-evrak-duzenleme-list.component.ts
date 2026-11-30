@@ -1129,7 +1129,7 @@ export class MikroEvrakDuzenlemeListComponent {
         return 'Sarf Fişi';
       }
 
-      return 'Stok Fişi';
+      return header.documentTypeName || 'Depo Çıkış Fişi';
     }
 
     return header.documentTypeName || `Stok Evrakı (Tip ${header.documentType}, Cins ${header.movementKind})`;
