@@ -2875,14 +2875,28 @@ export class MikroEvrakDuzenlemeListComponent {
 
   private handleError(error: unknown, fallback: string): void {
     const httpError = error as HttpErrorResponse;
-    const conflictMessage =
-      httpError?.status === 409
-        ? 'Ayni seri-sira birden fazla evrakla eslesti. Evrak/hareket filtreleri, siparis tipi/cinsi veya depo/cari filtreleriyle aramayi daraltin.'
-        : null;
+    const rawDetail =
+      typeof httpError?.error?.detail === 'string' ? httpError.error.detail : '';
+    const errorCode =
+      typeof httpError?.error?.errorCode === 'string' ? httpError.error.errorCode : '';
+    const isAmbiguousDocumentConflict =
+      httpError?.status === 409 &&
+      (errorCode === 'MIKRO_DOCUMENT_AMBIGUOUS' ||
+        (!errorCode && rawDetail.toLowerCase().includes('more than one')));
+
+    const conflictTitle = isAmbiguousDocumentConflict
+      ? 'Evrak eşleşmesi belirsiz'
+      : errorCode === 'MIKRO_DOCUMENT_CHANGED'
+        ? 'Evrak güncellenmiş olabilir'
+        : 'İşlem tamamlanamadı';
+
+    const conflictMessage = isAmbiguousDocumentConflict
+      ? 'Ayni seri-sira birden fazla evrakla eslesti. Evrak/hareket filtreleri, siparis tipi/cinsi veya depo/cari filtreleriyle aramayi daraltin.'
+      : null;
 
     this.feedback.set({
       tone: 'error',
-      title: httpError?.status === 409 ? 'Evrak eşleşmesi belirsiz' : 'İşlem tamamlanamadı',
+      title: conflictTitle,
       message: conflictMessage ?? getErrorMessage(error, fallback)
     });
   }
