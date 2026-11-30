@@ -16,7 +16,7 @@
           [class.is-active]="activeTab() !== 'reports'"
           (click)="setActiveTab('records')"
         >
-          Mal Kabul &amp; Etiket
+          <span>Mal Kabul &amp; Etiket</span>
           <span class="tab-count" *ngIf="listSummary().waiting">{{ listSummary().waiting }}</span>
         </button>
         <button
@@ -25,7 +25,7 @@
           [class.is-active]="activeTab() === 'reports'"
           (click)="openReportsTab()"
         >
-          Raporlar &amp; Mikro Kontrol
+          <span>Raporlar &amp; Kontrol</span>
         </button>
       </nav>
 
@@ -323,12 +323,12 @@
             <thead>
               <tr>
                 <th class="col-index">#</th>
-                <th>Fatura Ürünü</th>
-                <th>Miktar / Kap</th>
-                <th class="col-num">Birim Fiyat</th>
-                <th class="col-num">KDV</th>
-                <th>Mikro (MNV) Stok</th>
-                <th>Durum</th>
+                <th class="col-inv-product">Fatura Ürünü</th>
+                <th class="col-inv-qty">Miktar / Kap</th>
+                <th class="col-num col-inv-price">Birim Fiyat</th>
+                <th class="col-num col-inv-vat">KDV</th>
+                <th class="col-inv-stock">Mikro (MNV) Stok</th>
+                <th class="col-inv-status">Durum</th>
               </tr>
             </thead>
             <tbody>
@@ -904,12 +904,12 @@
                 (click)="selectRecord(record)"
               >
                 <td data-label="ID" class="col-id">#{{ record.id }}</td>
-                <td data-label="Tedarikçi Firma">
+                <td data-label="Tedarikçi Firma" [title]="record.supplierName || ''">
                   <strong>{{ record.supplierName }}</strong>
                   <span>{{ record.supplierCode }}</span>
                 </td>
                 <td data-label="Evrak No">{{ record.seriesAndNumber || record.documentNo || '-' }}</td>
-                <td data-label="Stok">
+                <td data-label="Stok" [title]="record.stockName || ''">
                   <strong>{{ record.stockName }}</strong>
                   <span>{{ record.stockCode }}</span>
                 </td>
@@ -930,18 +930,20 @@
                     {{ record.microTransferred ? 'Aktarıldı' : 'Bekliyor' }}
                   </span>
                 </td>
-                <td data-label="İşlem" class="action-cell">
-                  <button type="button" class="icon-action" (click)="selectRecord(record); $event.stopPropagation()">
-                    Düzenle
-                  </button>
-                  <button
-                    type="button"
-                    class="icon-action icon-action-accent"
-                    (click)="printRecordLabel(record); $event.stopPropagation()"
-                    [disabled]="isLabelLoading() || isPrinting() || !canDetail()"
-                  >
-                    Etiket
-                  </button>
+                <td data-label="İşlem" class="col-actions">
+                  <div class="action-buttons">
+                    <button type="button" class="icon-action" (click)="selectRecord(record); $event.stopPropagation()">
+                      Düzenle
+                    </button>
+                    <button
+                      type="button"
+                      class="icon-action icon-action-accent"
+                      (click)="printRecordLabel(record); $event.stopPropagation()"
+                      [disabled]="isLabelLoading() || isPrinting() || !canDetail()"
+                    >
+                      Etiket
+                    </button>
+                  </div>
                 </td>
               </tr>
             </tbody>
@@ -1013,12 +1015,12 @@
           <table class="record-table report-table">
             <thead>
               <tr>
-                <th>Tarih</th>
+                <th class="col-rep-date">Tarih</th>
                 <th>Cari</th>
                 <th>Stok</th>
-                <th>Kilo &amp; Fark</th>
-                <th>Mikro Evrak</th>
-                <th>Durum</th>
+                <th class="col-rep-wide">Kilo &amp; Fark</th>
+                <th class="col-rep-num">Mikro Evrak</th>
+                <th class="col-rep-status">Durum</th>
               </tr>
             </thead>
             <tbody>
@@ -1067,10 +1069,10 @@
               <tr>
                 <th>Cari</th>
                 <th>Stok</th>
-                <th>Etiket Net</th>
-                <th>Mikro Miktar</th>
-                <th>Fark &amp; Tutar</th>
-                <th>Durum</th>
+                <th class="col-rep-num">Etiket Net</th>
+                <th class="col-rep-num">Mikro Miktar</th>
+                <th class="col-rep-num">Fark &amp; Tutar</th>
+                <th class="col-rep-status">Durum</th>
               </tr>
             </thead>
             <tbody>
@@ -1117,11 +1119,11 @@
           <table class="record-table report-table">
             <thead>
               <tr>
-                <th>Depo</th>
+                <th class="col-rep-num">Depo</th>
                 <th>Stok</th>
                 <th>Tedarikçi</th>
-                <th>Miktar &amp; Kasa</th>
-                <th>Son Kabul</th>
+                <th class="col-rep-wide">Miktar &amp; Kasa</th>
+                <th class="col-rep-date">Son Kabul</th>
               </tr>
             </thead>
             <tbody>

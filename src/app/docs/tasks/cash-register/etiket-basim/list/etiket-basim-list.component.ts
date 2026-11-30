@@ -1972,92 +1972,42 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
   }
 
   private resolveReportWarehouseNo(): number | null {
-    if (!this.canUseWarehouseScope()) {
-      return getCurrentWarehouseNo(this.authService.currentUser());
-    }
-
-    return this.reportWarehouseNo;
+    return this.canUseWarehouseScope()
+      ? this.reportWarehouseNo
+      : getCurrentWarehouseNo(this.authService.currentUser());
   }
 
   private hasPermission(action: PermissionAction): boolean {
     const user = this.authService.currentUser();
-
-    if (!user) {
-      return false;
-    }
-
+    if (!user) return false;
     const permissionCode = `${PERMISSION_PREFIX}.${action}`;
     const permissionKeys = [
       ...this.authService.getTaskPermissionCodes(TASK_ID),
       ...this.authService.getTaskPermissionKeys(TASK_ID)
     ].map((permission) => normalizePermissionCode(permission));
-    const normalizedPermissionCode = normalizePermissionCode(permissionCode);
-    const normalizedAction = normalizePermissionCode(action);
-
     return (
       currentUserHasPermission(user, permissionCode) ||
-      permissionKeys.includes(normalizedPermissionCode) ||
-      permissionKeys.includes(normalizedAction)
+      permissionKeys.includes(normalizePermissionCode(permissionCode)) ||
+      permissionKeys.includes(normalizePermissionCode(action))
     );
   }
 
-  protected getSupplierCode(supplier: EtiketBasimSupplierDto): string {
-    return (supplier.supplierCode ?? supplier.code ?? '').trim();
+  protected getSupplierCode(s: EtiketBasimSupplierDto): string { return (s.supplierCode ?? s.code ?? '').trim(); }
+  protected getSupplierName(s: EtiketBasimSupplierDto): string { return (s.supplierName ?? s.supplierTitle2 ?? s.name ?? s.displayName ?? '').trim(); }
+  protected getStockCode(s: EtiketBasimStockDto): string { return (s.stockCode ?? s.code ?? '').trim(); }
+  protected getStockName(s: EtiketBasimStockDto): string { return (s.stockName ?? s.name ?? s.displayName ?? '').trim(); }
+  protected getStockBarcode(s: EtiketBasimStockDto): string { return (s.stockBarcode ?? s.barcode ?? '').trim(); }
+
+  private getIncomingInvoiceKey(inv: ManavMalKabulVeEtiketIncomingInvoiceDto | null | undefined): string {
+    return inv?.documentId?.trim() || inv?.invoiceId?.trim() || inv?.despatchId?.trim() || inv?.orderDocumentId?.trim() || '';
   }
 
-  protected getSupplierName(supplier: EtiketBasimSupplierDto): string {
-    return (
-      supplier.supplierName ??
-      supplier.supplierTitle2 ??
-      supplier.name ??
-      supplier.displayName ??
-      ''
-    ).trim();
-  }
-
-  protected getStockCode(stock: EtiketBasimStockDto): string {
-    return (stock.stockCode ?? stock.code ?? '').trim();
-  }
-
-  protected getStockName(stock: EtiketBasimStockDto): string {
-    return (stock.stockName ?? stock.name ?? stock.displayName ?? '').trim();
-  }
-
-  protected getStockBarcode(stock: EtiketBasimStockDto): string {
-    return (stock.stockBarcode ?? stock.barcode ?? '').trim();
-  }
-
-  private getIncomingInvoiceKey(
-    invoice: ManavMalKabulVeEtiketIncomingInvoiceDto | null | undefined
-  ): string {
-    return (
-      invoice?.documentId?.trim() ||
-      invoice?.invoiceId?.trim() ||
-      invoice?.despatchId?.trim() ||
-      invoice?.orderDocumentId?.trim() ||
-      ''
-    );
-  }
-
-  private getIncomingInvoiceLookupId(invoice: ManavMalKabulVeEtiketIncomingInvoiceDto): string {
-    return (
-      invoice.invoiceId?.trim() ||
-      invoice.documentId?.trim() ||
-      invoice.despatchId?.trim() ||
-      invoice.orderDocumentId?.trim() ||
-      ''
-    );
+  private getIncomingInvoiceLookupId(inv: ManavMalKabulVeEtiketIncomingInvoiceDto): string {
+    return inv.invoiceId?.trim() || inv.documentId?.trim() || inv.despatchId?.trim() || inv.orderDocumentId?.trim() || '';
   }
 
   private normalizeCaseType(value: string | null | undefined): 'REHINLI' | 'REHINSIZ' {
-    const normalized = value
-      ?.trim()
-      .toLocaleUpperCase('tr-TR')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/İ/g, 'I')
-      .replace(/[^A-Z]/g, '');
-
+    const normalized = value?.trim().toLocaleUpperCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/İ/g, 'I').replace(/[^A-Z]/g, '');
     return normalized === 'REHINSIZ' ? 'REHINSIZ' : 'REHINLI';
   }
 
@@ -2066,17 +2016,14 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
   }
 
   private toNullableNumber(value: unknown): number | null {
-    if (value === null || value === undefined || value === '') {
-      return null;
-    }
-
-    const numberValue = Number(value);
-    return Number.isFinite(numberValue) ? numberValue : null;
+    if (value === null || value === undefined || value === '') return null;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
   }
 
   private toSafeNumber(value: unknown): number {
-    const numberValue = Number(value);
-    return Number.isFinite(numberValue) ? numberValue : 0;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : 0;
   }
 
   private roundNumber(value: number, fractionDigits = 2): number {
@@ -2085,56 +2032,36 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
   }
 
   private formatCountPart(value: unknown, suffix: string): string | null {
-    const numberValue = this.toSafeNumber(value);
-    return numberValue > 0 ? `${this.formatLocalNumber(numberValue, 0)} ${suffix}` : null;
+    const n = this.toSafeNumber(value);
+    return n > 0 ? `${this.formatLocalNumber(n, 0)} ${suffix}` : null;
   }
 
   private formatWeightPart(value: unknown, suffix: string): string | null {
-    const numberValue = this.toSafeNumber(value);
-    return numberValue > 0 ? `${this.formatLocalNumber(numberValue, 2)} ${suffix}` : null;
+    const n = this.toSafeNumber(value);
+    return n > 0 ? `${this.formatLocalNumber(n, 2)} ${suffix}` : null;
   }
 
   private formatLocalNumber(value: number, maximumFractionDigits: number): string {
-    return value.toLocaleString('tr-TR', {
-      maximumFractionDigits,
-      minimumFractionDigits: 0
-    });
+    return value.toLocaleString('tr-TR', { maximumFractionDigits, minimumFractionDigits: 0 });
   }
 
   private toTimestamp(value: string | null | undefined): number {
-    const timestamp = Date.parse(value ?? '');
-    return Number.isFinite(timestamp) ? timestamp : 0;
+    const ts = Date.parse(value ?? '');
+    return Number.isFinite(ts) ? ts : 0;
   }
 
-  private normalizeSearch(value: unknown): string {
-    return String(value ?? '')
-      .toLocaleLowerCase('tr-TR')
-      .trim();
-  }
-
-  private setFeedback(tone: FeedbackState['tone'], title: string, message: string): void {
-    this.feedback.set({ tone, title, message });
-  }
+  private normalizeSearch(value: unknown): string { return String(value ?? '').toLocaleLowerCase('tr-TR').trim(); }
+  private setFeedback(tone: FeedbackState['tone'], title: string, message: string): void { this.feedback.set({ tone, title, message }); }
 
   private resolveDefaultReceivedBy(): string {
     const user = this.authService.currentUser();
-    return (
-      this.lastReceivedBy ||
-      user?.displayName?.trim() ||
-      [user?.ad, user?.soyad].filter(Boolean).join(' ').trim() ||
-      user?.username?.trim() ||
-      ''
-    );
+    return this.lastReceivedBy || user?.displayName?.trim() || [user?.ad, user?.soyad].filter(Boolean).join(' ').trim() || user?.username?.trim() || '';
   }
 
-  private getToday(): string {
-    return new Date().toISOString().slice(0, 10);
-  }
-
+  private getToday(): string { return new Date().toISOString().slice(0, 10); }
   private getDateOffset(dayOffset: number): string {
     const date = new Date();
     date.setDate(date.getDate() + dayOffset);
     return date.toISOString().slice(0, 10);
   }
-
 }
