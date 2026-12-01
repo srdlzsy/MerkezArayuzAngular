@@ -1,25 +1,4 @@
 <section class="task-page" *ngIf="page as current">
-  <header class="hero">
-    <div class="welcome-box">
-      <h2>{{ current.title }}</h2>
-    </div>
-
-    <div class="hero-summary-strip" *ngIf="!isLoading() && rows().length" aria-label="Liste ozet gostergeleri">
-      <div class="hero-kpi-pill" data-tone="primary">
-        <span>Toplam</span>
-        <strong>{{ totalCount() }}</strong>
-      </div>
-      <div
-        class="hero-kpi-pill"
-        *ngFor="let summary of statusSummary()"
-        [attr.data-tone]="getSummaryStatusTone(summary.label)"
-      >
-        <span>{{ summary.label }}</span>
-        <strong>{{ summary.count }}</strong>
-      </div>
-    </div>
-  </header>
-
   <section class="task-block">
     <article class="query-card">
       <div class="query-grid">
@@ -55,41 +34,6 @@
             (keydown.enter)="submitQueryFilters()"
           />
         </label>
-
-        <div class="query-presets" role="group" aria-label="Hizli tarih araligi">
-          <button
-            type="button"
-            class="preset-chip"
-            [class.is-active]="isDatePresetActive('today')"
-            (click)="applyDatePreset('today')"
-          >
-            Bugun
-          </button>
-          <button
-            type="button"
-            class="preset-chip"
-            [class.is-active]="isDatePresetActive('last7')"
-            (click)="applyDatePreset('last7')"
-          >
-            7 Gun
-          </button>
-          <button
-            type="button"
-            class="preset-chip"
-            [class.is-active]="isDatePresetActive('last30')"
-            (click)="applyDatePreset('last30')"
-          >
-            30 Gun
-          </button>
-          <button
-            type="button"
-            class="preset-chip"
-            [class.is-active]="isDatePresetActive('thisMonth')"
-            (click)="applyDatePreset('thisMonth')"
-          >
-            Bu Ay
-          </button>
-        </div>
 
         <p class="query-help date-range-help" *ngIf="getDateRangeHelpText() as dateRangeHelp">
           {{ dateRangeHelp }}
@@ -149,6 +93,58 @@
           <i *ngIf="action.iconClass" [class]="action.iconClass"></i>
           <span>{{ action.label }}</span>
         </button>
+      </div>
+
+      <div class="query-meta-bar">
+        <div class="query-presets" role="group" aria-label="Hizli tarih araligi">
+          <button
+            type="button"
+            class="preset-chip"
+            [class.is-active]="isDatePresetActive('today')"
+            (click)="applyDatePreset('today')"
+          >
+            Bugun
+          </button>
+          <button
+            type="button"
+            class="preset-chip"
+            [class.is-active]="isDatePresetActive('last7')"
+            (click)="applyDatePreset('last7')"
+          >
+            7 Gun
+          </button>
+          <button
+            type="button"
+            class="preset-chip"
+            [class.is-active]="isDatePresetActive('last30')"
+            (click)="applyDatePreset('last30')"
+          >
+            30 Gun
+          </button>
+          <button
+            type="button"
+            class="preset-chip"
+            [class.is-active]="isDatePresetActive('thisMonth')"
+            (click)="applyDatePreset('thisMonth')"
+          >
+            Bu Ay
+          </button>
+        </div>
+
+        <div class="hero-summary-strip" *ngIf="!isLoading() && rows().length" aria-label="Liste ozet gostergeleri">
+          <div class="hero-kpi-pill" data-tone="primary">
+            <span>Toplam</span>
+            <strong>{{ totalCount() }}</strong>
+          </div>
+          <div
+            class="hero-kpi-pill"
+            *ngFor="let summary of statusSummary()"
+            [attr.data-tone]="getSummaryStatusTone(summary.label)"
+          >
+            <span>{{ summary.label }}</span>
+            <strong>{{ summary.count }}</strong>
+          </div>
+        </div>
       </div>
     </article>
 

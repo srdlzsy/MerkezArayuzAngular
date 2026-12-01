@@ -863,7 +863,8 @@ export abstract class ApiTaskListPageBase<
     if (preset === 'last30') {
       return start === this.getRelativeDate(-29);
     }
-    return start === this.getFirstDayOfMonthOffset(0);
+    const firstOfMonth = this.getFirstDayOfMonthOffset(0);
+    return firstOfMonth !== today && start === firstOfMonth;
   }
 
   protected cancelActiveRequest(): void {
