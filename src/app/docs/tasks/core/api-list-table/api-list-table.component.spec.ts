@@ -131,6 +131,12 @@ describe('ApiListTableComponent', () => {
       expect(labels).toContain('Evrak');
       expect(labels).toContain('Belge No');
       expect(labels).not.toContain('Evrak / Belge No');
+
+      const totalPrintWidth = columnSet.reduce(
+        (sum, column) => sum + Number.parseFloat(column.printWidth ?? '0'),
+        0
+      );
+      expect(totalPrintWidth).toBeCloseTo(100, 1);
     }
   });
 

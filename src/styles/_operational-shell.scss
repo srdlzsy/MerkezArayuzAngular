@@ -138,7 +138,7 @@
   box-shadow: none;
 }
 
-.operational-shell :where(.task-page, .lookup-page) :where(th, td) {
+.operational-shell :where(.task-page, .lookup-page) :where(table:not(.print-table)) :where(th, td) {
   padding: 0.44rem 0.52rem;
   font-size: var(--operation-body-font-size);
   line-height: 1.35;

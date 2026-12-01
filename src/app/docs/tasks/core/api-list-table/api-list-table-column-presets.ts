@@ -207,11 +207,12 @@ const formatDifferenceQuantity = (row: IFurpaGoodsAcceptanceDifferenceApiDto): s
   ]);
 
 export const FIRMA_SIPARISI_LIST_COLUMNS = [
-  { key: 'documentDate', label: 'Belge Tarihi', type: 'date-only', tableWidth: '104px' },
+  { key: 'documentDate', label: 'Belge Tarihi', type: 'date-only', tableWidth: '104px', printWidth: '9%' },
   {
     key: 'documentReference',
     label: 'Evrak',
     tableWidth: '124px',
+    printWidth: '9%',
     resolveValue: (row: IFurpaCompanyOrderListItemApiDto) =>
       formatDocumentKey(row.documentSerie, row.documentOrderNo)
   },
@@ -219,6 +220,7 @@ export const FIRMA_SIPARISI_LIST_COLUMNS = [
     key: 'documentNumber',
     label: 'Belge No',
     tableWidth: '164px',
+    printWidth: '13%',
     resolveValue: (row: IFurpaCompanyOrderListItemApiDto) =>
       formatExternalDocumentNumber(row.documentSerie, row.documentOrderNo, row.documentNumber)
   },
@@ -226,13 +228,15 @@ export const FIRMA_SIPARISI_LIST_COLUMNS = [
     key: 'customerSummary',
     label: 'Musteri',
     allowWrap: true,
+    printWidth: '37%',
     resolveValue: formatCompanyOrderCustomer
   },
-  { key: 'deliveryDate', label: 'Teslim Tarihi', type: 'date-only', tableWidth: '104px' },
+  { key: 'deliveryDate', label: 'Teslim Tarihi', type: 'date-only', tableWidth: '104px', printWidth: '9%' },
   {
     key: 'quantitySummary',
     label: 'Satir / Miktar',
     tableWidth: '156px',
+    printWidth: '15%',
     resolveValue: formatCompanyOrderQuantity
   },
   {
@@ -240,16 +244,18 @@ export const FIRMA_SIPARISI_LIST_COLUMNS = [
     label: 'Durum',
     type: 'status',
     tableWidth: '104px',
+    printWidth: '8%',
     resolveValue: formatCompanyOrderStatus
   }
 ] as const satisfies readonly ApiListTableColumn<IFurpaCompanyOrderListItemApiDto>[];
 
 export const DEPOLAR_ARASI_SIPARIS_LIST_COLUMNS = [
-  { key: 'documentDate', label: 'Belge Tarihi', type: 'date-only', tableWidth: '104px' },
+  { key: 'documentDate', label: 'Belge Tarihi', type: 'date-only', tableWidth: '104px', printWidth: '10%' },
   {
     key: 'documentReference',
     label: 'Evrak',
     tableWidth: '124px',
+    printWidth: '10%',
     resolveValue: (row: IFurpaWarehouseOrderListItemApiDto) =>
       formatDocumentKey(row.documentSerie, row.documentOrderNo)
   },
@@ -257,6 +263,7 @@ export const DEPOLAR_ARASI_SIPARIS_LIST_COLUMNS = [
     key: 'documentNumber',
     label: 'Belge No',
     tableWidth: '164px',
+    printWidth: '15%',
     resolveValue: (row: IFurpaWarehouseOrderListItemApiDto) =>
       formatExternalDocumentNumber(row.documentSerie, row.documentOrderNo, row.documentNumber)
   },
@@ -264,23 +271,26 @@ export const DEPOLAR_ARASI_SIPARIS_LIST_COLUMNS = [
     key: 'warehouseFlow',
     label: 'Kaynak -> Hedef Depo',
     allowWrap: true,
+    printWidth: '41%',
     resolveValue: formatWarehouseOrderFlow
   },
-  { key: 'deliveryDate', label: 'Teslim Tarihi', type: 'date-only', tableWidth: '104px' },
+  { key: 'deliveryDate', label: 'Teslim Tarihi', type: 'date-only', tableWidth: '104px', printWidth: '10%' },
   {
     key: 'quantitySummary',
     label: 'Satir / Miktar',
     tableWidth: '142px',
+    printWidth: '14%',
     resolveValue: formatWarehouseOrderQuantity
   }
 ] as const satisfies readonly ApiListTableColumn<IFurpaWarehouseOrderListItemApiDto>[];
 
 export const FIRMA_STOK_HAREKETI_LIST_COLUMNS = [
-  { key: 'documentDate', label: 'Belge Tarihi', type: 'date-only', tableWidth: '104px' },
+  { key: 'documentDate', label: 'Belge Tarihi', type: 'date-only', tableWidth: '104px', printWidth: '8.5%' },
   {
     key: 'documentReference',
     label: 'Evrak',
     tableWidth: '124px',
+    printWidth: '9.5%',
     resolveValue: (row: IFurpaCompanyMovementListItemApiDto) =>
       formatDocumentKey(row.documentSerie, row.documentOrderNo)
   },
@@ -288,6 +298,7 @@ export const FIRMA_STOK_HAREKETI_LIST_COLUMNS = [
     key: 'documentNo',
     label: 'Belge No',
     tableWidth: '176px',
+    printWidth: '11%',
     resolveValue: (row: IFurpaCompanyMovementListItemApiDto) =>
       formatExternalDocumentNumber(row.documentSerie, row.documentOrderNo, row.documentNo)
   },
@@ -295,18 +306,21 @@ export const FIRMA_STOK_HAREKETI_LIST_COLUMNS = [
     key: 'customerSummary',
     label: 'Cari',
     allowWrap: true,
+    printWidth: '29.5%',
     resolveValue: formatCompanyMovementCustomer
   },
   {
     key: 'warehouseSummary',
     label: 'Depo',
     allowWrap: true,
+    printWidth: '14.5%',
     resolveValue: formatCompanyMovementWarehouse
   },
   {
     key: 'quantitySummary',
     label: 'Satir / Miktar',
     tableWidth: '142px',
+    printWidth: '10.5%',
     resolveValue: formatCompanyMovementQuantity
   },
   {
@@ -314,6 +328,8 @@ export const FIRMA_STOK_HAREKETI_LIST_COLUMNS = [
     label: 'Tutar',
     tableWidth: '112px',
     tableAlign: 'right',
+    printWidth: '10%',
+    printAlign: 'right',
     resolveValue: (row: IFurpaCompanyMovementListItemApiDto) => formatAmount(row.totalAmount)
   },
   {
@@ -322,17 +338,19 @@ export const FIRMA_STOK_HAREKETI_LIST_COLUMNS = [
     type: 'status',
     emptyValue: 'Bilinmiyor',
     tableWidth: '102px',
+    printWidth: '6.5%',
     resolveValue: formatCompanyMovementStatus
   }
 ] as const satisfies readonly ApiListTableColumn<IFurpaCompanyMovementListItemApiDto>[];
 
 export const SUBE_ICI_STOK_HAREKETI_LIST_COLUMNS = [
-  { key: 'documentSerie', label: 'Seri', tableWidth: '92px' },
-  { key: 'documentOrderNo', label: 'Sira', tableWidth: '92px' },
+  { key: 'documentSerie', label: 'Seri', tableWidth: '92px', printWidth: '12%' },
+  { key: 'documentOrderNo', label: 'Sira', tableWidth: '92px', printWidth: '12%' },
   {
     key: 'creatorDisplayName',
     label: 'Ekleyen',
     allowWrap: true,
+    printWidth: '44%',
     resolveValue: (row: IFurpaStockReceiptListItemApiDto) => row.creator || row.acceptor
   },
   {
@@ -340,6 +358,7 @@ export const SUBE_ICI_STOK_HAREKETI_LIST_COLUMNS = [
     label: 'Tarih',
     type: 'date-only',
     tableWidth: '104px',
+    printWidth: '15%',
     resolveValue: (row: IFurpaStockReceiptListItemApiDto) => row.documentDate || row.movementDate
   },
   {
@@ -347,24 +366,28 @@ export const SUBE_ICI_STOK_HAREKETI_LIST_COLUMNS = [
     label: 'Tutar',
     tableWidth: '120px',
     tableAlign: 'right',
+    printWidth: '17%',
+    printAlign: 'right',
     resolveValue: (row: IFurpaStockReceiptListItemApiDto) => formatAmount(row.totalAmount)
   }
 ] as const satisfies readonly ApiListTableColumn<IFurpaStockReceiptListItemApiDto>[];
 
 export const VIRMAN_STOK_HAREKETI_LIST_COLUMNS = [
-  { key: 'documentSerie', label: 'Seri', tableWidth: '92px' },
-  { key: 'documentOrderNo', label: 'Sira', tableWidth: '92px' },
+  { key: 'documentSerie', label: 'Seri', tableWidth: '92px', printWidth: '16%' },
+  { key: 'documentOrderNo', label: 'Sira', tableWidth: '92px', printWidth: '16%' },
   {
     key: 'movementDate',
     label: 'Tarih',
     type: 'date-only',
     tableWidth: '104px',
+    printWidth: '20%',
     resolveValue: (row: IFurpaVirmanListItemApiDto) => row.documentDate || row.movementDate
   },
   {
     key: 'lineFlow',
     label: 'C/G Kalem',
     tableWidth: '112px',
+    printWidth: '24%',
     resolveValue: (row: IFurpaVirmanListItemApiDto) =>
       `${row.outgoingLineCount ?? 0} / ${row.incomingLineCount ?? 0}`
   },
@@ -372,20 +395,22 @@ export const VIRMAN_STOK_HAREKETI_LIST_COLUMNS = [
     key: 'quantityFlow',
     label: 'C/G Miktar',
     tableWidth: '122px',
+    printWidth: '24%',
     resolveValue: (row: IFurpaVirmanListItemApiDto) =>
       `${row.outgoingQuantity ?? 0} / ${row.incomingQuantity ?? 0}`
   }
 ] as const satisfies readonly ApiListTableColumn<IFurpaVirmanListItemApiDto>[];
 
 export const SAYIM_SONUCLARI_LIST_COLUMNS = [
-  { key: 'documentNo', label: 'Evrak No', tableWidth: '180px' },
+  { key: 'documentNo', label: 'Evrak No', tableWidth: '180px', printWidth: '28%' },
   {
     key: 'counterName',
     label: 'Sayan',
     allowWrap: true,
+    printWidth: '54%',
     resolveValue: (row: IFurpaInventoryCountListItemApiDto) => row.name || row.warehouseName
   },
-  { key: 'documentDate', label: 'Tarih', type: 'date-only', tableWidth: '104px' }
+  { key: 'documentDate', label: 'Tarih', type: 'date-only', tableWidth: '104px', printWidth: '18%' }
 ] as const satisfies readonly ApiListTableColumn<IFurpaInventoryCountListItemApiDto>[];
 
 export const buildWarehouseMovementListColumns = (
@@ -397,12 +422,14 @@ export const buildWarehouseMovementListColumns = (
       label: 'Tarih',
       type: 'date-only',
       tableWidth: '104px',
+      printWidth: '8%',
       resolveValue: (row: IFurpaWarehouseShippingListItemApiDto) => row.documentDate || row.movementDate
     },
     {
       key: 'documentReference',
       label: 'Evrak',
       tableWidth: '124px',
+      printWidth: '8.5%',
       resolveValue: (row: IFurpaWarehouseShippingListItemApiDto) =>
         formatDocumentKey(row.documentSerie, row.documentOrderNo)
     },
@@ -410,6 +437,7 @@ export const buildWarehouseMovementListColumns = (
       key: 'documentNo',
       label: 'Belge No',
       tableWidth: '176px',
+      printWidth: '11.5%',
       resolveValue: (row: IFurpaWarehouseShippingListItemApiDto) =>
         formatExternalDocumentNumber(row.documentSerie, row.documentOrderNo, row.documentNo)
     },
@@ -418,6 +446,7 @@ export const buildWarehouseMovementListColumns = (
       label: 'Tip',
       type: 'status',
       tableWidth: '106px',
+      printWidth: '8.5%',
       resolveValue: (row: IFurpaWarehouseShippingListItemApiDto) =>
         row.isReturn ? 'Depo Iadesi' : 'Depo Sevki'
     },
@@ -425,6 +454,7 @@ export const buildWarehouseMovementListColumns = (
       key: 'warehouseFlow',
       label: 'Kaynak -> Hedef Depo',
       allowWrap: true,
+      printWidth: '28.5%',
       resolveValue: (row: IFurpaWarehouseShippingListItemApiDto) =>
         formatWarehouseFlow(
           row.sourceWarehouseNo,
@@ -438,12 +468,14 @@ export const buildWarehouseMovementListColumns = (
       label: 'Tasima',
       tableWidth: '150px',
       allowWrap: true,
+      printWidth: '14.5%',
       resolveValue: formatWarehouseMovementMeta
     },
     {
       key: 'quantitySummary',
       label: 'Satir / Miktar',
       tableWidth: '140px',
+      printWidth: '11%',
       resolveValue: formatWarehouseMovementQuantity
     },
     {
@@ -452,6 +484,7 @@ export const buildWarehouseMovementListColumns = (
       type: 'status',
       emptyValue: 'Bilinmiyor',
       tableWidth: '102px',
+      printWidth: '9.5%',
       resolveValue: formatWarehouseMovementStatus
     }
   ] as const satisfies readonly ApiListTableColumn<IFurpaWarehouseShippingListItemApiDto>[];
@@ -462,6 +495,7 @@ export const MAL_KABUL_FARKLARI_LIST_COLUMNS = [
     label: 'Tarih',
     type: 'date-only',
     tableWidth: '104px',
+    printWidth: '7.5%',
     resolveValue: (row: IFurpaGoodsAcceptanceDifferenceApiDto) =>
       row.documentDate || row.movementDate
   },
@@ -469,6 +503,7 @@ export const MAL_KABUL_FARKLARI_LIST_COLUMNS = [
     key: 'documentReference',
     label: 'Evrak',
     tableWidth: '124px',
+    printWidth: '7.5%',
     resolveValue: (row: IFurpaGoodsAcceptanceDifferenceApiDto) =>
       formatDocumentKey(row.documentSerie, row.documentOrderNo)
   },
@@ -476,6 +511,7 @@ export const MAL_KABUL_FARKLARI_LIST_COLUMNS = [
     key: 'documentNo',
     label: 'Belge No',
     tableWidth: '176px',
+    printWidth: '10.5%',
     resolveValue: (row: IFurpaGoodsAcceptanceDifferenceApiDto) =>
       formatExternalDocumentNumber(row.documentSerie, row.documentOrderNo, row.documentNo)
   },
@@ -483,6 +519,8 @@ export const MAL_KABUL_FARKLARI_LIST_COLUMNS = [
     key: 'lineNo',
     label: 'Satir',
     tableWidth: '72px',
+    printWidth: '4.5%',
+    printAlign: 'right',
     resolveValue: (row: IFurpaGoodsAcceptanceDifferenceApiDto) =>
       formatDisplayLineNumber(row.lineNo)
   },
@@ -491,6 +529,7 @@ export const MAL_KABUL_FARKLARI_LIST_COLUMNS = [
     label: 'Tip',
     type: 'status',
     tableWidth: '106px',
+    printWidth: '7.5%',
     resolveValue: (row: IFurpaGoodsAcceptanceDifferenceApiDto) =>
       row.isReturn ? 'Depo Iadesi' : 'Depo Sevki'
   },
@@ -498,18 +537,21 @@ export const MAL_KABUL_FARKLARI_LIST_COLUMNS = [
     key: 'warehouseFlow',
     label: 'Kaynak -> Hedef Depo',
     allowWrap: true,
+    printWidth: '20%',
     resolveValue: formatDifferenceWarehouses
   },
   {
     key: 'productSummary',
     label: 'Urun',
     allowWrap: true,
+    printWidth: '23%',
     resolveValue: formatDifferenceProduct
   },
   {
     key: 'quantitySummary',
     label: 'Sevk / Kabul / Fark',
     tableWidth: '190px',
+    printWidth: '13.5%',
     resolveValue: formatDifferenceQuantity
   },
   {
@@ -517,6 +559,7 @@ export const MAL_KABUL_FARKLARI_LIST_COLUMNS = [
     label: 'Fark',
     type: 'status',
     tableWidth: '88px',
+    printWidth: '6%',
     resolveValue: (row: IFurpaGoodsAcceptanceDifferenceApiDto) => {
       if (row.differenceType === 'missing') {
         return 'Eksik';

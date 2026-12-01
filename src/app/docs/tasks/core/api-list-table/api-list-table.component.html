@@ -351,8 +351,8 @@
           <tr>
             <th
               *ngFor="let column of resolvedPrintColumns(); trackBy: trackByColumn"
-              [style.width]="column.printWidth || null"
-              [style.text-align]="column.printAlign || null"
+              [style.width]="getPrintColumnWidth(column)"
+              [style.text-align]="getPrintColumnAlign(column)"
             >
               {{ column.label }}
             </th>
@@ -362,9 +362,14 @@
           <tr *ngFor="let row of sortedRows(); trackBy: trackByRow">
             <td
               *ngFor="let column of resolvedPrintColumns(); trackBy: trackByColumn"
-              [style.text-align]="column.printAlign || null"
+              [style.text-align]="getPrintColumnAlign(column)"
             >
-              {{ formatPrintCell(row, column) }}
+              <span
+                class="print-cell-text"
+                [class.is-print-nowrap]="isSingleLinePrintColumn(column)"
+              >
+                {{ formatPrintCell(row, column) }}
+              </span>
             </td>
           </tr>
         </tbody>

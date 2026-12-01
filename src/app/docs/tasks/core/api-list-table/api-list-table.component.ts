@@ -164,6 +164,32 @@ export class ApiListTableComponent<Row extends object = object> {
   });
   protected readonly filteredCount = computed(() => this.sortedRows().length);
   protected readonly resolvedPrintColumns = computed(() => this.printColumns() ?? this.columns());
+  protected readonly resolvedPrintColumnWidths = computed(() => {
+    const columns = this.resolvedPrintColumns();
+    if (!columns.length) {
+      return new Map<string, string>();
+    }
+
+    const explicitWidths = columns.some((column) => !!column.printWidth?.trim());
+    const map = new Map<string, string>();
+
+    if (explicitWidths) {
+      for (const column of columns) {
+        if (column.printWidth?.trim()) {
+          map.set(column.key, column.printWidth.trim());
+        }
+      }
+      return map;
+    }
+
+    const weights = columns.map((column) => this.resolvePrintColumnWeight(column));
+    const totalWeight = weights.reduce((sum, weight) => sum + weight, 0) || 1;
+    columns.forEach((column, index) => {
+      const pct = Math.round((weights[index] / totalWeight) * 1000) / 10;
+      map.set(column.key, `${pct}%`);
+    });
+    return map;
+  });
   protected readonly resolvedPrintOrientation = computed<'portrait' | 'landscape'>(() => {
     const orientation = this.printOrientation();
     return orientation === 'landscape' ? 'landscape' : 'portrait';
@@ -678,6 +704,48 @@ export class ApiListTableComponent<Row extends object = object> {
     }
 
     return this.formatText(value, column.emptyValue || '-');
+  }
+
+  protected getPrintColumnWidth(column: ApiListTableColumn<Row>): string | null {
+    return this.resolvedPrintColumnWidths().get(column.key) ?? column.printWidth ?? null;
+  }
+
+  protected getPrintColumnAlign(column: ApiListTableColumn<Row>): string | null {
+    return column.printAlign || column.tableAlign || null;
+  }
+
+  protected isSingleLinePrintColumn(column: ApiListTableColumn<Row>): boolean {
+    return (
+      !column.allowWrap &&
+      (column.type === 'date-only' ||
+        column.type === 'status' ||
+        column.printAlign === 'right' ||
+        column.tableAlign === 'right')
+    );
+  }
+
+  private resolvePrintColumnWeight(column: ApiListTableColumn<Row>): number {
+    if (column.allowWrap) {
+      return 3.1;
+    }
+
+    if (column.type === 'date-only' || column.type === 'status') {
+      return 1;
+    }
+
+    if (column.type === 'date') {
+      return 1.3;
+    }
+
+    const pxMatch = column.tableWidth?.match(/^(\d+(?:\.\d+)?)px$/i);
+    if (pxMatch) {
+      const px = Number(pxMatch[1]);
+      if (Number.isFinite(px) && px > 0) {
+        return Math.min(2.2, Math.max(0.75, px / 105));
+      }
+    }
+
+    return 1.35;
   }
 
   private buildSearchText(row: Row, columns: readonly ApiListTableColumn<Row>[]): string {

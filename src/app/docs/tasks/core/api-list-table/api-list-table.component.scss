@@ -672,22 +672,46 @@ th[style*='text-align:center'] .sort-button {
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
-  font-size: 7.8pt;
+  font-size: 7.4pt;
+  line-height: 1.18;
 }
 
-.print-table th,
-.print-table td {
-  padding: 1.1mm 1.4mm;
+.print-table thead {
+  display: table-header-group;
+}
+
+.print-table tbody tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.api-list-print-root .print-table th,
+.api-list-print-root .print-table td {
+  padding: 0.8mm 1mm;
   color: #000;
   border-bottom: 0.2mm solid #000;
-  overflow-wrap: anywhere;
+  font-size: 7.4pt;
+  line-height: 1.18;
+  overflow-wrap: break-word;
+  word-break: normal;
   text-align: left;
-  vertical-align: top;
+  vertical-align: middle;
 }
 
-.print-table th {
-  font-size: 7.4pt;
+.api-list-print-root .print-table th {
+  font-size: 7pt;
   font-weight: 800;
+  white-space: nowrap;
+}
+
+.print-cell-text {
+  display: block;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.print-cell-text.is-print-nowrap {
+  white-space: nowrap;
 }
 
 .print-signature {
@@ -726,19 +750,16 @@ th[style*='text-align:center'] .sort-button {
   font-size: 7.4pt;
 }
 
-.is-compact-print .print-table {
-  font-size: 7.2pt;
+.api-list-print-root.is-compact-print .print-table th,
+.api-list-print-root.is-compact-print .print-table td {
+  padding: 0.5mm 0.7mm;
+  border-bottom-width: 0.15mm;
+  font-size: 6.7pt;
   line-height: 1.15;
 }
 
-.is-compact-print .print-table th,
-.is-compact-print .print-table td {
-  padding: 0.5mm 0.7mm;
-  border-bottom-width: 0.15mm;
-}
-
-.is-compact-print .print-table th {
-  font-size: 6.8pt;
+.api-list-print-root.is-compact-print .print-table th {
+  font-size: 6.4pt;
 }
 
 .is-compact-print .print-signature {
@@ -754,18 +775,15 @@ th[style*='text-align:center'] .sort-button {
   font-size: 6.8pt;
 }
 
-.is-compact-print.is-dense-print .print-table {
-  font-size: 6.4pt;
-  line-height: 1.08;
+.api-list-print-root.is-compact-print.is-dense-print .print-table th,
+.api-list-print-root.is-compact-print.is-dense-print .print-table td {
+  padding: 0.4mm 0.55mm;
+  font-size: 6.2pt;
+  line-height: 1.1;
 }
 
-.is-compact-print.is-dense-print .print-table th,
-.is-compact-print.is-dense-print .print-table td {
-  padding: 0.36mm 0.5mm;
-}
-
-.is-compact-print.is-dense-print .print-table th {
-  font-size: 6pt;
+.api-list-print-root.is-compact-print.is-dense-print .print-table th {
+  font-size: 5.9pt;
 }
 
 @media (max-width: 1100px) {
