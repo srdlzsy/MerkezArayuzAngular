@@ -369,6 +369,74 @@ export const AYAR_ISLEMLERI_TASK_SOURCE = {
       requiredPermissionCodes: ['ayar-islemleri.soforler.manage'],
     },
   ),
+  'api-ayarlari': singleRouteTask(
+    {
+      id: 'api-ayarlari',
+      title: 'API Ayarlari',
+      subtitle:
+        'Operasyonel API ayarlarini Auth DB override, surum kontrolu ve degisiklik gecmisiyle yonetir.',
+      baseRouteOrFile: '/api/ayar-islemleri/api-ayarlari',
+      highlights: [
+        'Yalniz API tarafindan beyaz listeye alinmis operasyon ayarlari degistirilebilir',
+        'DB kaydi yoksa appsettings degeri kesintisiz kullanilmaya devam eder',
+        'Degisiklikler IOptionsMonitor kullanan servislerde yeniden baslatma olmadan uygulanir',
+        'Kritik bolumler ek kritik-settings yetkisi ve onay gerektirir',
+        'Her degisiklik kullanici, zaman, eski-yeni deger ve gerekceyle kaydedilir',
+      ],
+      listTitle: 'Endpointler',
+      items: [
+        {
+          name: 'AyarIslemleri API Ayarlari',
+          description: 'Yonetilebilir ayar bolumlerini, aktif kaynagi ve audit gecmisini sunar.',
+          endpoints: [
+            {
+              method: 'GET',
+              path: '/api/ayar-islemleri/api-ayarlari',
+              description: 'Yonetilebilir ayar bolumlerini etkin degerleriyle listeler',
+            },
+            {
+              method: 'GET',
+              path: '/api/ayar-islemleri/api-ayarlari/bolumler/{sectionName}',
+              description: 'Secili ayar bolumunun etkin ve varsayilan degerini getirir',
+            },
+            {
+              method: 'PUT',
+              path: '/api/ayar-islemleri/api-ayarlari/bolumler/{sectionName}',
+              description: 'Dogrulanan bolum degerini DB override olarak kaydeder',
+              payload: 'ApiRuntimeSettingUpdateRequest',
+            },
+            {
+              method: 'POST',
+              path: '/api/ayar-islemleri/api-ayarlari/bolumler/{sectionName}/varsayilana-don',
+              description: 'DB override kaydini kaldirip appsettings degerini etkinlestirir',
+              payload: 'ApiRuntimeSettingResetRequest',
+            },
+            {
+              method: 'GET',
+              path: '/api/ayar-islemleri/api-ayarlari/bolumler/{sectionName}/gecmis?take=50',
+              description: 'Bolumun degisiklik gecmisini getirir',
+            },
+          ],
+        },
+      ],
+      codeSample: `{
+  "value": {
+    "enabled": true,
+    "workflowMode": "CaseRequestReference"
+  },
+  "expectedVersion": 2,
+  "changeReason": "Manav kasa referans akisi etkinlestirildi."
+}`,
+    },
+    () =>
+      import('../tasks/settings/api-ayarlari/list/api-ayarlari-list.component').then(
+        (m) => m.ApiAyarlariListComponent,
+      ),
+    {
+      accessKeyAliases: ['ApiAyarlari', 'runtime-settings', 'api-settings'],
+      requiredPermissionCodes: ['ayar-islemleri.api-ayarlari.list'],
+    },
+  ),
   'veritabani-izleme': singleRouteTask(
     {
       id: 'veritabani-izleme',

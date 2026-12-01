@@ -81,6 +81,10 @@ import type {
   DisplayContentOrderUpdateItem,
   UpdateDisplayContentsOrderRequest,
   YeniKasaStockLookupDto,
+  ApiRuntimeSettingSectionDto,
+  ApiRuntimeSettingUpdateRequest,
+  ApiRuntimeSettingResetRequest,
+  ApiRuntimeSettingAuditDto,
 } from '@interfaces';
 
 import { BaseApiService } from '../base-api.service';
@@ -89,6 +93,46 @@ import { BaseApiService } from '../base-api.service';
   providedIn: 'root',
 })
 export class AyarIslemleriService extends BaseApiService {
+  getApiRuntimeSettings(): Observable<ApiRuntimeSettingSectionDto[]> {
+    return this.get<ApiRuntimeSettingSectionDto[]>('ayar-islemleri/api-ayarlari');
+  }
+
+  getApiRuntimeSetting(sectionName: string): Observable<ApiRuntimeSettingSectionDto> {
+    return this.get<ApiRuntimeSettingSectionDto>(
+      `ayar-islemleri/api-ayarlari/bolumler/${encodeURIComponent(sectionName)}`,
+    );
+  }
+
+  updateApiRuntimeSetting(
+    sectionName: string,
+    request: ApiRuntimeSettingUpdateRequest,
+  ): Observable<ApiRuntimeSettingSectionDto> {
+    return this.put<ApiRuntimeSettingSectionDto, ApiRuntimeSettingUpdateRequest>(
+      `ayar-islemleri/api-ayarlari/bolumler/${encodeURIComponent(sectionName)}`,
+      request,
+    );
+  }
+
+  resetApiRuntimeSetting(
+    sectionName: string,
+    request: ApiRuntimeSettingResetRequest,
+  ): Observable<ApiRuntimeSettingSectionDto> {
+    return this.post<ApiRuntimeSettingSectionDto, ApiRuntimeSettingResetRequest>(
+      `ayar-islemleri/api-ayarlari/bolumler/${encodeURIComponent(sectionName)}/varsayilana-don`,
+      request,
+    );
+  }
+
+  getApiRuntimeSettingHistory(
+    sectionName: string,
+    take = 50,
+  ): Observable<ApiRuntimeSettingAuditDto[]> {
+    return this.getWithQuery<ApiRuntimeSettingAuditDto[]>(
+      `ayar-islemleri/api-ayarlari/bolumler/${encodeURIComponent(sectionName)}/gecmis`,
+      { take },
+    );
+  }
+
   getDeviceTypes(): Observable<DeviceTypeDto[]> {
     return this.get<DeviceTypeDto[]>('ayar-islemleri/cihazlar/tipler');
   }

@@ -939,3 +939,62 @@ export interface CreateFastAccessItemRequest {
   barcode?: string | null;
   base64Data?: string | null;
 }
+
+export type ApiRuntimeSettingValue = Record<string, unknown>;
+
+export interface ApiRuntimeSettingOptionDto {
+  value: string;
+  label: string;
+}
+
+export interface ApiRuntimeSettingFieldDto {
+  path: string;
+  label: string;
+  type: 'boolean' | 'number' | 'text' | 'select' | 'number-list' | 'string-list';
+  description: string | null;
+  minimum: number | null;
+  maximum: number | null;
+  options: ApiRuntimeSettingOptionDto[] | null;
+  isCritical: boolean;
+}
+
+export interface ApiRuntimeSettingSectionDto {
+  sectionName: string;
+  displayName: string;
+  description: string;
+  category: string;
+  riskLevel: string;
+  isCritical: boolean;
+  source: 'Configuration' | 'Database';
+  version: number | null;
+  effectiveValue: ApiRuntimeSettingValue;
+  defaultValue: ApiRuntimeSettingValue;
+  fields: ApiRuntimeSettingFieldDto[];
+  updatedBy: string | null;
+  updatedAtUtc: string | null;
+  changeReason: string | null;
+}
+
+export interface ApiRuntimeSettingUpdateRequest {
+  value: ApiRuntimeSettingValue;
+  expectedVersion: number | null;
+  changeReason: string;
+}
+
+export interface ApiRuntimeSettingResetRequest {
+  expectedVersion: number | null;
+  changeReason: string;
+}
+
+export interface ApiRuntimeSettingAuditDto {
+  id: string;
+  sectionName: string;
+  action: 'Updated' | 'Reset' | string;
+  previousValue: ApiRuntimeSettingValue | null;
+  newValue: ApiRuntimeSettingValue | null;
+  previousVersion: number | null;
+  newVersion: number | null;
+  changedBy: string;
+  changedAtUtc: string;
+  changeReason: string;
+}

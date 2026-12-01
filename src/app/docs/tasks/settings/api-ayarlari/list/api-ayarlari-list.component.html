@@ -1,0 +1,167 @@
+<section class="runtime-settings-page">
+  <header class="page-head">
+    <div>
+      <span class="eyebrow">AYAR ISLEMLERI</span>
+      <h1>{{ page.title }}</h1>
+      <p>{{ page.subtitle }}</p>
+    </div>
+    <button class="icon-button" type="button" title="Yenile" [disabled]="isLoading()" (click)="ngOnInit()">
+      <i class="fa-solid fa-rotate-right" [class.fa-spin]="isLoading()"></i>
+    </button>
+  </header>
+
+  @if (feedback(); as notice) {
+    <div class="feedback" [class]="'feedback ' + notice.tone">
+      <strong>{{ notice.title }}</strong>
+      <span>{{ notice.message }}</span>
+    </div>
+  }
+
+  <div class="settings-workspace">
+    <nav class="section-list" aria-label="API ayar bolumleri">
+      @for (section of sections(); track trackSection($index, section)) {
+        <button
+          type="button"
+          [class.active]="selected()?.sectionName === section.sectionName"
+          (click)="selectSection(section)"
+        >
+          <span class="section-category">{{ section.category }}</span>
+          <strong>{{ section.displayName }}</strong>
+          <span class="section-meta">
+            <span [class.database]="section.source === 'Database'">
+              {{ section.source === 'Database' ? 'DB' : 'Dosya' }}
+            </span>
+            <span>{{ section.riskLevel }}</span>
+          </span>
+        </button>
+      } @empty {
+        <div class="empty-state">{{ isLoading() ? 'Yukleniyor...' : 'Yonetilebilir ayar bulunamadi.' }}</div>
+      }
+    </nav>
+
+    @if (selected(); as section) {
+      <main class="settings-editor">
+        <div class="editor-head">
+          <div>
+            <div class="title-line">
+              <h2>{{ section.displayName }}</h2>
+              <span class="source-badge" [class.database]="section.source === 'Database'">
+                {{ section.source === 'Database' ? 'DB override' : 'appsettings' }}
+              </span>
+              @if (section.isCritical) {
+                <span class="risk-badge">Kritik</span>
+              }
+            </div>
+            <p>{{ section.description }}</p>
+          </div>
+          @if (section.version) {
+            <span class="version">Surum {{ section.version }}</span>
+          }
+        </div>
+
+        <div class="field-grid">
+          @for (field of section.fields; track trackField($index, field)) {
+            <label class="setting-field" [class.toggle-field]="field.type === 'boolean'">
+              <span class="field-label">
+                {{ field.label }}
+                @if (field.isCritical) { <i class="fa-solid fa-triangle-exclamation" title="Kritik alan"></i> }
+              </span>
+
+              @if (field.type === 'boolean') {
+                <input
+                  type="checkbox"
+                  [checked]="getBooleanValue(field.path)"
+                  [disabled]="!canUpdate() || (section.isCritical && !canUpdateCritical())"
+                  (change)="updateBoolean(field.path, $event)"
+                />
+              } @else if (field.type === 'select') {
+                <select
+                  [value]="getInputValue(field)"
+                  [disabled]="!canUpdate() || (section.isCritical && !canUpdateCritical())"
+                  (change)="updateField(field, $event)"
+                >
+                  @for (option of field.options ?? []; track option.value) {
+                    <option [value]="option.value">{{ option.label }}</option>
+                  }
+                </select>
+              } @else {
+                <input
+                  [type]="field.type === 'number' ? 'number' : 'text'"
+                  [value]="getInputValue(field)"
+                  [attr.min]="field.minimum"
+                  [attr.max]="field.maximum"
+                  [disabled]="!canUpdate() || (section.isCritical && !canUpdateCritical())"
+                  (input)="updateField(field, $event)"
+                />
+              }
+              @if (field.description) { <small>{{ field.description }}</small> }
+            </label>
+          }
+        </div>
+
+        <div class="change-bar">
+          <label>
+            <span>Degisiklik nedeni</span>
+            <textarea
+              rows="2"
+              maxlength="500"
+              placeholder="En az 5 karakter"
+              [value]="reason()"
+              [disabled]="!canUpdate()"
+              (input)="updateReason($event)"
+            ></textarea>
+          </label>
+          <div class="actions">
+            <button type="button" class="secondary" [disabled]="isSaving()" (click)="revertDraft()">
+              <i class="fa-solid fa-rotate-left"></i> Geri Al
+            </button>
+            @if (section.source === 'Database') {
+              <button type="button" class="warning" [disabled]="!canSave()" (click)="resetToDefault()">
+                <i class="fa-solid fa-file-arrow-down"></i> Dosya Ayarina Don
+              </button>
+            }
+            <button type="button" class="primary" [disabled]="!canSave()" (click)="save()">
+              <i class="fa-solid fa-floppy-disk"></i> {{ isSaving() ? 'Kaydediliyor' : 'Kaydet' }}
+            </button>
+          </div>
+        </div>
+
+        @if (section.isCritical && !canUpdateCritical()) {
+          <div class="permission-note">
+            <i class="fa-solid fa-lock"></i>
+            Kritik ayarlari degistirme yetkiniz yok; degerleri salt okunur gorebilirsiniz.
+          </div>
+        }
+
+        @if (canViewDetail()) {
+          <section class="history-panel">
+            <div class="history-head">
+              <h3>Degisiklik Gecmisi</h3>
+              <span>{{ isHistoryLoading() ? 'Yukleniyor' : history().length + ' kayit' }}</span>
+            </div>
+            <div class="history-table-wrap">
+              <table>
+                <thead><tr><th>Tarih</th><th>Islem</th><th>Kullanici</th><th>Surum</th><th>Neden</th></tr></thead>
+                <tbody>
+                  @for (item of history(); track item.id) {
+                    <tr>
+                      <td>{{ item.changedAtUtc | date: 'dd.MM.yyyy HH:mm' }}</td>
+                      <td>{{ item.action === 'Reset' ? 'Varsayilana donuldu' : 'Guncellendi' }}</td>
+                      <td>{{ item.changedBy }}</td>
+                      <td>{{ item.newVersion ?? '-' }}</td>
+                      <td>{{ item.changeReason }}</td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="5">Bu bolum icin DB degisikligi yok.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        }
+      </main>
+    } @else {
+      <main class="settings-editor empty-editor">Goruntulenecek bir ayar bolumu secin.</main>
+    }
+  </div>
+</section>
