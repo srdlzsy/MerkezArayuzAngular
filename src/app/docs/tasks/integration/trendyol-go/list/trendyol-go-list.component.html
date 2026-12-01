@@ -1,85 +1,56 @@
 <section class="trendyol-page">
-  <!-- GLOBAL COMMAND HEADER -->
-  <header class="page-header">
-    <div class="page-identity">
-      <span class="page-icon" aria-hidden="true">
-        <i class="fa-solid fa-bag-shopping"></i>
-      </span>
-      <div class="identity-copy">
-        <div class="eyebrow-row">
-          <p>Entegrasyon Islemleri</p>
-          <span class="env-pill" *ngIf="connectionStatus()?.environment as env">{{ env }}</span>
-          <span class="env-pill" *ngIf="connectionStatus()?.supplierId as supId">Satici #{{ supId }}</span>
-        </div>
-        <h2>{{ page.title }}</h2>
-        <span class="store-context" *ngIf="selectedStore() as store; else noStoreHeader">
-          <i class="fa-solid fa-shop"></i>
-          <strong>{{ store.storeName }}</strong>
-          <span class="context-sep">&bull;</span>
-          <span>TGO Magaza #{{ store.storeId }}</span>
-          <span class="context-sep">&bull;</span>
-          <span>Mikro Depo {{ store.warehouseNo }}</span>
-        </span>
-        <ng-template #noStoreHeader>
-          <span class="store-context is-muted">
-            <i class="fa-solid fa-circle-info"></i> Islem yapmak icin aktif magaza secin
-          </span>
-        </ng-template>
-      </div>
-    </div>
-
-    <div class="header-controls">
-      <!-- Global Store Selector -->
-      <div class="global-store-picker" [formGroup]="filterForm">
+  <!-- COMPACT TOP COMMAND BAR -->
+  <header class="page-header is-compact-top">
+    <div class="header-store-group" [formGroup]="filterForm">
+      <div class="global-store-picker">
         <label class="picker-label" for="tgo-global-store">
           <i class="fa-solid fa-store"></i>
-          <span>Aktif Magaza</span>
+          <span>Mağaza</span>
         </label>
-        <select id="tgo-global-store" formControlName="storeId" [attr.aria-label]="'Aktif Magaza'">
-          <option [ngValue]="null" disabled>Magaza secin ({{ stores().length }})</option>
+        <select id="tgo-global-store" formControlName="storeId" aria-label="Aktif Mağaza">
+          <option [ngValue]="null" disabled>Mağaza seçin ({{ stores().length }})</option>
           <option *ngFor="let store of stores(); trackBy: trackByStore" [ngValue]="store.storeId">
             {{ store.storeName }} — Depo {{ store.warehouseNo }} (#{{ store.storeId }})
           </option>
         </select>
       </div>
+      <span class="env-pill" *ngIf="connectionStatus()?.environment as env">{{ getEnvironmentLabel(env) }}</span>
+      <span class="env-pill" *ngIf="connectionStatus()?.supplierId as supId">Satıcı #{{ supId }}</span>
+    </div>
 
-      <div class="header-actions">
-        <div
-          class="connection-state"
-          [class.is-connected]="connectionStatus()?.isConnected === true"
-          [class.is-disconnected]="connectionStatus()?.isConnected === false"
-        >
-          <span class="status-indicator-dot"></span>
-          <div class="connection-info">
-            <span>TGO Baglantisi</span>
-            <strong>{{ loadingStatus() ? 'Kontrol ediliyor...' : connectionLabel() }}</strong>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          class="secondary-button header-test-btn"
-          title="Secili magaza baglantisini test et"
-          (click)="testConnection()"
-          [disabled]="busyAction() === 'connection' || !selectedStore()"
-        >
-          <i class="fa-solid fa-plug-circle-check"></i>
-          <span>{{ busyAction() === 'connection' ? 'Test Ediliyor' : 'Baglanti Testi' }}</span>
-        </button>
-
-        <button
-          type="button"
-          class="icon-button header-refresh"
-          title="Baglanti, magaza ve kuyruk durumunu yenile"
-          (click)="loadConnectionStatus(); loadStores(); loadBatchWorkflows()"
-          [disabled]="loadingStatus() || loadingBatchWorkflows() || loadingStores()"
-        >
-          <i
-            class="fa-solid fa-arrows-rotate"
-            [class.is-spinning]="loadingStatus() || loadingBatchWorkflows() || loadingStores()"
-          ></i>
-        </button>
+    <div class="header-actions">
+      <div
+        class="connection-state is-compact-state"
+        [class.is-connected]="connectionStatus()?.isConnected === true"
+        [class.is-disconnected]="connectionStatus()?.isConnected === false"
+      >
+        <span class="status-indicator-dot"></span>
+        <strong>{{ loadingStatus() ? 'Kontrol ediliyor...' : connectionLabel() }}</strong>
       </div>
+
+      <button
+        type="button"
+        class="secondary-button header-test-btn"
+        title="Seçili mağaza bağlantısını kontrol et"
+        (click)="testConnection()"
+        [disabled]="busyAction() === 'connection' || !selectedStore()"
+      >
+        <i class="fa-solid fa-plug-circle-check"></i>
+        <span>{{ busyAction() === 'connection' ? 'Kontrol Ediliyor' : 'Bağlantı Kontrolü' }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="icon-button header-refresh"
+        title="Durumu yenile"
+        (click)="loadConnectionStatus(); loadStores(); loadBatchWorkflows()"
+        [disabled]="loadingStatus() || loadingBatchWorkflows() || loadingStores()"
+      >
+        <i
+          class="fa-solid fa-arrows-rotate"
+          [class.is-spinning]="loadingStatus() || loadingBatchWorkflows() || loadingStores()"
+        ></i>
+      </button>
     </div>
   </header>
 
@@ -91,23 +62,22 @@
     <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
     <div class="branch-sync-global-copy">
       <strong *ngIf="branchPosFailedTasks().length; else branchRetryTitle">
-        {{ branchPosFailedTasks().length }} subeye baglanilamadi; otomatik deneme durduruldu
+        {{ branchPosFailedTasks().length }} şubeye bağlanılamadı; otomatik deneme durduruldu
       </strong>
       <ng-template #branchRetryTitle>
-        <strong>{{ branchPosRetryTasks().length }} subeye su anda baglanilamiyor; otomatik tekrar denenecek</strong>
+        <strong>{{ branchPosRetryTasks().length }} şubeye şu anda bağlanılamıyor; otomatik tekrar denenecek</strong>
       </ng-template>
       <span *ngIf="(branchPosFailedTasks()[0] || branchPosRetryTasks()[0]) as task">
-        {{ task.warehouseNo }} - {{ task.storeName }}: {{ task.lastError }}
-        ({{ task.attemptCount }} deneme)
+        Depo {{ task.warehouseNo }} ({{ task.storeName }}): {{ task.lastError }}
       </span>
     </div>
-    <button type="button" class="secondary-button" (click)="activeView.set('management'); loadManagement()">
-      Ayrintiyi Ac
+    <button type="button" class="secondary-button compact-btn" (click)="activeView.set('management'); loadManagement()">
+      Detayı Aç
     </button>
   </section>
 
-  <!-- INTERACTIVE KPI & WORKFLOW STRIP -->
-  <section class="overview-strip" aria-label="Trendyol Go operasyon ozeti">
+  <!-- COMPACT INTERACTIVE KPI STRIP -->
+  <section class="overview-strip is-compact-strip" aria-label="Trendyol Go özeti">
     <button
       type="button"
       class="overview-item is-interactive"
@@ -115,9 +85,8 @@
       (click)="activeView.set('orders')"
     >
       <div class="overview-content">
-        <span>Siparisler</span>
+        <span>Siparişler</span>
         <strong>{{ orders().length }}</strong>
-        <small>Listelenen kayit</small>
       </div>
       <span class="overview-icon-box"><i class="fa-solid fa-receipt" aria-hidden="true"></i></span>
     </button>
@@ -129,9 +98,8 @@
       (click)="activeView.set('price-stock')"
     >
       <div class="overview-content">
-        <span>Tanimli Magaza</span>
+        <span>Mağazalar</span>
         <strong>{{ stores().length }}</strong>
-        <small>Mikro depo eslesmesi</small>
       </div>
       <span class="overview-icon-box"><i class="fa-solid fa-store" aria-hidden="true"></i></span>
     </button>
@@ -139,14 +107,13 @@
     <button
       type="button"
       class="overview-item is-interactive"
-      [class.is-selected]="activeView() === 'workflows'"
+      [class.is-selected]="activeView() === 'workflows' && workflowFilter() === 'active'"
       [class.is-active-queue]="activeTrackingCount() > 0"
-      (click)="activeView.set('workflows')"
+      (click)="openWorkflowsWithFilter('active')"
     >
       <div class="overview-content">
-        <span>Aktif Kuyruk</span>
+        <span>İşlemde</span>
         <strong>{{ activeTrackingCount() }}</strong>
-        <small>{{ activeTrackingCount() > 0 ? 'TGO / sube islemi suruyor' : 'Bekleyen islem yok' }}</small>
       </div>
       <span class="overview-icon-box">
         <i
@@ -161,13 +128,12 @@
       type="button"
       class="overview-item is-interactive"
       [class.has-issue]="issueWorkflowCount() > 0"
-      [class.is-selected]="activeView() === 'workflows' && issueWorkflowCount() > 0"
-      (click)="activeView.set('workflows')"
+      [class.is-selected]="activeView() === 'workflows' && workflowFilter() === 'issues'"
+      (click)="openWorkflowsWithFilter('issues')"
     >
       <div class="overview-content">
-        <span>Kontrol Gereken</span>
+        <span>Sorunlu</span>
         <strong>{{ issueWorkflowCount() }}</strong>
-        <small>{{ issueWorkflowCount() > 0 ? 'Kismi hata / uyari' : 'Sorunsuz' }}</small>
       </div>
       <span class="overview-icon-box">
         <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
@@ -177,29 +143,17 @@
     <button
       type="button"
       class="overview-item is-interactive"
-      (click)="activeView.set('workflows')"
+      [class.is-selected]="activeView() === 'workflows' && workflowFilter() === 'succeeded'"
+      (click)="openWorkflowsWithFilter('succeeded')"
     >
       <div class="overview-content">
-        <span>Tamamlanan Akis</span>
+        <span>Tamamlanan</span>
         <strong>{{ completedWorkflowCount() }}</strong>
-        <small>Basarili batch akisi</small>
       </div>
       <span class="overview-icon-box is-success">
         <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
       </span>
     </button>
-
-    <div class="overview-context">
-      <span>Secili Hedef Magaza</span>
-      <ng-container *ngIf="selectedStore() as store; else noStore">
-        <strong>{{ store.storeName }}</strong>
-        <small>Depo {{ store.warehouseNo }} &bull; Store #{{ store.storeId }}</small>
-      </ng-container>
-      <ng-template #noStore>
-        <strong>Magaza secilmedi</strong>
-        <small>Ust menuden magaza secin</small>
-      </ng-template>
-    </div>
   </section>
 
   <!-- FEEDBACK BANNER -->
@@ -223,37 +177,37 @@
   </div>
 
   <!-- PRIMARY NAVIGATION TABS -->
-  <nav class="view-tabs" aria-label="Trendyol Go bolumleri">
+  <nav class="view-tabs" aria-label="Trendyol Go bölümleri">
     <button type="button" [class.is-active]="activeView() === 'orders'" (click)="activeView.set('orders')">
       <i class="fa-solid fa-bag-shopping"></i>
-      <span>Siparis Operasyonlari</span>
+      <span>Siparişler</span>
       <small *ngIf="orders().length">{{ orders().length }}</small>
     </button>
     <button type="button" [class.is-active]="activeView() === 'price-stock'" (click)="activeView.set('price-stock')">
       <i class="fa-solid fa-tags"></i>
-      <span>Fiyat ve Stok Gonderimi</span>
+      <span>Fiyat &amp; Stok</span>
       <small *ngIf="activeWorkflowCount()">{{ activeWorkflowCount() }}</small>
     </button>
     <button type="button" [class.is-active]="activeView() === 'catalog-sync'" (click)="activeView.set('catalog-sync')">
       <i class="fa-solid fa-boxes-stacked"></i>
-      <span>Katalog Esitleme</span>
+      <span>Katalog</span>
       <small *ngIf="catalogSyncPreview()?.readyCount as rCount">{{ rCount }}</small>
     </button>
     <button type="button" [class.is-active]="activeView() === 'workflows'" (click)="activeView.set('workflows')">
       <i class="fa-solid fa-layer-group"></i>
-      <span>Kuyruk &amp; Batch Izleme</span>
+      <span>İşlem Takibi</span>
       <small [class.issue-count]="issueWorkflowCount() > 0" *ngIf="batchWorkflows().length">
         {{ batchWorkflows().length }}
       </small>
     </button>
     <button type="button" [class.is-active]="activeView() === 'management'" (click)="openManagement()">
       <i class="fa-solid fa-gear"></i>
-      <span>Yonetim</span>
+      <span>Yönetim</span>
       <small *ngIf="managementOverview()?.categoryMappings?.length as mappingCount">{{ mappingCount }}</small>
     </button>
     <button type="button" [class.is-active]="activeView() === 'advanced'" (click)="activeView.set('advanced')">
       <i class="fa-solid fa-sliders"></i>
-      <span>Diger Islemler</span>
+      <span>Diğer İşlemler</span>
       <small class="issue-count" *ngIf="issueWorkflowCount()">{{ issueWorkflowCount() }}</small>
     </button>
   </nav>
@@ -264,14 +218,14 @@
   <ng-container *ngIf="activeView() === 'orders'">
     <section class="control-band" [formGroup]="filterForm">
       <div class="control-band-top">
-        <div class="status-chip-bar" role="group" aria-label="Hizli siparis durumu filtresi">
+        <div class="status-chip-bar" role="group" aria-label="Sipariş durumu filtresi">
           <button
             type="button"
             class="filter-chip"
             [class.is-active]="filterForm.controls.status.value === ''"
             (click)="filterOrdersByStatus('')"
           >
-            Tumu
+            Tümü
           </button>
           <button
             type="button"
@@ -280,70 +234,44 @@
             [class.is-active]="filterForm.controls.status.value === st"
             (click)="filterOrdersByStatus(st)"
           >
-            {{ st }}
+            {{ getOrderStatusLabel(st) }}
           </button>
         </div>
 
         <div class="date-preset-bar">
-          <span>Hizli Tarih:</span>
-          <button type="button" class="preset-chip" (click)="setOrderDatePreset('today')">Bugun</button>
-          <button type="button" class="preset-chip" (click)="setOrderDatePreset('yesterday')">Dun</button>
-          <button type="button" class="preset-chip" (click)="setOrderDatePreset('last7days')">Son 7 Gun</button>
+          <button type="button" class="preset-chip" (click)="setOrderDatePreset('today')">Bugün</button>
+          <button type="button" class="preset-chip" (click)="setOrderDatePreset('yesterday')">Dün</button>
+          <button type="button" class="preset-chip" (click)="setOrderDatePreset('last7days')">Son 7 Gün</button>
         </div>
       </div>
 
-      <div class="control-band-grid">
-        <label class="field store-field">
-          <span>Magaza</span>
-          <select formControlName="storeId">
-            <option [ngValue]="null" disabled>Magaza secin</option>
-            <option *ngFor="let store of stores(); trackBy: trackByStore" [ngValue]="store.storeId">
-              {{ store.storeName }} / Depo {{ store.warehouseNo }}
-            </option>
-          </select>
-        </label>
+      <div class="control-band-grid is-compact-orders-grid">
         <label class="field">
-          <span>Baslangic</span>
+          <span>Başlangıç</span>
           <input type="date" formControlName="startDate" />
         </label>
         <label class="field">
-          <span>Bitis</span>
+          <span>Bitiş</span>
           <input type="date" formControlName="endDate" />
-        </label>
-        <label class="field">
-          <span>Durum</span>
-          <select formControlName="status">
-            <option value="">Tumu</option>
-            <option *ngFor="let status of statuses" [value]="status">{{ status }}</option>
-          </select>
         </label>
         <label class="field compact-field">
           <span>Sayfa</span>
           <input type="number" min="0" formControlName="page" />
         </label>
         <label class="field compact-field">
-          <span>Boyut</span>
+          <span>Adet</span>
           <select formControlName="size">
             <option *ngFor="let size of pageSizes" [ngValue]="size">{{ size }}</option>
           </select>
         </label>
         <label class="field compact-field">
-          <span>Siralama</span>
+          <span>Sıralama</span>
           <select formControlName="sortDirection">
-            <option value="DESC">Yeni once</option>
-            <option value="ASC">Eski once</option>
+            <option value="DESC">Yeni önce</option>
+            <option value="ASC">Eski önce</option>
           </select>
         </label>
         <div class="control-actions">
-          <button
-            type="button"
-            class="secondary-button"
-            (click)="testConnection()"
-            [disabled]="busyAction() === 'connection' || !selectedStore()"
-          >
-            <i class="fa-solid fa-plug"></i>
-            <span>Test</span>
-          </button>
           <button
             type="button"
             class="primary-button"
@@ -351,7 +279,7 @@
             [disabled]="loadingOrders() || loadingStores()"
           >
             <i class="fa-solid fa-magnifying-glass"></i>
-            <span>{{ loadingOrders() ? 'Yukleniyor...' : 'Siparisleri Getir' }}</span>
+            <span>{{ loadingOrders() ? 'Yükleniyor...' : 'Siparişleri Getir' }}</span>
           </button>
         </div>
       </div>
@@ -360,19 +288,19 @@
     <section class="workspace" [class.has-detail]="!!selectedOrder()">
       <div class="list-pane">
         <div class="section-head">
-          <div>
-            <h3>Siparis Listesi</h3>
+          <div class="inline-head-meta">
+            <h3>Siparişler</h3>
             <span>
-              {{ orders().length }} kayit listelendi
+              {{ orders().length }} kayıt
               <ng-container *ngIf="filterForm.controls.status.value as activeSt">
-                &bull; Filtre: <strong>{{ activeSt }}</strong>
+                &bull; {{ getOrderStatusLabel(activeSt) }}
               </ng-container>
             </span>
           </div>
           <div class="pager">
             <button
               type="button"
-              title="Onceki sayfa"
+              title="Önceki sayfa"
               (click)="changePage(-1)"
               [disabled]="filterForm.controls.page.value === 0 || loadingOrders()"
             >
@@ -394,14 +322,14 @@
           <table>
             <thead>
               <tr>
-                <th>Siparis No</th>
-                <th>Paket ID</th>
+                <th>Sipariş No</th>
+                <th>Paket No</th>
                 <th>Durum</th>
-                <th>Musteri</th>
+                <th>Müşteri</th>
                 <th class="numeric">Kalem</th>
-                <th>Siparis Tarihi</th>
-                <th class="numeric">Toplam Tutar</th>
-                <th class="actions-column">Hizli Islem</th>
+                <th>Tarih</th>
+                <th class="numeric">Tutar</th>
+                <th class="actions-column">İşlem</th>
               </tr>
             </thead>
             <tbody>
@@ -428,7 +356,7 @@
                 </td>
                 <td class="numeric">
                   <span class="count-badge" *ngIf="getOrderItemCount(order) as itemCount; else dashCount">
-                    {{ itemCount }} urun
+                    {{ itemCount }} ürün
                   </span>
                   <ng-template #dashCount>-</ng-template>
                 </td>
@@ -440,7 +368,7 @@
                   <button
                     type="button"
                     class="action-btn"
-                    title="Detayi ac ve sorgula"
+                    title="Detayı aç"
                     (click)="loadSelectedOrderDetail(order)"
                     [disabled]="!canDetail()"
                   >
@@ -449,7 +377,7 @@
                   <button
                     type="button"
                     class="action-btn is-pick"
-                    title="Siparisi kabul et (Picked)"
+                    title="Siparişi kabul et"
                     (click)="markPicked(order)"
                     [disabled]="!canUpdate() || isBusy('picked', order)"
                   >
@@ -458,7 +386,7 @@
                   <button
                     type="button"
                     class="action-btn is-invoice"
-                    title="Fatura tutar araligini sorgula ve fatura bildir"
+                    title="Fatura bildir"
                     (click)="prepareInvoice(order)"
                     [disabled]="!canDetail() || isBusy('limits', order)"
                   >
@@ -473,8 +401,7 @@
           <div class="empty-state">
             <div class="empty-state-box">
               <i class="fa-solid fa-bag-shopping empty-icon"></i>
-              <strong>{{ loadingOrders() ? 'Siparisler Trendyol Go\'dan yukleniyor...' : 'Gosterilecek siparis yok' }}</strong>
-              <p>Yukaridaki tarih ve durum filtrelerini secip "Siparisleri Getir" butonuna basin.</p>
+              <strong>{{ loadingOrders() ? 'Siparişler yükleniyor...' : 'Sipariş bulunamadı' }}</strong>
             </div>
           </div>
         </ng-template>
@@ -484,38 +411,35 @@
       <aside class="detail-pane" *ngIf="selectedOrder() as order">
         <div class="section-head detail-pane-head">
           <div>
-            <span class="detail-kicker">Siparis &amp; Paket Inceleme</span>
-            <h3>#{{ getOrderNumber(order) || 'Siparis Detayi' }}</h3>
+            <h3>#{{ getOrderNumber(order) || 'Sipariş Detayı' }}</h3>
             <span class="status-pill" [attr.data-tone]="getOrderStatusTone(getOrderStatus(order))">
               {{ getOrderStatusLabel(getOrderStatus(order)) }}
             </span>
           </div>
-          <button type="button" class="icon-button" title="Detay panelini kapat" (click)="closeDetail()">
+          <button type="button" class="icon-button" title="Kapat" (click)="closeDetail()">
             <i class="fa-solid fa-xmark"></i>
           </button>
         </div>
 
-        <!-- Structured Summary Cards -->
         <div class="order-meta-grid">
           <div class="meta-card">
-            <span>Paket Kimligi</span>
+            <span>Paket No</span>
             <strong class="mono-text">{{ getPackageId(order) || '-' }}</strong>
           </div>
           <div class="meta-card">
-            <span>Siparis Tutari</span>
+            <span>Tutar</span>
             <strong class="amount-highlight">{{ getOrderAmount(order) }}</strong>
           </div>
           <div class="meta-card">
-            <span>Musteri</span>
+            <span>Müşteri</span>
             <strong>{{ getCustomerName(order) }}</strong>
           </div>
           <div class="meta-card">
-            <span>Siparis Tarihi</span>
+            <span>Tarih</span>
             <strong>{{ getOrderDate(order) }}</strong>
           </div>
         </div>
 
-        <!-- Quick Order Actions inside Detail Drawer -->
         <div class="detail-quick-actions">
           <button
             type="button"
@@ -524,7 +448,7 @@
             [disabled]="!canUpdate() || isBusy('picked', order)"
           >
             <i class="fa-solid fa-check"></i>
-            <span>Kabul Et (Picked)</span>
+            <span>Kabul Et</span>
           </button>
           <button
             type="button"
@@ -533,41 +457,37 @@
             [disabled]="!canDetail() || isBusy('limits', order)"
           >
             <i class="fa-solid fa-file-invoice-dollar"></i>
-            <span>Fatura Bildirimi Hazirla</span>
+            <span>Fatura Hazırla</span>
           </button>
         </div>
 
-        <!-- Lookup by Order Number -->
         <form class="detail-search" [formGroup]="detailForm" (ngSubmit)="loadSelectedOrderDetail()">
           <label class="field">
-            <span>Siparis Numarasi ile Canli API Detayi</span>
-            <input type="text" formControlName="orderNumber" placeholder="Siparis no..." />
+            <span>Sipariş No ile Sorgula</span>
+            <input type="text" formControlName="orderNumber" placeholder="Sipariş no..." />
           </label>
           <button type="submit" class="secondary-button" [disabled]="loadingDetail() || !canDetail()">
             <i class="fa-solid fa-arrows-rotate" [class.is-spinning]="loadingDetail()"></i>
-            <span>{{ loadingDetail() ? 'Yukleniyor' : 'Detayi Getir' }}</span>
+            <span>{{ loadingDetail() ? 'Yükleniyor' : 'Detayı Getir' }}</span>
           </button>
         </form>
 
-        <!-- Invoice Notification Form -->
         <form class="invoice-form" *ngIf="invoiceLimits()" [formGroup]="invoiceForm" (ngSubmit)="submitInvoice()">
           <div class="form-title">
             <div>
-              <h4><i class="fa-solid fa-file-invoice"></i> Fatura Bildirimi (Invoiced)</h4>
-              <span>TGO izin verilen tutar araligi dogrulandi</span>
+              <h4><i class="fa-solid fa-file-invoice"></i> Fatura Bildirimi</h4>
             </div>
           </div>
 
-          <!-- Visual Min / Max Limit Chips -->
           <div class="limit-chips" *ngIf="invoiceLimitSummary() as lim">
             <button
               type="button"
               class="limit-chip"
               *ngIf="lim.minAmount !== null"
               (click)="applyInvoiceLimitAmount(lim.minAmount)"
-              title="Minimum tutari uygula"
+              title="En düşük tutarı uygula"
             >
-              <span>Min:</span>
+              <span>En Az:</span>
               <strong>{{ lim.minAmount | number:'1.2-2' }} TL</strong>
             </button>
             <button
@@ -575,9 +495,9 @@
               class="limit-chip is-suggested"
               *ngIf="lim.suggestedAmount !== null"
               (click)="applyInvoiceLimitAmount(lim.suggestedAmount)"
-              title="Onerilen tutari uygula"
+              title="Önerilen tutarı uygula"
             >
-              <span>Onerilen:</span>
+              <span>Önerilen:</span>
               <strong>{{ lim.suggestedAmount | number:'1.2-2' }} TL</strong>
             </button>
             <button
@@ -585,33 +505,33 @@
               class="limit-chip"
               *ngIf="lim.maxAmount !== null"
               (click)="applyInvoiceLimitAmount(lim.maxAmount)"
-              title="Maksimum tutari uygula"
+              title="En yüksek tutarı uygula"
             >
-              <span>Maks:</span>
+              <span>En Çok:</span>
               <strong>{{ lim.maxAmount | number:'1.2-2' }} TL</strong>
             </button>
           </div>
 
           <div class="form-grid">
             <label class="field">
-              <span>Fatura Tutari (TL)</span>
+              <span>Fatura Tutarı (TL)</span>
               <input type="number" min="0.01" step="0.01" formControlName="invoiceAmount" />
             </label>
             <label class="field">
-              <span>Poset Sayisi</span>
+              <span>Poşet Sayısı</span>
               <input type="number" min="0" max="10" step="1" formControlName="bagCount" />
             </label>
             <label class="field">
-              <span>Vergi Tutari (Opsiyonel)</span>
+              <span>Vergi Tutarı (İsteğe Bağlı)</span>
               <input type="number" min="0" step="0.01" formControlName="invoiceTaxAmount" />
             </label>
             <label class="field wide-field">
-              <span>e-Arsiv / Fis Baglantisi (URL)</span>
+              <span>e-Arşiv / Fiş Bağlantısı</span>
               <input type="url" formControlName="receiptLink" placeholder="https://..." />
             </label>
           </div>
           <details class="json-block">
-            <summary>Tutar sinirlari (Ham Yanit)</summary>
+            <summary>Tutar Sınırları (Teknik Detay)</summary>
             <pre>{{ invoiceLimitsJson() }}</pre>
           </details>
           <button
@@ -620,31 +540,30 @@
             [disabled]="invoiceForm.invalid || !canUpdate() || busyAction() !== null"
           >
             <i class="fa-solid fa-paper-plane"></i>
-            <span>Faturalandi Olarak Bildir</span>
+            <span>Faturalandı Bildir</span>
           </button>
         </form>
 
-        <!-- Structured Order Line Items Table -->
         <div class="order-lines-card" *ngIf="selectedOrderLines().length">
           <div class="card-subhead">
-            <h4><i class="fa-solid fa-basket-shopping"></i> Siparis Kalemleri &amp; Barkodlar</h4>
+            <h4><i class="fa-solid fa-basket-shopping"></i> Sipariş Kalemleri</h4>
             <span>{{ selectedOrderLines().length }} kalem</span>
           </div>
           <div class="table-wrap mini-table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Urun / Stok Kodu</th>
+                  <th>Ürün / Stok Kodu</th>
                   <th>Barkod</th>
                   <th class="numeric">Adet</th>
-                  <th class="numeric">Fiyat</th>
+                  <th class="numeric">Tutar</th>
                 </tr>
               </thead>
               <tbody>
                 <tr *ngFor="let line of selectedOrderLines()">
                   <td>
                     <strong>{{ line.name }}</strong>
-                    <small class="block-sub" *ngIf="line.stockCode !== '-'">SKU: {{ line.stockCode }}</small>
+                    <small class="block-sub" *ngIf="line.stockCode !== '-'">Kod: {{ line.stockCode }}</small>
                   </td>
                   <td><code class="barcode-pill">{{ line.barcode }}</code></td>
                   <td class="numeric"><strong>{{ line.quantity }}</strong></td>
@@ -656,7 +575,7 @@
         </div>
 
         <details class="json-block" [open]="!!orderDetail() && !selectedOrderLines().length">
-          <summary>{{ orderDetail() ? 'API siparis detayi (JSON)' : 'Liste kaydi (JSON)' }}</summary>
+          <summary>{{ orderDetail() ? 'Detaylı Sipariş Verisi' : 'Kayıt Verisi' }}</summary>
           <pre>{{ orderDetail() ? detailJson() : selectedOrderJson() }}</pre>
         </details>
       </aside>
@@ -667,17 +586,14 @@
   <!-- TAB 2: PRICE & STOCK WORKSPACE                                          -->
   <!-- ======================================================================= -->
   <section class="price-stock-workspace" *ngIf="activeView() === 'price-stock'">
-    <div class="section-head">
-      <div>
-        <h3>Magaza Fiyat ve Stok Yonetimi</h3>
+    <div class="section-head is-compact-head">
+      <div class="inline-head-meta">
+        <h3>Fiyat &amp; Stok</h3>
         <span *ngIf="priceStockSubView() === 'snapshot' && priceStockPreview() as preview">
-          {{ preview.storeName }} &bull; Depo {{ preview.warehouseNo }} &bull; {{ preview.totalElements }} katalog urunu
+          {{ preview.storeName }} &bull; {{ preview.totalElements }} ürün
         </span>
         <span *ngIf="priceStockSubView() === 'direct' && directPreview() as dp">
-          {{ dp.storeName }} &bull; Depo {{ dp.warehouseNo }} &bull; {{ dp.totalCount }} Mikro urunu bulundu
-        </span>
-        <span *ngIf="!priceStockPreview() && !directPreview()">
-          Mikro ERP satis fiyatlarini ve depo stoklarini Trendyol Go magazaniza gonderin
+          {{ dp.storeName }} &bull; {{ dp.totalCount }} ürün
         </span>
       </div>
 
@@ -688,7 +604,7 @@
           (click)="priceStockSubView.set('direct')"
         >
           <i class="fa-solid fa-bolt"></i>
-          <span>Hizli Gonderim (Mikro'dan Dogrudan)</span>
+          <span>Hızlı Gönderim</span>
         </button>
         <button
           type="button"
@@ -696,7 +612,7 @@
           (click)="priceStockSubView.set('snapshot')"
         >
           <i class="fa-solid fa-code-compare"></i>
-          <span>Trendyol Karsilastirma (Snapshot)</span>
+          <span>Karşılaştırmalı Gönderim</span>
         </button>
       </div>
     </div>
@@ -705,39 +621,30 @@
     <ng-container *ngIf="priceStockSubView() === 'direct'">
       <div class="price-stock-controls is-direct-grid" [formGroup]="directPriceStockForm">
         <label class="field filter-select-field">
-          <span>Gonderim Kapsami</span>
+          <span>Kapsam</span>
           <select formControlName="targetScope">
-            <option value="single">Secili Magaza</option>
-            <option value="multiple">Belirli Magazalar (Coklu Secim)</option>
-            <option value="all">Tum Magazalar (Tum Subeler)</option>
-          </select>
-        </label>
-        <label class="field store-field" [formGroup]="filterForm">
-          <span>{{ directPriceStockForm.controls.targetScope.value === 'single' ? 'Hedef Magaza' : 'Onizleme Magazasi' }}</span>
-          <select formControlName="storeId">
-            <option [ngValue]="null" disabled>Magaza secin</option>
-            <option *ngFor="let store of stores(); trackBy: trackByStore" [ngValue]="store.storeId">
-              {{ store.storeName }} / Depo {{ store.warehouseNo }}
-            </option>
+            <option value="single">Seçili Mağaza</option>
+            <option value="multiple">Çoklu Mağaza</option>
+            <option value="all">Tüm Mağazalar</option>
           </select>
         </label>
         <label class="field filter-select-field">
           <span>Fiyat Filtresi</span>
           <select formControlName="mode">
-            <option value="changed">Sadece Degisenler</option>
-            <option value="all">Tum Fiyatlar ve Kapatilanlar</option>
+            <option value="changed">Sadece Değişenler</option>
+            <option value="all">Tüm Ürünler</option>
           </select>
         </label>
         <label class="field date-field" *ngIf="directPriceStockForm.controls.mode.value === 'changed'">
-          <span>Degisim Baslangici</span>
+          <span>Başlangıç Tarihi</span>
           <input type="date" formControlName="sinceDate" />
         </label>
         <label class="field catalog-search-field">
-          <span>Urun / Barkod Ara</span>
+          <span>Ürün / Barkod Ara</span>
           <input
             type="search"
             formControlName="search"
-            placeholder="Barkod, stok kodu veya urun adi..."
+            placeholder="Barkod, stok kodu veya ürün adı..."
             (keydown.enter)="$event.preventDefault(); loadDirectPreview()"
           />
         </label>
@@ -748,10 +655,10 @@
         <div class="price-stock-actions-group">
           <label
             class="field checkbox-label"
-            title="Trendyol Go tarafinda urun bulunamazsa Mikro ERP bilgilerinden katalog olusturma istegini kuyruga alir. Katalog onaylandiktan sonra fiyat/stok gonderimi yeniden calistirilir."
+            title="Trendyol Go kataloğunda bulunmayan ürünler otomatik katalog açma akışına alınır."
           >
             <input type="checkbox" formControlName="autoCreateMissingCatalog" />
-            <span>Eksikse Katalog Olustur</span>
+            <span>Eksikse Katalog Aç</span>
           </label>
           <button
             type="button"
@@ -760,7 +667,7 @@
             [disabled]="loadingDirectPreview() || !selectedStore()"
           >
             <i class="fa-solid fa-arrows-rotate" [class.is-spinning]="loadingDirectPreview()"></i>
-            <span>{{ loadingDirectPreview() ? 'Yukleniyor...' : 'Mikro\'dan Getir' }}</span>
+            <span>{{ loadingDirectPreview() ? 'Yükleniyor...' : 'Mikro\'dan Getir' }}</span>
           </button>
           <button
             type="button"
@@ -771,10 +678,10 @@
             <i class="fa-solid fa-paper-plane"></i>
             <span>
               {{ directPriceStockForm.controls.targetScope.value === 'all'
-                ? 'Tum Subelere Gonder'
+                ? 'Tüm Şubelere Gönder'
                 : directPriceStockForm.controls.targetScope.value === 'multiple'
-                  ? 'Secili Subelere Gonder'
-                  : 'Trendyol\'a Gonder' }}
+                  ? 'Seçili Şubelere Gönder'
+                  : 'Gönder' }}
             </span>
           </button>
         </div>
@@ -783,16 +690,12 @@
       <section class="multi-store-picker" *ngIf="directPriceStockForm.controls.targetScope.value === 'multiple'">
         <header>
           <div>
-            <strong>Hedef Magazalar</strong>
-            <span>
-              {{ selectedDirectStores().length }} / {{ stores().length }} magaza secildi.
-              Her subenin degisen listesi ayridir; goz simgesiyle sube detayini acin.
-            </span>
+            <strong>Hedef Mağazalar ({{ selectedDirectStores().length }} / {{ stores().length }})</strong>
           </div>
           <div class="multi-store-actions">
             <button type="button" class="secondary-button compact-btn" (click)="selectAllDirectStores()">
               <i class="fa-solid fa-check-double"></i>
-              <span>Tumunu Sec</span>
+              <span>Tümünü Seç</span>
             </button>
             <button
               type="button"
@@ -820,7 +723,7 @@
               />
               <span>
                 <strong>{{ store.storeName }}</strong>
-                <small>Depo {{ store.warehouseNo }} &bull; Magaza #{{ store.storeId }}</small>
+                <small>Depo {{ store.warehouseNo }} &bull; #{{ store.storeId }}</small>
               </span>
             </label>
             <button
@@ -828,7 +731,7 @@
               class="icon-button store-preview-button"
               (click)="previewDirectStore(store.storeId)"
               [disabled]="loadingDirectPreview()"
-              [title]="store.storeName + ' degisen urun listesini goster'"
+              [title]="store.storeName + ' ürün listesini göster'"
             >
               <i class="fa-solid fa-eye"></i>
             </button>
@@ -836,12 +739,30 @@
         </div>
       </section>
 
-      <p class="price-stock-note">
-        <i class="fa-solid fa-bolt"></i>
-        <span>
-          <strong>Dogrudan Gonderim:</strong> Acik urunlerin fiyat ve stoklari gonderilir; Mikro'da satisi durdurulan urunler Trendyol Go'da magazaya ozel olarak satis kapatma akisina alinir.
-        </span>
-      </p>
+      <div
+        class="dispatch-reopen-bar"
+        *ngIf="directDispatchSession() && !directDispatchModalOpen() && directDispatchModalSummary() as modalSum"
+        [attr.data-tone]="modalSum.tone"
+      >
+        <div class="reopen-copy">
+          <i
+            class="fa-solid"
+            [class.fa-arrows-rotate]="modalSum.isActive"
+            [class.fa-spin]="modalSum.isActive"
+            [class.fa-circle-check]="!modalSum.isActive && modalSum.tone === 'success'"
+            [class.fa-triangle-exclamation]="!modalSum.isActive && modalSum.tone === 'warning'"
+            [class.fa-circle-xmark]="!modalSum.isActive && modalSum.tone === 'danger'"
+          ></i>
+          <div>
+            <strong>{{ modalSum.headline }}</strong>
+            <span>{{ modalSum.subtitle }}</span>
+          </div>
+        </div>
+        <button type="button" class="primary-button compact-btn" (click)="openDirectDispatchModal()">
+          <i class="fa-solid fa-table-list"></i>
+          <span>Canlı Takibi Aç</span>
+        </button>
+      </div>
 
       <!-- Direct Dispatch Results Summary -->
       <div
@@ -862,35 +783,35 @@
               ></i>
             </span>
             <div class="result-copy">
-              <strong>{{ directDispatchSummary()?.title || 'Gonderim Sonucu' }}</strong>
+              <strong>{{ directDispatchSummary()?.title || 'Gönderim Sonucu' }}</strong>
               <span>{{ directDispatchSummary()?.subtitle }}</span>
             </div>
             <span *ngIf="res.totalCatalogCreated" class="catalog-badge">
               <i class="fa-solid fa-wand-magic-sparkles"></i>
-              {{ res.totalCatalogCreated }} eksik urun icin otomatik katalog baslatildi
+              {{ res.totalCatalogCreated }} eksik ürün için katalog açıldı
             </span>
           </div>
 
           <div class="result-header-actions">
             <span class="auto-poll-pill" *ngIf="directDispatchSummary()?.isPending">
               <i class="fa-solid fa-clock-rotate-left"></i>
-              Otomatik takip ediliyor
+              Canlı takip
             </span>
             <button
               type="button"
               class="secondary-button compact-btn"
               (click)="loadBatchWorkflows()"
               [disabled]="loadingBatchWorkflows()"
-              title="Batch sonuclarini simdi guncelle"
+              title="Sonuçları yenile"
             >
               <i class="fa-solid fa-arrows-rotate" [class.is-spinning]="loadingBatchWorkflows()"></i>
-              <span>Durumu Guncelle</span>
+              <span>Yenile</span>
             </button>
             <button
               type="button"
               class="icon-button compact-close-btn"
               (click)="directDispatchResult.set(null)"
-              title="Sonuc kartini kapat"
+              title="Kapat"
             >
               <i class="fa-solid fa-xmark"></i>
             </button>
@@ -900,13 +821,13 @@
           <table>
             <thead>
               <tr>
-                <th>Magaza</th>
+                <th>Mağaza</th>
                 <th>Depo</th>
-                <th class="numeric">Urun Sayisi</th>
-                <th class="numeric">Olusturulan Katalog</th>
-                <th class="numeric">Batch Sayisi</th>
+                <th class="numeric">Ürün</th>
+                <th class="numeric">Yeni Katalog</th>
+                <th class="numeric">Paket</th>
                 <th>Durum</th>
-                <th>Batch ID'ler (Detay Icin Tiklayin)</th>
+                <th>İşlem No</th>
               </tr>
             </thead>
             <tbody>
@@ -943,7 +864,7 @@
                       class="batch-badge"
                       [attr.data-tone]="getBatchChipTone(bId)"
                       (click)="checkPriceStockBatch(bId)"
-                      [title]="'Batch ID: ' + bId + ' — Detay sorgulamak icin tiklayin'"
+                      [title]="'İşlem No: ' + bId + ' — Detay için tıklayın'"
                     >
                       <i
                         class="fa-solid"
@@ -960,7 +881,7 @@
                       class="batch-badge catalog-batch-badge"
                       [attr.data-tone]="getBatchChipTone(bId)"
                       (click)="checkPriceStockBatch(bId)"
-                      [title]="'Katalog Batch ID: ' + bId + ' — Detay sorgulamak icin tiklayin'"
+                      [title]="'Katalog İşlem No: ' + bId + ' — Detay için tıklayın'"
                     >
                       <i class="fa-solid fa-boxes-stacked"></i>
                       <span>Katalog: {{ shortBatchId(bId) }}</span>
@@ -977,12 +898,12 @@
       <ng-container *ngIf="directPreview() as preview; else directEmpty">
         <div class="price-stock-summary">
           <div class="summary-metrics">
-            <span class="metric-pill">Toplam Bulunan: <strong>{{ preview.totalCount }}</strong></span>
-            <span class="metric-pill is-highlight">Fiyati Degisen: <strong>{{ directChangedCount() }}</strong></span>
-            <span class="metric-pill">Kapatilacak: <strong>{{ directSaleBlockedCount() }}</strong></span>
-            <span class="metric-pill">Sifir Stoklu: <strong>{{ directZeroStockCount() }}</strong></span>
-            <span class="metric-pill">Magaza Rezervi: <strong>{{ preview.stockReserveQuantity }}</strong></span>
-            <span class="metric-pill is-selected-pill">Secili: <strong>{{ selectedDirectCount() }}</strong></span>
+            <span class="metric-pill">Toplam: <strong>{{ preview.totalCount }}</strong></span>
+            <span class="metric-pill is-highlight">Değişen: <strong>{{ directChangedCount() }}</strong></span>
+            <span class="metric-pill">Kapatılacak: <strong>{{ directSaleBlockedCount() }}</strong></span>
+            <span class="metric-pill">Sıfır Stok: <strong>{{ directZeroStockCount() }}</strong></span>
+            <span class="metric-pill">Rezerv: <strong>{{ preview.stockReserveQuantity }}</strong></span>
+            <span class="metric-pill is-selected-pill">Seçili: <strong>{{ selectedDirectCount() }}</strong></span>
           </div>
           <div class="summary-actions">
             <button
@@ -991,7 +912,7 @@
               (click)="toggleAllDirectItems()"
               [disabled]="!directItems().length"
             >
-              {{ selectedDirectCount() === directItems().length && directItems().length ? 'Secimi Temizle' : 'Tumunu Sec' }}
+              {{ selectedDirectCount() === directItems().length && directItems().length ? 'Seçimi Temizle' : 'Tümünü Seç' }}
             </button>
             <button
               type="button"
@@ -1001,7 +922,7 @@
             >
               <i class="fa-solid fa-paper-plane"></i>
               <span>
-                {{ directPriceStockForm.controls.targetScope.value === 'all' ? 'Tum Subelere Bas' : 'Secili Magazaya Bas' }}
+                {{ directPriceStockForm.controls.targetScope.value === 'all' ? 'Tüm Şubelere Gönder' : 'Gönder' }}
                 ({{ selectedDirectCount() > 0 ? selectedDirectCount() : preview.totalCount }})
               </span>
             </button>
@@ -1012,15 +933,15 @@
           <table>
             <thead>
               <tr>
-                <th>Sec</th>
-                <th>Urun Adi &amp; Stok Kodu</th>
+                <th>Seç</th>
+                <th>Ürün / Stok Kodu</th>
                 <th>Barkod</th>
-                <th class="numeric">Mikro Satis Fiyati</th>
+                <th class="numeric">Mikro Fiyat</th>
                 <th class="numeric">Depo Stok</th>
                 <th class="numeric">Rezerv</th>
-                <th class="numeric">TGO'ya Gidecek</th>
-                <th>Gonderim Islemi</th>
-                <th>Son Fiyat Guncelleme</th>
+                <th class="numeric">Gönderilecek</th>
+                <th>İşlem</th>
+                <th>Son Güncelleme</th>
               </tr>
             </thead>
             <tbody>
@@ -1054,7 +975,7 @@
                     [class.is-ready]="item.priceChangedFlag && !(item.salesBlocked || 0)"
                     [class.is-pending]="(item.salesBlocked || 0) !== 0"
                   >
-                    {{ (item.salesBlocked || 0) !== 0 ? 'Satisi Kapat' : (item.priceChangedFlag ? 'Fiyat/Stok Guncelle' : 'Fiyat/Stok Gonder') }}
+                    {{ (item.salesBlocked || 0) !== 0 ? 'Satışı Kapat' : (item.priceChangedFlag ? 'Fiyat/Stok Güncelle' : 'Fiyat/Stok Gönder') }}
                   </span>
                 </td>
                 <td>{{ item.priceLastUpDate ? (item.priceLastUpDate | date:'dd.MM.yyyy HH:mm') : '-' }}</td>
@@ -1067,8 +988,7 @@
         <div class="empty-state">
           <div class="empty-state-box">
             <i class="fa-solid fa-bolt empty-icon"></i>
-            <strong>{{ loadingDirectPreview() ? 'Mikro urun ve fiyat listesi yukleniyor...' : 'Mikro Dogrudan Onizleme Hazir' }}</strong>
-            <p>Magazayi secip "Mikro'dan Getir" butonuna basarak anlik fiyat ve depo stoklarini listeyin.</p>
+            <strong>{{ loadingDirectPreview() ? 'Ürünler yükleniyor...' : 'Önizleme için "Mikro\'dan Getir"e tıklayın' }}</strong>
           </div>
         </div>
       </ng-template>
@@ -1077,29 +997,20 @@
     <!-- SUB-VIEW 2B: SNAPSHOT COMPARISON -->
     <ng-container *ngIf="priceStockSubView() === 'snapshot'">
       <div class="price-stock-controls">
-        <label class="field store-field" [formGroup]="filterForm">
-          <span>Magaza</span>
-          <select formControlName="storeId">
-            <option [ngValue]="null" disabled>Magaza secin</option>
-            <option *ngFor="let store of stores(); trackBy: trackByStore" [ngValue]="store.storeId">
-              {{ store.storeName }} / Depo {{ store.warehouseNo }}
-            </option>
-          </select>
-        </label>
         <label class="field compact-field" [formGroup]="priceStockForm">
-          <span>Gorunum</span>
+          <span>Görünüm</span>
           <select formControlName="view">
-            <option value="actionable">Gonderime hazir</option>
-            <option value="issues">Sorunlu satirlar</option>
-            <option value="all">Tum katalog</option>
+            <option value="actionable">Gönderime Hazır</option>
+            <option value="issues">Sorunlu Satırlar</option>
+            <option value="all">Tüm Katalog</option>
           </select>
         </label>
         <label class="field dispatch-mode-field" [formGroup]="priceStockForm">
-          <span>Gonderim kapsami</span>
+          <span>Gönderim Kapsamı</span>
           <select formControlName="dispatchMode">
-            <option value="selected">Secili hazir urunler</option>
-            <option value="changed">Tum fiyat/stok farklari</option>
-            <option value="all-existing">TGO'da mevcut tum gecerli urunler</option>
+            <option value="selected">Seçili Hazır Ürünler</option>
+            <option value="changed">Tüm Fiyat/Stok Farkları</option>
+            <option value="all-existing">Trendyol'daki Tüm Geçerli Ürünler</option>
           </select>
         </label>
         <button
@@ -1109,7 +1020,7 @@
           [disabled]="loadingPriceStock() || !selectedStore()"
         >
           <i class="fa-solid fa-arrows-rotate" [class.is-spinning]="loadingPriceStock()"></i>
-          <span>{{ loadingPriceStock() ? 'Yukleniyor...' : 'Onizlemeyi Getir' }}</span>
+          <span>{{ loadingPriceStock() ? 'Yükleniyor...' : 'Önizlemeyi Getir' }}</span>
         </button>
         <button
           type="button"
@@ -1118,39 +1029,32 @@
           [disabled]="!selectedStore() || busyAction() !== null"
         >
           <i class="fa-solid fa-rotate"></i>
-          <span>{{ busyAction() === 'price-stock-refresh' ? 'Kuyruga Aliniyor' : 'Snapshot Yenile' }}</span>
+          <span>{{ busyAction() === 'price-stock-refresh' ? 'Yenileniyor...' : 'Listeyi Yenile' }}</span>
         </button>
       </div>
-
-      <p class="price-stock-note">
-        <i class="fa-solid fa-code-compare"></i>
-        <span>
-          Onizleme sadece Trendyol Go fiyat listesiyle calisir. Depo stokundan magaza rezervi dusulur; kalan miktar TGO'ya gonderilir. Gonderim kabul edildikten sonra varsa sube POS aktarimi arka plandaki kuyrukta tamamlanir.
-        </span>
-      </p>
 
       <ng-container *ngIf="priceStockPreview() as preview; else priceStockEmpty">
         <p
           class="snapshot-state"
+          *ngIf="preview.snapshotStatus !== 'Ready'"
           [class.is-preparing]="preview.snapshotStatus === 'Preparing'"
           [class.is-refreshing]="preview.snapshotStatus === 'Refreshing'"
           [class.is-failed]="preview.snapshotStatus === 'Failed'"
         >
-          <strong>{{ preview.snapshotStatus }}</strong>
-          <span *ngIf="preview.snapshotStatus === 'Preparing'">Katalog hazirlaniyor; ekran otomatik yenilenecek.</span>
-          <span *ngIf="preview.snapshotStatus === 'Refreshing'">Yeni snapshot hazirlaniyor; son hazir liste ekranda tutuluyor.</span>
-          <span *ngIf="preview.snapshotStatus === 'Ready'">Snapshot hazir.</span>
-          <span *ngIf="preview.snapshotStatus === 'Failed'">{{ preview.refreshError || 'Yenileme tamamlanamadi.' }}</span>
+          <strong>{{ getSnapshotStatusLabel(preview.snapshotStatus) }}</strong>
+          <span *ngIf="preview.snapshotStatus === 'Preparing'">Katalog listesi hazırlanıyor; ekran otomatik yenilenecek.</span>
+          <span *ngIf="preview.snapshotStatus === 'Refreshing'">Güncel katalog listesi hazırlanıyor.</span>
+          <span *ngIf="preview.snapshotStatus === 'Failed'">{{ preview.refreshError || 'Yenileme tamamlanamadı.' }}</span>
         </p>
 
         <div class="price-stock-summary">
           <div class="summary-metrics">
-            <span class="metric-pill is-highlight">Hazir: <strong>{{ preview.readyCount }}</strong></span>
-            <span class="metric-pill">Degismeyen: <strong>{{ preview.unchangedCount }}</strong></span>
+            <span class="metric-pill is-highlight">Hazır: <strong>{{ preview.readyCount }}</strong></span>
+            <span class="metric-pill">Değişmeyen: <strong>{{ preview.unchangedCount }}</strong></span>
             <span class="metric-pill">Atlanan: <strong>{{ preview.skippedCount }}</strong></span>
-            <span class="metric-pill">Gosterilen: <strong>{{ preview.visibleCount }}</strong></span>
-            <span class="metric-pill">Magaza Rezervi: <strong>{{ preview.stockReserveQuantity }}</strong></span>
-            <span class="metric-pill is-selected-pill">Secili: <strong>{{ selectedReadyCount() }}</strong></span>
+            <span class="metric-pill">Gösterilen: <strong>{{ preview.visibleCount }}</strong></span>
+            <span class="metric-pill">Rezerv: <strong>{{ preview.stockReserveQuantity }}</strong></span>
+            <span class="metric-pill is-selected-pill">Seçili: <strong>{{ selectedReadyCount() }}</strong></span>
           </div>
           <div class="summary-actions">
             <button
@@ -1159,7 +1063,7 @@
               (click)="toggleAllReadyItems()"
               [disabled]="!canDispatchPriceStock() || !readyItems().length"
             >
-              {{ selectedReadyCount() === readyItems().length && readyItems().length ? 'Secimi Temizle' : 'Hazirlari Sec' }}
+              {{ selectedReadyCount() === readyItems().length && readyItems().length ? 'Seçimi Temizle' : 'Hazırları Seç' }}
             </button>
             <button
               type="button"
@@ -1168,7 +1072,7 @@
               [disabled]="!canUpdate() || !canSubmitPriceStock() || busyAction() !== null"
             >
               <i class="fa-solid fa-paper-plane"></i>
-              <span>Gonder ({{ priceStockDispatchCount() }})</span>
+              <span>Gönder ({{ priceStockDispatchCount() }})</span>
             </button>
           </div>
         </div>
@@ -1177,18 +1081,18 @@
           <table>
             <thead>
               <tr>
-                <th>Sec</th>
-                <th>Urun</th>
+                <th>Seç</th>
+                <th>Ürün</th>
                 <th>Barkod</th>
                 <th>Durum</th>
-                <th class="numeric">TGO Fiyat</th>
+                <th class="numeric">Trendyol Fiyat</th>
                 <th class="numeric">Mikro Fiyat</th>
-                <th class="numeric">Fiyat Farki</th>
-                <th class="numeric">Mevcut TGO</th>
+                <th class="numeric">Fark</th>
+                <th class="numeric">Trendyol Stok</th>
                 <th class="numeric">Depo Stok</th>
                 <th class="numeric">Rezerv</th>
-                <th class="numeric">Gidecek Stok</th>
-                <th>Aciklama / Neden</th>
+                <th class="numeric">Gönderilecek</th>
+                <th>Açıklama</th>
               </tr>
             </thead>
             <tbody>
@@ -1216,7 +1120,7 @@
                     [class.is-ready]="item.status === 'Ready'"
                     [class.is-warning]="item.status === 'Skipped'"
                   >
-                    {{ item.status }}
+                    {{ getPreviewItemStatusLabel(item.status) }}
                   </span>
                 </td>
                 <td class="numeric">{{ item.trendyolPrice !== null ? (item.trendyolPrice | number:'1.2-2') : '-' }}</td>
@@ -1246,19 +1150,18 @@
         <div class="empty-state">
           <div class="empty-state-box">
             <i class="fa-solid fa-code-compare empty-icon"></i>
-            <strong>{{ loadingPriceStock() ? 'Trendyol Go karsilastirma onizlemesi yukleniyor...' : 'Snapshot Karsilastirma Hazir' }}</strong>
-            <p>Magazayi secip "Onizlemeyi Getir" butonuna basarak TGO ile Mikro fiyat/stok farklarini inceleyin.</p>
+            <strong>{{ loadingPriceStock() ? 'Karşılaştırma yükleniyor...' : 'Karşılaştırma için "Önizlemeyi Getir"e tıklayın' }}</strong>
           </div>
         </div>
       </ng-template>
     </ng-container>
 
-    <!-- SHARED BATCH TRACKING CARDS IN PRICE-STOCK TAB -->
+    <!-- SHARED DISPATCH TRACKING CARDS IN PRICE-STOCK TAB -->
     <div class="batch-tracking" *ngIf="priceStockBatchIds().length">
       <div class="batch-card" *ngFor="let batchId of priceStockBatchIds()">
         <div class="batch-card-header">
           <div class="batch-id-info">
-            <span class="batch-label"><i class="fa-solid fa-layer-group"></i> Batch Takibi</span>
+            <span class="batch-label"><i class="fa-solid fa-layer-group"></i> İşlem Takibi</span>
             <code class="batch-id-code">{{ batchId }}</code>
           </div>
           <div class="batch-actions">
@@ -1294,18 +1197,18 @@
             </div>
 
             <div class="batch-stat-chip success" *ngIf="summary.itemCount > 0">
-              <span class="stat-name">Basarili:</span>
+              <span class="stat-name">Başarılı:</span>
               <strong class="stat-number">{{ summary.successItemCount }}</strong>
             </div>
 
             <div class="batch-stat-chip danger" *ngIf="summary.failedItemCount > 0">
-              <span class="stat-name">Hatali:</span>
+              <span class="stat-name">Hatalı:</span>
               <strong class="stat-number">{{ summary.failedItemCount }}</strong>
             </div>
 
             <div class="batch-stat-chip type" *ngIf="summary.batchRequestType">
-              <span class="stat-name">Tur:</span>
-              <span class="stat-val">{{ summary.batchRequestType }}</span>
+              <span class="stat-name">Tür:</span>
+              <span class="stat-val">{{ getBatchRequestTypeLabel(summary.batchRequestType) }}</span>
             </div>
 
             <div class="batch-stat-chip date" *ngIf="summary.formattedDate">
@@ -1314,26 +1217,25 @@
             </div>
           </div>
 
-          <!-- Missing Catalog Banner -->
           <div class="batch-missing-banner" *ngIf="getMissingCatalogInfo(result) as missing">
             <ng-container *ngIf="missing.barcodes.length > 0">
               <div class="missing-main">
                 <div class="missing-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
                 <div class="missing-details">
                   <div class="missing-title">
-                    <strong>{{ missing.barcodes.length }} adet urun Trendyol Go magaza katalogunda bulunamadi!</strong>
+                    <strong>{{ missing.barcodes.length }} ürün Trendyol Go kataloğunda bulunamadı</strong>
                   </div>
                   <div class="missing-desc">
                     <ng-container *ngIf="directDispatchAutoCatalogEnabled() && priceStockSubView() === 'direct'; else manualCatalogDescription">
                       {{ catalogRecoveryMessage(batchId) }}
                     </ng-container>
                     <ng-template #manualCatalogDescription>
-                      Trendyol Go bu urunleri katalogunda tanimadigi icin fiyat ve stoklari guncellenemedi. Asagidaki buton ile urunler Mikro ERP'den okunarak Trendyol kataloguna aktarilabilir.
+                      Eksik ürünleri tek tıkla Mikro'dan Trendyol Go kataloğuna ekleyebilirsiniz.
                     </ng-template>
                   </div>
                   <div class="missing-barcodes-preview">
                     <span class="mini-barcode" *ngFor="let bc of missing.barcodes.slice(0, 7)">{{ bc }}</span>
-                    <span class="mini-more" *ngIf="missing.barcodes.length > 7">+{{ missing.barcodes.length - 7 }} daha...</span>
+                    <span class="mini-more" *ngIf="missing.barcodes.length > 7">+{{ missing.barcodes.length - 7 }} daha</span>
                   </div>
                 </div>
               </div>
@@ -1345,24 +1247,23 @@
                   [disabled]="busyAction() !== null || !canUpdate()"
                 >
                   <i class="fa-solid fa-cloud-arrow-up" [class.fa-spin]="busyAction() === 'auto-create-catalog'"></i>
-                  <span>{{ missing.barcodes.length }} Eksik Urunu Kataloga Ekle</span>
+                  <span>{{ missing.barcodes.length }} Ürünü Kataloğa Ekle</span>
                 </button>
               </div>
             </ng-container>
           </div>
 
-          <!-- Structured Failed Items Table -->
           <details class="batch-failed-details" *ngIf="getBatchFailedItems(result) as failedItems">
             <summary *ngIf="failedItems.length">
               <i class="fa-solid fa-circle-exclamation"></i>
-              Hatali Satir Detaylari ({{ failedItems.length }} kalem)
+              Hatalı Satırlar ({{ failedItems.length }} kalem)
             </summary>
             <div class="table-wrap mini-table-wrap" *ngIf="failedItems.length">
               <table>
                 <thead>
                   <tr>
                     <th>Barkod</th>
-                    <th>Hata Nedenleri</th>
+                    <th>Hata Nedeni</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1376,104 +1277,43 @@
           </details>
 
           <details class="batch-json-details">
-            <summary><i class="fa-solid fa-code"></i> Batch API Yanit Detayi (JSON)</summary>
+            <summary><i class="fa-solid fa-code"></i> Teknik Yanıt</summary>
             <pre>{{ result | json }}</pre>
           </details>
         </ng-container>
       </div>
     </div>
-
-    <!-- Durable Workflow Table inside Price-Stock -->
-    <section class="batch-tracking" *ngIf="batchWorkflows().length">
-      <div class="result-header workflow-head">
-        <div>
-          <strong><i class="fa-solid fa-rotate"></i> Otomatik Akis Takibi (Arka Plan Kuyrugu)</strong>
-          <small>Katalog, Fiyat/Stok ve Sube POS senkronizasyon adimlari</small>
-        </div>
-        <button type="button" class="secondary-button" (click)="loadBatchWorkflows()" [disabled]="loadingBatchWorkflows()">
-          <i class="fa-solid fa-arrows-rotate" [class.fa-spin]="loadingBatchWorkflows()"></i>
-          <span>Yenile</span>
-        </button>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Magaza / Depo</th>
-              <th>Akis Turu</th>
-              <th>Durum</th>
-              <th class="numeric">Deneme</th>
-              <th>Sonuc / Detay</th>
-              <th>Baslangic</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let item of batchWorkflows()">
-              <td><strong>{{ getStoreLabelForWarehouse(item.warehouseNo, item.storeId) }}</strong></td>
-              <td>{{ batchWorkflowKindLabel(item) }}</td>
-              <td>
-                <span
-                  class="status-pill"
-                  [class.is-ready]="item.status === 'Succeeded'"
-                  [class.is-pending]="item.status === 'Pending' || item.status === 'Processing'"
-                  [class.is-warning]="item.status === 'PartiallySucceeded'"
-                  [class.is-error]="item.status === 'Failed'"
-                  [title]="item.lastError || ''"
-                >
-                  {{ batchWorkflowLabel(item) }}
-                </span>
-              </td>
-              <td class="numeric">{{ item.attemptCount }}</td>
-              <td>{{ item.resultSummary || item.lastError || '-' }}</td>
-              <td>{{ item.createdAtUtc | date:'dd.MM.yyyy HH:mm:ss' }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
   </section>
 
   <!-- ======================================================================= -->
   <!-- TAB 3: CATALOG SYNC WORKSPACE                                           -->
   <!-- ======================================================================= -->
   <section class="catalog-sync-workspace" *ngIf="activeView() === 'catalog-sync'">
-    <div class="section-head">
-      <div>
-        <h3>Katalog Aktarimi (Mikro ERP &rarr; Trendyol Go)</h3>
+    <div class="section-head is-compact-head">
+      <div class="inline-head-meta">
+        <h3>Katalog Aktarımı</h3>
         <span *ngIf="catalogSyncPreview() as preview">
-          {{ preview.storeName || selectedStore()?.storeName }} &bull; Toplam {{ preview.totalCount }} urun analiz edildi
-        </span>
-        <span *ngIf="!catalogSyncPreview()">
-          Mikro'da bulunup Trendyol Go magaza katalogunda eksik olan yeni urunleri tespit edin ve aktarin
+          {{ preview.storeName || selectedStore()?.storeName }} &bull; {{ preview.totalCount }} ürün
         </span>
       </div>
     </div>
 
     <div class="price-stock-controls">
-      <label class="field store-field" [formGroup]="filterForm">
-        <span>Magaza</span>
-        <select formControlName="storeId">
-          <option [ngValue]="null" disabled>Magaza secin</option>
-          <option *ngFor="let store of stores(); trackBy: trackByStore" [ngValue]="store.storeId">
-            {{ store.storeName }} / Depo {{ store.warehouseNo }}
-          </option>
-        </select>
-      </label>
       <label class="field compact-field" [formGroup]="catalogSyncForm">
-        <span>Gorunum</span>
+        <span>Görünüm</span>
         <select formControlName="view">
-          <option value="actionable">Aktarilabilir</option>
-          <option value="issues">Sorunlu satirlar</option>
-          <option value="existing">TGO'da mevcut</option>
-          <option value="all">Tum katalog</option>
+          <option value="actionable">Aktarılabilir</option>
+          <option value="issues">Sorunlu Satırlar</option>
+          <option value="existing">Trendyol'da Mevcut</option>
+          <option value="all">Tüm Katalog</option>
         </select>
       </label>
       <label class="field catalog-search-field" [formGroup]="catalogSyncForm">
-        <span>Urun ara</span>
+        <span>Ürün Ara</span>
         <input
           type="search"
           formControlName="search"
-          placeholder="Stok kodu, urun adi veya barkod"
+          placeholder="Stok kodu, ürün adı veya barkod"
           autocomplete="off"
           (keydown.enter)="$event.preventDefault(); loadCatalogSyncPreview()"
         />
@@ -1489,25 +1329,18 @@
         [disabled]="loadingCatalogSync() || !selectedStore() || catalogSyncForm.invalid"
       >
         <i class="fa-solid fa-arrows-rotate" [class.is-spinning]="loadingCatalogSync()"></i>
-        <span>{{ loadingCatalogSync() ? 'Yukleniyor...' : 'Onizlemeyi Getir' }}</span>
+        <span>{{ loadingCatalogSync() ? 'Yükleniyor...' : 'Önizlemeyi Getir' }}</span>
       </button>
     </div>
-
-    <p class="price-stock-note">
-      <i class="fa-solid fa-boxes-stacked"></i>
-      <span>
-        Mikro'da bulunup TGO'da olmayan yeni urunler gonderilir. Eslesen urunler aktarim listesine dahil edilmez; marka/kategori mapping gereken satirlar guvenli olarak atlanir.
-      </span>
-    </p>
 
     <ng-container *ngIf="catalogSyncPreview() as preview; else catalogSyncEmpty">
       <div class="price-stock-summary">
         <div class="summary-metrics">
           <span class="metric-pill">Mevcut: <strong>{{ preview.existingCount }}</strong></span>
-          <span class="metric-pill is-highlight">Hazir: <strong>{{ preview.readyCount }}</strong></span>
-          <span class="metric-pill is-warn-pill">Mapping Gerekli: <strong>{{ preview.mappingRequiredCount }}</strong></span>
+          <span class="metric-pill is-highlight">Hazır: <strong>{{ preview.readyCount }}</strong></span>
+          <span class="metric-pill is-warn-pill">Eşleme Gerekli: <strong>{{ preview.mappingRequiredCount }}</strong></span>
           <span class="metric-pill">Atlanan: <strong>{{ preview.skippedCount }}</strong></span>
-          <span class="metric-pill is-selected-pill">Secili: <strong>{{ selectedCatalogReadyCount() }}</strong></span>
+          <span class="metric-pill is-selected-pill">Seçili: <strong>{{ selectedCatalogReadyCount() }}</strong></span>
         </div>
         <div class="summary-actions">
           <button
@@ -1516,7 +1349,7 @@
             (click)="toggleAllCatalogReadyItems()"
             [disabled]="!canDispatchCatalog() || !catalogReadyItems().length"
           >
-            {{ selectedCatalogReadyCount() === catalogReadyItems().length && catalogReadyItems().length ? 'Secimi Temizle' : 'Hazirlari Sec' }}
+            {{ selectedCatalogReadyCount() === catalogReadyItems().length && catalogReadyItems().length ? 'Seçimi Temizle' : 'Hazırları Seç' }}
           </button>
           <button
             type="button"
@@ -1525,7 +1358,7 @@
             [disabled]="!canUpdate() || !canDispatchCatalog() || !selectedCatalogReadyCount() || busyAction() !== null"
           >
             <i class="fa-solid fa-paper-plane"></i>
-            <span>Secilenleri Gonder ({{ selectedCatalogReadyCount() }})</span>
+            <span>Seçilenleri Gönder ({{ selectedCatalogReadyCount() }})</span>
           </button>
           <button
             type="button"
@@ -1534,7 +1367,7 @@
             [disabled]="!canUpdate() || !canDispatchCatalog() || busyAction() !== null"
           >
             <i class="fa-solid fa-layer-group"></i>
-            <span>Tum Hazirlari Gonder ({{ preview.readyCount }})</span>
+            <span>Tüm Hazırları Gönder ({{ preview.readyCount }})</span>
           </button>
         </div>
       </div>
@@ -1543,14 +1376,14 @@
         <table>
           <thead>
             <tr>
-              <th>Sec</th>
-              <th>Urun Adi &amp; Stok Kodu</th>
+              <th>Seç</th>
+              <th>Ürün / Stok Kodu</th>
               <th>Barkod</th>
               <th>Durum</th>
-              <th>Marka Eslesmesi</th>
-              <th>Kategori Eslesmesi</th>
+              <th>Marka</th>
+              <th>Kategori</th>
               <th class="numeric">Mikro Fiyat</th>
-              <th>Neden / Aciklama</th>
+              <th>Açıklama</th>
             </tr>
           </thead>
           <tbody>
@@ -1578,16 +1411,16 @@
                   [class.is-ready]="item.status === 'Ready'"
                   [class.is-warning]="item.status === 'MappingRequired'"
                 >
-                  {{ item.status }}
+                  {{ getPreviewItemStatusLabel(item.status) }}
                 </span>
               </td>
               <td>
                 <strong>{{ item.mikroBrandCode || '-' }}</strong>
-                <small *ngIf="item.trendyolBrandId">TGO ID #{{ item.trendyolBrandId }}</small>
+                <small *ngIf="item.trendyolBrandId">Trendyol #{{ item.trendyolBrandId }}</small>
               </td>
               <td>
                 <strong>{{ item.mikroCategoryCode || '-' }}</strong>
-                <small *ngIf="item.trendyolCategoryId">TGO ID #{{ item.trendyolCategoryId }}</small>
+                <small *ngIf="item.trendyolCategoryId">Trendyol #{{ item.trendyolCategoryId }}</small>
               </td>
               <td class="numeric">
                 {{ item.mikroPrice !== null && item.mikroPrice !== undefined ? (item.mikroPrice | number:'1.2-2') + ' TL' : '-' }}
@@ -1602,8 +1435,7 @@
       <div class="empty-state">
         <div class="empty-state-box">
           <i class="fa-solid fa-boxes-stacked empty-icon"></i>
-          <strong>{{ loadingCatalogSync() ? 'Katalog onizlemesi yukleniyor...' : 'Katalog Esitleme Onizlemesi' }}</strong>
-          <p>Magazayi secip "Onizlemeyi Getir" butonuna basarak eksik urunleri analiz edin.</p>
+          <strong>{{ loadingCatalogSync() ? 'Katalog yükleniyor...' : 'Önizleme için "Önizlemeyi Getir"e tıklayın' }}</strong>
         </div>
       </div>
     </ng-template>
@@ -1612,7 +1444,7 @@
       <div class="batch-card" *ngFor="let batchId of catalogBatchIds()">
         <div class="batch-card-header">
           <div class="batch-id-info">
-            <span class="batch-label"><i class="fa-solid fa-layer-group"></i> Katalog Batch Takibi</span>
+            <span class="batch-label"><i class="fa-solid fa-layer-group"></i> Katalog İşlem Takibi</span>
             <code class="batch-id-code">{{ batchId }}</code>
           </div>
           <div class="batch-actions">
@@ -1648,18 +1480,18 @@
             </div>
 
             <div class="batch-stat-chip success" *ngIf="summary.itemCount > 0">
-              <span class="stat-name">Basarili:</span>
+              <span class="stat-name">Başarılı:</span>
               <strong class="stat-number">{{ summary.successItemCount }}</strong>
             </div>
 
             <div class="batch-stat-chip danger" *ngIf="summary.failedItemCount > 0">
-              <span class="stat-name">Hatali:</span>
+              <span class="stat-name">Hatalı:</span>
               <strong class="stat-number">{{ summary.failedItemCount }}</strong>
             </div>
 
             <div class="batch-stat-chip type" *ngIf="summary.batchRequestType">
-              <span class="stat-name">Tur:</span>
-              <span class="stat-val">{{ summary.batchRequestType }}</span>
+              <span class="stat-name">Tür:</span>
+              <span class="stat-val">{{ getBatchRequestTypeLabel(summary.batchRequestType) }}</span>
             </div>
 
             <div class="batch-stat-chip date" *ngIf="summary.formattedDate">
@@ -1669,7 +1501,7 @@
           </div>
 
           <details class="batch-json-details">
-            <summary><i class="fa-solid fa-code"></i> Batch API Yanit Detayi (JSON)</summary>
+            <summary><i class="fa-solid fa-code"></i> Teknik Yanıt</summary>
             <pre>{{ result | json }}</pre>
           </details>
         </ng-container>
@@ -1681,77 +1513,173 @@
   <!-- TAB 4: WORKFLOWS & BATCH MONITOR                                        -->
   <!-- ======================================================================= -->
   <section class="price-stock-workspace" *ngIf="activeView() === 'workflows'">
-    <div class="section-head">
-      <div>
-        <h3>Otomatik Akis &amp; Batch Izleme Merkezi</h3>
-        <span>
-          Arka planda calisan Katalog &rarr; Fiyat/Stok &rarr; Sube POS akislarini ve TGO Batch sonuclarini canli takip edin
-        </span>
+    <div class="section-head is-compact-head">
+      <div class="inline-head-meta">
+        <h3>İşlem Takibi</h3>
+        <span>{{ filteredBatchWorkflows().length }} / {{ batchWorkflows().length }} kayıt</span>
       </div>
       <button
         type="button"
-        class="secondary-button"
+        class="secondary-button compact-btn"
         (click)="loadBatchWorkflows()"
         [disabled]="loadingBatchWorkflows()"
       >
         <i class="fa-solid fa-arrows-rotate" [class.fa-spin]="loadingBatchWorkflows()"></i>
-        <span>{{ loadingBatchWorkflows() ? 'Yenileniyor...' : 'Kuyrugu Yenile' }}</span>
+        <span>{{ loadingBatchWorkflows() ? 'Yenileniyor...' : 'Yenile' }}</span>
       </button>
     </div>
 
-    <div class="table-wrap" *ngIf="batchWorkflows().length; else emptyWorkflows">
-      <table>
+    <div class="workflows-toolbar" *ngIf="batchWorkflows().length">
+      <div class="workflows-filter-pills" role="group" aria-label="İşlem durum filtresi">
+        <button
+          type="button"
+          [class.is-active]="workflowFilter() === 'all'"
+          (click)="workflowFilter.set('all')"
+        >
+          Tümü ({{ batchWorkflows().length }})
+        </button>
+        <button
+          type="button"
+          [class.is-active]="workflowFilter() === 'active'"
+          (click)="workflowFilter.set('active')"
+        >
+          İşlemde ({{ activeWorkflowCount() }})
+        </button>
+        <button
+          type="button"
+          class="is-warn-pill"
+          [class.is-active]="workflowFilter() === 'issues'"
+          (click)="workflowFilter.set('issues')"
+        >
+          Sorunlu ({{ issueWorkflowCount() }})
+        </button>
+        <button
+          type="button"
+          [class.is-active]="workflowFilter() === 'succeeded'"
+          (click)="workflowFilter.set('succeeded')"
+        >
+          Tamamlanan ({{ completedWorkflowCount() }})
+        </button>
+      </div>
+
+      <div class="modal-search-box workflows-search-box">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input
+          type="search"
+          [value]="workflowSearch()"
+          (input)="onWorkflowSearch($event)"
+          placeholder="Mağaza, depo, işlem no veya hata ara..."
+        />
+      </div>
+    </div>
+
+    <div class="table-wrap workflows-table-wrap" *ngIf="filteredBatchWorkflows().length; else emptyWorkflows">
+      <table class="workflows-table">
         <thead>
           <tr>
-            <th>Magaza / Depo</th>
-            <th>Akis Turu</th>
-            <th>Batch Request ID</th>
-            <th>Durum</th>
-            <th class="numeric">Deneme</th>
-            <th>Sonuc / Hata Ozeti</th>
-            <th>Baslangic</th>
-            <th>Islem</th>
+            <th class="wf-col-store">Mağaza / Depo</th>
+            <th class="wf-col-kind">İşlem Türü</th>
+            <th class="wf-col-batch">İşlem No</th>
+            <th class="wf-col-status">Durum</th>
+            <th class="wf-col-attempt numeric">Tekrar</th>
+            <th class="wf-col-summary">Sonuç / Özet</th>
+            <th class="wf-col-date">Tarih</th>
+            <th class="wf-col-action">İşlem</th>
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let item of batchWorkflows()">
-            <td><strong>{{ getStoreLabelForWarehouse(item.warehouseNo, item.storeId) }}</strong></td>
-            <td>
-              <span class="workflow-kind-badge">
-                {{ batchWorkflowKindLabel(item) }}
-              </span>
-            </td>
-            <td>
-              <code class="barcode-pill">{{ item.batchRequestId || '-' }}</code>
-            </td>
-            <td>
-              <span
-                class="status-pill"
-                [class.is-ready]="item.status === 'Succeeded'"
-                [class.is-pending]="item.status === 'Pending' || item.status === 'Processing'"
-                [class.is-warning]="item.status === 'PartiallySucceeded'"
-                [class.is-error]="item.status === 'Failed'"
-                [title]="item.lastError || ''"
-              >
-                {{ batchWorkflowLabel(item) }}
-              </span>
-            </td>
-            <td class="numeric">{{ item.attemptCount }}</td>
-            <td>{{ item.resultSummary || item.lastError || '-' }}</td>
-            <td>{{ item.createdAtUtc | date:'dd.MM.yyyy HH:mm:ss' }}</td>
-            <td>
-              <button
-                type="button"
-                class="secondary-button compact-btn"
-                *ngIf="item.batchRequestId"
-                (click)="checkPriceStockBatch(item.batchRequestId)"
-                [disabled]="busyAction() !== null || !canDetail()"
-              >
-                <i class="fa-solid fa-magnifying-glass"></i>
-                <span>Detay</span>
-              </button>
-            </td>
-          </tr>
+          <ng-container *ngFor="let item of filteredBatchWorkflows(); let i = index">
+            <tr
+              *ngIf="getWorkflowSummaryView(item) as summaryView"
+              [class.is-wf-issue]="item.status === 'Failed' || item.status === 'PartiallySucceeded'"
+              [class.is-wf-expanded]="expandedWorkflowKey() === getWorkflowRowKey(item, i)"
+              [class.is-wf-clickable]="summaryView.hasExpandableDetail"
+              (click)="summaryView.hasExpandableDetail && toggleWorkflowExpand(getWorkflowRowKey(item, i))"
+            >
+              <td class="wf-col-store" [title]="getStoreLabelForWarehouse(item.warehouseNo, item.storeId)">
+                <strong class="wf-store-name">{{ getStoreLabelForWarehouse(item.warehouseNo, item.storeId) }}</strong>
+              </td>
+              <td class="wf-col-kind">
+                <span class="workflow-kind-badge">
+                  {{ batchWorkflowKindLabel(item) }}
+                </span>
+              </td>
+              <td class="wf-col-batch" [title]="item.batchRequestId || ''">
+                <code class="barcode-pill wf-batch-code">{{ item.batchRequestId || '-' }}</code>
+              </td>
+              <td class="wf-col-status">
+                <span
+                  class="status-pill"
+                  [class.is-ready]="item.status === 'Succeeded'"
+                  [class.is-pending]="item.status === 'Pending' || item.status === 'Processing'"
+                  [class.is-warning]="item.status === 'PartiallySucceeded'"
+                  [class.is-error]="item.status === 'Failed'"
+                  [title]="item.lastError || ''"
+                >
+                  {{ batchWorkflowLabel(item) }}
+                </span>
+              </td>
+              <td class="wf-col-attempt numeric">{{ item.attemptCount }}</td>
+              <td class="wf-col-summary">
+                <div class="workflow-summary-cell">
+                  <span class="workflow-summary-text" [title]="item.resultSummary || item.lastError || ''">
+                    {{ summaryView.headline }}
+                  </span>
+                  <button
+                    type="button"
+                    class="workflow-more-btn"
+                    *ngIf="summaryView.hasExpandableDetail"
+                    (click)="toggleWorkflowExpand(getWorkflowRowKey(item, i)); $event.stopPropagation()"
+                  >
+                    <ng-container *ngIf="expandedWorkflowKey() === getWorkflowRowKey(item, i); else collapsedLbl">
+                      Gizle
+                    </ng-container>
+                    <ng-template #collapsedLbl>
+                      {{ summaryView.extraCount > 0 ? ('+' + summaryView.extraCount + ' uyarı daha') : 'Tamamını Gör' }}
+                    </ng-template>
+                  </button>
+                </div>
+              </td>
+              <td class="wf-col-date">{{ item.createdAtUtc | date:'dd.MM.yyyy HH:mm' }}</td>
+              <td class="wf-col-action">
+                <button
+                  type="button"
+                  class="secondary-button compact-btn"
+                  *ngIf="item.batchRequestId"
+                  (click)="checkPriceStockBatch(item.batchRequestId); $event.stopPropagation()"
+                  [disabled]="busyAction() !== null || !canDetail()"
+                >
+                  <i class="fa-solid fa-magnifying-glass"></i>
+                  <span>Detay</span>
+                </button>
+              </td>
+            </tr>
+            <tr
+              class="workflow-detail-row"
+              *ngIf="expandedWorkflowKey() === getWorkflowRowKey(item, i)"
+            >
+              <td colspan="8">
+                <div class="workflow-detail-box" *ngIf="getWorkflowSummaryView(item) as detailView">
+                  <div class="workflow-detail-head">
+                    <strong>
+                      {{ getStoreLabelForWarehouse(item.warehouseNo, item.storeId) }} —
+                      {{ detailView.details.length }} kayıt detayı
+                    </strong>
+                    <button
+                      type="button"
+                      class="workflow-more-btn"
+                      (click)="toggleWorkflowExpand(getWorkflowRowKey(item, i))"
+                    >
+                      Kapat
+                    </button>
+                  </div>
+                  <ol class="workflow-error-list">
+                    <li *ngFor="let entry of detailView.details">{{ entry }}</li>
+                  </ol>
+                </div>
+              </td>
+            </tr>
+          </ng-container>
         </tbody>
       </table>
     </div>
@@ -1759,8 +1687,9 @@
       <div class="empty-state">
         <div class="empty-state-box">
           <i class="fa-solid fa-layer-group empty-icon"></i>
-          <strong>Kayitli arka plan akisi bulunmuyor</strong>
-          <p>Fiyat/stok veya katalog gonderimi baslattiginizda otomatik izleme kayitlari burada listelenir.</p>
+          <strong>
+            {{ batchWorkflows().length ? 'Seçilen filtrede kayıt yok' : 'Kayıtlı işlem bulunmuyor' }}
+          </strong>
         </div>
       </div>
     </ng-template>
@@ -1770,33 +1699,29 @@
   <!-- TAB 5: RUNTIME MANAGEMENT                                               -->
   <!-- ======================================================================= -->
   <section class="management-workspace" *ngIf="activeView() === 'management'">
-    <div class="section-head management-head">
-      <div>
-        <h3>Trendyol Go Yonetimi</h3>
-        <span>Magaza, depo, stok rezervi, fiyat kaynagi ve katalog eslemelerini tek yerden yonetin.</span>
+    <div class="section-head management-head is-compact-head">
+      <div class="inline-head-meta">
+        <h3>Yönetim</h3>
       </div>
-      <button type="button" class="secondary-button" (click)="loadManagement()" [disabled]="loadingManagement()">
+      <button type="button" class="secondary-button compact-btn" (click)="loadManagement()" [disabled]="loadingManagement()">
         <i class="fa-solid fa-arrows-rotate" [class.is-spinning]="loadingManagement()"></i>
-        Yenile
+        <span>Yenile</span>
       </button>
     </div>
 
     <ng-container *ngIf="managementOverview() as management; else managementLoading">
       <div class="management-metrics">
-        <div><span>Magaza</span><strong>{{ management.stores.length }}</strong></div>
+        <div><span>Mağaza</span><strong>{{ management.stores.length }}</strong></div>
         <div><span>Aktif Kategori</span><strong>{{ management.activeCategoryCount }}</strong></div>
-        <div><span>Secilebilir Kategori</span><strong>{{ management.activeLeafCategoryCount }}</strong></div>
-        <div><span>Kategori Kurali</span><strong>{{ management.categoryMappings.length }}</strong></div>
-        <div><span>Urun Istisnasi</span><strong>{{ management.productOverrides.length }}</strong></div>
+        <div><span>Seçilebilir Kategori</span><strong>{{ management.activeLeafCategoryCount }}</strong></div>
+        <div><span>Kategori Kuralı</span><strong>{{ management.categoryMappings.length }}</strong></div>
+        <div><span>Ürün İstisnası</span><strong>{{ management.productOverrides.length }}</strong></div>
       </div>
 
       <section class="management-band">
         <div class="management-band-head">
-          <div>
-            <h4>Genel Gonderim Ayarlari</h4>
-            <span>Bu degerler yeni onizleme ve gonderimlerde aninda kullanilir.</span>
-          </div>
-          <span class="source-badge">Kaynak: {{ management.runtimeSettings.source }}</span>
+          <h4>Genel Gönderim Ayarları</h4>
+          <span class="source-badge">Kaynak: {{ getSettingSourceLabel(management.runtimeSettings.source) }}</span>
         </div>
         <form class="management-form settings-form" [formGroup]="managementSettingsForm" (ngSubmit)="saveManagementSettings()">
           <label>
@@ -1804,7 +1729,7 @@
             <input type="number" formControlName="priceListNo" min="1" max="1000" />
           </label>
           <label>
-            <span>Odeme Plani No</span>
+            <span>Ödeme Planı No</span>
             <input type="number" formControlName="paymentPlanNo" min="0" max="100000" />
           </label>
           <label>
@@ -1813,34 +1738,31 @@
           </label>
           <label class="toggle-field">
             <input type="checkbox" formControlName="branchPosPriceSyncEnabled" />
-            <span>Basarili fiyatlari sube POS'a aktar</span>
+            <span>Başarılı fiyatları şube kasasına aktar</span>
           </label>
           <button type="submit" class="primary-button" [disabled]="!canUpdate() || managementSettingsForm.invalid || busyAction() !== null">
             <i class="fa-solid fa-floppy-disk"></i>
-            Genel Ayarlari Kaydet
+            <span>Kaydet</span>
           </button>
         </form>
         <p class="management-warning" *ngIf="management.runtimeSettings.defaultCategoryId > 0 || management.runtimeSettings.defaultBrandId > 0">
           <i class="fa-solid fa-triangle-exclamation"></i>
-          Eski config'de varsayilan kategori veya marka tanimli; guvenlik nedeniyle katalog olusturmada dikkate alinmaz. Acik esleme yapin.
+          Eski ayarlarda varsayılan kategori veya marka tanımlı; katalog oluşturmada dikkate alınmaz. Açık eşleme yapın.
         </p>
       </section>
 
       <section class="management-band">
         <div class="management-band-head">
-          <div>
-            <h4>Magaza ve Depo Tanimlari</h4>
-            <span>Magaza bazli rezerv bos birakilirsa genel stok rezervi kullanilir.</span>
-          </div>
-          <button type="button" class="secondary-button" (click)="resetManagementStoreForm()">
-            <i class="fa-solid fa-plus"></i> Yeni Tanim
+          <h4>Mağaza ve Depo Tanımları</h4>
+          <button type="button" class="secondary-button compact-btn" (click)="resetManagementStoreForm()">
+            <i class="fa-solid fa-plus"></i> Yeni Tanım
           </button>
         </div>
         <form class="management-form store-form" [formGroup]="managementStoreForm" (ngSubmit)="saveManagementStore()">
-          <label><span>TGO Magaza ID</span><input type="number" formControlName="storeId" min="1" /></label>
+          <label><span>Mağaza No</span><input type="number" formControlName="storeId" min="1" /></label>
           <label><span>Mikro Depo No</span><input type="number" formControlName="warehouseNo" min="1" /></label>
-          <label class="wide-field"><span>Magaza Adi</span><input type="text" formControlName="storeName" maxlength="300" /></label>
-          <label><span>Ozel Stok Rezervi</span><input type="number" formControlName="stockReserveQuantity" min="0" placeholder="Genel ayar" /></label>
+          <label class="wide-field"><span>Mağaza Adı</span><input type="text" formControlName="storeName" maxlength="300" /></label>
+          <label><span>Özel Stok Rezervi</span><input type="number" formControlName="stockReserveQuantity" min="0" placeholder="Genel ayar" /></label>
           <label class="toggle-field"><input type="checkbox" formControlName="isActive" /><span>Aktif</span></label>
           <button type="submit" class="primary-button" [disabled]="!canUpdate() || managementStoreForm.invalid || busyAction() !== null">
             <i class="fa-solid fa-floppy-disk"></i> Kaydet
@@ -1848,17 +1770,17 @@
         </form>
         <div class="management-table-wrap">
           <table class="management-table">
-            <thead><tr><th>Magaza</th><th>Depo</th><th>Rezerv</th><th>Kaynak</th><th>Durum</th><th></th></tr></thead>
+            <thead><tr><th>Mağaza</th><th>Depo</th><th>Rezerv</th><th>Kaynak</th><th>Durum</th><th></th></tr></thead>
             <tbody>
               <tr *ngFor="let store of management.stores; trackBy: trackByStore">
                 <td><strong>{{ store.storeName }}</strong><small>#{{ store.storeId }}</small></td>
                 <td>{{ store.warehouseNo }}</td>
                 <td>{{ store.stockReserveQuantity ?? management.runtimeSettings.stockReserveQuantity }}</td>
-                <td>{{ store.source }}</td>
+                <td>{{ getSettingSourceLabel(store.source) }}</td>
                 <td><span class="state-pill" [class.is-off]="!store.isActive">{{ store.isActive ? 'Aktif' : 'Pasif' }}</span></td>
                 <td class="row-actions">
-                  <button type="button" class="icon-button" title="Duzenle" (click)="editManagementStore(store)"><i class="fa-solid fa-pen"></i></button>
-                  <button *ngIf="store.isActive" type="button" class="icon-button danger-icon" title="Devre disi birak" (click)="deactivateManagementStore(store)"><i class="fa-solid fa-power-off"></i></button>
+                  <button type="button" class="icon-button" title="Düzenle" (click)="editManagementStore(store)"><i class="fa-solid fa-pen"></i></button>
+                  <button *ngIf="store.isActive" type="button" class="icon-button danger-icon" title="Devre dışı bırak" (click)="deactivateManagementStore(store)"><i class="fa-solid fa-power-off"></i></button>
                 </td>
               </tr>
             </tbody>
@@ -1868,16 +1790,13 @@
 
       <section class="management-band">
         <div class="management-band-head">
-          <div>
-            <h4>Resmi Kategori Agaci</h4>
-            <span>Yalniz secilebilir son kategoriler urun eslemesinde kullanilir.</span>
-          </div>
-          <button type="button" class="secondary-button" (click)="refreshManagementCategories()" [disabled]="!canUpdate() || busyAction() !== null">
-            <i class="fa-solid fa-cloud-arrow-down"></i> TGO'dan Yenile
+          <h4>Resmi Kategori Ağacı</h4>
+          <button type="button" class="secondary-button compact-btn" (click)="refreshManagementCategories()" [disabled]="!canUpdate() || busyAction() !== null">
+            <i class="fa-solid fa-cloud-arrow-down"></i> Trendyol'dan Yenile
           </button>
         </div>
         <div class="management-search">
-          <input type="search" [formControl]="managementCategorySearch" placeholder="Kategori adi, yol veya ID ara" (keyup.enter)="loadManagement()" />
+          <input type="search" [formControl]="managementCategorySearch" placeholder="Kategori adı, yol veya numara ara" (keyup.enter)="loadManagement()" />
           <button type="button" class="secondary-button" (click)="loadManagement()"><i class="fa-solid fa-magnifying-glass"></i> Ara</button>
         </div>
         <div class="category-results">
@@ -1890,80 +1809,77 @@
       <div class="management-two-column">
         <section class="management-band">
           <div class="management-band-head">
-            <div><h4>Mikro Kategori Kurallari</h4><span>Kategori + ana grup birlikte en ozel kuraldir.</span></div>
-            <button type="button" class="icon-button" title="Yeni esleme" (click)="resetCategoryMappingForm()"><i class="fa-solid fa-plus"></i></button>
+            <h4>Mikro Kategori Kuralları</h4>
+            <button type="button" class="icon-button" title="Yeni eşleme" (click)="resetCategoryMappingForm()"><i class="fa-solid fa-plus"></i></button>
           </div>
           <form class="management-form mapping-form" [formGroup]="managementCategoryMappingForm" (ngSubmit)="saveCategoryMapping()">
             <label><span>Mikro Kategori</span><input type="text" formControlName="mikroCategoryCode" /></label>
-            <label><span>Ana Grup (opsiyonel)</span><input type="text" formControlName="mikroMainGroupCode" /></label>
+            <label><span>Ana Grup (İsteğe Bağlı)</span><input type="text" formControlName="mikroMainGroupCode" /></label>
             <label class="wide-field"><span>Trendyol Kategorisi</span>
               <select formControlName="categoryId">
-                <option [ngValue]="null">Kategori secin</option>
+                <option [ngValue]="null">Kategori seçin</option>
                 <option *ngFor="let category of managementLeafCategories()" [ngValue]="category.categoryId">{{ category.categoryId }} - {{ category.path }}</option>
               </select>
             </label>
-            <button type="submit" class="primary-button" [disabled]="!canUpdate() || managementCategoryMappingForm.invalid || busyAction() !== null"><i class="fa-solid fa-floppy-disk"></i> Eslemeyi Kaydet</button>
+            <button type="submit" class="primary-button" [disabled]="!canUpdate() || managementCategoryMappingForm.invalid || busyAction() !== null"><i class="fa-solid fa-floppy-disk"></i> Eşlemeyi Kaydet</button>
           </form>
           <div class="rule-list">
             <div *ngFor="let item of management.categoryMappings">
               <div><strong>{{ item.mikroCategoryCode }}</strong><small *ngIf="item.mikroMainGroupCode"> / {{ item.mikroMainGroupCode }}</small><span>{{ item.categoryId }} - {{ item.categoryPath || item.categoryName }}</span></div>
-              <div class="row-actions"><button type="button" class="icon-button" title="Duzenle" (click)="editCategoryMapping(item)"><i class="fa-solid fa-pen"></i></button><button type="button" class="icon-button danger-icon" title="Kaldir" (click)="deleteCategoryMapping(item)"><i class="fa-solid fa-trash"></i></button></div>
+              <div class="row-actions"><button type="button" class="icon-button" title="Düzenle" (click)="editCategoryMapping(item)"><i class="fa-solid fa-pen"></i></button><button type="button" class="icon-button danger-icon" title="Kaldır" (click)="deleteCategoryMapping(item)"><i class="fa-solid fa-trash"></i></button></div>
             </div>
-            <p class="empty-state" *ngIf="!management.categoryMappings.length">Henuz onayli kategori kurali yok.</p>
+            <p class="empty-state" *ngIf="!management.categoryMappings.length">Kategori kuralı yok.</p>
           </div>
         </section>
 
         <section class="management-band">
           <div class="management-band-head">
-            <div><h4>Urun Bazli Istisnalar</h4><span>Bu kural kategori kurallarindan once uygulanir.</span></div>
+            <h4>Ürün Bazlı İstisnalar</h4>
             <button type="button" class="icon-button" title="Yeni istisna" (click)="resetProductOverrideForm()"><i class="fa-solid fa-plus"></i></button>
           </div>
           <form class="management-form mapping-form" [formGroup]="managementProductOverrideForm" (ngSubmit)="saveProductOverride()">
             <label><span>Mikro Stok Kodu</span><input type="text" formControlName="stockCode" /></label>
             <label class="wide-field"><span>Trendyol Kategorisi</span>
               <select formControlName="categoryId">
-                <option [ngValue]="null">Kategori secin</option>
+                <option [ngValue]="null">Kategori seçin</option>
                 <option *ngFor="let category of managementLeafCategories()" [ngValue]="category.categoryId">{{ category.categoryId }} - {{ category.path }}</option>
               </select>
             </label>
-            <button type="submit" class="primary-button" [disabled]="!canUpdate() || managementProductOverrideForm.invalid || busyAction() !== null"><i class="fa-solid fa-floppy-disk"></i> Istisnayi Kaydet</button>
+            <button type="submit" class="primary-button" [disabled]="!canUpdate() || managementProductOverrideForm.invalid || busyAction() !== null"><i class="fa-solid fa-floppy-disk"></i> İstisnayı Kaydet</button>
           </form>
           <div class="rule-list">
             <div *ngFor="let item of management.productOverrides">
               <div><strong>{{ item.stockCode }}</strong><span>{{ item.categoryId }} - {{ item.categoryPath || item.categoryName }}</span></div>
-              <div class="row-actions"><button type="button" class="icon-button" title="Duzenle" (click)="editProductOverride(item)"><i class="fa-solid fa-pen"></i></button><button type="button" class="icon-button danger-icon" title="Kaldir" (click)="deleteProductOverride(item)"><i class="fa-solid fa-trash"></i></button></div>
+              <div class="row-actions"><button type="button" class="icon-button" title="Düzenle" (click)="editProductOverride(item)"><i class="fa-solid fa-pen"></i></button><button type="button" class="icon-button danger-icon" title="Kaldır" (click)="deleteProductOverride(item)"><i class="fa-solid fa-trash"></i></button></div>
             </div>
-            <p class="empty-state" *ngIf="!management.productOverrides.length">Urun bazli istisna yok.</p>
+            <p class="empty-state" *ngIf="!management.productOverrides.length">Ürün istisnası yok.</p>
           </div>
         </section>
       </div>
 
       <section class="management-band">
         <div class="management-band-head">
-          <div>
-            <h4>Sube POS Fiyat ve Satis Durumu Senkronu</h4>
-            <span>TGO'nun kabul ettigi fiyatlar ve satisa kapatma bilgileri subeye bu kuyrukla yazilir.</span>
-          </div>
+          <h4>Şube Kasa Aktarım Kuyruğu</h4>
           <span class="source-badge" *ngIf="branchPosPendingTasks().length">{{ branchPosPendingTasks().length }} bekleyen</span>
         </div>
         <div class="branch-sync-alert" *ngIf="branchPosAttentionTasks().length as attentionCount">
           <i class="fa-solid fa-triangle-exclamation"></i>
           <div>
-            <strong>{{ attentionCount }} sube POS aktarimi tamamlanamadi</strong>
-            <span>Urunler Trendyol Go tarafinda basarili; ancak sube PostgreSQL'e henuz yazilamadi. Bekleyen kayitlar en fazla 5 kez denenir; Failed durumundakiler icin otomatik deneme durur.</span>
+            <strong>{{ attentionCount }} şube kasa aktarımı tamamlanamadı</strong>
+            <span>Trendyol Go güncel; ancak şube kasasına henüz yazılamadı. Bekleyen kayıtlar en fazla 5 kez denenir.</span>
           </div>
         </div>
         <div class="management-table-wrap">
           <table class="management-table">
-            <thead><tr><th>Depo / Magaza</th><th>Urun</th><th>Satisa Kapali</th><th>Durum</th><th>Deneme</th><th>Son Hata / Sonraki Deneme</th><th>Olusma</th></tr></thead>
+            <thead><tr><th>Depo / Mağaza</th><th>Ürün</th><th>Kapalı</th><th>Durum</th><th>Tekrar</th><th>Son Hata / Sonraki Deneme</th><th>Tarih</th></tr></thead>
             <tbody>
               <tr *ngFor="let task of branchPosSyncTasks() | slice:0:50; trackBy: trackBranchPosTask" [class.sync-row-error]="task.status !== 'Succeeded' && !!task.lastError">
-                <td><strong>{{ task.warehouseNo }} - {{ task.storeName }}</strong><small>Magaza #{{ task.storeId }}</small></td>
+                <td><strong>{{ task.warehouseNo }} - {{ task.storeName }}</strong><small>Mağaza #{{ task.storeId }}</small></td>
                 <td>{{ task.itemCount }}</td>
                 <td>{{ task.blockedItemCount }}</td>
                 <td>
                   <span class="state-pill" [class.is-off]="task.status !== 'Succeeded' && !!task.lastError" [class.is-waiting]="task.status !== 'Succeeded' && !task.lastError">
-                    {{ task.status === 'Succeeded' ? 'Subeye Yazildi' : (task.status === 'Failed' ? 'Baglanti Hatasi - Manuel Kontrol' : (task.lastError ? 'Baglanti Hatasi - Tekrar Denenecek' : 'Kuyrukta Bekliyor')) }}
+                    {{ task.status === 'Succeeded' ? 'Şubeye Yazıldı' : (task.status === 'Failed' ? 'Bağlantı Yok — Kontrol Gerekli' : (task.lastError ? 'Bağlantı Yok — Tekrar Denenecek' : 'Kuyrukta Bekliyor')) }}
                   </span>
                 </td>
                 <td>{{ task.attemptCount }}</td>
@@ -1975,14 +1891,14 @@
                 </td>
                 <td>{{ task.createdAtUtc | date:'dd.MM.yyyy HH:mm' }}</td>
               </tr>
-              <tr *ngIf="!branchPosSyncTasks().length"><td colspan="7" class="empty-state">Henuz sube POS kuyruk kaydi yok.</td></tr>
+              <tr *ngIf="!branchPosSyncTasks().length"><td colspan="7" class="empty-state">Kasa aktarım kaydı yok.</td></tr>
             </tbody>
           </table>
         </div>
       </section>
     </ng-container>
     <ng-template #managementLoading>
-      <div class="management-loading"><i class="fa-solid fa-circle-notch fa-spin"></i> Yonetim bilgileri yukleniyor...</div>
+      <div class="management-loading"><i class="fa-solid fa-circle-notch fa-spin"></i> Yönetim bilgileri yükleniyor...</div>
     </ng-template>
   </section>
 
@@ -1990,35 +1906,24 @@
   <!-- TAB 6: ADVANCED OPERATIONS WORKSPACE                                    -->
   <!-- ======================================================================= -->
   <section class="advanced-workspace" *ngIf="activeView() === 'advanced'">
-    <header class="advanced-header">
-      <div>
-        <p>Gelismis Operasyonlar</p>
-        <h3>Katalog Sorgu, Manuel Batch, Paket ve Iade Islemleri</h3>
-      </div>
-      <span>Ornek JSON sablonlarini tek tikla doldurup TGO API sema formatinda gonderebilirsiniz.</span>
-    </header>
-
     <div class="advanced-grid">
       <!-- Card 1: Catalog & Brand Explorer -->
       <article class="operation-card">
         <div class="operation-title">
-          <div>
-            <h4><i class="fa-solid fa-magnifying-glass"></i> Urun &amp; Marka Katalogu</h4>
-            <span>TGO uzerindeki canli kayitlari sorgular (Salt okuma)</span>
-          </div>
+          <h4><i class="fa-solid fa-magnifying-glass"></i> Ürün &amp; Marka Sorgula</h4>
         </div>
         <form class="operation-form" [formGroup]="catalogForm" (ngSubmit)="loadCatalog()">
           <label class="field">
             <span>Kaynak</span>
             <select formControlName="resource">
-              <option value="products">Magaza Urunleri</option>
-              <option value="brands">Trendyol Markalari</option>
+              <option value="products">Mağaza Ürünleri</option>
+              <option value="brands">Trendyol Markaları</option>
             </select>
           </label>
           <label class="field" *ngIf="catalogForm.controls.resource.value === 'products'">
-            <span>Magaza</span>
+            <span>Mağaza</span>
             <select formControlName="storeId">
-              <option [ngValue]="null">Magaza secin</option>
+              <option [ngValue]="null">Mağaza seçin</option>
               <option *ngFor="let store of stores(); trackBy: trackByStore" [ngValue]="store.storeId">
                 {{ store.storeName }}
               </option>
@@ -2035,16 +1940,16 @@
             </label>
           </div>
           <label class="field" *ngIf="catalogForm.controls.resource.value === 'brands'">
-            <span>Marka Adi</span>
+            <span>Marka Adı</span>
             <input type="text" formControlName="brandName" placeholder="Marka ara..." />
           </label>
           <div class="inline-fields">
             <label class="field"><span>Sayfa</span><input type="number" min="0" formControlName="page" /></label>
-            <label class="field"><span>Boyut</span><input type="number" min="1" max="100" formControlName="size" /></label>
+            <label class="field"><span>Adet</span><input type="number" min="1" max="100" formControlName="size" /></label>
           </div>
           <button type="submit" class="secondary-button" [disabled]="busyAction() === 'catalog'">
             <i class="fa-solid fa-search"></i>
-            <span>Katalogda Ara</span>
+            <span>Ara</span>
           </button>
         </form>
       </article>
@@ -2052,37 +1957,34 @@
       <!-- Card 2: Product Batch Operation -->
       <article class="operation-card">
         <div class="operation-title">
-          <div>
-            <h4><i class="fa-solid fa-cubes"></i> Urun Batch Islemi</h4>
-            <span>1-1000 satirlik manuel JSON veya Batch ID sorgulama</span>
-          </div>
+          <h4><i class="fa-solid fa-cubes"></i> Toplu Ürün İşlemi</h4>
           <button type="button" class="preset-chip" (click)="applyProductBatchTemplate()">
-            <i class="fa-solid fa-wand-magic-sparkles"></i> Sablon Doldur
+            <i class="fa-solid fa-wand-magic-sparkles"></i> Örnek Doldur
           </button>
         </div>
         <form class="operation-form" [formGroup]="productBatchForm" (ngSubmit)="submitProductBatch()">
           <label class="field">
-            <span>Islem</span>
+            <span>İşlem</span>
             <select formControlName="action">
-              <option value="create">Urun olustur</option>
-              <option value="update">Urun guncelle</option>
-              <option value="price-and-inventory">Fiyat ve stok guncelle</option>
-              <option value="sale-on">Satisa ac</option>
-              <option value="sale-off">Satisi kapat</option>
-              <option value="seller-attributes">Satici attribute guncelle</option>
+              <option value="create">Ürün oluştur</option>
+              <option value="update">Ürün güncelle</option>
+              <option value="price-and-inventory">Fiyat ve stok güncelle</option>
+              <option value="sale-on">Satışa aç</option>
+              <option value="sale-off">Satışı kapat</option>
+              <option value="seller-attributes">Satıcı özelliklerini güncelle</option>
             </select>
           </label>
           <label class="field">
-            <span>Batch sonucu takip ID</span>
-            <input type="text" formControlName="batchRequestId" placeholder="Varsa sadece sonucu getirir" />
+            <span>İşlem Takip No</span>
+            <input type="text" formControlName="batchRequestId" placeholder="Girilirse sonucu sorgular" />
           </label>
           <label class="field">
-            <span>TGO JSON body</span>
-            <textarea formControlName="body" rows="7" spellcheck="false"></textarea>
+            <span>İstek İçeriği</span>
+            <textarea formControlName="body" rows="6" spellcheck="false"></textarea>
           </label>
           <button type="submit" class="primary-button" [disabled]="!canUpdate() || busyAction() !== null">
             <i class="fa-solid fa-paper-plane"></i>
-            <span>Batch Gonder / Sorgula</span>
+            <span>Gönder / Sorgula</span>
           </button>
         </form>
       </article>
@@ -2090,45 +1992,42 @@
       <!-- Card 3: Package Operation -->
       <article class="operation-card">
         <div class="operation-title">
-          <div>
-            <h4><i class="fa-solid fa-box-open"></i> Paket Islemi</h4>
-            <span>Tedarik edememe, alternatif urun, manuel sevk ve fatura linki</span>
-          </div>
+          <h4><i class="fa-solid fa-box-open"></i> Paket İşlemi</h4>
           <button
             type="button"
             class="preset-chip"
             *ngIf="packageForm.controls.action.value !== 'read' && packageForm.controls.action.value !== 'manual-shipped' && packageForm.controls.action.value !== 'manual-delivered'"
             (click)="applyPackageTemplate()"
           >
-            <i class="fa-solid fa-wand-magic-sparkles"></i> Sablon Doldur
+            <i class="fa-solid fa-wand-magic-sparkles"></i> Örnek Doldur
           </button>
         </div>
         <form class="operation-form" [formGroup]="packageForm" (ngSubmit)="submitPackageAction()">
           <label class="field">
-            <span>Islem</span>
+            <span>İşlem</span>
             <select formControlName="action">
               <option value="read">Paketleri oku</option>
               <option value="unsupplied">Tedarik edememe bildir</option>
-              <option value="alternative">Alternatif urun bildir</option>
+              <option value="alternative">Alternatif ürün bildir</option>
               <option value="manual-shipped">Manuel sevk edildi</option>
               <option value="manual-delivered">Manuel teslim edildi</option>
-              <option value="invoice-link">Fatura linki bildir</option>
+              <option value="invoice-link">Fatura bağlantısı bildir</option>
             </select>
           </label>
           <label class="field">
-            <span>Paket ID</span>
-            <input type="text" formControlName="packageIds" placeholder="Birden fazlasi icin virgul kullanin" />
+            <span>Paket No</span>
+            <input type="text" formControlName="packageIds" placeholder="Birden fazlası için virgül kullanın" />
           </label>
           <label
             class="field"
             *ngIf="packageForm.controls.action.value !== 'read' && packageForm.controls.action.value !== 'manual-shipped' && packageForm.controls.action.value !== 'manual-delivered'"
           >
-            <span>TGO JSON body</span>
-            <textarea formControlName="body" rows="6" spellcheck="false"></textarea>
+            <span>İstek İçeriği</span>
+            <textarea formControlName="body" rows="5" spellcheck="false"></textarea>
           </label>
           <button type="submit" class="secondary-button" [disabled]="busyAction() !== null">
             <i class="fa-solid fa-play"></i>
-            <span>Paketi Calistir</span>
+            <span>Çalıştır</span>
           </button>
         </form>
       </article>
@@ -2136,48 +2035,45 @@
       <!-- Card 4: Claims & Objections -->
       <article class="operation-card">
         <div class="operation-title">
-          <div>
-            <h4><i class="fa-solid fa-rotate-left"></i> Iade ve Itiraz (Claims)</h4>
-            <span>Iade listeleme, kabul, red ve itiraz bildirimleri</span>
-          </div>
+          <h4><i class="fa-solid fa-rotate-left"></i> İade ve İtiraz</h4>
           <button
             type="button"
             class="preset-chip"
             *ngIf="claimForm.controls.action.value === 'accept' || claimForm.controls.action.value === 'reject' || claimForm.controls.action.value === 'objections'"
             (click)="applyClaimTemplate()"
           >
-            <i class="fa-solid fa-wand-magic-sparkles"></i> Sablon Doldur
+            <i class="fa-solid fa-wand-magic-sparkles"></i> Örnek Doldur
           </button>
         </div>
         <form class="operation-form" [formGroup]="claimForm" (ngSubmit)="submitClaimAction()">
           <label class="field">
-            <span>Islem</span>
+            <span>İşlem</span>
             <select formControlName="action">
-              <option value="read">Iadeleri listele</option>
-              <option value="objectionable">Itiraz edilebilir kalemler</option>
-              <option value="accept">Iadeyi kabul et</option>
-              <option value="reject">Iadeyi reddet</option>
-              <option value="objections">Itiraz gonder</option>
+              <option value="read">İadeleri listele</option>
+              <option value="objectionable">İtiraz edilebilir kalemler</option>
+              <option value="accept">İadeyi kabul et</option>
+              <option value="reject">İadeyi reddet</option>
+              <option value="objections">İtiraz gönder</option>
             </select>
           </label>
           <label class="field" *ngIf="claimForm.controls.action.value !== 'read'">
-            <span>Claim ID</span>
+            <span>İade No</span>
             <input type="text" formControlName="claimId" />
           </label>
           <label class="field" *ngIf="claimForm.controls.action.value === 'read'">
             <span>Kalem Durumu</span>
-            <input type="text" formControlName="claimItemStatus" placeholder="Opsiyonel" />
+            <input type="text" formControlName="claimItemStatus" placeholder="İsteğe bağlı" />
           </label>
           <label
             class="field"
             *ngIf="claimForm.controls.action.value === 'accept' || claimForm.controls.action.value === 'reject' || claimForm.controls.action.value === 'objections'"
           >
-            <span>TGO JSON body</span>
-            <textarea formControlName="body" rows="6" spellcheck="false"></textarea>
+            <span>İstek İçeriği</span>
+            <textarea formControlName="body" rows="5" spellcheck="false"></textarea>
           </label>
           <button type="submit" class="secondary-button" [disabled]="busyAction() !== null">
             <i class="fa-solid fa-play"></i>
-            <span>Iade Islemini Calistir</span>
+            <span>Çalıştır</span>
           </button>
         </form>
       </article>
@@ -2203,18 +2099,18 @@
         </div>
 
         <div class="batch-stat-chip success" *ngIf="summary.itemCount > 0">
-          <span class="stat-name">Basarili:</span>
+          <span class="stat-name">Başarılı:</span>
           <strong class="stat-number">{{ summary.successItemCount }}</strong>
         </div>
 
         <div class="batch-stat-chip danger" *ngIf="summary.failedItemCount > 0">
-          <span class="stat-name">Hatali:</span>
+          <span class="stat-name">Hatalı:</span>
           <strong class="stat-number">{{ summary.failedItemCount }}</strong>
         </div>
 
         <div class="batch-stat-chip type" *ngIf="summary.batchRequestType">
-          <span class="stat-name">Tur:</span>
-          <span class="stat-val">{{ summary.batchRequestType }}</span>
+          <span class="stat-name">Tür:</span>
+          <span class="stat-val">{{ getBatchRequestTypeLabel(summary.batchRequestType) }}</span>
         </div>
 
         <div class="batch-stat-chip date" *ngIf="summary.formattedDate">
@@ -2229,14 +2125,11 @@
             <div class="missing-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
             <div class="missing-details">
               <div class="missing-title">
-                <strong>Sorgulanan batch sonucunda {{ missing.barcodes.length }} adet urun Trendyol Go katalogunda bulunamadi!</strong>
-              </div>
-              <div class="missing-desc">
-                Asagidaki buton ile bu urunler aninda Mikro ERP'den okunarak Trendyol magaza kataloguna eklenebilir.
+                <strong>{{ missing.barcodes.length }} ürün Trendyol Go kataloğunda bulunamadı</strong>
               </div>
               <div class="missing-barcodes-preview">
                 <span class="mini-barcode" *ngFor="let bc of missing.barcodes.slice(0, 7)">{{ bc }}</span>
-                <span class="mini-more" *ngIf="missing.barcodes.length > 7">+{{ missing.barcodes.length - 7 }} daha...</span>
+                <span class="mini-more" *ngIf="missing.barcodes.length > 7">+{{ missing.barcodes.length - 7 }} daha</span>
               </div>
             </div>
           </div>
@@ -2248,7 +2141,7 @@
               [disabled]="busyAction() !== null || !canUpdate()"
             >
               <i class="fa-solid fa-cloud-arrow-up" [class.fa-spin]="busyAction() === 'auto-create-catalog'"></i>
-              <span>{{ missing.barcodes.length }} Eksik Urunu Kataloga Ekle</span>
+              <span>{{ missing.barcodes.length }} Ürünü Kataloğa Ekle</span>
             </button>
           </div>
         </ng-container>
@@ -2256,8 +2149,252 @@
     </div>
 
     <details class="json-block advanced-result" *ngIf="catalogResponse() || operationResponse()" open>
-      <summary>{{ operationResponse() ? 'Son operasyon sonucu (JSON)' : 'Katalog sonucu (JSON)' }}</summary>
+      <summary>{{ operationResponse() ? 'İşlem Yanıtı' : 'Katalog Yanıtı' }}</summary>
       <pre>{{ operationResponse() ? operationResponseJson() : catalogResponseJson() }}</pre>
     </details>
   </section>
+
+  <!-- ======================================================================= -->
+  <!-- LIVE MULTI-STORE DISPATCH PROGRESS MODAL                                -->
+  <!-- ======================================================================= -->
+  <div
+    class="dispatch-modal-backdrop"
+    *ngIf="directDispatchModalOpen() && directDispatchSession() as session"
+    (click)="closeDirectDispatchModal()"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Trendyol Go canli gonderim takibi"
+  >
+    <div
+      class="dispatch-modal"
+      *ngIf="directDispatchModalSummary() as modalSum"
+      [attr.data-tone]="modalSum.tone"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="dispatch-modal-header">
+        <div class="dispatch-modal-title-row">
+          <span class="dispatch-modal-icon" [attr.data-tone]="modalSum.tone">
+            <i
+              class="fa-solid"
+              [class.fa-arrows-rotate]="modalSum.isActive"
+              [class.fa-spin]="modalSum.isActive"
+              [class.fa-circle-check]="!modalSum.isActive && modalSum.tone === 'success'"
+              [class.fa-triangle-exclamation]="!modalSum.isActive && modalSum.tone === 'warning'"
+              [class.fa-circle-xmark]="!modalSum.isActive && modalSum.tone === 'danger'"
+            ></i>
+          </span>
+          <div class="dispatch-modal-heading">
+            <div class="dispatch-modal-kicker">
+              <span>Trendyol Go Canlı Gönderim Takibi</span>
+              <span class="live-dot-pill" *ngIf="modalSum.isActive">
+                <i class="fa-solid fa-circle"></i> Canlı
+              </span>
+            </div>
+            <h3>{{ modalSum.headline }}</h3>
+            <p>{{ modalSum.subtitle }}</p>
+          </div>
+        </div>
+
+        <div class="dispatch-modal-actions">
+          <button
+            type="button"
+            class="danger-outline-button compact-btn"
+            *ngIf="session.isSending"
+            (click)="cancelDirectDispatchSession()"
+            [disabled]="session.cancelRequested"
+          >
+            <i class="fa-solid fa-stop"></i>
+            <span>{{ session.cancelRequested ? 'Durduruluyor...' : 'Durdur' }}</span>
+          </button>
+          <button
+            type="button"
+            class="secondary-button compact-btn"
+            (click)="loadBatchWorkflows()"
+            [disabled]="loadingBatchWorkflows()"
+            title="Durumu şimdi yenile"
+          >
+            <i class="fa-solid fa-arrows-rotate" [class.is-spinning]="loadingBatchWorkflows()"></i>
+            <span>Yenile</span>
+          </button>
+          <button
+            type="button"
+            class="secondary-button compact-btn"
+            (click)="closeDirectDispatchModal()"
+          >
+            <i class="fa-solid fa-xmark"></i>
+            <span>{{ modalSum.isActive ? 'Arka Plana Al' : 'Kapat' }}</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="dispatch-modal-progress-band">
+        <div class="progress-meta">
+          <span>
+            <ng-container *ngIf="session.isSending; else sentSummaryText">
+              Gönderim sırası: <strong>{{ modalSum.activeStoreLabel }}</strong>
+            </ng-container>
+            <ng-template #sentSummaryText>
+              İletilen şube: <strong>{{ modalSum.sentCount }} / {{ modalSum.totalCount }}</strong>
+            </ng-template>
+          </span>
+          <strong>%{{ modalSum.progressPercent }}</strong>
+        </div>
+        <div class="progress-track">
+          <div
+            class="progress-fill"
+            [attr.data-tone]="modalSum.tone"
+            [style.width.%]="modalSum.progressPercent"
+          ></div>
+        </div>
+      </div>
+
+      <div class="dispatch-modal-kpis">
+        <button
+          type="button"
+          class="modal-kpi-card"
+          [class.is-active]="directDispatchModalFilter() === 'all'"
+          (click)="setDirectDispatchModalFilter('all')"
+        >
+          <span>Tüm Şubeler</span>
+          <strong>{{ modalSum.totalCount }}</strong>
+        </button>
+        <button
+          type="button"
+          class="modal-kpi-card is-info"
+          [class.is-active]="directDispatchModalFilter() === 'active'"
+          (click)="setDirectDispatchModalFilter('active')"
+        >
+          <span>İşlemde</span>
+          <strong>{{ modalSum.activeCount }}</strong>
+        </button>
+        <button
+          type="button"
+          class="modal-kpi-card is-success"
+          [class.is-active]="directDispatchModalFilter() === 'succeeded'"
+          (click)="setDirectDispatchModalFilter('succeeded')"
+        >
+          <span>Tamamlandı</span>
+          <strong>{{ modalSum.succeededCount }}</strong>
+        </button>
+        <button
+          type="button"
+          class="modal-kpi-card is-danger"
+          [class.is-active]="directDispatchModalFilter() === 'issues'"
+          (click)="setDirectDispatchModalFilter('issues')"
+        >
+          <span>Bağlantı Yok / Sorunlu</span>
+          <strong>{{ modalSum.issueCount }}</strong>
+          <small *ngIf="modalSum.connectionIssueCount > 0">
+            {{ modalSum.connectionIssueCount }} bağlantı sorunu
+          </small>
+        </button>
+      </div>
+
+      <div class="dispatch-modal-toolbar">
+        <div class="modal-search-box">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input
+            type="search"
+            [value]="directDispatchModalSearch()"
+            (input)="onDirectDispatchModalSearch($event)"
+            placeholder="Şube adı, depo no veya durum ara..."
+          />
+        </div>
+        <span class="modal-toolbar-note">
+          {{ filteredDirectDispatchModalRows().length }} / {{ modalSum.totalCount }} şube gösteriliyor
+        </span>
+      </div>
+
+      <div class="dispatch-modal-body">
+        <table class="dispatch-modal-table" *ngIf="filteredDirectDispatchModalRows().length; else emptyModalRows">
+          <thead>
+            <tr>
+              <th class="modal-col-store">Şube / Depo</th>
+              <th class="modal-col-tgo">Trendyol Go</th>
+              <th class="modal-col-pos">Şube Kasa</th>
+              <th class="modal-detail-col">Detay</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              *ngFor="let row of filteredDirectDispatchModalRows(); trackBy: trackModalStoreRow"
+              [class.is-sending-row]="row.stage === 'sending'"
+              [class.is-issue-row]="row.overallCategory === 'issues'"
+            >
+              <td class="modal-col-store">
+                <div class="modal-store-cell">
+                  <strong>{{ row.storeName }}</strong>
+                  <span>
+                    Depo {{ row.warehouseNo }}
+                    <ng-container *ngIf="row.itemCount > 0">
+                      &bull; <strong>{{ row.itemCount }} ürün</strong>
+                    </ng-container>
+                  </span>
+                </div>
+              </td>
+              <td class="modal-col-tgo">
+                <div class="modal-stage-cell">
+                  <span class="modal-stage-pill" [attr.data-tone]="row.trendyol.tone">
+                    <i
+                      class="fa-solid"
+                      [class.fa-arrows-rotate]="row.trendyol.isPending && row.trendyol.tone === 'info'"
+                      [class.fa-spin]="row.trendyol.isPending && row.trendyol.tone === 'info'"
+                      [class.fa-clock]="row.trendyol.isPending && row.trendyol.tone === 'neutral'"
+                      [class.fa-circle-check]="!row.trendyol.isPending && row.trendyol.tone === 'success'"
+                      [class.fa-triangle-exclamation]="row.trendyol.tone === 'warning'"
+                      [class.fa-wifi]="row.trendyol.isConnectionIssue"
+                      [class.fa-circle-xmark]="!row.trendyol.isConnectionIssue && row.trendyol.tone === 'danger'"
+                      [class.fa-minus]="!row.trendyol.isPending && row.trendyol.tone === 'neutral'"
+                    ></i>
+                    <span>{{ row.trendyol.label }}</span>
+                  </span>
+                  <small class="modal-stage-detail" *ngIf="row.trendyol.detail" [title]="row.trendyol.detail">
+                    {{ row.trendyol.detail }}
+                  </small>
+                </div>
+              </td>
+              <td class="modal-col-pos">
+                <div class="modal-stage-cell">
+                  <span class="modal-stage-pill" [attr.data-tone]="row.branchPos.tone">
+                    <i
+                      class="fa-solid"
+                      [class.fa-arrows-rotate]="row.branchPos.isPending && row.branchPos.tone === 'info'"
+                      [class.fa-spin]="row.branchPos.isPending && row.branchPos.tone === 'info'"
+                      [class.fa-clock]="row.branchPos.isPending && row.branchPos.tone === 'neutral'"
+                      [class.fa-circle-check]="!row.branchPos.isPending && row.branchPos.tone === 'success'"
+                      [class.fa-plug-circle-xmark]="row.branchPos.isConnectionIssue"
+                      [class.fa-circle-xmark]="!row.branchPos.isConnectionIssue && row.branchPos.tone === 'danger'"
+                      [class.fa-minus]="!row.branchPos.isPending && row.branchPos.tone === 'neutral'"
+                    ></i>
+                    <span>{{ row.branchPos.label }}</span>
+                  </span>
+                  <small class="modal-stage-detail" *ngIf="row.branchPos.detail" [title]="row.branchPos.detail">
+                    {{ row.branchPos.detail }}
+                  </small>
+                </div>
+              </td>
+              <td class="modal-detail-col">
+                <button
+                  type="button"
+                  class="modal-inspect-btn"
+                  *ngIf="row.batchRequestIds.length > 0"
+                  (click)="inspectBatchFromModal(row.batchRequestIds[0])"
+                  [title]="'İşlem detayını incele: ' + row.batchRequestIds[0]"
+                >
+                  <i class="fa-solid fa-magnifying-glass-chart"></i>
+                  <span>İncele</span>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <ng-template #emptyModalRows>
+          <div class="modal-empty-state">
+            <i class="fa-solid fa-filter-circle-xmark"></i>
+            <strong>Seçilen filtrede şube bulunamadı.</strong>
+          </div>
+        </ng-template>
+      </div>
+    </div>
+  </div>
 </section>

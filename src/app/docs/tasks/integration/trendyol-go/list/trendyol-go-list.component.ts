@@ -24,7 +24,7 @@ import type {
   ITrendyolGoCategoryMappingApiDto,
   ITrendyolGoProductCategoryOverrideApiDto
 } from '@interfaces';
-import { finalize, Observable } from 'rxjs';
+import { finalize, firstValueFrom, Observable } from 'rxjs';
 
 import {
   EntegrasyonIslemleriService,
@@ -49,19 +49,28 @@ import { getErrorMessage } from '../../../settings/settings-task.helpers';
 import {
   buildTrendyolGoClaimTemplate,
   buildTrendyolGoDirectDispatchSummary,
+  buildTrendyolGoModalSessionSummary,
+  buildTrendyolGoModalStoreRows,
   buildTrendyolGoPackageTemplate,
   buildTrendyolGoProductBatchTemplate,
   calculateTrendyolGoPriceDelta,
   calculateTrendyolGoStockDelta,
   type ClaimAction,
+  type DirectDispatchModalFilter,
   type DirectTargetScope,
   extractTrendyolGoBatchIds,
   extractTrendyolGoOrderLines,
   extractTrendyolGoRows,
+  filterTrendyolGoWorkflows,
+  formatTrendyolGoBatchRequestTypeLabel,
   formatTrendyolGoBatchWorkflowKindLabel,
   formatTrendyolGoBatchWorkflowLabel,
   formatTrendyolGoDateIso,
   formatTrendyolGoDirectStoreStatusLabel,
+  formatTrendyolGoEnvironmentLabel,
+  formatTrendyolGoPreviewItemStatusLabel,
+  formatTrendyolGoSettingSourceLabel,
+  formatTrendyolGoSnapshotStatusLabel,
   getTrendyolGoCustomerName,
   getTrendyolGoNumericValue,
   getTrendyolGoOrderAmount,
@@ -76,8 +85,15 @@ import {
   isTrendyolGoRecord,
   type ITrendyolGoBatchFailedItemView,
   type ITrendyolGoBatchSummary,
+  type ITrendyolGoDirectDispatchSession,
+  type ITrendyolGoDirectDispatchStoreProgress,
   type ITrendyolGoDirectStoreLiveStatus,
   type ITrendyolGoInvoiceLimitSummary,
+  type ITrendyolGoWorkflowSummaryView,
+  parseTrendyolGoWorkflowSummary,
+  type TrendyolGoWorkflowFilter,
+  type ITrendyolGoModalSessionSummary,
+  type ITrendyolGoModalStoreRowView,
   type ITrendyolGoOrderLineView,
   type JsonRecord,
   type PackageAction,
@@ -123,6 +139,9 @@ export class TrendyolGoListComponent {
   private workflowPollTimer: number | undefined;
   private workflowPollAttempt = 0;
   private directDispatchCompletionNotified = false;
+  private directDispatchSessionSeq = 0;
+  private directDispatchAbortFlag = false;
+  private componentDestroyed = false;
 
   protected readonly page: DocsContentPage = DOCS_PAGES[TASK_ID];
   protected readonly statuses = [
@@ -150,7 +169,14 @@ export class TrendyolGoListComponent {
   protected readonly loadingDirectPreview = signal(false);
   protected readonly directDispatchResult = signal<ITrendyolGoDirectPriceStockDispatchResultApiDto | null>(null);
   protected readonly directDispatchAutoCatalogEnabled = signal(false);
+  protected readonly directDispatchSession = signal<ITrendyolGoDirectDispatchSession | null>(null);
+  protected readonly directDispatchModalOpen = signal(false);
+  protected readonly directDispatchModalFilter = signal<DirectDispatchModalFilter>('all');
+  protected readonly directDispatchModalSearch = signal('');
   protected readonly batchWorkflows = signal<ITrendyolGoBatchWorkflowApiDto[]>([]);
+  protected readonly workflowFilter = signal<TrendyolGoWorkflowFilter>('all');
+  protected readonly workflowSearch = signal('');
+  protected readonly expandedWorkflowKey = signal<string | null>(null);
   protected readonly branchPosSyncTasks = signal<ITrendyolGoBranchPosSyncTaskApiDto[]>([]);
   protected readonly loadingBatchWorkflows = signal(false);
   protected readonly managementOverview = signal<ITrendyolGoAdministrationOverviewApiDto | null>(null);
@@ -192,11 +218,11 @@ export class TrendyolGoListComponent {
     }
 
     if (status.isConnected === true) {
-      return 'Bagli';
+      return 'Bağlı';
     }
 
     if (status.enabled === false) {
-      return 'Kapali';
+      return 'Kapalı';
     }
 
     return status.message?.trim() || 'Kontrol gerekli';
@@ -232,6 +258,14 @@ export class TrendyolGoListComponent {
   protected readonly completedWorkflowCount = computed(() =>
     this.batchWorkflows().filter((item) => item.status === 'Succeeded').length
   );
+  protected readonly filteredBatchWorkflows = computed(() =>
+    filterTrendyolGoWorkflows(
+      this.batchWorkflows(),
+      this.workflowFilter(),
+      this.workflowSearch(),
+      (warehouseNo, storeId) => this.getStoreLabelForWarehouse(warehouseNo, storeId)
+    )
+  );
   protected readonly workflowByBatchId = computed(() => {
     const map = new Map<string, ITrendyolGoBatchWorkflowApiDto>();
     for (const item of this.batchWorkflows()) {
@@ -252,6 +286,48 @@ export class TrendyolGoListComponent {
       this.workflowByBatchId(),
       (id) => this.getManualBatchSummary(id)
     );
+  });
+  protected readonly directDispatchModalRows = computed<ITrendyolGoModalStoreRowView[]>(() => {
+    const session = this.directDispatchSession();
+    if (!session) {
+      return [];
+    }
+
+    return buildTrendyolGoModalStoreRows(
+      session,
+      this.batchWorkflows(),
+      this.branchPosSyncTasks(),
+      this.managementOverview()?.runtimeSettings?.branchPosPriceSyncEnabled ?? null
+    );
+  });
+  protected readonly directDispatchModalSummary = computed<ITrendyolGoModalSessionSummary | null>(() => {
+    const session = this.directDispatchSession();
+    if (!session) {
+      return null;
+    }
+
+    return buildTrendyolGoModalSessionSummary(session, this.directDispatchModalRows());
+  });
+  protected readonly filteredDirectDispatchModalRows = computed<ITrendyolGoModalStoreRowView[]>(() => {
+    const rows = this.directDispatchModalRows();
+    const filter = this.directDispatchModalFilter();
+    const search = this.directDispatchModalSearch().trim().toLocaleLowerCase('tr-TR');
+
+    return rows.filter((row) => {
+      if (filter !== 'all' && row.overallCategory !== filter) {
+        return false;
+      }
+      if (!search) {
+        return true;
+      }
+      return (
+        row.storeName.toLocaleLowerCase('tr-TR').includes(search) ||
+        String(row.warehouseNo).includes(search) ||
+        String(row.storeId).includes(search) ||
+        row.trendyol.label.toLocaleLowerCase('tr-TR').includes(search) ||
+        row.branchPos.label.toLocaleLowerCase('tr-TR').includes(search)
+      );
+    });
   });
   protected readonly directStoreLiveStatusByStoreId = computed(() => {
     const result = this.directDispatchResult();
@@ -497,6 +573,8 @@ export class TrendyolGoListComponent {
 
   constructor() {
     this.destroyRef.onDestroy(() => {
+      this.componentDestroyed = true;
+      this.directDispatchAbortFlag = true;
       this.clearPriceStockPolling();
       if (this.workflowPollTimer !== undefined) {
         window.clearTimeout(this.workflowPollTimer);
@@ -1151,7 +1229,7 @@ export class TrendyolGoListComponent {
       this.executeOperation(
         'batch-result',
         this.service.getTrendyolGoProductBatchRequest(value.batchRequestId.trim()),
-        'Batch sonucu alindi.'
+        'İşlem sonucu alındı.'
       );
       return;
     }
@@ -1162,7 +1240,7 @@ export class TrendyolGoListComponent {
     }
 
     const request$ = this.resolveProductBatchRequest(value.action, request);
-    this.executeOperation('product-batch', request$, 'Urun batch istegi gonderildi. Batch sonucunu ID ile takip edin.');
+    this.executeOperation('product-batch', request$, 'Toplu ürün isteği gönderildi. İşlem numarası ile sonucu takip edin.');
   }
 
   protected applyProductBatchTemplate(): void {
@@ -1288,8 +1366,8 @@ export class TrendyolGoListComponent {
           this.invalidatePriceStockPreview();
           this.loadBatchWorkflows();
           this.setFeedback('info', batchIds.length
-            ? `Gonderim kuyruga alindi. ${batchIds.length} TGO batch sonucu backend tarafindan otomatik izleniyor.`
-            : 'Gonderim kuyruga alindi. Otomatik akis durumunu kontrol edin.');
+            ? `Gönderim kuyruğa alındı. ${batchIds.length} işlem sonucu arka planda otomatik izleniyor.`
+            : 'Gönderim kuyruğa alındı. İşlem Takibi sekmesinden durumu kontrol edin.');
         },
         error: (error: unknown) => {
           if (error instanceof HttpErrorResponse && error.status === 409) {
@@ -1305,9 +1383,9 @@ export class TrendyolGoListComponent {
 
   protected getPriceStockDispatchModeLabel(mode = this.priceStockForm.controls.dispatchMode.value): string {
     return ({
-      selected: 'Secili hazir urunler',
-      changed: 'Tum fiyat/stok farklari',
-      'all-existing': 'TGO\'da mevcut tum gecerli urunler'
+      selected: 'Seçili hazır ürünler',
+      changed: 'Tüm fiyat/stok farkları',
+      'all-existing': 'Trendyol\'daki tüm geçerli ürünler'
     } as const)[mode];
   }
 
@@ -1322,7 +1400,7 @@ export class TrendyolGoListComponent {
           [batchId]: result
         })),
         error: (error: unknown) =>
-          this.setFeedback('error', getErrorMessage(error, 'Batch sonucu alinamadi.'))
+          this.setFeedback('error', getErrorMessage(error, 'İşlem sonucu alınamadı.'))
       });
   }
 
@@ -1346,11 +1424,14 @@ export class TrendyolGoListComponent {
 
     const details = `${workflow.resultSummary || ''} ${workflow.lastError || ''}`
       .toLocaleLowerCase('tr-TR');
+    if (details.includes('farkli barkodla kayitli')) {
+      return 'Farkli barkodla kayitli urunler Trendyol barkodu ile otomatik yeniden gonderildi.';
+    }
     if (details.includes('otomatik katalog akisina alindi')) {
-      return 'Eksik ürünler otomatik katalog akışına alındı. Katalog onayından sonra fiyat ve stok gönderimi kendiliğinden devam edecek; yeniden göndermeyin.';
+      return 'Eksik urunler otomatik katalog akisina alindi. Katalog onayindan sonra fiyat ve stok gonderimi kendiliginden devam edecek; yeniden gondermeyin.';
     }
 
-    return 'Ürünlerin stok kodları Trendyol kataloğunda farklı barkodlarla mevcut. Barkod eşleştirmesi kontrol edilmeli.';
+    return 'Urunlerin stok kodlari Trendyol katalogunda farkli barkodlarla mevcut. Barkod eslestirmesi kontrol edilmeli.';
   }
 
   protected async autoCreateFromBatch(storeId: number | null, barcodes: string[]): Promise<void> {
@@ -1384,11 +1465,11 @@ export class TrendyolGoListComponent {
             return;
           }
           const batchInfo = result.batchRequestIds?.length
-            ? ` (Batch ID: ${result.batchRequestIds.join(', ')})`
+            ? ` (İşlem No: ${result.batchRequestIds.join(', ')})`
             : '';
           this.setFeedback(
             'success',
-            `${result.createdCount} adet eksik urun Trendyol Go kataloguna gonderildi!${batchInfo} Trendyol katalogu onayladiktan sonra fiyat/stok gonderimini tekrarlayabilirsiniz.`
+            `${result.createdCount} eksik ürün Trendyol Go kataloğuna gönderildi.${batchInfo}`
           );
         },
         error: (error: unknown) =>
@@ -1493,14 +1574,14 @@ export class TrendyolGoListComponent {
     const { targetScope, mode, sinceDate, search, autoCreateMissingCatalog } = this.directPriceStockForm.getRawValue();
     const isAllStores = targetScope === 'all';
     const isMultipleStores = targetScope === 'multiple';
-    const storeId = this.selectedStoreId();
-    const targetStoreIds = isAllStores
-      ? []
+    const selectedSingleStore = this.selectedStore();
+    const targetStores: TrendyolGoStoreMappingDto[] = isAllStores
+      ? [...this.stores()]
       : isMultipleStores
-        ? this.selectedDirectStores().map((store) => store.storeId)
-        : storeId ? [storeId] : [];
+        ? [...this.selectedDirectStores()]
+        : selectedSingleStore ? [selectedSingleStore] : [];
 
-    if (!isAllStores && targetStoreIds.length === 0) {
+    if (targetStores.length === 0) {
       this.setFeedback('error', isMultipleStores
         ? 'Toplu gonderim icin en az bir magaza secin.'
         : 'Gonderim icin magaza secin veya toplu gonderim kapsami belirleyin.');
@@ -1509,22 +1590,22 @@ export class TrendyolGoListComponent {
 
     const selectedBarcodes = Array.from(this.selectedDirectBarcodes());
     const preview = this.directPreview();
-    const modeLabel = mode === 'changed' ? 'Degisen Fiyatlar ve Stoklar' : 'Tum Aktif Fiyatlar ve Stoklar';
+    const modeLabel = mode === 'changed' ? 'Değişen Fiyatlar ve Stoklar' : 'Tüm Aktif Fiyatlar ve Stoklar';
     const targetLabel = isAllStores
-      ? 'TUM MAGAZALAR / SUBELER'
+      ? `TÜM MAĞAZALAR (${targetStores.length} şube)`
       : isMultipleStores
-        ? `${targetStoreIds.length} SECILI MAGAZA / SUBE`
-        : (this.selectedStore()?.storeName ?? `Magaza #${storeId}`);
+        ? `${targetStores.length} SEÇİLİ MAĞAZA`
+        : (selectedSingleStore?.storeName ?? `Mağaza #${targetStores[0].storeId}`);
     const scopeDetail = selectedBarcodes.length > 0
-      ? `Secili ${selectedBarcodes.length} adet barkod`
+      ? `Seçili ${selectedBarcodes.length} barkod`
       : preview
-        ? `Onizlemedeki ${preview.totalCount} adet urun (veya filtreye uyan tumu)`
-        : 'Filtreye uyan tum urunler';
+        ? `${preview.totalCount} ürün`
+        : 'Filtreye uyan tüm ürünler';
 
     const confirmed = await this.confirmDialog.confirm({
-      title: 'Trendyol Go Dogrudan Gonderim Onayi',
-      message: `${targetLabel} icin ${scopeDetail} (${modeLabel}) dogrudan Mikro ERP'den okunup Trendyol Go'ya aktarilacak. Devam edilsin mi?`,
-      confirmText: 'Dogrudan Gonder',
+      title: 'Gönderim Onayı',
+      message: `${targetLabel} için ${scopeDetail} (${modeLabel}) Trendyol Go'ya gönderilecek. Devam edilsin mi?`,
+      confirmText: 'Gönder',
       tone: 'warning'
     });
 
@@ -1532,75 +1613,270 @@ export class TrendyolGoListComponent {
       return;
     }
 
+    const sessionId = ++this.directDispatchSessionSeq;
+    this.directDispatchAbortFlag = false;
+    this.workflowPollAttempt = 0;
+    this.directDispatchCompletionNotified = false;
+    this.directDispatchAutoCatalogEnabled.set(autoCreateMissingCatalog);
+    this.directDispatchModalFilter.set('all');
+    this.directDispatchModalSearch.set('');
+    this.directDispatchModalOpen.set(true);
     this.busyAction.set('direct-price-stock-dispatch');
-    const request: ITrendyolGoDirectPriceStockDispatchHttpRequestApiDto = {
-      allStores: isAllStores,
-      storeIds: targetStoreIds,
-      mode,
-      sinceDate: mode === 'changed' ? sinceDate : null,
-      search: search.trim() || null,
-      barcodes: selectedBarcodes.length > 0 ? selectedBarcodes : [],
-      autoCreateMissingCatalog
-    };
 
-    this.service
-      .dispatchTrendyolGoDirectPriceStock(request)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.busyAction.set(null))
-      )
-      .subscribe({
-        next: (result: ITrendyolGoDirectPriceStockDispatchResultApiDto) => {
-          this.workflowPollAttempt = 0;
-          this.directDispatchCompletionNotified = false;
-          this.directDispatchResult.set(result);
-          this.directDispatchAutoCatalogEnabled.set(autoCreateMissingCatalog);
-          const allBatchIds = result.storeResults.flatMap((storeResult) => [
+    const initialStores: ITrendyolGoDirectDispatchStoreProgress[] = targetStores.map((store) => ({
+      storeId: store.storeId,
+      warehouseNo: store.warehouseNo,
+      storeName: store.storeName,
+      stage: 'queued',
+      result: null,
+      clientError: null,
+      startedAtMs: null,
+      dispatchedAtMs: null
+    }));
+
+    this.directDispatchSession.set({
+      id: sessionId,
+      startedAtMs: Date.now(),
+      modeLabel,
+      scopeDetail,
+      autoCreateMissingCatalog,
+      isSending: true,
+      cancelRequested: false,
+      currentStoreIndex: 0,
+      stores: initialStores
+    });
+
+    const aggregatedResults: ITrendyolGoDirectStoreDispatchResultApiDto[] = [];
+    const collectedBatchIds = new Set<string>();
+    const normalizedSearch = search.trim() || null;
+    const normalizedSinceDate = mode === 'changed' ? sinceDate : null;
+    const normalizedBarcodes = selectedBarcodes.length > 0 ? selectedBarcodes : [];
+
+    try {
+      for (let index = 0; index < targetStores.length; index++) {
+        if (this.componentDestroyed || this.directDispatchAbortFlag || sessionId !== this.directDispatchSessionSeq) {
+          this.markRemainingSessionStoresCancelled(sessionId, index);
+          break;
+        }
+
+        const store = targetStores[index];
+        this.updateSessionStore(sessionId, index, (current) => ({
+          ...current,
+          stage: 'sending',
+          startedAtMs: Date.now(),
+          clientError: null
+        }), index);
+
+        const request: ITrendyolGoDirectPriceStockDispatchHttpRequestApiDto = {
+          allStores: false,
+          storeIds: [store.storeId],
+          mode,
+          sinceDate: normalizedSinceDate,
+          search: normalizedSearch,
+          barcodes: normalizedBarcodes,
+          autoCreateMissingCatalog
+        };
+
+        try {
+          const response = await firstValueFrom(
+            this.service.dispatchTrendyolGoDirectPriceStock(request)
+          );
+          if (this.componentDestroyed || sessionId !== this.directDispatchSessionSeq) {
+            break;
+          }
+
+          const storeResult: ITrendyolGoDirectStoreDispatchResultApiDto =
+            response.storeResults[0] ?? {
+              storeId: store.storeId,
+              warehouseNo: store.warehouseNo,
+              storeName: store.storeName,
+              itemCount: 0,
+              batchCount: 0,
+              success: true,
+              batchRequestIds: [],
+              catalogBatchRequestIds: [],
+              workflowStatus: 'PriceStockQueued'
+            };
+
+          aggregatedResults.push(storeResult);
+          for (const batchId of [
             ...(storeResult.batchRequestIds || []),
             ...(storeResult.catalogBatchRequestIds || [])
-          ]);
-          if (allBatchIds.length > 0) {
-            this.priceStockBatchIds.set([...new Set(allBatchIds)]);
-          }
-          this.loadBatchWorkflows();
-          const warningStores = result.storeResults.filter((item) => item.workflowStatus === 'QueuedWithWarnings');
-          const failedStores = result.storeResults.filter((item) =>
-            !item.success && item.workflowStatus !== 'QueuedWithWarnings'
-          );
-          if (failedStores.length > 0) {
-            const catalogPendingStores = failedStores.filter((item) => this.isCatalogPending(item));
-            const failedStoreCount = failedStores.length - catalogPendingStores.length;
-            if (failedStoreCount === 0) {
-              this.setFeedback(
-                'info',
-                `${catalogPendingStores.length} magazada eksik urunler katalog kuyruguna alindi. Fiyat/stok adimi katalog onayindan sonra otomatik calisacak.`
-              );
-              return;
+          ]) {
+            if (batchId) {
+              collectedBatchIds.add(batchId);
             }
-            this.setFeedback(
-              'error',
-              `Gonderim kismen tamamlandi: ${result.targetStoresCount - failedStores.length} magaza basarili, ${catalogPendingStores.length} magaza katalog onayi bekliyor, ${failedStoreCount} magaza hatali.`
-            );
-            return;
           }
-          if (warningStores.length > 0) {
-            this.setFeedback(
-              'error',
-              `${warningStores.length} magazada uygun urunler kuyruga alindi; katalog kurallarini gecemeyen urunler icin satir sonucunu kontrol edin.`
-            );
-            return;
+
+          this.updateSessionStore(sessionId, index, (current) => ({
+            ...current,
+            stage: 'dispatched',
+            result: storeResult,
+            dispatchedAtMs: Date.now()
+          }), index);
+
+          this.syncAggregatedDirectDispatchResult(aggregatedResults, collectedBatchIds);
+
+          if (index === 0 || (index + 1) % 3 === 0 || index === targetStores.length - 1) {
+            this.loadBatchWorkflows();
           }
-          const catalogNote = result.totalCatalogCreated && result.totalCatalogCreated > 0
-            ? ` ${result.totalCatalogCreated} eksik urun icin katalog ve devam fiyat/stok akisi otomatik izlenecek.`
-            : '';
-          this.setFeedback(
-            'info',
-            `Dogrudan aktarim kuyruga alindi: ${result.targetStoresCount} magaza, ${result.totalItemsDispatched} urun TGO batch sonucunu bekliyor.${catalogNote}`
-          );
-        },
-        error: (error: unknown) =>
-          this.setFeedback('error', getErrorMessage(error, 'Dogrudan fiyat ve stok gonderilemedi.'))
-      });
+        } catch (error: unknown) {
+          if (this.componentDestroyed || sessionId !== this.directDispatchSessionSeq) {
+            break;
+          }
+
+          const errorMessage = getErrorMessage(error, 'Subeye gonderim sirasinda baglanti hatasi olustu.');
+          const failedResult: ITrendyolGoDirectStoreDispatchResultApiDto = {
+            storeId: store.storeId,
+            warehouseNo: store.warehouseNo,
+            storeName: store.storeName,
+            itemCount: 0,
+            batchCount: 0,
+            success: false,
+            errorMessage,
+            batchRequestIds: [],
+            catalogBatchRequestIds: [],
+            workflowStatus: 'Failed'
+          };
+          aggregatedResults.push(failedResult);
+
+          this.updateSessionStore(sessionId, index, (current) => ({
+            ...current,
+            stage: 'error',
+            result: failedResult,
+            clientError: errorMessage,
+            dispatchedAtMs: Date.now()
+          }), index);
+
+          this.syncAggregatedDirectDispatchResult(aggregatedResults, collectedBatchIds);
+        }
+      }
+    } finally {
+      if (!this.componentDestroyed && sessionId === this.directDispatchSessionSeq) {
+        this.directDispatchSession.update((session) =>
+          session && session.id === sessionId
+            ? { ...session, isSending: false }
+            : session
+        );
+        this.busyAction.set(null);
+        this.loadBatchWorkflows();
+        this.emitDirectDispatchCompletionFeedback();
+      }
+    }
+  }
+
+  protected openDirectDispatchModal(): void {
+    if (this.directDispatchSession()) {
+      this.directDispatchModalOpen.set(true);
+      this.loadBatchWorkflows();
+    }
+  }
+
+  protected closeDirectDispatchModal(): void {
+    this.directDispatchModalOpen.set(false);
+  }
+
+  protected cancelDirectDispatchSession(): void {
+    const session = this.directDispatchSession();
+    if (!session || !session.isSending) {
+      return;
+    }
+
+    this.directDispatchAbortFlag = true;
+    this.directDispatchSession.update((current) =>
+      current && current.id === session.id
+        ? { ...current, cancelRequested: true }
+        : current
+    );
+  }
+
+  protected setDirectDispatchModalFilter(filter: DirectDispatchModalFilter): void {
+    this.directDispatchModalFilter.set(filter);
+  }
+
+  protected onDirectDispatchModalSearch(event: Event): void {
+    const value = (event.target as HTMLInputElement | null)?.value ?? '';
+    this.directDispatchModalSearch.set(value);
+  }
+
+  protected trackModalStoreRow = (_index: number, row: ITrendyolGoModalStoreRowView): number => row.storeId;
+
+  protected inspectBatchFromModal(batchId: string): void {
+    this.checkPriceStockBatch(batchId);
+    this.directDispatchModalOpen.set(false);
+  }
+
+  private updateSessionStore(
+    sessionId: number,
+    index: number,
+    updater: (store: ITrendyolGoDirectDispatchStoreProgress) => ITrendyolGoDirectDispatchStoreProgress,
+    currentStoreIndex: number
+  ): void {
+    this.directDispatchSession.update((session) => {
+      if (!session || session.id !== sessionId) {
+        return session;
+      }
+      const nextStores = session.stores.slice();
+      nextStores[index] = updater(nextStores[index]);
+      return {
+        ...session,
+        currentStoreIndex,
+        stores: nextStores
+      };
+    });
+  }
+
+  private markRemainingSessionStoresCancelled(sessionId: number, startIndex: number): void {
+    this.directDispatchSession.update((session) => {
+      if (!session || session.id !== sessionId) {
+        return session;
+      }
+      const nextStores = session.stores.map((store, idx) =>
+        idx >= startIndex && store.stage === 'queued'
+          ? { ...store, stage: 'cancelled' as const }
+          : store
+      );
+      return {
+        ...session,
+        cancelRequested: true,
+        stores: nextStores
+      };
+    });
+  }
+
+  private syncAggregatedDirectDispatchResult(
+    storeResults: readonly ITrendyolGoDirectStoreDispatchResultApiDto[],
+    batchIds: ReadonlySet<string>
+  ): void {
+    const totalItemsDispatched = storeResults.reduce((sum, item) => sum + (item.itemCount || 0), 0);
+    const totalCatalogCreated = storeResults.reduce((sum, item) => sum + (item.catalogCreatedCount || 0), 0);
+    this.directDispatchResult.set({
+      targetStoresCount: storeResults.length,
+      totalItemsDispatched,
+      totalCatalogCreated,
+      storeResults: [...storeResults]
+    });
+    if (batchIds.size > 0) {
+      this.priceStockBatchIds.set(Array.from(batchIds));
+    }
+  }
+
+  private emitDirectDispatchCompletionFeedback(): void {
+    const summary = this.directDispatchModalSummary();
+    if (!summary) {
+      return;
+    }
+
+    if (summary.isActive) {
+      this.setFeedback('info', `${summary.headline}: ${summary.subtitle}`);
+      return;
+    }
+
+    this.directDispatchCompletionNotified = true;
+    this.setFeedback(
+      summary.tone === 'success' ? 'success' : 'error',
+      `${summary.headline}: ${summary.subtitle}`
+    );
   }
 
   private getManualBatchSummary(batchId: string): ITrendyolGoBatchSummary | null {
@@ -1638,7 +1914,7 @@ export class TrendyolGoListComponent {
     if (!this.canDetail() || this.loadingBatchWorkflows()) return;
 
     this.loadingBatchWorkflows.set(true);
-    this.service.getTrendyolGoWorkflowStatus(100)
+    this.service.getTrendyolGoWorkflowStatus(250)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.loadingBatchWorkflows.set(false))
@@ -1647,8 +1923,15 @@ export class TrendyolGoListComponent {
         next: (status: ITrendyolGoWorkflowStatusApiDto) => {
           this.batchWorkflows.set(status.batchWorkflows ?? []);
           this.branchPosSyncTasks.set(status.branchPosSyncTasks ?? []);
+          const modalSummary = this.directDispatchModalSummary();
           const summary = this.directDispatchSummary();
-          if (summary && !summary.isPending && !this.directDispatchCompletionNotified) {
+          if (modalSummary && !modalSummary.isActive && !this.directDispatchCompletionNotified) {
+            this.directDispatchCompletionNotified = true;
+            this.setFeedback(
+              modalSummary.tone === 'success' ? 'success' : 'error',
+              `${modalSummary.headline}: ${modalSummary.subtitle}`
+            );
+          } else if (!modalSummary && summary && !summary.isPending && !this.directDispatchCompletionNotified) {
             this.directDispatchCompletionNotified = true;
             this.setFeedback(
               summary.tone === 'success' ? 'success' : 'error',
@@ -1667,6 +1950,27 @@ export class TrendyolGoListComponent {
 
   protected batchWorkflowKindLabel(item: ITrendyolGoBatchWorkflowApiDto): string {
     return formatTrendyolGoBatchWorkflowKindLabel(item);
+  }
+
+  protected openWorkflowsWithFilter(filter: TrendyolGoWorkflowFilter): void {
+    this.workflowFilter.set(filter);
+    this.activeView.set('workflows');
+  }
+
+  protected onWorkflowSearch(event: Event): void {
+    this.workflowSearch.set((event.target as HTMLInputElement | null)?.value ?? '');
+  }
+
+  protected getWorkflowRowKey(item: ITrendyolGoBatchWorkflowApiDto, index: number): string {
+    return `${item.batchRequestId || item.id || index}-${item.warehouseNo}`;
+  }
+
+  protected toggleWorkflowExpand(key: string): void {
+    this.expandedWorkflowKey.update((current) => (current === key ? null : key));
+  }
+
+  protected getWorkflowSummaryView(item: ITrendyolGoBatchWorkflowApiDto): ITrendyolGoWorkflowSummaryView {
+    return parseTrendyolGoWorkflowSummary(item);
   }
 
   protected getStoreLabelForWarehouse(warehouseNo: number, storeId?: number): string {
@@ -1690,12 +1994,15 @@ export class TrendyolGoListComponent {
       this.workflowPollTimer = undefined;
     }
 
-    if (this.activeTrackingCount() === 0) {
+    const modalActive = this.directDispatchModalSummary()?.isActive ?? false;
+    if (this.activeTrackingCount() === 0 && !modalActive) {
       this.workflowPollAttempt = 0;
       return;
     }
 
-    const visibleDelay = Math.min(15_000, 5_000 + this.workflowPollAttempt * 2_500);
+    const visibleDelay = this.directDispatchModalOpen() && modalActive
+      ? Math.min(8_000, 4_000 + this.workflowPollAttempt * 1_000)
+      : Math.min(15_000, 5_000 + this.workflowPollAttempt * 2_500);
     const delay = document.hidden ? 30_000 : visibleDelay;
     this.workflowPollAttempt++;
     this.workflowPollTimer = window.setTimeout(() => {
@@ -1784,9 +2091,9 @@ export class TrendyolGoListComponent {
 
     const dispatchCount = sendAll ? preview.readyCount : barcodes.length;
     const confirmed = await this.confirmDialog.confirm({
-      title: 'Yeni urunler TGO kataloguna gonderilsin mi?',
-      message: `${preview.storeName || this.selectedStore()?.storeName || 'Secili magaza'}: ${dispatchCount} yeni urun olusturma icin gonderilecek. Batch sonucu tamamlanmadan fiyat/stok gondermeyin.`,
-      confirmText: 'Gonder',
+      title: 'Yeni ürünler Trendyol Go kataloğuna gönderilsin mi?',
+      message: `${preview.storeName || this.selectedStore()?.storeName || 'Seçili mağaza'}: ${dispatchCount} yeni ürün kataloğa gönderilecek.`,
+      confirmText: 'Gönder',
       tone: 'warning'
     });
     if (!confirmed || this.catalogSyncPreview() !== preview) return;
@@ -1808,16 +2115,16 @@ export class TrendyolGoListComponent {
           const sentCount = result.sentCount ?? dispatchCount;
           const nextStep = result.nextStep?.trim();
           this.setFeedback('success', batchIds.length
-            ? `${sentCount} urun katalog aktarimina alindi. ${batchIds.length} batch sonucunu kontrol edin.${nextStep ? ` ${nextStep}` : ''}`
-            : `${sentCount} urun katalog aktarimina alindi.${nextStep ? ` ${nextStep}` : ' Guncel katalog onizlemesini kontrol edin.'}`);
+            ? `${sentCount} ürün katalog aktarımına alındı. ${batchIds.length} işlem sonucunu kontrol edin.${nextStep ? ` ${nextStep}` : ''}`
+            : `${sentCount} ürün katalog aktarımına alındı.${nextStep ? ` ${nextStep}` : ''}`);
         },
         error: (error: unknown) => {
           if (error instanceof HttpErrorResponse && error.status === 409) {
             this.invalidateCatalogSyncPreview();
-            this.setFeedback('error', 'Katalog verisi degisti. Yeni onizleme alin ve secimi tekrarlayin.');
+            this.setFeedback('error', 'Katalog verisi değişti. Yeni önizleme alıp seçimi tekrarlayın.');
             return;
           }
-          this.setFeedback('error', getErrorMessage(error, 'Katalog urunleri gonderilemedi.'));
+          this.setFeedback('error', getErrorMessage(error, 'Katalog ürünleri gönderilemedi.'));
         }
       });
   }
@@ -1833,7 +2140,7 @@ export class TrendyolGoListComponent {
           [batchId]: result
         })),
         error: (error: unknown) =>
-          this.setFeedback('error', getErrorMessage(error, 'Katalog batch sonucu alinamadi.'))
+          this.setFeedback('error', getErrorMessage(error, 'Katalog işlem sonucu alınamadı.'))
       });
   }
 
@@ -1941,7 +2248,7 @@ export class TrendyolGoListComponent {
 
     const claimId = value.claimId.trim();
     if (!claimId) {
-      this.setFeedback('error', 'Claim kimligi gerekli.');
+      this.setFeedback('error', 'İade numarası gerekli.');
       return;
     }
 
@@ -1990,6 +2297,26 @@ export class TrendyolGoListComponent {
 
   protected getOrderStatusLabel(rawStatus: string): string {
     return getTrendyolGoOrderStatusLabel(rawStatus);
+  }
+
+  protected getEnvironmentLabel(env: string | null | undefined): string {
+    return formatTrendyolGoEnvironmentLabel(env);
+  }
+
+  protected getPreviewItemStatusLabel(status: string | null | undefined): string {
+    return formatTrendyolGoPreviewItemStatusLabel(status);
+  }
+
+  protected getSnapshotStatusLabel(status: string | null | undefined): string {
+    return formatTrendyolGoSnapshotStatusLabel(status);
+  }
+
+  protected getSettingSourceLabel(source: string | null | undefined): string {
+    return formatTrendyolGoSettingSourceLabel(source);
+  }
+
+  protected getBatchRequestTypeLabel(type: string | null | undefined): string {
+    return formatTrendyolGoBatchRequestTypeLabel(type);
   }
 
   protected getOrderStatusTone(rawStatus: string): 'info' | 'warning' | 'success' | 'danger' | 'neutral' {
@@ -2095,7 +2422,7 @@ export class TrendyolGoListComponent {
     const invoiceLink = String(body['invoiceLink'] ?? '').trim();
     const shipmentPackageId = Number(body['shipmentPackageId'] ?? packageId);
     if (!invoiceLink || !Number.isSafeInteger(shipmentPackageId) || shipmentPackageId <= 0) {
-      this.setFeedback('error', 'Fatura linki ve shipmentPackageId gerekli.');
+      this.setFeedback('error', 'Fatura bağlantısı ve geçerli paket numarası gerekli.');
       return null;
     }
     return this.service.createTrendyolGoInvoiceLink({ invoiceLink, shipmentPackageId });
@@ -2105,7 +2432,7 @@ export class TrendyolGoListComponent {
     const body = this.parseJsonBody(rawValue);
     const items = body?.['items'];
     if (!Array.isArray(items) || items.length < 1 || items.length > 1000 || !items.every((item) => this.isRecord(item))) {
-      this.setFeedback('error', 'Batch body 1 ile 1000 arasinda nesne iceren items dizisi olmali.');
+      this.setFeedback('error', 'İstek içeriği 1 ile 1000 arasında ürün kaydı içermelidir.');
       return null;
     }
     return { items };
@@ -2114,10 +2441,10 @@ export class TrendyolGoListComponent {
   private parseJsonBody(rawValue: string): JsonRecord | null {
     try {
       const body: unknown = JSON.parse(rawValue);
-      if (!this.isRecord(body)) throw new Error('JSON nesnesi bekleniyor');
+      if (!this.isRecord(body)) throw new Error('Geçersiz biçim');
       return body;
     } catch {
-      this.setFeedback('error', 'Gecerli bir JSON nesnesi girin.');
+      this.setFeedback('error', 'Geçerli bir istek içeriği girin.');
       return null;
     }
   }

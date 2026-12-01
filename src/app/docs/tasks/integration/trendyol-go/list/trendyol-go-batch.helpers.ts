@@ -1,5 +1,6 @@
 import type {
   ITrendyolGoBatchWorkflowApiDto,
+  ITrendyolGoBranchPosSyncTaskApiDto,
   ITrendyolGoCatalogPreviewItemApiDto,
   ITrendyolGoDirectPriceStockDispatchResultApiDto,
   ITrendyolGoDirectStoreDispatchResultApiDto,
@@ -26,7 +27,71 @@ export type PackageAction =
 export type ClaimAction = 'read' | 'accept' | 'reject' | 'objectionable' | 'objections';
 export type PriceStockDispatchMode = 'selected' | 'changed' | 'all-existing';
 export type DirectTargetScope = 'single' | 'multiple' | 'all';
+export type DirectDispatchModalFilter = 'all' | 'active' | 'succeeded' | 'issues';
+export type DirectDispatchStoreClientStage = 'queued' | 'sending' | 'dispatched' | 'cancelled' | 'error';
 export type ReadyCatalogItem = ITrendyolGoCatalogPreviewItemApiDto & { barcode: string };
+
+export interface ITrendyolGoDirectDispatchStoreProgress {
+  storeId: number;
+  warehouseNo: number;
+  storeName: string;
+  stage: DirectDispatchStoreClientStage;
+  result: ITrendyolGoDirectStoreDispatchResultApiDto | null;
+  clientError: string | null;
+  startedAtMs: number | null;
+  dispatchedAtMs: number | null;
+}
+
+export interface ITrendyolGoDirectDispatchSession {
+  id: number;
+  startedAtMs: number;
+  modeLabel: string;
+  scopeDetail: string;
+  autoCreateMissingCatalog: boolean;
+  isSending: boolean;
+  cancelRequested: boolean;
+  currentStoreIndex: number;
+  stores: ITrendyolGoDirectDispatchStoreProgress[];
+}
+
+export interface ITrendyolGoStoreStageBadge {
+  label: string;
+  detail: string;
+  tone: TrendyolGoLiveTone | 'neutral';
+  isPending: boolean;
+  isConnectionIssue: boolean;
+}
+
+export interface ITrendyolGoModalStoreRowView {
+  storeId: number;
+  warehouseNo: number;
+  storeName: string;
+  itemCount: number;
+  stage: DirectDispatchStoreClientStage;
+  overallTone: TrendyolGoLiveTone | 'neutral';
+  overallCategory: 'active' | 'succeeded' | 'issues';
+  hasConnectionIssue: boolean;
+  trendyol: ITrendyolGoStoreStageBadge;
+  branchPos: ITrendyolGoStoreStageBadge;
+  batchRequestIds: string[];
+  catalogBatchRequestIds: string[];
+}
+
+export interface ITrendyolGoModalSessionSummary {
+  totalCount: number;
+  sentCount: number;
+  activeCount: number;
+  succeededCount: number;
+  issueCount: number;
+  connectionIssueCount: number;
+  totalItemsDispatched: number;
+  progressPercent: number;
+  isActive: boolean;
+  activeStoreLabel: string;
+  headline: string;
+  subtitle: string;
+  tone: TrendyolGoLiveTone;
+}
 
 export interface ITrendyolGoBatchSummary {
   status: string;
@@ -264,17 +329,69 @@ export function getTrendyolGoOrderStatus(order: JsonRecord): string {
 export function getTrendyolGoOrderStatusLabel(rawStatus: string): string {
   const normalized = rawStatus.trim();
   const map: Record<string, string> = {
-    Created: 'Yeni Siparis (Created)',
-    Picking: 'Hazirlaniyor (Picking)',
-    Invoiced: 'Faturalandi (Invoiced)',
-    Shipped: 'Yolda / Sevk (Shipped)',
-    Delivered: 'Teslim Edildi (Delivered)',
-    Cancelled: 'Iptal (Cancelled)',
-    Returned: 'Iade (Returned)',
-    UnPacked: 'Paketlenmedi (UnPacked)',
-    UnSupplied: 'Tedarik Edilemedi (UnSupplied)'
+    Created: 'Yeni',
+    Picking: 'Hazırlanıyor',
+    Invoiced: 'Faturalandı',
+    Shipped: 'Yolda',
+    Delivered: 'Teslim Edildi',
+    Cancelled: 'İptal',
+    Returned: 'İade',
+    UnPacked: 'Paketlenmedi',
+    UnSupplied: 'Tedarik Edilemedi'
   };
   return map[normalized] || normalized || '-';
+}
+
+export function formatTrendyolGoEnvironmentLabel(env: string | null | undefined): string {
+  const normalized = (env || '').trim().toLowerCase();
+  if (!normalized) return '';
+  if (normalized === 'production' || normalized === 'prod' || normalized === 'live') return 'Canlı';
+  if (normalized === 'stage' || normalized === 'staging' || normalized === 'sandbox' || normalized === 'test') return 'Test';
+  return env!.trim();
+}
+
+export function formatTrendyolGoPreviewItemStatusLabel(status: string | null | undefined): string {
+  const normalized = (status || '').trim();
+  const map: Record<string, string> = {
+    Ready: 'Hazır',
+    Skipped: 'Atlandı',
+    Unchanged: 'Değişmedi',
+    Existing: 'Mevcut',
+    MappingRequired: 'Eşleme Gerekli',
+    Blocked: 'Engelli',
+    Failed: 'Hatalı'
+  };
+  return map[normalized] || normalized || '-';
+}
+
+export function formatTrendyolGoSnapshotStatusLabel(status: string | null | undefined): string {
+  const normalized = (status || '').trim();
+  const map: Record<string, string> = {
+    Preparing: 'Hazırlanıyor',
+    Refreshing: 'Yenileniyor',
+    Ready: 'Hazır',
+    Failed: 'Hata'
+  };
+  return map[normalized] || normalized || '-';
+}
+
+export function formatTrendyolGoSettingSourceLabel(source: string | null | undefined): string {
+  const normalized = (source || '').trim().toLowerCase();
+  if (normalized === 'database' || normalized === 'db') return 'Veritabanı';
+  if (normalized === 'config' || normalized === 'configuration' || normalized === 'appsettings') return 'Sistem Ayarı';
+  if (normalized === 'default') return 'Varsayılan';
+  return source?.trim() || '-';
+}
+
+export function formatTrendyolGoBatchRequestTypeLabel(type: string | null | undefined): string {
+  const raw = (type || '').trim();
+  if (!raw) return '';
+  const lower = raw.toLowerCase();
+  if (lower.includes('price') || lower.includes('inventory')) return 'Fiyat ve Stok';
+  if (lower.includes('onboard') || lower.includes('create')) return 'Ürün Oluşturma';
+  if (lower.includes('update')) return 'Ürün Güncelleme';
+  if (lower.includes('sale') || lower.includes('status')) return 'Satış Durumu';
+  return raw;
 }
 
 export function getTrendyolGoOrderStatusTone(
@@ -450,17 +567,17 @@ export function parseTrendyolGoBatchSummary(result: unknown): ITrendyolGoBatchSu
 
   if (rawStatus === 'COMPLETED' || rawStatus === 'SUCCESS') {
     if (failedItemCount === 0) {
-      statusLabel = 'Tamamlandi (Kusursuz)';
+      statusLabel = 'Tamamlandı';
       statusTone = 'success';
     } else {
-      statusLabel = `Kismi Tamamlandi (${failedItemCount} Hata)`;
+      statusLabel = `Kısmi Tamamlandı (${failedItemCount} Hata)`;
       statusTone = 'warning';
     }
   } else if (rawStatus === 'IN_PROGRESS' || rawStatus === 'PROCESSING') {
-    statusLabel = 'Isleniyor...';
+    statusLabel = 'İşleniyor...';
     statusTone = 'warning';
   } else if (rawStatus === 'FAILED') {
-    statusLabel = 'Basarisiz';
+    statusLabel = 'Başarısız';
     statusTone = 'danger';
   } else if (!rawStatus) {
     statusLabel = 'Bilinmiyor';
@@ -587,18 +704,18 @@ export function buildTrendyolGoClaimTemplate(action: ClaimAction): string | null
 }
 
 export function formatTrendyolGoBatchWorkflowLabel(item: ITrendyolGoBatchWorkflowApiDto): string {
-  if (item.status === 'Succeeded') return 'Tamamlandi';
-  if (item.status === 'PartiallySucceeded') return 'Kismi hata';
+  if (item.status === 'Succeeded') return 'Tamamlandı';
+  if (item.status === 'PartiallySucceeded') return 'Kısmi Hata';
   if (item.status === 'Failed') return 'Hata';
-  if (item.kind === 'CatalogThenPriceStock') return 'Katalog bekleniyor';
-  if (item.kind === 'SaleStatus') return 'Satis kapatma sonucu bekleniyor';
-  return item.status === 'Processing' ? 'Kontrol ediliyor' : 'TGO sonucu bekleniyor';
+  if (item.kind === 'CatalogThenPriceStock') return 'Katalog Bekleniyor';
+  if (item.kind === 'SaleStatus') return 'Kapatma Bekleniyor';
+  return item.status === 'Processing' ? 'Kontrol Ediliyor' : 'Onay Bekleniyor';
 }
 
 export function formatTrendyolGoBatchWorkflowKindLabel(item: ITrendyolGoBatchWorkflowApiDto): string {
-  if (item.kind === 'CatalogThenPriceStock') return 'Katalog -> Fiyat/Stok -> Sube';
-  if (item.kind === 'SaleStatus') return 'Satis Kapatma -> Sube';
-  return 'Fiyat/Stok -> Sube';
+  if (item.kind === 'CatalogThenPriceStock') return 'Katalog → Fiyat/Stok';
+  if (item.kind === 'SaleStatus') return 'Satış Kapatma';
+  return 'Fiyat ve Stok';
 }
 
 export function calculateTrendyolGoPriceDelta(item: ITrendyolGoPriceStockPreviewItemApiDto): number | null {
@@ -652,7 +769,7 @@ export function formatTrendyolGoDirectStoreStatusLabel(
   result: ITrendyolGoDirectStoreDispatchResultApiDto
 ): string {
   if (result.workflowStatus === 'QueuedWithWarnings') {
-    return `Kuyrukta, uyari: ${result.errorMessage || 'Bazi urunler gonderilmedi'}`;
+    return `Kuyrukta (uyarı): ${result.errorMessage || 'Bazı ürünler gönderilmedi'}`;
   }
 
   if (result.success) {
@@ -660,19 +777,19 @@ export function formatTrendyolGoDirectStoreStatusLabel(
       return 'Katalog ve fiyat/stok bekleniyor';
     }
     if (result.workflowStatus === 'SaleOffQueued') {
-      return 'Satis kapatma sonucu bekleniyor';
+      return 'Satış kapatma bekleniyor';
     }
     if (result.workflowStatus === 'PriceStockAndSaleOffQueued') {
-      return 'Fiyat/stok ve kapatma sonucu bekleniyor';
+      return 'Fiyat/stok ve kapatma bekleniyor';
     }
-    return 'TGO sonucu bekleniyor';
+    return 'Trendyol onayı bekleniyor';
   }
 
   if (isTrendyolGoCatalogPending(result)) {
-    return 'Katalog onayi bekleniyor';
+    return 'Katalog onayı bekleniyor';
   }
 
-  return `Hata: ${result.errorMessage || 'Gonderim tamamlanamadi'}`;
+  return `Hata: ${result.errorMessage || 'Gönderim tamamlanamadı'}`;
 }
 
 export function resolveTrendyolGoBatchChipTone(
@@ -703,10 +820,10 @@ export function resolveTrendyolGoDirectStoreLiveStatus(
 ): ITrendyolGoDirectStoreLiveStatus {
   if (!sr.success && !isTrendyolGoCatalogPending(sr) && sr.workflowStatus !== 'QueuedWithWarnings') {
     return {
-      label: 'Hata Olustu',
+      label: 'Hata Oluştu',
       tone: 'danger',
       isPending: false,
-      detailText: sr.errorMessage || 'Gonderim tamamlanamadi'
+      detailText: sr.errorMessage || 'Gönderim tamamlanamadı'
     };
   }
 
@@ -718,15 +835,15 @@ export function resolveTrendyolGoDirectStoreLiveStatus(
   if (allBatchIds.length === 0) {
     if (sr.workflowStatus === 'QueuedWithWarnings') {
       return {
-        label: 'Uyari ile Kuyrukta',
+        label: 'Uyarı ile Kuyrukta',
         tone: 'warning',
         isPending: false,
-        detailText: sr.errorMessage || 'Bazi urunler gonderilmedi'
+        detailText: sr.errorMessage || 'Bazı ürünler gönderilmedi'
       };
     }
 
     return {
-      label: sr.success ? 'Tamamlandi' : formatTrendyolGoDirectStoreStatusLabel(sr),
+      label: sr.success ? 'Tamamlandı' : formatTrendyolGoDirectStoreStatusLabel(sr),
       tone: sr.success ? 'success' : 'warning',
       isPending: false,
       detailText: sr.errorMessage || ''
@@ -751,33 +868,33 @@ export function resolveTrendyolGoDirectStoreLiveStatus(
       label: formatTrendyolGoDirectStoreStatusLabel(sr),
       tone: isTrendyolGoCatalogPending(sr) ? 'warning' : 'info',
       isPending: true,
-      detailText: workflowDetails[0] || sr.errorMessage || 'TGO batch sonucu bekleniyor'
+      detailText: workflowDetails[0] || sr.errorMessage || 'Trendyol onayı bekleniyor'
     };
   }
 
   if (hasDanger) {
     return {
-      label: 'Hata Olustu',
+      label: 'Hata Oluştu',
       tone: 'danger',
       isPending: false,
-      detailText: workflowDetails[0] || sr.errorMessage || 'Batch isleminde hata olustu'
+      detailText: workflowDetails[0] || sr.errorMessage || 'Gönderim işleminde hata oluştu'
     };
   }
 
   if (hasWarning || sr.workflowStatus === 'QueuedWithWarnings') {
     return {
-      label: 'Kismi Hata',
+      label: 'Kısmi Hata',
       tone: 'warning',
       isPending: false,
-      detailText: workflowDetails[0] || sr.errorMessage || 'Bazi urunlerde uyari/hata var'
+      detailText: workflowDetails[0] || sr.errorMessage || 'Bazı ürünlerde uyarı veya hata var'
     };
   }
 
   return {
-    label: 'Basariyla Tamamlandi',
+    label: 'Başarıyla Tamamlandı',
     tone: 'success',
     isPending: false,
-    detailText: workflowDetails[0] || 'Tum batch islemleri basariyla tamamlandi'
+    detailText: workflowDetails[0] || 'Tüm işlemler başarıyla tamamlandı'
   };
 }
 
@@ -795,23 +912,23 @@ export function buildTrendyolGoDirectDispatchSummary(
   const failedCount = statuses.filter((s) => !s.isPending && s.tone === 'danger').length;
 
   let tone: TrendyolGoLiveTone = 'info';
-  let title = 'Gonderim Isleniyor';
+  let title = 'Gönderim İşleniyor';
   if (pendingCount === 0) {
     if (failedCount > 0 && succeededCount === 0 && warningCount === 0) {
       tone = 'danger';
-      title = 'Gonderim Basarisiz';
+      title = 'Gönderim Başarısız';
     } else if (failedCount > 0 || warningCount > 0) {
       tone = 'warning';
-      title = 'Trendyol Go Gonderimi Kismi Hata ile Tamamlandi';
+      title = 'Gönderim Kısmi Hata ile Tamamlandı';
     } else {
       tone = 'success';
-      title = 'Trendyol Go Gonderimi Tamamlandi';
+      title = 'Trendyol Go Gönderimi Tamamlandı';
     }
   }
 
   const subtitle = pendingCount > 0
-    ? `${res.targetStoresCount} magaza, ${res.totalItemsDispatched} urun TGO tarafinda isleniyor (${succeededCount}/${res.storeResults.length} tamamlandi).`
-    : `${res.targetStoresCount} magaza, toplam ${res.totalItemsDispatched} urun icin TGO islemi tamamlandi. Varsa sube POS aktarimi ayri izleniyor.`;
+    ? `${res.targetStoresCount} mağaza, ${res.totalItemsDispatched} ürün işleniyor (${succeededCount}/${res.storeResults.length} tamamlandı).`
+    : `${res.targetStoresCount} mağaza, ${res.totalItemsDispatched} ürün tamamlandı.`;
 
   return {
     tone,
@@ -823,4 +940,675 @@ export function buildTrendyolGoDirectDispatchSummary(
     warningCount,
     failedCount
   };
+}
+
+export function classifyTrendyolGoBranchConnectionError(error: string | null | undefined): {
+  isConnectionIssue: boolean;
+  shortMessage: string;
+} {
+  const raw = (error || '').trim();
+  const lower = raw.toLocaleLowerCase('tr-TR');
+  if (!raw) {
+    return { isConnectionIssue: false, shortMessage: '' };
+  }
+
+  if (lower.includes('no configured postgresql host') || lower.includes('host is empty')) {
+    return {
+      isConnectionIssue: true,
+      shortMessage: 'Şube kasa IP adresi tanımlı değil'
+    };
+  }
+
+  if (
+    lower.includes('failed to connect') ||
+    lower.includes('connection refused') ||
+    lower.includes('timed out') ||
+    lower.includes('timeout') ||
+    lower.includes('no route') ||
+    lower.includes('unreachable') ||
+    lower.includes('socket') ||
+    lower.includes('host') ||
+    lower.includes('network') ||
+    lower.includes('baglanti') ||
+    lower.includes('bağlantı') ||
+    lower.includes('npgsql')
+  ) {
+    return {
+      isConnectionIssue: true,
+      shortMessage: 'Şube kasasına bağlantı yok'
+    };
+  }
+
+  return {
+    isConnectionIssue: false,
+    shortMessage: raw.length > 90 ? `${raw.slice(0, 87)}...` : raw
+  };
+}
+
+export function classifyTrendyolGoUpstreamConnectionError(error: string | null | undefined): {
+  isConnectionIssue: boolean;
+  shortMessage: string;
+} {
+  const raw = (error || '').trim();
+  const lower = raw.toLocaleLowerCase('tr-TR');
+  if (!raw) {
+    return { isConnectionIssue: false, shortMessage: 'Gönderim tamamlanamadı' };
+  }
+
+  if (
+    lower.includes('failed to fetch') ||
+    lower.includes('status: 0') ||
+    lower.includes('502') ||
+    lower.includes('503') ||
+    lower.includes('504') ||
+    lower.includes('timeout') ||
+    lower.includes('timed out') ||
+    lower.includes('zaman asimi') ||
+    lower.includes('zaman aşımı') ||
+    lower.includes('baglanti') ||
+    lower.includes('bağlantı') ||
+    lower.includes('network') ||
+    lower.includes('ulasilamiyor') ||
+    lower.includes('ulaşılamıyor')
+  ) {
+    return {
+      isConnectionIssue: true,
+      shortMessage: 'Trendyol Go bağlantısı kurulamadı'
+    };
+  }
+
+  return {
+    isConnectionIssue: false,
+    shortMessage: raw.length > 95 ? `${raw.slice(0, 92)}...` : raw
+  };
+}
+
+function parseUtcTimestampMs(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? null : parsed;
+}
+
+export function buildTrendyolGoModalStoreRows(
+  session: ITrendyolGoDirectDispatchSession,
+  workflows: readonly ITrendyolGoBatchWorkflowApiDto[],
+  branchPosTasks: readonly ITrendyolGoBranchPosSyncTaskApiDto[],
+  branchPosSyncEnabled: boolean | null = null
+): ITrendyolGoModalStoreRowView[] {
+  const workflowByBatchId = new Map<string, ITrendyolGoBatchWorkflowApiDto>();
+  for (const wf of workflows) {
+    if (wf.batchRequestId) {
+      workflowByBatchId.set(wf.batchRequestId, wf);
+    }
+  }
+
+  const sessionFloorMs = session.startedAtMs - 15_000;
+
+  return session.stores.map((store) => {
+    const result = store.result;
+    const itemCount = result?.itemCount ?? 0;
+    const initialBatchIds = result?.batchRequestIds ?? [];
+    const catalogBatchIds = result?.catalogBatchRequestIds ?? [];
+
+    const relatedWorkflows = collectStoreSessionWorkflows(
+      store,
+      workflows,
+      workflowByBatchId,
+      sessionFloorMs
+    );
+    const relatedPosTasks = branchPosTasks.filter((task) => {
+      const sameStore = task.storeId === store.storeId || task.warehouseNo === store.warehouseNo;
+      if (!sameStore) return false;
+      const createdMs = parseUtcTimestampMs(task.createdAtUtc);
+      return createdMs === null || createdMs >= sessionFloorMs;
+    });
+
+    const trendyol = resolveModalTrendyolBadge(store, relatedWorkflows);
+    const branchPos = resolveModalBranchPosBadge(store, trendyol, relatedPosTasks, branchPosSyncEnabled);
+
+    const hasConnectionIssue = trendyol.isConnectionIssue || branchPos.isConnectionIssue;
+    const hasDanger = trendyol.tone === 'danger' || branchPos.tone === 'danger';
+    const hasWarning = trendyol.tone === 'warning' || branchPos.tone === 'warning';
+    const isPending = trendyol.isPending || branchPos.isPending;
+
+    let overallTone: TrendyolGoLiveTone | 'neutral' = 'success';
+    let overallCategory: 'active' | 'succeeded' | 'issues' = 'succeeded';
+
+    if (hasDanger) {
+      overallTone = 'danger';
+      overallCategory = 'issues';
+    } else if (isPending) {
+      overallTone = hasWarning ? 'warning' : 'info';
+      overallCategory = hasConnectionIssue ? 'issues' : 'active';
+    } else if (hasWarning) {
+      overallTone = 'warning';
+      overallCategory = 'issues';
+    } else if (store.stage === 'cancelled' || (store.stage === 'dispatched' && itemCount === 0)) {
+      overallTone = 'neutral';
+      overallCategory = 'succeeded';
+    }
+
+    const extraBatchIds = relatedWorkflows
+      .map((wf) => wf.batchRequestId)
+      .filter((id) => !!id && !initialBatchIds.includes(id) && !catalogBatchIds.includes(id));
+
+    return {
+      storeId: store.storeId,
+      warehouseNo: store.warehouseNo,
+      storeName: store.storeName,
+      itemCount,
+      stage: store.stage,
+      overallTone,
+      overallCategory,
+      hasConnectionIssue,
+      trendyol,
+      branchPos,
+      batchRequestIds: [...initialBatchIds, ...extraBatchIds],
+      catalogBatchRequestIds: [...catalogBatchIds]
+    };
+  });
+}
+
+function collectStoreSessionWorkflows(
+  store: ITrendyolGoDirectDispatchStoreProgress,
+  workflows: readonly ITrendyolGoBatchWorkflowApiDto[],
+  workflowByBatchId: ReadonlyMap<string, ITrendyolGoBatchWorkflowApiDto>,
+  sessionFloorMs: number
+): ITrendyolGoBatchWorkflowApiDto[] {
+  const result = store.result;
+  if (!result) return [];
+
+  const collected = new Map<string, ITrendyolGoBatchWorkflowApiDto>();
+  for (const batchId of [...(result.batchRequestIds || []), ...(result.catalogBatchRequestIds || [])]) {
+    const wf = workflowByBatchId.get(batchId);
+    if (wf) {
+      collected.set(wf.batchRequestId, wf);
+    }
+  }
+
+  // Also pick up backend-created follow-up tasks (e.g. alternate-barcode recovery or auto-catalog)
+  for (const wf of workflows) {
+    if (wf.storeId !== store.storeId) continue;
+    const createdMs = parseUtcTimestampMs(wf.createdAtUtc);
+    if (createdMs !== null && createdMs >= sessionFloorMs && wf.batchRequestId) {
+      collected.set(wf.batchRequestId, wf);
+    }
+  }
+
+  return Array.from(collected.values());
+}
+
+function resolveModalTrendyolBadge(
+  store: ITrendyolGoDirectDispatchStoreProgress,
+  workflows: readonly ITrendyolGoBatchWorkflowApiDto[]
+): ITrendyolGoStoreStageBadge {
+  if (store.stage === 'queued') {
+    return {
+      label: 'Sırada bekliyor',
+      detail: 'Önceki şubeler bitince başlayacak',
+      tone: 'neutral',
+      isPending: true,
+      isConnectionIssue: false
+    };
+  }
+
+  if (store.stage === 'sending') {
+    return {
+      label: 'Mikro okunuyor ve gönderiliyor...',
+      detail: 'Fiyat ve stoklar Trendyol Go\'ya iletiliyor',
+      tone: 'info',
+      isPending: true,
+      isConnectionIssue: false
+    };
+  }
+
+  if (store.stage === 'cancelled') {
+    return {
+      label: 'Durduruldu',
+      detail: 'İşlem durdurulduğu için gönderilmedi',
+      tone: 'neutral',
+      isPending: false,
+      isConnectionIssue: false
+    };
+  }
+
+  if (store.stage === 'error') {
+    const classified = classifyTrendyolGoUpstreamConnectionError(store.clientError);
+    return {
+      label: classified.isConnectionIssue ? 'Trendyol bağlantısı yok' : 'Gönderim hatası',
+      detail: classified.shortMessage,
+      tone: 'danger',
+      isPending: false,
+      isConnectionIssue: classified.isConnectionIssue
+    };
+  }
+
+  const result = store.result;
+  if (!result) {
+    return {
+      label: 'Tamamlandı',
+      detail: '',
+      tone: 'success',
+      isPending: false,
+      isConnectionIssue: false
+    };
+  }
+
+  if (!result.success && !isTrendyolGoCatalogPending(result) && result.workflowStatus !== 'QueuedWithWarnings') {
+    const classified = classifyTrendyolGoUpstreamConnectionError(result.errorMessage);
+    return {
+      label: classified.isConnectionIssue ? 'Trendyol bağlantısı yok' : 'Trendyol hatası',
+      detail: classified.shortMessage,
+      tone: 'danger',
+      isPending: false,
+      isConnectionIssue: classified.isConnectionIssue
+    };
+  }
+
+  const allInitialBatchIds = [
+    ...(result.batchRequestIds || []),
+    ...(result.catalogBatchRequestIds || [])
+  ];
+
+  if (result.itemCount === 0 && allInitialBatchIds.length === 0) {
+    return {
+      label: 'Değişen ürün yok',
+      detail: 'Bu şube için gönderilecek ürün bulunmadı',
+      tone: 'neutral',
+      isPending: false,
+      isConnectionIssue: false
+    };
+  }
+
+  if (allInitialBatchIds.length > 0 && workflows.length === 0) {
+    return {
+      label: 'Trendyol onayı bekleniyor...',
+      detail: `${result.itemCount} ürün kuyruğa alındı`,
+      tone: 'info',
+      isPending: true,
+      isConnectionIssue: false
+    };
+  }
+
+  const pendingWorkflows = workflows.filter((wf) => wf.status === 'Pending' || wf.status === 'Processing');
+  const failedWorkflows = workflows.filter((wf) => wf.status === 'Failed');
+  const partialWorkflows = workflows.filter((wf) => wf.status === 'PartiallySucceeded');
+  const succeededWorkflows = workflows.filter((wf) => wf.status === 'Succeeded');
+
+  const hasAltBarcodeRecovery = workflows.some((wf) =>
+    (wf.resultSummary || '').toLocaleLowerCase('tr-TR').includes('farkli barkodla kayitli')
+  );
+
+  if (pendingWorkflows.length > 0) {
+    if (pendingWorkflows.some((wf) => wf.kind === 'CatalogThenPriceStock')) {
+      return {
+        label: 'Eksik katalog açılıyor...',
+        detail: 'Katalog onayından sonra fiyat ve stok gönderilecek',
+        tone: 'info',
+        isPending: true,
+        isConnectionIssue: false
+      };
+    }
+
+    if (hasAltBarcodeRecovery) {
+      return {
+        label: 'Alternatif barkodla yenileniyor...',
+        detail: 'Farklı barkodlu ürünler Trendyol barkoduyla yeniden gönderiliyor',
+        tone: 'info',
+        isPending: true,
+        isConnectionIssue: false
+      };
+    }
+
+    if (pendingWorkflows.some((wf) => wf.kind === 'SaleStatus')) {
+      return {
+        label: 'Satış kapatma bekleniyor...',
+        detail: 'Trendyol Go kapatma sonucu bekleniyor',
+        tone: 'info',
+        isPending: true,
+        isConnectionIssue: false
+      };
+    }
+
+    return {
+      label: 'Trendyol onayı bekleniyor...',
+      detail: `${result.itemCount} ürün Trendyol tarafında işleniyor`,
+      tone: 'info',
+      isPending: true,
+      isConnectionIssue: false
+    };
+  }
+
+  if (failedWorkflows.length > 0) {
+    const firstError = failedWorkflows[0]?.lastError || result.errorMessage || 'Gönderim işleminde hata oluştu';
+    const classified = classifyTrendyolGoUpstreamConnectionError(firstError);
+    return {
+      label: classified.isConnectionIssue ? 'Trendyol bağlantısı yok' : 'Trendyol hatası',
+      detail: classified.shortMessage,
+      tone: 'danger',
+      isPending: false,
+      isConnectionIssue: classified.isConnectionIssue
+    };
+  }
+
+  if (partialWorkflows.length > 0 || result.workflowStatus === 'QueuedWithWarnings') {
+    const allRecoveredViaAlternateBarcode =
+      hasAltBarcodeRecovery &&
+      succeededWorkflows.length > 0 &&
+      partialWorkflows.every((wf) => !(wf.resultSummary || '').toLocaleLowerCase('tr-TR').includes('otomatik katalog acilamadi'));
+
+    if (allRecoveredViaAlternateBarcode) {
+      return {
+        label: 'Trendyol güncel',
+        detail: 'Farklı barkodlu ürünler alternatif barkodla otomatik düzeltildi',
+        tone: 'success',
+        isPending: false,
+        isConnectionIssue: false
+      };
+    }
+
+    const detail = partialWorkflows[0]?.resultSummary || partialWorkflows[0]?.lastError || result.errorMessage || 'Bazı ürünlerde hata var';
+    return {
+      label: 'Kısmi hata',
+      detail: detail.length > 110 ? `${detail.slice(0, 107)}...` : detail,
+      tone: 'warning',
+      isPending: false,
+      isConnectionIssue: false
+    };
+  }
+
+  return {
+    label: 'Trendyol güncel',
+    detail: `${result.itemCount} ürün başarıyla güncellendi`,
+    tone: 'success',
+    isPending: false,
+    isConnectionIssue: false
+  };
+}
+
+function resolveModalBranchPosBadge(
+  store: ITrendyolGoDirectDispatchStoreProgress,
+  trendyol: ITrendyolGoStoreStageBadge,
+  posTasks: readonly ITrendyolGoBranchPosSyncTaskApiDto[],
+  branchPosSyncEnabled: boolean | null
+): ITrendyolGoStoreStageBadge {
+  if (store.stage === 'queued' || store.stage === 'sending') {
+    return {
+      label: 'Bekliyor',
+      detail: 'Trendyol onayı sonrası aktarılacak',
+      tone: 'neutral',
+      isPending: true,
+      isConnectionIssue: false
+    };
+  }
+
+  if (store.stage === 'cancelled' || store.stage === 'error') {
+    return {
+      label: 'Atlandı',
+      detail: '',
+      tone: 'neutral',
+      isPending: false,
+      isConnectionIssue: false
+    };
+  }
+
+  if (store.result && store.result.itemCount === 0) {
+    return {
+      label: 'Gerekli değil',
+      detail: '',
+      tone: 'neutral',
+      isPending: false,
+      isConnectionIssue: false
+    };
+  }
+
+  if (branchPosSyncEnabled === false) {
+    return {
+      label: 'Kasa aktarımı kapalı',
+      detail: 'Yönetim ayarlarından devre dışı',
+      tone: 'neutral',
+      isPending: false,
+      isConnectionIssue: false
+    };
+  }
+
+  if (posTasks.length > 0) {
+    const failedTask = posTasks.find((t) => t.status === 'Failed');
+    if (failedTask) {
+      const classified = classifyTrendyolGoBranchConnectionError(failedTask.lastError);
+      return {
+        label: classified.isConnectionIssue ? 'Şubeye bağlantı yok' : 'Kasa aktarım hatası',
+        detail: `${classified.shortMessage} (${failedTask.attemptCount} deneme)`,
+        tone: 'danger',
+        isPending: false,
+        isConnectionIssue: classified.isConnectionIssue
+      };
+    }
+
+    const retryingTask = posTasks.find(
+      (t) => (t.status === 'Pending' || t.status === 'Processing') && !!t.lastError
+    );
+    if (retryingTask) {
+      const classified = classifyTrendyolGoBranchConnectionError(retryingTask.lastError);
+      return {
+        label: classified.isConnectionIssue ? 'Şubeye bağlantı yok' : 'Kasa hatası (tekrar denenecek)',
+        detail: `${classified.shortMessage} — otomatik tekrar denenecek (${retryingTask.attemptCount}. deneme)`,
+        tone: 'danger',
+        isPending: true,
+        isConnectionIssue: classified.isConnectionIssue
+      };
+    }
+
+    const pendingTask = posTasks.find((t) => t.status === 'Pending' || t.status === 'Processing');
+    if (pendingTask) {
+      return {
+        label: 'Şube kasasına aktarılıyor...',
+        detail: 'Şube kasa veritabanına yazılıyor',
+        tone: 'info',
+        isPending: true,
+        isConnectionIssue: false
+      };
+    }
+
+    return {
+      label: 'Şube kasası güncel',
+      detail: 'Fiyatlar şube kasasına yazıldı',
+      tone: 'success',
+      isPending: false,
+      isConnectionIssue: false
+    };
+  }
+
+  if (trendyol.isPending) {
+    return {
+      label: 'Trendyol onayı bekleniyor',
+      detail: '',
+      tone: 'neutral',
+      isPending: true,
+      isConnectionIssue: false
+    };
+  }
+
+  if (trendyol.tone === 'danger') {
+    return {
+      label: 'Aktarılmadı',
+      detail: '',
+      tone: 'neutral',
+      isPending: false,
+      isConnectionIssue: false
+    };
+  }
+
+  return {
+    label: 'Kasa kuyruğu bekleniyor',
+    detail: 'Başarılı ürünler için kasa görevi kontrol ediliyor',
+    tone: 'neutral',
+    isPending: false,
+    isConnectionIssue: false
+  };
+}
+
+export function buildTrendyolGoModalSessionSummary(
+  session: ITrendyolGoDirectDispatchSession,
+  rows: readonly ITrendyolGoModalStoreRowView[]
+): ITrendyolGoModalSessionSummary {
+  const totalCount = rows.length;
+  const sentCount = session.stores.filter((s) => s.stage !== 'queued' && s.stage !== 'sending').length;
+  const activeCount = rows.filter((r) => r.overallCategory === 'active').length;
+  const succeededCount = rows.filter((r) => r.overallCategory === 'succeeded').length;
+  const issueCount = rows.filter((r) => r.overallCategory === 'issues').length;
+  const connectionIssueCount = rows.filter((r) => r.hasConnectionIssue).length;
+  const totalItemsDispatched = rows.reduce((sum, r) => sum + r.itemCount, 0);
+
+  const completedOrFinalCount = rows.filter((r) => !r.trendyol.isPending && !r.branchPos.isPending).length;
+  const progressPercent = totalCount === 0
+    ? 100
+    : Math.min(100, Math.round(((sentCount * 0.4 + completedOrFinalCount * 0.6) / totalCount) * 100));
+
+  const activeStore = session.isSending ? session.stores[session.currentStoreIndex] ?? null : null;
+  const activeStoreLabel = activeStore
+    ? `${session.currentStoreIndex + 1} / ${totalCount} — ${activeStore.storeName} (Depo ${activeStore.warehouseNo})`
+    : '';
+
+  const isActive = session.isSending || activeCount > 0;
+  let tone: TrendyolGoLiveTone = 'info';
+  let headline = 'Gönderim sürüyor...';
+  let subtitle = '';
+
+  if (session.isSending && activeStore) {
+    tone = connectionIssueCount > 0 ? 'warning' : 'info';
+    headline = `Şu an gönderiliyor: ${activeStore.storeName} (Depo ${activeStore.warehouseNo})`;
+    subtitle = `${session.currentStoreIndex + 1} / ${totalCount} şube işleniyor · Toplam ${totalItemsDispatched} ürün gönderildi`;
+  } else if (activeCount > 0) {
+    tone = connectionIssueCount > 0 ? 'warning' : 'info';
+    headline = 'Trendyol onayı ve şube kasa aktarımı izleniyor';
+    subtitle = `${succeededCount}/${totalCount} şube tamamlandı · ${activeCount} şube işlemde` +
+      (connectionIssueCount > 0 ? ` · ${connectionIssueCount} şubede bağlantı sorunu var` : '');
+  } else if (session.cancelRequested) {
+    tone = 'warning';
+    headline = 'Gönderim durduruldu';
+    subtitle = `${sentCount}/${totalCount} şube işlendi · ${succeededCount} başarılı · ${issueCount} sorunlu`;
+  } else if (issueCount === 0) {
+    tone = 'success';
+    headline = 'Tüm şubeler başarıyla güncellendi';
+    subtitle = `${totalCount} şube, toplam ${totalItemsDispatched} ürün tamamlandı`;
+  } else if (succeededCount === 0) {
+    tone = 'danger';
+    headline = connectionIssueCount > 0
+      ? `${connectionIssueCount} şubede bağlantı sorunu oluştu`
+      : 'Gönderimde hatalar oluştu';
+    subtitle = `${issueCount}/${totalCount} şubede sorun tespit edildi`;
+  } else {
+    tone = connectionIssueCount > 0 ? 'danger' : 'warning';
+    headline = connectionIssueCount > 0
+      ? `Tamamlandı — ${connectionIssueCount} şubede bağlantı yok`
+      : `Tamamlandı — ${issueCount} şubede dikkat gerekli`;
+    subtitle = `${succeededCount} başarılı · ${issueCount} sorunlu · Toplam ${totalItemsDispatched} ürün`;
+  }
+
+  return {
+    totalCount,
+    sentCount,
+    activeCount,
+    succeededCount,
+    issueCount,
+    connectionIssueCount,
+    totalItemsDispatched,
+    progressPercent,
+    isActive,
+    activeStoreLabel,
+    headline,
+    subtitle,
+    tone
+  };
+}
+
+export type TrendyolGoWorkflowFilter = 'all' | 'active' | 'issues' | 'succeeded';
+
+export interface ITrendyolGoWorkflowSummaryView {
+  headline: string;
+  details: string[];
+  extraCount: number;
+  hasExpandableDetail: boolean;
+}
+
+export function parseTrendyolGoWorkflowSummary(
+  item: ITrendyolGoBatchWorkflowApiDto
+): ITrendyolGoWorkflowSummaryView {
+  const raw = (item.resultSummary || item.lastError || '').trim();
+  if (!raw) {
+    return { headline: '-', details: [], extraCount: 0, hasExpandableDetail: false };
+  }
+
+  const parts = raw
+    .split(/\s*;\s*/)
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+
+  if (parts.length > 1) {
+    return {
+      headline: parts[0],
+      details: parts,
+      extraCount: parts.length - 1,
+      hasExpandableDetail: true
+    };
+  }
+
+  return {
+    headline: raw,
+    details: [raw],
+    extraCount: 0,
+    hasExpandableDetail: raw.length > 130
+  };
+}
+
+function normalizeWorkflowSearchText(value: string): string {
+  return value
+    .toLocaleLowerCase('tr-TR')
+    .replace(/ı/g, 'i')
+    .replace(/İ/gi, 'i')
+    .replace(/ğ/g, 'g')
+    .replace(/ü/g, 'u')
+    .replace(/ş/g, 's')
+    .replace(/ö/g, 'o')
+    .replace(/ç/g, 'c');
+}
+
+export function filterTrendyolGoWorkflows(
+  workflows: readonly ITrendyolGoBatchWorkflowApiDto[],
+  filter: TrendyolGoWorkflowFilter,
+  searchTerm: string,
+  resolveStoreLabel: (warehouseNo: number, storeId?: number) => string
+): ITrendyolGoBatchWorkflowApiDto[] {
+  const query = normalizeWorkflowSearchText(searchTerm.trim());
+
+  return workflows.filter((item) => {
+    if (filter === 'active' && item.status !== 'Pending' && item.status !== 'Processing') {
+      return false;
+    }
+    if (filter === 'issues' && item.status !== 'Failed' && item.status !== 'PartiallySucceeded') {
+      return false;
+    }
+    if (filter === 'succeeded' && item.status !== 'Succeeded') {
+      return false;
+    }
+
+    if (!query) {
+      return true;
+    }
+
+    const haystack = normalizeWorkflowSearchText(
+      [
+        resolveStoreLabel(item.warehouseNo, item.storeId),
+        `depo ${item.warehouseNo}`,
+        item.batchRequestId ?? '',
+        item.resultSummary ?? '',
+        item.lastError ?? '',
+        formatTrendyolGoBatchWorkflowKindLabel(item),
+        formatTrendyolGoBatchWorkflowLabel(item)
+      ].join(' ')
+    );
+
+    return haystack.includes(query);
+  });
 }
