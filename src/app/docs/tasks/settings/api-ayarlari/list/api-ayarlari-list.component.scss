@@ -52,7 +52,19 @@
 .setting-field input:disabled, .setting-field select:disabled, textarea:disabled { background: #f1f5f9; color: #64748b; }
 .toggle-field { grid-template-columns: 1fr auto; align-items: center; min-height: 2.25rem; padding: 0.45rem 0.55rem; border: 1px solid var(--line); border-radius: 5px; }
 .toggle-field input { width: 1.05rem; height: 1.05rem; accent-color: var(--accent); }
-.setting-field small { grid-column: 1 / -1; color: var(--muted); font-size: 0.65rem; }
+.field-help {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 0.35rem;
+  align-items: start;
+  padding: 0.38rem 0.45rem;
+  border-left: 2px solid #67e8f9;
+  background: #f0f9ff;
+  color: #475569;
+  font-size: 0.67rem;
+  line-height: 1.35;
+}
+.field-help i { margin-top: 0.08rem; color: #0369a1; }
 
 .change-bar { display: grid; grid-template-columns: minmax(240px, 1fr) auto; gap: 0.8rem; align-items: end; padding-top: 0.75rem; border-top: 1px solid var(--line); }
 .change-bar label { display: grid; gap: 0.3rem; font-size: 0.72rem; font-weight: 700; }

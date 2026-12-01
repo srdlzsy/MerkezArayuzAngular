@@ -76,12 +76,16 @@
                 />
               } @else if (field.type === 'select') {
                 <select
-                  [value]="getInputValue(field)"
                   [disabled]="!canUpdate() || (section.isCritical && !canUpdateCritical())"
                   (change)="updateField(field, $event)"
                 >
                   @for (option of field.options ?? []; track option.value) {
-                    <option [value]="option.value">{{ option.label }}</option>
+                    <option
+                      [value]="option.value"
+                      [selected]="isOptionSelected(field, option.value)"
+                    >
+                      {{ option.label }}
+                    </option>
                   }
                 </select>
               } @else {
@@ -94,7 +98,12 @@
                   (input)="updateField(field, $event)"
                 />
               }
-              @if (field.description) { <small>{{ field.description }}</small> }
+              @if (field.description) {
+                <small class="field-help">
+                  <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                  <span>{{ field.description }}</span>
+                </small>
+              }
             </label>
           }
         </div>

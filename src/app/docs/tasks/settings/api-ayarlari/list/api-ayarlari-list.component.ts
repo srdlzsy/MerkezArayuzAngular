@@ -108,6 +108,10 @@ export class ApiAyarlariListComponent implements OnInit {
     return this.getValue(path) === true;
   }
 
+  protected isOptionSelected(field: ApiRuntimeSettingFieldDto, optionValue: string): boolean {
+    return this.getInputValue(field) === optionValue;
+  }
+
   protected updateBoolean(path: string, event: Event): void {
     const input = event.target;
     if (input instanceof HTMLInputElement) {
