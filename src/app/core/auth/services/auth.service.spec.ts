@@ -429,9 +429,11 @@ describe('AuthService', () => {
     await expectAsync(firstValueFrom(service.refreshAccessToken())).toBeRejectedWithError('Refresh token bulunamadi.');
   });
 
-  it('clears storage and signal on logout', () => {
+  it('clears storage, list filters, and signal on logout', () => {
     service.login('user@example.com', 'pass123').subscribe();
     completeSuccessfulLogin();
+    sessionStorage.setItem('furpa.list-filter.user.firma-iadeleri', '{"startDate":"2025-01-01"}');
+    sessionStorage.setItem('unrelated.key', 'keep');
     service.logout();
 
     const logoutRequest = httpMock.expectOne('http://api.test/auth/logout');
@@ -442,5 +444,7 @@ describe('AuthService', () => {
     expect(service.isAuthenticated()).toBeFalse();
     expect(sessionStorage.getItem(AUTH_STORAGE_KEY)).toBeNull();
     expect(localStorage.getItem(AUTH_STORAGE_KEY)).toBeNull();
+    expect(sessionStorage.getItem('furpa.list-filter.user.firma-iadeleri')).toBeNull();
+    expect(sessionStorage.getItem('unrelated.key')).toBe('keep');
   });
 });

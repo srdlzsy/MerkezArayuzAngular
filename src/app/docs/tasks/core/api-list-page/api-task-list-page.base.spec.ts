@@ -5,6 +5,7 @@ import { delay, finalize, of, throwError } from 'rxjs';
 import type { Observable } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/services/auth.service';
+import { AppConfirmDialogService } from '../../../../core/ui/app-confirm-dialog/app-confirm-dialog.service';
 import { DocsContentPage } from '../../../models/docs.models';
 import { ApiTaskListPageBase } from './api-task-list-page.base';
 import { SafeCreateRecoveryService } from '../safe-create-recovery.service';
@@ -265,5 +266,75 @@ describe('ApiTaskListPageBase', () => {
     expect(secondComponent.startDate()).toBe(today);
     expect(secondComponent.endDate()).toBe(today);
     expect(secondComponent.hasCustomQueryFilters()).toBeFalse();
+  });
+
+  it('does not persist filters when a request fails or is cancelled while loading', () => {
+    const fixture = TestBed.createComponent(TestListPageComponent);
+    const component = fixture.componentInstance as any;
+    const cancelSpy = jasmine.createSpy('cancelSpy');
+
+    component.responses.push(
+      of([]),
+      of([{ seri: 'SLOW', sira: 1 }]).pipe(delay(60_000), finalize(cancelSpy)),
+      throwError(() => new Error('Timeout'))
+    );
+    fixture.detectChanges();
+
+    component.updateStartDate('2026-04-01');
+    component.updateEndDate('2026-04-05');
+    component.loadRows();
+    expect(component.isLoading()).toBeTrue();
+
+    component.cancelActiveRequest();
+    expect(cancelSpy).toHaveBeenCalledTimes(1);
+    expect(component.isLoading()).toBeFalse();
+    expect(sessionStorage.length).toBe(0);
+
+    component.loadRows();
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it('asks confirmation for wide date ranges (>90 days) and never persists them', async () => {
+    const confirmDialog = TestBed.inject(AppConfirmDialogService);
+    const confirmSpy = spyOn(confirmDialog, 'confirm').and.resolveTo(false);
+    const fixture = TestBed.createComponent(TestListPageComponent);
+    const component = fixture.componentInstance as any;
+
+    component.responses.push(of([]), of([{ seri: 'BIG', sira: 1 }]));
+    fixture.detectChanges();
+
+    component.updateStartDate('2025-01-01');
+    component.updateEndDate('2026-12-01');
+    await component.submitQueryFilters();
+
+    expect(confirmSpy).toHaveBeenCalledTimes(1);
+    expect(component.rows()).toEqual([]);
+
+    confirmSpy.and.resolveTo(true);
+    await component.submitQueryFilters();
+
+    expect(component.rows()).toEqual([{ seri: 'BIG', sira: 1 }]);
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it('aborts an in-flight slow request when applying a quick date preset', () => {
+    const fixture = TestBed.createComponent(TestListPageComponent);
+    const component = fixture.componentInstance as any;
+    const abortSpy = jasmine.createSpy('abortSpy');
+
+    component.responses.push(
+      of([]),
+      of([{ seri: 'SLOW', sira: 1 }]).pipe(delay(60_000), finalize(abortSpy)),
+      of([{ seri: 'FAST', sira: 2 }])
+    );
+    fixture.detectChanges();
+
+    component.loadRows();
+    expect(component.isLoading()).toBeTrue();
+
+    component.applyDatePreset('last7');
+    expect(abortSpy).toHaveBeenCalledTimes(1);
+    expect(component.isDatePresetActive('last7')).toBeTrue();
+    expect(component.rows()).toEqual([{ seri: 'FAST', sira: 2 }]);
   });
 });

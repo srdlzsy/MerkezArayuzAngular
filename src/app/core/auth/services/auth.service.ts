@@ -552,5 +552,25 @@ export class AuthService {
   private clearStoredSession(): void {
     this.storage.removeItem(AUTH_STORAGE_KEY);
     sessionStorage.removeItem(AUTH_STORAGE_KEY);
+    this.clearListFilterStorage();
+  }
+
+  private clearListFilterStorage(): void {
+    if (typeof sessionStorage === 'undefined') {
+      return;
+    }
+
+    try {
+      const keysToRemove: string[] = [];
+      for (let index = 0; index < sessionStorage.length; index += 1) {
+        const key = sessionStorage.key(index);
+        if (key?.startsWith('furpa.list-filter.')) {
+          keysToRemove.push(key);
+        }
+      }
+      keysToRemove.forEach((key) => sessionStorage.removeItem(key));
+    } catch {
+      // Ignore storage cleanup errors.
+    }
   }
 }

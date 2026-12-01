@@ -29,6 +29,7 @@
             type="date"
             [value]="startDate()"
             (input)="updateStartDate($any($event.target).value ?? '')"
+            (keydown.enter)="submitQueryFilters()"
           />
         </label>
 
@@ -38,6 +39,7 @@
             type="date"
             [value]="endDate()"
             (input)="updateEndDate($any($event.target).value ?? '')"
+            (keydown.enter)="submitQueryFilters()"
           />
         </label>
 
@@ -50,8 +52,44 @@
             [value]="adminWarehouseNo()"
             placeholder="Tum"
             (input)="updateAdminWarehouseNo($any($event.target).value ?? '')"
+            (keydown.enter)="submitQueryFilters()"
           />
         </label>
+
+        <div class="query-presets" role="group" aria-label="Hizli tarih araligi">
+          <button
+            type="button"
+            class="preset-chip"
+            [class.is-active]="isDatePresetActive('today')"
+            (click)="applyDatePreset('today')"
+          >
+            Bugun
+          </button>
+          <button
+            type="button"
+            class="preset-chip"
+            [class.is-active]="isDatePresetActive('last7')"
+            (click)="applyDatePreset('last7')"
+          >
+            7 Gun
+          </button>
+          <button
+            type="button"
+            class="preset-chip"
+            [class.is-active]="isDatePresetActive('last30')"
+            (click)="applyDatePreset('last30')"
+          >
+            30 Gun
+          </button>
+          <button
+            type="button"
+            class="preset-chip"
+            [class.is-active]="isDatePresetActive('thisMonth')"
+            (click)="applyDatePreset('thisMonth')"
+          >
+            Bu Ay
+          </button>
+        </div>
 
         <p class="query-help date-range-help" *ngIf="getDateRangeHelpText() as dateRangeHelp">
           {{ dateRangeHelp }}
@@ -76,16 +114,25 @@
           <span>{{ getCreateButtonLabel() }}</span>
         </button>
 
-        <button type="button" class="task-action task-action-primary query-submit" (click)="loadRows()" [disabled]="isLoading()">
+        <button type="button" class="task-action task-action-primary query-submit" (click)="submitQueryFilters()" [disabled]="isLoading()">
           {{ isLoading() ? 'Yukleniyor...' : 'Listele' }}
+        </button>
+
+        <button
+          type="button"
+          class="task-action task-action-danger query-cancel"
+          *ngIf="isLoading()"
+          title="Devam eden liste sorgusunu iptal et"
+          (click)="cancelActiveRequest()"
+        >
+          Iptal Et
         </button>
 
         <button
           type="button"
           class="task-action task-action-secondary query-reset"
           *ngIf="hasCustomQueryFilters()"
-          [disabled]="isLoading()"
-          title="Tarih ve depo filtrelerini varsayilana dondur"
+          title="Acik istegi kesip tarih ve depo filtrelerini varsayilana dondur"
           (click)="resetQueryFilters()"
         >
           Sifirla
@@ -151,8 +198,40 @@
     </article>
 
     <article class="state-card state-card-loading" *ngIf="isLoading()">
-      <h3>{{ getLoadingTitle() }}</h3>
-      <p>{{ getLoadingMessage() }}</p>
+      <div class="loading-head">
+        <div>
+          <h3>
+            {{ getLoadingTitle() }}
+            <span class="loading-elapsed" *ngIf="elapsedLoadingSeconds() >= 2">
+              ({{ elapsedLoadingSeconds() }} sn)
+            </span>
+          </h3>
+          <p>
+            {{
+              elapsedLoadingSeconds() >= 6
+                ? 'Sorgu beklenenden uzun suruyor. Tarih araligini daraltmak icin Iptal Et veya Bugun kisayolunu kullanabilirsiniz.'
+                : getLoadingMessage()
+            }}
+          </p>
+        </div>
+        <div class="loading-actions">
+          <button
+            type="button"
+            class="task-action task-action-secondary"
+            *ngIf="hasCustomQueryFilters()"
+            (click)="resetQueryFilters()"
+          >
+            Filtreyi Sifirla
+          </button>
+          <button
+            type="button"
+            class="task-action task-action-danger"
+            (click)="cancelActiveRequest()"
+          >
+            Sorguyu Iptal Et
+          </button>
+        </div>
+      </div>
       <div class="skeleton-rows" aria-hidden="true">
         <div class="skeleton-row"></div>
         <div class="skeleton-row"></div>

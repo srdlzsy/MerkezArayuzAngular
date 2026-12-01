@@ -11,6 +11,7 @@ import type {
 
 import { DocsContentPage } from '../../../models/docs.models';
 import { AuthService } from '../../../../core/auth/services/auth.service';
+import { AppConfirmDialogService } from '../../../../core/ui/app-confirm-dialog/app-confirm-dialog.service';
 import {
   ApiListTableActionEvent,
   ApiListTableColumn,
@@ -66,7 +67,9 @@ export abstract class ApiTaskListPageBase<
 
   protected readonly dialog = inject(Dialog);
   protected readonly destroyRef = inject(DestroyRef);
+  private readonly listConfirmDialog = inject(AppConfirmDialogService);
   private readonly pdfPrintService = inject(PdfPrintService);
+  protected readonly maxSafeAutoRangeDays = 90;
   private readonly listAuthService = inject(AuthService);
   private readonly safeCreatePendingStore = inject(SafeCreatePendingStore);
   private readonly safeCreateRecoveryService = inject(SafeCreateRecoveryService);
@@ -76,12 +79,14 @@ export abstract class ApiTaskListPageBase<
   private readonly bulkDocumentPrintLoading = signal(false);
   private activeRequestId = 0;
   private activeListRequest?: { unsubscribe(): void };
+  private loadingTimerId: ReturnType<typeof setInterval> | null = null;
 
   protected readonly startDate = signal(this.getInitialStartDate());
   protected readonly endDate = signal(this.getInitialEndDate());
   protected readonly adminWarehouseNo = signal('');
   protected readonly rows = signal<Row[]>([]);
   protected readonly isLoading = signal(false);
+  protected readonly elapsedLoadingSeconds = signal(0);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly lastLoadedAt = signal<string | null>(null);
   protected readonly allWarehousesPermissionCode = computed(() =>
@@ -172,6 +177,9 @@ export abstract class ApiTaskListPageBase<
   );
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => {
+      this.abortInFlightListRequest();
+    });
     this.restorePersistedQueryFilters();
     this.loadRows();
     const pending = this.safeCreatePendingRecords().find((record) =>
@@ -794,12 +802,107 @@ export abstract class ApiTaskListPageBase<
     this.adminWarehouseNo.set(value);
   }
 
+  protected async submitQueryFilters(): Promise<void> {
+    const startDate = this.startDate().trim();
+    const endDate = this.endDate().trim();
+
+    if (!startDate || !endDate || startDate > endDate) {
+      this.loadRows();
+      return;
+    }
+
+    const rangeDays = this.getDateRangeDays(startDate, endDate);
+    if (rangeDays !== null && rangeDays > this.maxSafeAutoRangeDays) {
+      const confirmed = await this.listConfirmDialog.confirm({
+        title: 'Genis Tarih Araligi',
+        message: `Secilen tarih araligi (${rangeDays} gun) cok genis. Bu sorgu uzun surebilir ve ekrani yavaslatabilir; devam etmek istiyor musunuz?`,
+        confirmText: 'Yine de Listele',
+        cancelText: 'Vazgec',
+        tone: 'warning'
+      });
+
+      if (!confirmed) {
+        return;
+      }
+    }
+
+    this.loadRows();
+  }
+
+  protected applyDatePreset(preset: 'today' | 'last7' | 'last30' | 'thisMonth'): void {
+    const today = this.formatAsInputDate(new Date());
+    let start = today;
+
+    if (preset === 'last7') {
+      start = this.getRelativeDate(-6);
+    } else if (preset === 'last30') {
+      start = this.getRelativeDate(-29);
+    } else if (preset === 'thisMonth') {
+      start = this.getFirstDayOfMonthOffset(0);
+    }
+
+    this.abortInFlightListRequest();
+    this.startDate.set(start);
+    this.endDate.set(today);
+    this.loadRows();
+  }
+
+  protected isDatePresetActive(preset: 'today' | 'last7' | 'last30' | 'thisMonth'): boolean {
+    const today = this.formatAsInputDate(new Date());
+    if (this.endDate().trim() !== today) {
+      return false;
+    }
+
+    const start = this.startDate().trim();
+    if (preset === 'today') {
+      return start === today;
+    }
+    if (preset === 'last7') {
+      return start === this.getRelativeDate(-6);
+    }
+    if (preset === 'last30') {
+      return start === this.getRelativeDate(-29);
+    }
+    return start === this.getFirstDayOfMonthOffset(0);
+  }
+
+  protected cancelActiveRequest(): void {
+    this.abortInFlightListRequest();
+    this.errorMessage.set('Liste sorgusu iptal edildi. Tarih araligini daraltip tekrar deneyebilirsiniz.');
+  }
+
   protected resetQueryFilters(): void {
+    this.abortInFlightListRequest();
     this.startDate.set(this.getInitialStartDate());
     this.endDate.set(this.getInitialEndDate());
     this.adminWarehouseNo.set('');
     this.clearPersistedQueryFilters();
     this.loadRows();
+  }
+
+  private abortInFlightListRequest(): void {
+    this.activeRequestId += 1;
+    this.activeListRequest?.unsubscribe();
+    this.activeListRequest = undefined;
+    this.stopLoadingTimer();
+    this.isLoading.set(false);
+  }
+
+  private startLoadingTimer(): void {
+    this.stopLoadingTimer();
+    const startedAt = Date.now();
+    this.elapsedLoadingSeconds.set(0);
+    this.loadingTimerId = setInterval(() => {
+      this.elapsedLoadingSeconds.set(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1000);
+  }
+
+  private stopLoadingTimer(): void {
+    if (this.loadingTimerId !== null) {
+      clearInterval(this.loadingTimerId);
+      this.loadingTimerId = null;
+    }
+    this.elapsedLoadingSeconds.set(0);
   }
 
   protected getSummaryStatusTone(label: string): 'success' | 'warning' | 'danger' | 'neutral' {
@@ -870,11 +973,11 @@ export abstract class ApiTaskListPageBase<
       return;
     }
 
-    this.persistQueryFilters();
-
     const requestId = ++this.activeRequestId;
     this.activeListRequest?.unsubscribe();
+    this.stopLoadingTimer();
 
+    let settled = false;
     this.isLoading.set(true);
     this.errorMessage.set(null);
 
@@ -882,7 +985,9 @@ export abstract class ApiTaskListPageBase<
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {
+          settled = true;
           if (requestId === this.activeRequestId) {
+            this.stopLoadingTimer();
             this.isLoading.set(false);
           }
         })
@@ -893,6 +998,7 @@ export abstract class ApiTaskListPageBase<
             return;
           }
 
+          this.persistQueryFilters();
           const preparedRows = this.prepareRows(rows ?? []);
           this.rows.set(preparedRows);
 
@@ -919,6 +1025,10 @@ export abstract class ApiTaskListPageBase<
           );
         }
       });
+
+    if (!settled && requestId === this.activeRequestId) {
+      this.startLoadingTimer();
+    }
   }
 
   protected formatDate(value: string): string {
@@ -1159,9 +1269,25 @@ export abstract class ApiTaskListPageBase<
       : null;
   }
 
+  private getDateRangeDays(startDate: string, endDate: string): number | null {
+    const startMs = Date.parse(`${startDate}T00:00:00Z`);
+    const endMs = Date.parse(`${endDate}T00:00:00Z`);
+
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs) {
+      return null;
+    }
+
+    return Math.floor((endMs - startMs) / 86_400_000) + 1;
+  }
+
   private getFilterStorageKey(): string | null {
     const pageId = this.page?.id?.trim();
-    return pageId ? `furpa.list-filter.${pageId}` : null;
+    if (!pageId) {
+      return null;
+    }
+
+    const userKey = buildSafeCreateUserId(this.listAuthService.currentUser());
+    return `furpa.list-filter.${userKey}.${pageId}`;
   }
 
   private restorePersistedQueryFilters(): void {
@@ -1190,16 +1316,27 @@ export abstract class ApiTaskListPageBase<
         parsed.defaultStartDate !== this.getInitialStartDate() ||
         parsed.defaultEndDate !== this.getInitialEndDate()
       ) {
+        this.clearPersistedQueryFilters();
         return;
       }
 
-      if (typeof parsed.startDate === 'string' && parsed.startDate.trim()) {
-        this.startDate.set(parsed.startDate.trim());
+      const restoredStartDate =
+        typeof parsed.startDate === 'string' && parsed.startDate.trim()
+          ? parsed.startDate.trim()
+          : this.startDate();
+      const restoredEndDate =
+        typeof parsed.endDate === 'string' && parsed.endDate.trim()
+          ? parsed.endDate.trim()
+          : this.endDate();
+      const restoredRangeDays = this.getDateRangeDays(restoredStartDate, restoredEndDate);
+
+      if (restoredRangeDays === null || restoredRangeDays > this.maxSafeAutoRangeDays) {
+        this.clearPersistedQueryFilters();
+        return;
       }
 
-      if (typeof parsed.endDate === 'string' && parsed.endDate.trim()) {
-        this.endDate.set(parsed.endDate.trim());
-      }
+      this.startDate.set(restoredStartDate);
+      this.endDate.set(restoredEndDate);
 
       if (typeof parsed.adminWarehouseNo === 'string') {
         this.adminWarehouseNo.set(parsed.adminWarehouseNo.trim());
@@ -1216,7 +1353,12 @@ export abstract class ApiTaskListPageBase<
       return;
     }
 
-    if (!this.hasCustomQueryFilters()) {
+    const rangeDays = this.getDateRangeDays(this.startDate().trim(), this.endDate().trim());
+    if (
+      !this.hasCustomQueryFilters() ||
+      rangeDays === null ||
+      rangeDays > this.maxSafeAutoRangeDays
+    ) {
       this.clearPersistedQueryFilters();
       return;
     }
