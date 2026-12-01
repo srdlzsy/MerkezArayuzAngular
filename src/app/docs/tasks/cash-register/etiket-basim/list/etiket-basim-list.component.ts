@@ -48,7 +48,12 @@ import {
 import { InPlacePrintService } from '../../../core/document-print/in-place-print.service';
 import { getErrorMessage } from '../../../settings/settings-task.helpers';
 import { renderBarcodeSvg } from '../../etiket-belgeleri/etiket-barcode.util';
-import { ETIKET_BASIM_PRINT_STYLES } from './etiket-basim-print.styles';
+import {
+  EtiketBasimPrintMode,
+  buildEtiketBasimPrintStyles,
+  readEtiketBasimPrintMode,
+  saveEtiketBasimPrintMode
+} from './etiket-basim-print.styles';
 
 const TASK_ID = 'manav-mal-kabul-etiket';
 const PERMISSION_PREFIX = 'kasa-islemleri.manav-mal-kabul-etiket';
@@ -170,6 +175,7 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
   protected stockPrefix = DEFAULT_STOCK_PREFIX;
   protected reportWarehouseNo: number | null = null;
   protected labelCopyCount = 1;
+  protected labelPrintMode: EtiketBasimPrintMode = readEtiketBasimPrintMode();
 
   protected readonly selectedDate = signal(this.getToday());
   protected readonly activeTab = signal<EtiketBasimTab>('records');
@@ -1165,6 +1171,11 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
       });
   }
 
+  protected setLabelPrintMode(mode: EtiketBasimPrintMode): void {
+    this.labelPrintMode = mode;
+    saveEtiketBasimPrintMode(mode);
+  }
+
   protected async printLabel(): Promise<void> {
     const label = this.labelPreview();
 
@@ -1175,18 +1186,26 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
     this.isPrinting.set(true);
     this.scheduleBarcodeRender();
 
+    const previousTitle = document.title;
     const printRootEl = this.printRoot?.nativeElement;
     const started = await this.inPlacePrintService.print({
       styleId: 'etiket-basim-print-shell',
-      styles: ETIKET_BASIM_PRINT_STYLES,
+      styles: buildEtiketBasimPrintStyles(this.labelPrintMode),
       ...(printRootEl
         ? { mount: { element: printRootEl, documentClassName: 'etiket-basim-printing' } }
         : {}),
-      beforePrint: () => this.renderAllBarcodes(),
-      afterPrint: () => this.isPrinting.set(false)
+      beforePrint: () => {
+        document.title = '';
+        this.renderAllBarcodes();
+      },
+      afterPrint: () => {
+        document.title = previousTitle;
+        this.isPrinting.set(false);
+      }
     });
 
     if (!started) {
+      document.title = previousTitle;
       this.isPrinting.set(false);
       this.setFeedback(
         'error',

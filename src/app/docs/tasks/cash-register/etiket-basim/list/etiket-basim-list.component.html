@@ -767,6 +767,17 @@
                 = {{ draft.caseCount || 1 }} kasa
               </button>
             </div>
+            <label class="field">
+              <span>Baskı Modu</span>
+              <select
+                [ngModel]="labelPrintMode"
+                (ngModelChange)="setLabelPrintMode($event)"
+              >
+                <option value="driver">Yazıcı Boyutu (Düz 0° — Önerilen)</option>
+                <option value="fixed-60x40">60×40 Sabit (@page)</option>
+                <option value="rotate-ccw">90° Düzelt (-90°)</option>
+              </select>
+            </label>
             <button
               type="button"
               class="task-action task-action-accent"
