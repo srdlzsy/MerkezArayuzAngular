@@ -65,6 +65,13 @@ interface SalesAnalysisReportDefinition {
 interface SalesAnalysisMetric {
   label: string;
   value: string;
+  icon?: string;
+  subLabel?: string;
+  sharePercent?: number | null;
+  shareLabel?: string | null;
+  isPrimary?: boolean;
+  isZero?: boolean;
+  sortKey?: string;
 }
 
 interface SalesAnalysisLoadResult {
@@ -74,6 +81,8 @@ interface SalesAnalysisLoadResult {
   note?: string;
 }
 
+type DateRangePreset = 'today' | 'last7' | 'last30' | 'thisMonth';
+
 const MONEY_FORMATTER = new Intl.NumberFormat('tr-TR', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2
@@ -82,6 +91,11 @@ const ALL_WAREHOUSES_PERMISSION = 'rapor-islemleri.satis-analizleri.all-warehous
 
 const INTEGER_FORMATTER = new Intl.NumberFormat('tr-TR', {
   maximumFractionDigits: 0
+});
+
+const PERCENT_FORMATTER = new Intl.NumberFormat('tr-TR', {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1
 });
 
 function toSafeNumber(value: unknown): number {
@@ -124,7 +138,7 @@ function formatBranch(row: { branchName?: string; branchNo?: number }): string {
     return branchName;
   }
 
-  return Number.isFinite(row.branchNo) ? `Sube ${row.branchNo}` : '-';
+  return Number.isFinite(row.branchNo) ? `Şube ${row.branchNo}` : '-';
 }
 
 function formatDocument(row: {
@@ -157,100 +171,100 @@ function sumBy<Row>(rows: readonly Row[], selector: (row: Row) => unknown): numb
 
 const BANK_MOVEMENT_COLUMNS: readonly ApiListTableColumn<BankMovementAnalysisItemDto>[] = [
   { key: 'date', label: 'Tarih', type: 'date' },
-  { key: 'branchName', label: 'Sube', resolveValue: (row) => formatBranch(row) },
-  { key: 'zNo', label: 'Z No' },
-  { key: 'cashRegisterNo', label: 'Kasa' },
+  { key: 'branchName', label: 'Şube', resolveValue: (row) => formatBranch(row) },
+  { key: 'zNo', label: 'Z No', tableAlign: 'right', printAlign: 'right' },
+  { key: 'cashRegisterNo', label: 'Kasa', tableAlign: 'right', printAlign: 'right' },
   { key: 'bank', label: 'Banka' },
-  { key: 'bankAmount', label: 'Tutar', resolveValue: (row) => formatMoney(row.bankAmount) },
-  { key: 'bankingNumber', label: 'Slip' },
+  { key: 'bankAmount', label: 'Tutar', resolveValue: (row) => formatMoney(row.bankAmount), tableAlign: 'right', printAlign: 'right' },
+  { key: 'bankingNumber', label: 'Slip', tableAlign: 'right', printAlign: 'right' },
   { key: 'terminalId', label: 'Terminal' }
 ];
 
 const BANK_BRANCH_COLUMNS: readonly ApiListTableColumn<BranchBankMovementSummaryItemDto>[] = [
-  { key: 'branchName', label: 'Sube', resolveValue: (row) => formatBranch(row) },
+  { key: 'branchName', label: 'Şube', resolveValue: (row) => formatBranch(row) },
   { key: 'bank', label: 'Banka' },
-  { key: 'bankAmount', label: 'Tutar', resolveValue: (row) => formatMoney(row.bankAmount) },
-  { key: 'bankingNumber', label: 'Slip' }
+  { key: 'bankAmount', label: 'Tutar', resolveValue: (row) => formatMoney(row.bankAmount), tableAlign: 'right', printAlign: 'right' },
+  { key: 'bankingNumber', label: 'Slip', tableAlign: 'right', printAlign: 'right' }
 ];
 
 const BANK_PAYMENT_COLUMNS: readonly ApiListTableColumn<BankPaymentSummaryItemDto>[] = [
   { key: 'bank', label: 'Banka' },
-  { key: 'amount', label: 'Tutar', resolveValue: (row) => formatMoney(row.amount) },
-  { key: 'slipNumber', label: 'Slip' }
+  { key: 'amount', label: 'Tutar', resolveValue: (row) => formatMoney(row.amount), tableAlign: 'right', printAlign: 'right' },
+  { key: 'slipNumber', label: 'Slip', tableAlign: 'right', printAlign: 'right' }
 ];
 
 const MERCHANT_PAYMENT_COLUMNS: readonly ApiListTableColumn<MerchantPaymentSummaryItemDto>[] = [
   { key: 'bank', label: 'Banka' },
-  { key: 'merchantNo', label: 'Uye Isyeri' },
-  { key: 'amount', label: 'Tutar', resolveValue: (row) => formatMoney(row.amount) },
-  { key: 'slipNumber', label: 'Slip' }
+  { key: 'merchantNo', label: 'Üye İşyeri' },
+  { key: 'amount', label: 'Tutar', resolveValue: (row) => formatMoney(row.amount), tableAlign: 'right', printAlign: 'right' },
+  { key: 'slipNumber', label: 'Slip', tableAlign: 'right', printAlign: 'right' }
 ];
 
 const VALOR_PAYMENT_COLUMNS: readonly ApiListTableColumn<ValorPaymentSummaryItemDto>[] = [
   { key: 'bank', label: 'Banka' },
-  { key: 'valorDay', label: 'Valor Gunu' },
-  { key: 'amount', label: 'Yatacak Tutar', resolveValue: (row) => formatMoney(row.amount) },
-  { key: 'slipNumber', label: 'Slip' }
+  { key: 'valorDay', label: 'Valör Günü', tableAlign: 'right', printAlign: 'right' },
+  { key: 'amount', label: 'Yatacak Tutar', resolveValue: (row) => formatMoney(row.amount), tableAlign: 'right', printAlign: 'right' },
+  { key: 'slipNumber', label: 'Slip', tableAlign: 'right', printAlign: 'right' }
 ];
 
 const FOOD_CHECK_COLUMNS: readonly ApiListTableColumn<FoodCheckReportItemDto>[] = [
-  { key: 'branchName', label: 'Sube', resolveValue: (row) => formatBranch(row) },
-  { key: 'metropol', label: 'Metropol', resolveValue: (row) => formatMoney(row.metropol) },
-  { key: 'multinet', label: 'Multinet', resolveValue: (row) => formatMoney(row.multinet) },
-  { key: 'setcard', label: 'Setcard', resolveValue: (row) => formatMoney(row.setcard) },
-  { key: 'sodexoKupon', label: 'Sodexo Kupon', resolveValue: (row) => formatMoney(row.sodexoKupon) },
-  { key: 'sodexoPos', label: 'Sodexo POS', resolveValue: (row) => formatMoney(row.sodexoPos) },
-  { key: 'ticketKupon', label: 'Ticket Kupon', resolveValue: (row) => formatMoney(row.ticketKupon) },
-  { key: 'ticketPos', label: 'Ticket POS', resolveValue: (row) => formatMoney(row.ticketPos) },
-  { key: 'tokenFlex', label: 'Token Flex', resolveValue: (row) => formatMoney(row.tokenFlex) },
-  { key: 'paycell', label: 'Paycell', resolveValue: (row) => formatMoney(row.paycell) },
-  { key: 'iWallet', label: 'iWallet', resolveValue: (row) => formatMoney(row.iWallet) },
-  { key: 'paye', label: 'Paye', resolveValue: (row) => formatMoney(row.paye) },
-  { key: 'total', label: 'Toplam', resolveValue: (row) => formatMoney(row.total) }
+  { key: 'branchName', label: 'Şube', resolveValue: (row) => formatBranch(row) },
+  { key: 'sodexoPos', label: 'Sodexo Pos', resolveValue: (row) => formatMoney(row.sodexoPos), tableAlign: 'right', printAlign: 'right' },
+  { key: 'sodexoKupon', label: 'Sodexo Kupon', resolveValue: (row) => formatMoney(row.sodexoKupon), tableAlign: 'right', printAlign: 'right' },
+  { key: 'ticketPos', label: 'Ticket Pos', resolveValue: (row) => formatMoney(row.ticketPos), tableAlign: 'right', printAlign: 'right' },
+  { key: 'ticketKupon', label: 'Ticket Kupon', resolveValue: (row) => formatMoney(row.ticketKupon), tableAlign: 'right', printAlign: 'right' },
+  { key: 'multinet', label: 'Multinet', resolveValue: (row) => formatMoney(row.multinet), tableAlign: 'right', printAlign: 'right' },
+  { key: 'setcard', label: 'Setcard', resolveValue: (row) => formatMoney(row.setcard), tableAlign: 'right', printAlign: 'right' },
+  { key: 'metropol', label: 'Metropol', resolveValue: (row) => formatMoney(row.metropol), tableAlign: 'right', printAlign: 'right' },
+  { key: 'tokenFlex', label: 'Token Flex', resolveValue: (row) => formatMoney(row.tokenFlex), tableAlign: 'right', printAlign: 'right' },
+  { key: 'paycell', label: 'Paycell', resolveValue: (row) => formatMoney(row.paycell), tableAlign: 'right', printAlign: 'right' },
+  { key: 'iWallet', label: 'iWallet', resolveValue: (row) => formatMoney(row.iWallet), tableAlign: 'right', printAlign: 'right' },
+  { key: 'paye', label: 'Paye', resolveValue: (row) => formatMoney(row.paye), tableAlign: 'right', printAlign: 'right' },
+  { key: 'total', label: 'Toplam', resolveValue: (row) => formatMoney(row.total), tableAlign: 'right', printAlign: 'right' }
 ];
 
 const MARKETYO_COLUMNS: readonly ApiListTableColumn<MyoSalesReportItemDto>[] = [
   { key: 'documentDate', label: 'Tarih', type: 'date' },
-  { key: 'branchName', label: 'Sube', resolveValue: (row) => formatBranch(row) },
+  { key: 'branchName', label: 'Şube', resolveValue: (row) => formatBranch(row) },
   { key: 'documentNo', label: 'Evrak', resolveValue: (row) => formatDocument(row) },
   { key: 'customerCode', label: 'Cari Kod' },
-  { key: 'description1', label: 'Aciklama', resolveValue: (row) => formatDescriptions(row) },
-  { key: 'paymentDescription', label: 'Odeme' },
-  { key: 'subTotal', label: 'Ara Toplam', resolveValue: (row) => formatMoney(row.subTotal) },
-  { key: 'discountTotal', label: 'Indirim', resolveValue: (row) => formatMoney(row.discountTotal) },
-  { key: 'netAmount', label: 'Net', resolveValue: (row) => formatMoney(row.netAmount) },
-  { key: 'totalTax', label: 'KDV', resolveValue: (row) => formatMoney(row.totalTax) },
-  { key: 'amount', label: 'Tutar', resolveValue: (row) => formatMoney(row.amount) }
+  { key: 'description1', label: 'Açıklama', resolveValue: (row) => formatDescriptions(row) },
+  { key: 'paymentDescription', label: 'Ödeme' },
+  { key: 'subTotal', label: 'Ara Toplam', resolveValue: (row) => formatMoney(row.subTotal), tableAlign: 'right', printAlign: 'right' },
+  { key: 'discountTotal', label: 'İndirim', resolveValue: (row) => formatMoney(row.discountTotal), tableAlign: 'right', printAlign: 'right' },
+  { key: 'netAmount', label: 'Net', resolveValue: (row) => formatMoney(row.netAmount), tableAlign: 'right', printAlign: 'right' },
+  { key: 'totalTax', label: 'KDV', resolveValue: (row) => formatMoney(row.totalTax), tableAlign: 'right', printAlign: 'right' },
+  { key: 'amount', label: 'Tutar', resolveValue: (row) => formatMoney(row.amount), tableAlign: 'right', printAlign: 'right' }
 ];
 
 const MARKETYO_BRANCH_COLUMNS: readonly ApiListTableColumn<MyoSalesByBranchItemDto>[] = [
   { key: 'documentDate', label: 'Tarih', resolveValue: (row) => toDateOnly(row.documentDate) },
-  { key: 'branchName', label: 'Sube', resolveValue: (row) => formatBranch(row) },
-  { key: 'amount', label: 'Tutar', resolveValue: (row) => formatMoney(row.amount) }
+  { key: 'branchName', label: 'Şube', resolveValue: (row) => formatBranch(row) },
+  { key: 'amount', label: 'Tutar', resolveValue: (row) => formatMoney(row.amount), tableAlign: 'right', printAlign: 'right' }
 ];
 
 const Z_REPORT_BANK_COLUMNS: readonly ApiListTableColumn<ZReportBankAnalysisItemDto>[] = [
   { key: 'date', label: 'Tarih', type: 'date' },
-  { key: 'branchName', label: 'Sube', resolveValue: (row) => formatBranch(row) },
-  { key: 'zNo', label: 'Z No' },
-  { key: 'cashRegisterNo', label: 'Kasa' },
+  { key: 'branchName', label: 'Şube', resolveValue: (row) => formatBranch(row) },
+  { key: 'zNo', label: 'Z No', tableAlign: 'right', printAlign: 'right' },
+  { key: 'cashRegisterNo', label: 'Kasa', tableAlign: 'right', printAlign: 'right' },
   { key: 'bank', label: 'Banka' },
-  { key: 'bankAmount', label: 'Tutar', resolveValue: (row) => formatMoney(row.bankAmount) },
-  { key: 'bankingNumber', label: 'Slip' },
+  { key: 'bankAmount', label: 'Tutar', resolveValue: (row) => formatMoney(row.bankAmount), tableAlign: 'right', printAlign: 'right' },
+  { key: 'bankingNumber', label: 'Slip', tableAlign: 'right', printAlign: 'right' },
   { key: 'terminalId', label: 'Terminal' },
-  { key: 'merchantNo', label: 'Merchant' }
+  { key: 'merchantNo', label: 'Üye İşyeri' }
 ];
 
 const DISCOUNT_CARD_COLUMNS: readonly ApiListTableColumn<DiscountCardDetailItemDto>[] = [
   { key: 'cardNumber', label: 'Kart No' },
-  { key: 'branchName', label: 'Sube', resolveValue: (row) => formatBranch(row) },
-  { key: 'usageCount', label: 'Kullanim' },
-  { key: 'usageTotal', label: 'Tutar', resolveValue: (row) => formatMoney(row.usageTotal) }
+  { key: 'branchName', label: 'Şube', resolveValue: (row) => formatBranch(row) },
+  { key: 'usageCount', label: 'Kullanım', tableAlign: 'right', printAlign: 'right' },
+  { key: 'usageTotal', label: 'Tutar', resolveValue: (row) => formatMoney(row.usageTotal), tableAlign: 'right', printAlign: 'right' }
 ];
 
 const MISSING_TURNOVER_COLUMNS: readonly ApiListTableColumn<MissingTurnoverBranchItemDto>[] = [
-  { key: 'branchName', label: 'Sube', resolveValue: (row) => formatBranch(row) },
-  { key: 'region', label: 'Bolge' }
+  { key: 'branchName', label: 'Şube', resolveValue: (row) => formatBranch(row) },
+  { key: 'region', label: 'Bölge' }
 ];
 
 const CATEGORY_YEARLY_GROWTH_COLUMNS: readonly ApiListTableColumn<CategoryYearlyGrowthItemDto>[] = [
@@ -258,25 +272,25 @@ const CATEGORY_YEARLY_GROWTH_COLUMNS: readonly ApiListTableColumn<CategoryYearly
   { key: 'categoryName', label: 'Kategori' },
   { key: 'subCategoryName', label: 'Alt Kategori' },
   { key: 'subSegmentName', label: 'Alt Segment' },
-  { key: 'currentQuantity', label: 'Cari Miktar', resolveValue: (row) => formatInteger(row.currentQuantity) },
-  { key: 'currentAmount', label: 'Cari Tutar', resolveValue: (row) => formatMoney(row.currentAmount) },
-  { key: 'previousQuantity', label: 'Gecen Yil Miktar', resolveValue: (row) => formatInteger(row.previousQuantity) },
-  { key: 'previousAmount', label: 'Gecen Yil Tutar', resolveValue: (row) => formatMoney(row.previousAmount) },
-  { key: 'targetAmount', label: 'Hedef Tutar', resolveValue: (row) => formatMoney(row.targetAmount) },
-  { key: 'amountGrowthPercent', label: 'Ciro Buyume %', resolveValue: (row) => `%${row.amountGrowthPercent?.toFixed(1) ?? '0.0'}` }
+  { key: 'currentQuantity', label: 'Cari Miktar', resolveValue: (row) => formatInteger(row.currentQuantity), tableAlign: 'right', printAlign: 'right' },
+  { key: 'currentAmount', label: 'Cari Tutar', resolveValue: (row) => formatMoney(row.currentAmount), tableAlign: 'right', printAlign: 'right' },
+  { key: 'previousQuantity', label: 'Geçen Yıl Miktar', resolveValue: (row) => formatInteger(row.previousQuantity), tableAlign: 'right', printAlign: 'right' },
+  { key: 'previousAmount', label: 'Geçen Yıl Tutar', resolveValue: (row) => formatMoney(row.previousAmount), tableAlign: 'right', printAlign: 'right' },
+  { key: 'targetAmount', label: 'Hedef Tutar', resolveValue: (row) => formatMoney(row.targetAmount), tableAlign: 'right', printAlign: 'right' },
+  { key: 'amountGrowthPercent', label: 'Ciro Büyüme %', resolveValue: (row) => `%${row.amountGrowthPercent?.toFixed(1) ?? '0.0'}`, tableAlign: 'right', printAlign: 'right' }
 ];
 
 const CATEGORY_SALES_DETAILED_COLUMNS: readonly ApiListTableColumn<CategorySalesDetailedItemDto>[] = [
-  { key: 'region', label: 'Bolge' },
-  { key: 'branchName', label: 'Sube', resolveValue: (row) => formatBranch(row) },
+  { key: 'region', label: 'Bölge' },
+  { key: 'branchName', label: 'Şube', resolveValue: (row) => formatBranch(row) },
   { key: 'categoryName', label: 'Kategori' },
-  { key: 'productName', label: 'Urun Adi' },
+  { key: 'productName', label: 'Ürün Adı' },
   { key: 'barcode', label: 'Barkod' },
-  { key: 'quantity', label: 'Miktar', resolveValue: (row) => formatInteger(row.quantity) },
-  { key: 'salesTotal', label: 'Satis Tutari', resolveValue: (row) => formatMoney(row.salesTotal) },
-  { key: 'costTotal', label: 'Maliyet', resolveValue: (row) => formatMoney(row.costTotal) },
-  { key: 'profitTotal', label: 'Kar Tutari', resolveValue: (row) => formatMoney(row.profitTotal) },
-  { key: 'profitPercent', label: 'Kar %', resolveValue: (row) => `%${row.profitPercent?.toFixed(1) ?? '0.0'}` }
+  { key: 'quantity', label: 'Miktar', resolveValue: (row) => formatInteger(row.quantity), tableAlign: 'right', printAlign: 'right' },
+  { key: 'salesTotal', label: 'Satış Tutarı', resolveValue: (row) => formatMoney(row.salesTotal), tableAlign: 'right', printAlign: 'right' },
+  { key: 'costTotal', label: 'Maliyet', resolveValue: (row) => formatMoney(row.costTotal), tableAlign: 'right', printAlign: 'right' },
+  { key: 'profitTotal', label: 'Kâr Tutarı', resolveValue: (row) => formatMoney(row.profitTotal), tableAlign: 'right', printAlign: 'right' },
+  { key: 'profitPercent', label: 'Kâr %', resolveValue: (row) => `%${row.profitPercent?.toFixed(1) ?? '0.0'}`, tableAlign: 'right', printAlign: 'right' }
 ];
 
 const REPORT_DEFINITIONS: readonly SalesAnalysisReportDefinition[] = [
@@ -284,63 +298,63 @@ const REPORT_DEFINITIONS: readonly SalesAnalysisReportDefinition[] = [
     key: 'bank-movements',
     group: 'Banka',
     label: 'Banka Hareketleri',
-    description: 'Z no, sube, kasa, banka ve terminal bazinda banka odemeleri.',
+    description: 'Z no, şube, kasa, banka ve terminal bazında banka ödemeleri.',
     endpoint: '/api/rapor-islemleri/satis-analizleri/banka-hareketleri',
     columns: BANK_MOVEMENT_COLUMNS
   },
   {
     key: 'bank-branch-summary',
     group: 'Banka',
-    label: 'Sube Banka Ozeti',
-    description: 'Banka hareketlerini sube ve banka bazinda toplar.',
+    label: 'Şube Banka Özeti',
+    description: 'Banka hareketlerini şube ve banka bazında toplar.',
     endpoint: '/api/rapor-islemleri/satis-analizleri/banka-hareketleri/sube',
     columns: BANK_BRANCH_COLUMNS
   },
   {
     key: 'bank-payment-summary',
     group: 'Banka',
-    label: 'Banka Odeme Ozeti',
-    description: 'Banka adina gore toplam tutar ve slip sayisi.',
+    label: 'Banka Ödeme Özeti',
+    description: 'Banka adına göre toplam tutar ve slip sayısı.',
     endpoint: '/api/rapor-islemleri/satis-analizleri/banka-odeme-ozetleri/banka',
     columns: BANK_PAYMENT_COLUMNS
   },
   {
     key: 'merchant-payment-summary',
     group: 'Banka',
-    label: 'Merchant Ozeti',
-    description: 'Banka ve uye isyeri no bazinda odeme toplamlarini verir.',
+    label: 'Üye İşyeri Özeti',
+    description: 'Banka ve üye işyeri no bazında ödeme toplamlarını verir.',
     endpoint: '/api/rapor-islemleri/satis-analizleri/banka-odeme-ozetleri/merchant',
     columns: MERCHANT_PAYMENT_COLUMNS
   },
   {
     key: 'valor-payment-summary',
     group: 'Banka',
-    label: 'Valor Ozeti',
-    description: 'Banka ve valor gunu bazinda yatacak tutarlari gosterir.',
+    label: 'Valör Özeti',
+    description: 'Banka ve valör günü bazında yatacak tutarları gösterir.',
     endpoint: '/api/rapor-islemleri/satis-analizleri/banka-odeme-ozetleri/valor',
     columns: VALOR_PAYMENT_COLUMNS
   },
   {
     key: 'food-checks',
     group: 'Yemek',
-    label: 'Yemek Cekleri',
-    description: 'Metropol, Multinet, Setcard, Sodexo ve Ticket tutarlari.',
+    label: 'Yemek Çekleri',
+    description: 'Tüm yemek kartı ve kupon türlerinin şube bazlı toplamları.',
     endpoint: '/api/rapor-islemleri/satis-analizleri/yemek-cekleri',
     columns: FOOD_CHECK_COLUMNS
   },
   {
     key: 'marketyo-sales',
     group: 'MarketYo',
-    label: 'MarketYo Satislari',
-    description: 'MYO seri evraklarinin belge ve odeme kirilimi.',
+    label: 'MarketYo Satışları',
+    description: 'MYO seri evraklarının belge ve ödeme kırılımı.',
     endpoint: '/api/rapor-islemleri/satis-analizleri/marketyo-satislari',
     columns: MARKETYO_COLUMNS
   },
   {
     key: 'marketyo-branch',
     group: 'MarketYo',
-    label: 'MarketYo Sube Ozeti',
-    description: 'MarketYo satislarini sube ve tarih bazinda toplar.',
+    label: 'MarketYo Şube Özeti',
+    description: 'MarketYo satışlarını şube ve tarih bazında toplar.',
     endpoint: '/api/rapor-islemleri/satis-analizleri/marketyo-satislari/sube',
     columns: MARKETYO_BRANCH_COLUMNS
   },
@@ -348,15 +362,15 @@ const REPORT_DEFINITIONS: readonly SalesAnalysisReportDefinition[] = [
     key: 'z-report-bank',
     group: 'Kontrol',
     label: 'Z Rapor Banka Analizi',
-    description: 'Z rapor banka detaylari ve merchant eslesmeleri.',
+    description: 'Z rapor banka detayları ve üye işyeri eşleşmeleri.',
     endpoint: '/api/rapor-islemleri/satis-analizleri/z-rapor-banka-analizi',
     columns: Z_REPORT_BANK_COLUMNS
   },
   {
     key: 'discount-cards',
     group: 'Kontrol',
-    label: 'Indirim Kartlari',
-    description: 'Kart numarasi ve sube bazinda kullanim adedi/tutari.',
+    label: 'İndirim Kartları',
+    description: 'Kart numarası ve şube bazında kullanım adedi/tutarı.',
     endpoint: '/api/rapor-islemleri/satis-analizleri/indirim-kartlari',
     columns: DISCOUNT_CARD_COLUMNS
   },
@@ -364,7 +378,7 @@ const REPORT_DEFINITIONS: readonly SalesAnalysisReportDefinition[] = [
     key: 'missing-turnovers',
     group: 'Kontrol',
     label: 'Eksik Cirolar',
-    description: 'Secilen tarih araliginda TurnoverTotals kaydi olmayan aktif subeler.',
+    description: 'Seçilen tarih aralığında ciro kaydı olmayan aktif şubeler.',
     endpoint: '/api/rapor-islemleri/satis-analizleri/eksik-cirolar',
     columns: MISSING_TURNOVER_COLUMNS
   },
@@ -413,9 +427,22 @@ export class SatisAnalizleriListComponent implements OnInit {
 
     if (!field || list.length === 0) return list;
 
+    const resolveSortValue = (item: object): unknown => {
+      const record = item as Record<string, unknown>;
+      if (field.startsWith('amount:')) {
+        const key = field.slice('amount:'.length);
+        const amounts = record['amounts'];
+        if (amounts && typeof amounts === 'object') {
+          return toSafeNumber((amounts as Record<string, unknown>)[key]);
+        }
+        return toSafeNumber(record[key]);
+      }
+      return record[field];
+    };
+
     return list.sort((a, b) => {
-      const aVal = (a as Record<string, unknown>)[field];
-      const bVal = (b as Record<string, unknown>)[field];
+      const aVal = resolveSortValue(a);
+      const bVal = resolveSortValue(b);
 
       if (typeof aVal === 'number' && typeof bVal === 'number') {
         return dir === 'asc' ? aVal - bVal : bVal - aVal;
@@ -427,13 +454,53 @@ export class SatisAnalizleriListComponent implements OnInit {
     });
   });
 
+  protected readonly hasDetailedMetrics = computed(() => this.metrics().length > 4);
+  protected readonly primaryMetric = computed(() =>
+    this.metrics().find((m) => m.isPrimary) ?? this.metrics()[0] ?? null
+  );
+  protected readonly breakdownMetrics = computed(() => {
+    const primary = this.primaryMetric();
+    return this.metrics().filter((m) => m !== primary);
+  });
+
   protected toggleSort(field: string): void {
+    if (!field) return;
     if (this.sortField() === field) {
-      this.sortDirection.update(d => (d === 'asc' ? 'desc' : 'asc'));
+      this.sortDirection.update((d) => (d === 'asc' ? 'desc' : 'asc'));
     } else {
       this.sortField.set(field);
-      this.sortDirection.set('desc');
+      this.sortDirection.set(field === 'branchName' ? 'asc' : 'desc');
     }
+  }
+
+  protected applyDatePreset(preset: DateRangePreset): void {
+    const today = this.getToday();
+    if (preset === 'today') {
+      this.startDate.set(today);
+      this.endDate.set(today);
+    } else if (preset === 'last7') {
+      this.startDate.set(this.getRelativeDate(-6));
+      this.endDate.set(today);
+    } else if (preset === 'last30') {
+      this.startDate.set(this.getRelativeDate(-29));
+      this.endDate.set(today);
+    } else {
+      const now = new Date();
+      const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+      this.startDate.set(this.toLocalIsoDate(firstDay));
+      this.endDate.set(today);
+    }
+    this.loadRows();
+  }
+
+  protected isDatePresetActive(preset: DateRangePreset): boolean {
+    const today = this.getToday();
+    if (this.endDate() !== today) return false;
+    if (preset === 'today') return this.startDate() === today;
+    if (preset === 'last7') return this.startDate() === this.getRelativeDate(-6);
+    if (preset === 'last30') return this.startDate() === this.getRelativeDate(-29);
+    const now = new Date();
+    return this.startDate() === this.toLocalIsoDate(new Date(now.getFullYear(), now.getMonth(), 1));
   }
 
   protected readonly metrics = signal<readonly SalesAnalysisMetric[]>([]);
@@ -476,11 +543,11 @@ export class SatisAnalizleriListComponent implements OnInit {
         return this.currentWarehouseLabel();
       case 'manual': {
         const warehouseNo = this.getManualWarehouseNo();
-        return warehouseNo ? `Sube ${warehouseNo}` : 'Sube no bekleniyor';
+        return warehouseNo ? `Şube ${warehouseNo}` : 'Şube no bekleniyor';
       }
       case 'all':
       default:
-        return 'Tum Subeler';
+        return 'Tüm Şubeler';
     }
   });
   protected readonly requestPreview = computed(() => {
@@ -507,6 +574,8 @@ export class SatisAnalizleriListComponent implements OnInit {
     }
 
     this.selectedReport.set(reportKey);
+    this.sortField.set('');
+    this.sortDirection.set('desc');
     this.rows.set([]);
     this.metrics.set([]);
     this.dynamicColumns.set(null);
@@ -584,7 +653,7 @@ export class SatisAnalizleriListComponent implements OnInit {
           this.metrics.set([]);
           this.dynamicColumns.set(null);
           this.errorMessage.set(
-            this.getErrorMessage(error, `${this.selectedDefinition().label} raporu yuklenemedi.`)
+            this.getErrorMessage(error, `${this.selectedDefinition().label} raporu yüklenemedi.`)
           );
         }
       });
@@ -732,10 +801,10 @@ export class SatisAnalizleriListComponent implements OnInit {
     return {
       rows,
       metrics: [
-        { label: 'Banka Toplami', value: formatMoney(sumBy(rows, (row) => row.bankAmount)) },
-        { label: 'Slip', value: formatInteger(sumBy(rows, (row) => row.bankingNumber)) },
-        { label: 'Sube', value: formatInteger(new Set(rows.map((row) => row.branchNo)).size) },
-        { label: 'Kayit', value: formatInteger(rows.length) }
+        { label: 'Banka Toplamı', value: formatMoney(sumBy(rows, (row) => row.bankAmount)), icon: 'fa-building-columns', isPrimary: true },
+        { label: 'Slip Adedi', value: formatInteger(sumBy(rows, (row) => row.bankingNumber)), icon: 'fa-receipt' },
+        { label: 'Şube Sayısı', value: formatInteger(new Set(rows.map((row) => row.branchNo)).size), icon: 'fa-store' },
+        { label: 'Kayıt Sayısı', value: formatInteger(rows.length), icon: 'fa-list-ol' }
       ]
     };
   }
@@ -744,10 +813,10 @@ export class SatisAnalizleriListComponent implements OnInit {
     return {
       rows,
       metrics: [
-        { label: 'Banka Toplami', value: formatMoney(sumBy(rows, (row) => row.bankAmount)) },
-        { label: 'Slip', value: formatInteger(sumBy(rows, (row) => row.bankingNumber)) },
-        { label: 'Banka', value: formatInteger(new Set(rows.map((row) => row.bank)).size) },
-        { label: 'Sube', value: formatInteger(new Set(rows.map((row) => row.branchNo)).size) }
+        { label: 'Banka Toplamı', value: formatMoney(sumBy(rows, (row) => row.bankAmount)), icon: 'fa-building-columns', isPrimary: true },
+        { label: 'Slip Adedi', value: formatInteger(sumBy(rows, (row) => row.bankingNumber)), icon: 'fa-receipt' },
+        { label: 'Banka Sayısı', value: formatInteger(new Set(rows.map((row) => row.bank)).size), icon: 'fa-landmark' },
+        { label: 'Şube Sayısı', value: formatInteger(new Set(rows.map((row) => row.branchNo)).size), icon: 'fa-store' }
       ]
     };
   }
@@ -760,10 +829,10 @@ export class SatisAnalizleriListComponent implements OnInit {
     return {
       rows,
       metrics: [
-        { label: 'Toplam Tutar', value: formatMoney(totalAmount) },
-        { label: 'Toplam Slip', value: formatInteger(totalSlipNumber) },
-        { label: 'Banka', value: formatInteger(new Set(rows.map((row) => row.bank)).size) },
-        { label: 'Satir', value: formatInteger(rows.length) }
+        { label: 'Toplam Tutar', value: formatMoney(totalAmount), icon: 'fa-money-bill-wave', isPrimary: true },
+        { label: 'Toplam Slip', value: formatInteger(totalSlipNumber), icon: 'fa-receipt' },
+        { label: 'Banka Sayısı', value: formatInteger(new Set(rows.map((row) => row.bank)).size), icon: 'fa-building-columns' },
+        { label: 'Satır Sayısı', value: formatInteger(rows.length), icon: 'fa-list-ol' }
       ]
     };
   }
@@ -777,51 +846,81 @@ export class SatisAnalizleriListComponent implements OnInit {
     const columns: readonly ApiListTableColumn<FoodCheckReportItemDto>[] =
       paymentTypes.length > 0
         ? [
-            { key: 'branchName', label: 'Sube', resolveValue: (row) => formatBranch(row) },
+            { key: 'branchName', label: 'Şube', resolveValue: (row) => formatBranch(row) },
             ...paymentTypes.map(
               (paymentType): ApiListTableColumn<FoodCheckReportItemDto> => ({
                 key: `paymentType_${paymentType.paymentTypeNo}`,
                 label: paymentType.name,
-                resolveValue: (row) =>
-                  formatMoney(row.amounts?.[paymentType.key] ?? 0)
+                resolveValue: (row) => formatMoney(row.amounts?.[paymentType.key] ?? 0),
+                tableAlign: 'right',
+                printAlign: 'right'
               })
             ),
-            { key: 'total', label: 'Toplam', resolveValue: (row) => formatMoney(row.total) }
+            {
+              key: 'total',
+              label: 'Toplam',
+              resolveValue: (row) => formatMoney(row.total),
+              tableAlign: 'right',
+              printAlign: 'right'
+            }
           ]
         : FOOD_CHECK_COLUMNS;
 
-    const topPaymentMetrics: SalesAnalysisMetric[] =
+    const grandTotal =
+      toSafeNumber(totals?.total) || sumBy(rows, (row) => row.total);
+
+    const rawPaymentEntries: readonly { label: string; amount: number; sortKey: string }[] =
       paymentTypes.length > 0
-        ? [...paymentTypes]
-            .filter((paymentType) => toSafeNumber(paymentType.total) > 0)
-            .sort((left, right) => toSafeNumber(right.total) - toSafeNumber(left.total))
-            .slice(0, 3)
-            .map((paymentType) => ({
-              label: paymentType.name,
-              value: formatMoney(paymentType.total)
-            }))
+        ? paymentTypes.map((paymentType) => ({
+            label: paymentType.name,
+            amount: toSafeNumber(paymentType.total),
+            sortKey: `amount:${paymentType.key}`
+          }))
         : [
-            { label: 'Metropol', value: formatMoney(totals?.metropol) },
-            { label: 'Multinet', value: formatMoney(totals?.multinet) },
-            {
-              label: 'Ticket',
-              value: formatMoney(
-                toSafeNumber(totals?.ticketKupon) + toSafeNumber(totals?.ticketPos)
-              )
-            }
+            { label: 'Sodexo Pos', amount: toSafeNumber(totals?.sodexoPos ?? sumBy(rows, (r) => r.sodexoPos)), sortKey: 'sodexoPos' },
+            { label: 'Sodexo Kupon', amount: toSafeNumber(totals?.sodexoKupon ?? sumBy(rows, (r) => r.sodexoKupon)), sortKey: 'sodexoKupon' },
+            { label: 'Ticket Pos', amount: toSafeNumber(totals?.ticketPos ?? sumBy(rows, (r) => r.ticketPos)), sortKey: 'ticketPos' },
+            { label: 'Ticket Kupon', amount: toSafeNumber(totals?.ticketKupon ?? sumBy(rows, (r) => r.ticketKupon)), sortKey: 'ticketKupon' },
+            { label: 'Multinet', amount: toSafeNumber(totals?.multinet ?? sumBy(rows, (r) => r.multinet)), sortKey: 'multinet' },
+            { label: 'Setcard', amount: toSafeNumber(totals?.setcard ?? sumBy(rows, (r) => r.setcard)), sortKey: 'setcard' },
+            { label: 'Metropol', amount: toSafeNumber(totals?.metropol ?? sumBy(rows, (r) => r.metropol)), sortKey: 'metropol' },
+            { label: 'Token Flex', amount: toSafeNumber(totals?.tokenFlex ?? sumBy(rows, (r) => r.tokenFlex)), sortKey: 'tokenFlex' },
+            { label: 'Paycell', amount: toSafeNumber(totals?.paycell ?? sumBy(rows, (r) => r.paycell)), sortKey: 'paycell' },
+            { label: 'iWallet', amount: toSafeNumber(totals?.iWallet ?? sumBy(rows, (r) => r.iWallet)), sortKey: 'iWallet' },
+            { label: 'Paye', amount: toSafeNumber(totals?.paye ?? sumBy(rows, (r) => r.paye)), sortKey: 'paye' }
           ];
+
+    const sortedPaymentMetrics: SalesAnalysisMetric[] = [...rawPaymentEntries]
+      .sort((left, right) => right.amount - left.amount || left.label.localeCompare(right.label, 'tr'))
+      .map((entry) => {
+        const sharePercent = grandTotal > 0 ? (entry.amount / grandTotal) * 100 : 0;
+        return {
+          label: entry.label,
+          value: formatMoney(entry.amount),
+          icon: 'fa-utensils',
+          sharePercent,
+          shareLabel: entry.amount > 0 ? `%${PERCENT_FORMATTER.format(sharePercent)}` : null,
+          isZero: entry.amount <= 0,
+          sortKey: entry.sortKey
+        };
+      });
+
+    const activePaymentCount = sortedPaymentMetrics.filter((m) => !m.isZero).length;
 
     return {
       rows,
       columns,
       metrics: [
-        { label: 'Genel Toplam', value: formatMoney(totals?.total) },
-        ...topPaymentMetrics
-      ],
-      note:
-        paymentTypes.length > 0
-          ? `${paymentTypes.length} yemek kartı ödeme tipi veritabanından dinamik olarak yüklendi.`
-          : 'Yemek ceki tekil toplam endpointleri servis katmaninda ayrica hazir.'
+        {
+          label: 'Genel Toplam',
+          value: formatMoney(grandTotal),
+          icon: 'fa-wallet',
+          subLabel: `${rows.length} şube • ${activePaymentCount}/${sortedPaymentMetrics.length} aktif kart`,
+          isPrimary: true,
+          sortKey: 'total'
+        },
+        ...sortedPaymentMetrics
+      ]
     };
   }
 
@@ -829,10 +928,10 @@ export class SatisAnalizleriListComponent implements OnInit {
     return {
       rows: report?.items ?? [],
       metrics: [
-        { label: 'Toplam Tutar', value: formatMoney(report?.amountTotal) },
-        { label: 'Net Tutar', value: formatMoney(report?.netAmountTotal) },
-        { label: 'KDV', value: formatMoney(report?.totalTaxTotal) },
-        { label: 'Kapida Kredi', value: formatMoney(report?.doorCreditCardTotal) }
+        { label: 'Toplam Tutar', value: formatMoney(report?.amountTotal), icon: 'fa-cart-shopping', isPrimary: true },
+        { label: 'Net Tutar', value: formatMoney(report?.netAmountTotal), icon: 'fa-money-bill-wave' },
+        { label: 'KDV Toplamı', value: formatMoney(report?.totalTaxTotal), icon: 'fa-percent' },
+        { label: 'Kapıda Kredi', value: formatMoney(report?.doorCreditCardTotal), icon: 'fa-credit-card' }
       ]
     };
   }
@@ -841,10 +940,10 @@ export class SatisAnalizleriListComponent implements OnInit {
     return {
       rows,
       metrics: [
-        { label: 'Toplam Tutar', value: formatMoney(sumBy(rows, (row) => row.amount)) },
-        { label: 'Sube', value: formatInteger(new Set(rows.map((row) => row.branchNo)).size) },
-        { label: 'Gun', value: formatInteger(new Set(rows.map((row) => toDateOnly(row.documentDate))).size) },
-        { label: 'Satir', value: formatInteger(rows.length) }
+        { label: 'Toplam Tutar', value: formatMoney(sumBy(rows, (row) => row.amount)), icon: 'fa-cart-shopping', isPrimary: true },
+        { label: 'Şube Sayısı', value: formatInteger(new Set(rows.map((row) => row.branchNo)).size), icon: 'fa-store' },
+        { label: 'Gün Sayısı', value: formatInteger(new Set(rows.map((row) => toDateOnly(row.documentDate))).size), icon: 'fa-calendar-days' },
+        { label: 'Satır Sayısı', value: formatInteger(rows.length), icon: 'fa-list-ol' }
       ]
     };
   }
@@ -853,10 +952,10 @@ export class SatisAnalizleriListComponent implements OnInit {
     return {
       rows,
       metrics: [
-        { label: 'Banka Toplami', value: formatMoney(sumBy(rows, (row) => row.bankAmount)) },
-        { label: 'Slip', value: formatInteger(sumBy(rows, (row) => row.bankingNumber)) },
-        { label: 'Z Rapor', value: formatInteger(new Set(rows.map((row) => `${row.branchNo}-${row.zNo}`)).size) },
-        { label: 'Terminal', value: formatInteger(new Set(rows.map((row) => row.terminalId)).size) }
+        { label: 'Banka Toplamı', value: formatMoney(sumBy(rows, (row) => row.bankAmount)), icon: 'fa-building-columns', isPrimary: true },
+        { label: 'Slip Adedi', value: formatInteger(sumBy(rows, (row) => row.bankingNumber)), icon: 'fa-receipt' },
+        { label: 'Z Raporu', value: formatInteger(new Set(rows.map((row) => `${row.branchNo}-${row.zNo}`)).size), icon: 'fa-file-invoice' },
+        { label: 'Terminal', value: formatInteger(new Set(rows.map((row) => row.terminalId)).size), icon: 'fa-desktop' }
       ]
     };
   }
@@ -865,10 +964,10 @@ export class SatisAnalizleriListComponent implements OnInit {
     return {
       rows,
       metrics: [
-        { label: 'Kullanim Tutar', value: formatMoney(sumBy(rows, (row) => row.usageTotal)) },
-        { label: 'Kullanim', value: formatInteger(sumBy(rows, (row) => row.usageCount)) },
-        { label: 'Kart', value: formatInteger(new Set(rows.map((row) => row.cardNumber)).size) },
-        { label: 'Sube', value: formatInteger(new Set(rows.map((row) => row.branchNo)).size) }
+        { label: 'Kullanım Tutarı', value: formatMoney(sumBy(rows, (row) => row.usageTotal)), icon: 'fa-tags', isPrimary: true },
+        { label: 'Kullanım Adedi', value: formatInteger(sumBy(rows, (row) => row.usageCount)), icon: 'fa-receipt' },
+        { label: 'Kart Sayısı', value: formatInteger(new Set(rows.map((row) => row.cardNumber)).size), icon: 'fa-id-card' },
+        { label: 'Şube Sayısı', value: formatInteger(new Set(rows.map((row) => row.branchNo)).size), icon: 'fa-store' }
       ]
     };
   }
@@ -877,10 +976,10 @@ export class SatisAnalizleriListComponent implements OnInit {
     return {
       rows,
       metrics: [
-        { label: 'Eksik Sube', value: formatInteger(rows.length) },
-        { label: 'Bolge', value: formatInteger(new Set(rows.map((row) => row.region)).size) },
-        { label: 'Tarih Araligi', value: this.selectedDateRangeLabel() },
-        { label: 'Kapsam', value: this.scopeLabel() }
+        { label: 'Eksik Şube', value: formatInteger(rows.length), icon: 'fa-triangle-exclamation', isPrimary: true },
+        { label: 'Bölge Sayısı', value: formatInteger(new Set(rows.map((row) => row.region)).size), icon: 'fa-map-location-dot' },
+        { label: 'Tarih Aralığı', value: this.selectedDateRangeLabel(), icon: 'fa-calendar-days' },
+        { label: 'Kapsam', value: this.scopeLabel(), icon: 'fa-store' }
       ]
     };
   }
@@ -893,10 +992,10 @@ export class SatisAnalizleriListComponent implements OnInit {
     return {
       rows,
       metrics: [
-        { label: 'Cari Tutar', value: formatMoney(totalCurrentAmount) },
-        { label: 'Geçen Yıl Tutar', value: formatMoney(totalPreviousAmount) },
-        { label: 'Hedef Tutar', value: formatMoney(totalTargetAmount) },
-        { label: 'Segment/Kategori', value: formatInteger(rows.length) }
+        { label: 'Cari Tutar', value: formatMoney(totalCurrentAmount), icon: 'fa-money-bill-wave', isPrimary: true },
+        { label: 'Geçen Yıl Tutar', value: formatMoney(totalPreviousAmount), icon: 'fa-clock-rotate-left' },
+        { label: 'Hedef Tutar', value: formatMoney(totalTargetAmount), icon: 'fa-bullseye' },
+        { label: 'Kategori Sayısı', value: formatInteger(rows.length), icon: 'fa-layer-group' }
       ]
     };
   }
@@ -909,10 +1008,10 @@ export class SatisAnalizleriListComponent implements OnInit {
     return {
       rows,
       metrics: [
-        { label: 'Toplam Satış', value: formatMoney(totalSales) },
-        { label: 'Toplam Maliyet', value: formatMoney(totalCost) },
-        { label: 'Toplam Kâr', value: formatMoney(totalProfit) },
-        { label: 'Ürün Sayısı', value: formatInteger(rows.length) }
+        { label: 'Toplam Satış', value: formatMoney(totalSales), icon: 'fa-money-bill-wave', isPrimary: true },
+        { label: 'Toplam Maliyet', value: formatMoney(totalCost), icon: 'fa-coins' },
+        { label: 'Toplam Kâr', value: formatMoney(totalProfit), icon: 'fa-arrow-trend-up' },
+        { label: 'Ürün Sayısı', value: formatInteger(rows.length), icon: 'fa-boxes-stacked' }
       ]
     };
   }
@@ -924,21 +1023,21 @@ export class SatisAnalizleriListComponent implements OnInit {
     if (!startDate || !endDate) {
       this.rows.set([]);
       this.metrics.set([]);
-      this.errorMessage.set('Rapor icin baslangic ve bitis tarihi secin.');
+      this.errorMessage.set('Rapor için başlangıç ve bitiş tarihi seçin.');
       return false;
     }
 
     if (startDate > endDate) {
       this.rows.set([]);
       this.metrics.set([]);
-      this.errorMessage.set('Baslangic tarihi bitis tarihinden buyuk olamaz.');
+      this.errorMessage.set('Başlangıç tarihi bitiş tarihinden büyük olamaz.');
       return false;
     }
 
     if (this.scope() === 'manual' && !this.getManualWarehouseNo()) {
       this.rows.set([]);
       this.metrics.set([]);
-      this.errorMessage.set('Manuel sube kapsaminda gecerli bir sube no girin.');
+      this.errorMessage.set('Manuel şube kapsamında geçerli bir şube numarası girin.');
       return false;
     }
 
@@ -975,14 +1074,19 @@ export class SatisAnalizleriListComponent implements OnInit {
     return Number.isInteger(parsedValue) && parsedValue > 0 ? parsedValue : null;
   }
 
+  private toLocalIsoDate(date: Date): string {
+    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+    return local.toISOString().slice(0, 10);
+  }
+
   private getToday(): string {
-    return new Date().toISOString().slice(0, 10);
+    return this.toLocalIsoDate(new Date());
   }
 
   private getRelativeDate(dayOffset: number): string {
     const date = new Date();
     date.setDate(date.getDate() + dayOffset);
-    return date.toISOString().slice(0, 10);
+    return this.toLocalIsoDate(date);
   }
 
   private getErrorMessage(error: unknown, fallback: string): string {

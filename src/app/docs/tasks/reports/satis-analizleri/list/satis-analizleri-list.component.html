@@ -1,37 +1,24 @@
 <section class="task-page" *ngIf="page as current">
   <article class="report-workspace">
-    <header class="workspace-head">
-      <div class="title-block">
-        <span class="section-kicker">Rapor Islemleri</span>
-        <h2>{{ current.title }}</h2>
-      </div>
+    <!-- FULL-WIDTH COMPACT REPORT TABS -->
+    <nav class="report-tabs" aria-label="Satış analizi raporları">
+      <button
+        *ngFor="let report of reportDefinitions; trackBy: trackByReport"
+        type="button"
+        class="report-tab"
+        [class.is-active]="selectedReport() === report.key"
+        (click)="selectReport(report.key)"
+      >
+        <span class="report-group">{{ report.group }}</span>
+        <strong>{{ report.label }}</strong>
+      </button>
+    </nav>
 
-      <div class="report-tabs" aria-label="Satis analizi raporlari">
-        <button
-          *ngFor="let report of reportDefinitions; trackBy: trackByReport"
-          type="button"
-          class="report-tab"
-          [class.is-active]="selectedReport() === report.key"
-          (click)="selectReport(report.key)"
-        >
-          <span>{{ report.group }}</span>
-          {{ report.label }}
-        </button>
-      </div>
-    </header>
-
+    <!-- COMPACT SINGLE-BAND FILTER BAR -->
     <section class="filter-panel" aria-label="Rapor filtreleri">
-      <div class="filter-head">
-        <div>
-          <span class="section-kicker">Filtreler</span>
-          <strong>{{ selectedDefinition().label }}</strong>
-        </div>
-        <small>{{ selectedDateRangeLabel() }} - {{ scopeLabel() }}</small>
-      </div>
-
-      <div class="filters-grid">
-        <label class="field">
-          <span>Baslangic</span>
+      <div class="filters-row">
+        <label class="field date-field">
+          <span>Başlangıç</span>
           <input
             type="date"
             [value]="startDate()"
@@ -39,8 +26,8 @@
           />
         </label>
 
-        <label class="field">
-          <span>Bitis</span>
+        <label class="field date-field">
+          <span>Bitiş</span>
           <input
             type="date"
             [value]="endDate()"
@@ -48,14 +35,49 @@
           />
         </label>
 
-        <div class="scope-switch" *ngIf="isAdminUser(); else fixedWarehouseScope" aria-label="Sube kapsami">
+        <div class="date-presets" role="group" aria-label="Hızlı tarih seçimi">
+          <button
+            type="button"
+            class="preset-pill"
+            [class.is-active]="isDatePresetActive('today')"
+            (click)="applyDatePreset('today')"
+          >
+            Bugün
+          </button>
+          <button
+            type="button"
+            class="preset-pill"
+            [class.is-active]="isDatePresetActive('last7')"
+            (click)="applyDatePreset('last7')"
+          >
+            7 Gün
+          </button>
+          <button
+            type="button"
+            class="preset-pill"
+            [class.is-active]="isDatePresetActive('last30')"
+            (click)="applyDatePreset('last30')"
+          >
+            30 Gün
+          </button>
+          <button
+            type="button"
+            class="preset-pill"
+            [class.is-active]="isDatePresetActive('thisMonth')"
+            (click)="applyDatePreset('thisMonth')"
+          >
+            Bu Ay
+          </button>
+        </div>
+
+        <div class="scope-switch" *ngIf="isAdminUser(); else fixedWarehouseScope" aria-label="Şube kapsamı">
           <button
             type="button"
             class="scope-pill"
             [class.is-active]="scope() === 'all'"
             (click)="selectScope('all')"
           >
-            Tum Subeler
+            Tüm Şubeler
           </button>
           <button
             type="button"
@@ -76,17 +98,18 @@
         </div>
 
         <ng-template #fixedWarehouseScope>
-          <div class="scope-switch locked-scope" aria-label="Sube kapsami">
+          <div class="scope-switch locked-scope" aria-label="Şube kapsamı">
             <span class="scope-pill is-active">{{ currentWarehouseLabel() }}</span>
           </div>
         </ng-template>
 
         <label class="field manual-field" *ngIf="isAdminUser() && scope() === 'manual'">
-          <span>Sube No</span>
+          <span>Şube No</span>
           <input
             type="number"
             min="1"
             inputmode="numeric"
+            placeholder="No"
             [value]="manualWarehouseNo()"
             (input)="updateManualWarehouseNo($any($event.target).value ?? '')"
             (keyup.enter)="loadRows()"
@@ -100,24 +123,82 @@
           [disabled]="isLoading()"
         >
           <i class="fa-solid" [ngClass]="isLoading() ? 'fa-circle-notch fa-spin' : 'fa-chart-line'"></i>
-          {{ isLoading() ? 'Yukleniyor...' : 'Raporu Getir' }}
+          <span>{{ isLoading() ? 'Yükleniyor...' : 'Raporu Getir' }}</span>
         </button>
       </div>
-
     </section>
 
-    <section class="kpi-dashboard-grid" *ngIf="metrics().length">
-      <article class="kpi-card" *ngFor="let metric of metrics(); trackBy: trackByMetric">
+    <!-- FULL BREAKDOWN SUMMARY (YEMEK ÇEKLERİ — GENEL TOPLAM + ALL PAYMENT TYPES) -->
+    <section class="breakdown-summary" *ngIf="hasDetailedMetrics() && primaryMetric() as primary" aria-label="Tüm ödeme tipi toplamları">
+      <button
+        type="button"
+        class="summary-hero-card"
+        [class.is-sorted]="primary.sortKey && sortField() === primary.sortKey"
+        (click)="primary.sortKey && toggleSort(primary.sortKey)"
+        [title]="primary.sortKey ? 'Genel toplama göre sırala' : ''"
+      >
+        <div class="hero-top">
+          <span class="hero-label">
+            <i class="fa-solid" [ngClass]="primary.icon || 'fa-wallet'" aria-hidden="true"></i>
+            {{ primary.label }}
+          </span>
+          <i
+            *ngIf="primary.sortKey && sortField() === primary.sortKey"
+            class="fa-solid hero-sort-icon"
+            [class.fa-arrow-down]="sortDirection() === 'desc'"
+            [class.fa-arrow-up]="sortDirection() === 'asc'"
+            aria-hidden="true"
+          ></i>
+        </div>
+        <strong class="hero-value">{{ primary.value }}</strong>
+        <small class="hero-sub" *ngIf="primary.subLabel">{{ primary.subLabel }}</small>
+      </button>
+
+      <div class="summary-breakdown-grid">
+        <button
+          type="button"
+          class="breakdown-card"
+          *ngFor="let item of breakdownMetrics(); trackBy: trackByMetric"
+          [class.is-zero]="item.isZero"
+          [class.is-sorted]="item.sortKey && sortField() === item.sortKey"
+          (click)="item.sortKey && toggleSort(item.sortKey)"
+          [title]="item.label + ': ' + item.value + (item.sortKey ? ' — Sıralamak için tıklayın' : '')"
+        >
+          <div class="breakdown-head">
+            <span class="breakdown-name">{{ item.label }}</span>
+            <span class="breakdown-share" *ngIf="item.shareLabel">
+              {{ item.shareLabel }}
+            </span>
+          </div>
+          <div class="breakdown-value-row">
+            <strong class="breakdown-value">{{ item.value }}</strong>
+            <i
+              *ngIf="item.sortKey && sortField() === item.sortKey"
+              class="fa-solid breakdown-sort-icon"
+              [class.fa-arrow-down]="sortDirection() === 'desc'"
+              [class.fa-arrow-up]="sortDirection() === 'asc'"
+              aria-hidden="true"
+            ></i>
+          </div>
+          <div class="breakdown-bar-track" aria-hidden="true">
+            <div
+              class="breakdown-bar-fill"
+              [style.width.%]="item.sharePercent ? (item.sharePercent > 100 ? 100 : item.sharePercent) : 0"
+            ></div>
+          </div>
+        </button>
+      </div>
+    </section>
+
+    <!-- STANDARD 4-CARD KPI STRIP (OTHER REPORTS) -->
+    <section class="kpi-dashboard-grid" *ngIf="metrics().length && !hasDetailedMetrics()">
+      <article
+        class="kpi-card"
+        *ngFor="let metric of metrics(); trackBy: trackByMetric"
+        [class.is-primary]="metric.isPrimary"
+      >
         <div class="kpi-icon">
-          <i class="fa-solid" [ngClass]="{
-            'fa-building-columns': metric.label.includes('Banka') || metric.label.includes('Merchant'),
-            'fa-money-bill-wave': metric.label.includes('Tutar') || metric.label.includes('Net') || metric.label.includes('Ciro'),
-            'fa-arrow-trend-up': metric.label.includes('Büyüme') || metric.label.includes('Hedef'),
-            'fa-store': metric.label.includes('Sube') || metric.label.includes('Kapsam'),
-            'fa-receipt': metric.label.includes('İşlem') || metric.label.includes('Fis') || metric.label.includes('Adet'),
-            'fa-cart-shopping': metric.label.includes('Marketyo') || metric.label.includes('Kategori'),
-            'fa-percent': metric.label.includes('Marj') || metric.label.includes('Oran')
-          }"></i>
+          <i class="fa-solid" [ngClass]="metric.icon || 'fa-coins'" aria-hidden="true"></i>
         </div>
         <div class="kpi-body">
           <span class="kpi-label">{{ metric.label }}</span>
@@ -126,149 +207,191 @@
       </article>
     </section>
 
-    <!-- Hızlı Sıralama Araç Çubuğu -->
-    <section class="sort-toolbar" *ngIf="rows().length">
-      <span class="sort-label"><i class="fa-solid fa-arrow-down-wide-short"></i> Hızlı Sırala:</span>
-      
-      <!-- Kategori Raporları -->
-      <ng-container *ngIf="selectedReport() === 'category-yearly-growth'">
-        <button
-          type="button"
-          class="sort-chip"
-          [class.is-active]="sortField() === 'currentYearAmount'"
-          (click)="toggleSort('currentYearAmount')"
-        >
-          Cari Tutar <i class="fa-solid" [class.fa-arrow-down]="sortField() === 'currentYearAmount' && sortDirection() === 'desc'" [class.fa-arrow-up]="sortField() === 'currentYearAmount' && sortDirection() === 'asc'"></i>
-        </button>
-        <button
-          type="button"
-          class="sort-chip"
-          [class.is-active]="sortField() === 'growthRatePercent'"
-          (click)="toggleSort('growthRatePercent')"
-        >
-          Büyüme % <i class="fa-solid" [class.fa-arrow-down]="sortField() === 'growthRatePercent' && sortDirection() === 'desc'" [class.fa-arrow-up]="sortField() === 'growthRatePercent' && sortDirection() === 'asc'"></i>
-        </button>
-        <button
-          type="button"
-          class="sort-chip"
-          [class.is-active]="sortField() === 'turnoverAchievementRate'"
-          (click)="toggleSort('turnoverAchievementRate')"
-        >
-          Hedef Gerçekleşme % <i class="fa-solid" [class.fa-arrow-down]="sortField() === 'turnoverAchievementRate' && sortDirection() === 'desc'" [class.fa-arrow-up]="sortField() === 'turnoverAchievementRate' && sortDirection() === 'asc'"></i>
-        </button>
-      </ng-container>
+    <!-- COMBINED QUICK-SORT & STATUS STRIP -->
+    <section class="sort-context-bar" *ngIf="rows().length">
+      <div class="sort-group">
+        <span class="sort-label"><i class="fa-solid fa-arrow-down-wide-short" aria-hidden="true"></i> Sırala:</span>
 
-      <ng-container *ngIf="selectedReport() === 'category-sales-detailed'">
-        <button
-          type="button"
-          class="sort-chip"
-          [class.is-active]="sortField() === 'netSalesAmount'"
-          (click)="toggleSort('netSalesAmount')"
-        >
-          Net Satış <i class="fa-solid" [class.fa-arrow-down]="sortField() === 'netSalesAmount' && sortDirection() === 'desc'" [class.fa-arrow-up]="sortField() === 'netSalesAmount' && sortDirection() === 'asc'"></i>
-        </button>
-        <button
-          type="button"
-          class="sort-chip"
-          [class.is-active]="sortField() === 'marginAmount'"
-          (click)="toggleSort('marginAmount')"
-        >
-          Marj Tutarı <i class="fa-solid" [class.fa-arrow-down]="sortField() === 'marginAmount' && sortDirection() === 'desc'" [class.fa-arrow-up]="sortField() === 'marginAmount' && sortDirection() === 'asc'"></i>
-        </button>
-        <button
-          type="button"
-          class="sort-chip"
-          [class.is-active]="sortField() === 'quantity'"
-          (click)="toggleSort('quantity')"
-        >
-          Miktar <i class="fa-solid" [class.fa-arrow-down]="sortField() === 'quantity' && sortDirection() === 'desc'" [class.fa-arrow-up]="sortField() === 'quantity' && sortDirection() === 'asc'"></i>
-        </button>
-      </ng-container>
+        <ng-container *ngIf="selectedReport() === 'food-checks'">
+          <button
+            type="button"
+            class="sort-chip"
+            [class.is-active]="sortField() === 'total'"
+            (click)="toggleSort('total')"
+          >
+            Genel Toplam
+            <i *ngIf="sortField() === 'total'" class="fa-solid" [class.fa-arrow-down]="sortDirection() === 'desc'" [class.fa-arrow-up]="sortDirection() === 'asc'"></i>
+          </button>
+          <button
+            type="button"
+            class="sort-chip"
+            [class.is-active]="sortField() === 'branchName'"
+            (click)="toggleSort('branchName')"
+          >
+            Şube Adı
+            <i *ngIf="sortField() === 'branchName'" class="fa-solid" [class.fa-arrow-down]="sortDirection() === 'desc'" [class.fa-arrow-up]="sortDirection() === 'asc'"></i>
+          </button>
+        </ng-container>
 
-      <!-- Banka / Kart Raporları -->
-      <ng-container *ngIf="selectedReport() === 'bank-movements' || selectedReport() === 'bank-branch-summary'">
-        <button
-          type="button"
-          class="sort-chip"
-          [class.is-active]="sortField() === 'netAmount'"
-          (click)="toggleSort('netAmount')"
-        >
-          Net Tutar <i class="fa-solid" [class.fa-arrow-down]="sortField() === 'netAmount' && sortDirection() === 'desc'" [class.fa-arrow-up]="sortField() === 'netAmount' && sortDirection() === 'asc'"></i>
-        </button>
-        <button
-          type="button"
-          class="sort-chip"
-          [class.is-active]="sortField() === 'debtAmount'"
-          (click)="toggleSort('debtAmount')"
-        >
-          Borç <i class="fa-solid" [class.fa-arrow-down]="sortField() === 'debtAmount' && sortDirection() === 'desc'" [class.fa-arrow-up]="sortField() === 'debtAmount' && sortDirection() === 'asc'"></i>
-        </button>
-        <button
-          type="button"
-          class="sort-chip"
-          [class.is-active]="sortField() === 'creditAmount'"
-          (click)="toggleSort('creditAmount')"
-        >
-          Alacak <i class="fa-solid" [class.fa-arrow-down]="sortField() === 'creditAmount' && sortDirection() === 'desc'" [class.fa-arrow-up]="sortField() === 'creditAmount' && sortDirection() === 'asc'"></i>
-        </button>
-      </ng-container>
+        <ng-container *ngIf="selectedReport() === 'category-yearly-growth'">
+          <button
+            type="button"
+            class="sort-chip"
+            [class.is-active]="sortField() === 'currentAmount'"
+            (click)="toggleSort('currentAmount')"
+          >
+            Cari Tutar
+            <i *ngIf="sortField() === 'currentAmount'" class="fa-solid" [class.fa-arrow-down]="sortDirection() === 'desc'" [class.fa-arrow-up]="sortDirection() === 'asc'"></i>
+          </button>
+          <button
+            type="button"
+            class="sort-chip"
+            [class.is-active]="sortField() === 'amountGrowthPercent'"
+            (click)="toggleSort('amountGrowthPercent')"
+          >
+            Büyüme %
+            <i *ngIf="sortField() === 'amountGrowthPercent'" class="fa-solid" [class.fa-arrow-down]="sortDirection() === 'desc'" [class.fa-arrow-up]="sortDirection() === 'asc'"></i>
+          </button>
+          <button
+            type="button"
+            class="sort-chip"
+            [class.is-active]="sortField() === 'targetAmount'"
+            (click)="toggleSort('targetAmount')"
+          >
+            Hedef Tutar
+            <i *ngIf="sortField() === 'targetAmount'" class="fa-solid" [class.fa-arrow-down]="sortDirection() === 'desc'" [class.fa-arrow-up]="sortDirection() === 'asc'"></i>
+          </button>
+        </ng-container>
 
-      <!-- Ödeme ve Marketyo Raporları -->
-      <ng-container *ngIf="selectedReport() === 'bank-payment-summary' || selectedReport() === 'merchant-payment-summary' || selectedReport() === 'valor-payment-summary' || selectedReport() === 'food-checks'">
-        <button
-          type="button"
-          class="sort-chip"
-          [class.is-active]="sortField() === 'totalAmount'"
-          (click)="toggleSort('totalAmount')"
-        >
-          Toplam Tutar <i class="fa-solid" [class.fa-arrow-down]="sortField() === 'totalAmount' && sortDirection() === 'desc'" [class.fa-arrow-up]="sortField() === 'totalAmount' && sortDirection() === 'asc'"></i>
-        </button>
-        <button
-          type="button"
-          class="sort-chip"
-          [class.is-active]="sortField() === 'transactionCount' || sortField() === 'documentCount'"
-          (click)="toggleSort(selectedReport() === 'food-checks' ? 'documentCount' : 'transactionCount')"
-        >
-          İşlem / Belge Sayısı <i class="fa-solid" [class.fa-arrow-down]="sortDirection() === 'desc'" [class.fa-arrow-up]="sortDirection() === 'asc'"></i>
-        </button>
-      </ng-container>
+        <ng-container *ngIf="selectedReport() === 'category-sales-detailed'">
+          <button
+            type="button"
+            class="sort-chip"
+            [class.is-active]="sortField() === 'salesTotal'"
+            (click)="toggleSort('salesTotal')"
+          >
+            Satış Tutarı
+            <i *ngIf="sortField() === 'salesTotal'" class="fa-solid" [class.fa-arrow-down]="sortDirection() === 'desc'" [class.fa-arrow-up]="sortDirection() === 'asc'"></i>
+          </button>
+          <button
+            type="button"
+            class="sort-chip"
+            [class.is-active]="sortField() === 'profitTotal'"
+            (click)="toggleSort('profitTotal')"
+          >
+            Kâr Tutarı
+            <i *ngIf="sortField() === 'profitTotal'" class="fa-solid" [class.fa-arrow-down]="sortDirection() === 'desc'" [class.fa-arrow-up]="sortDirection() === 'asc'"></i>
+          </button>
+          <button
+            type="button"
+            class="sort-chip"
+            [class.is-active]="sortField() === 'quantity'"
+            (click)="toggleSort('quantity')"
+          >
+            Miktar
+            <i *ngIf="sortField() === 'quantity'" class="fa-solid" [class.fa-arrow-down]="sortDirection() === 'desc'" [class.fa-arrow-up]="sortDirection() === 'asc'"></i>
+          </button>
+        </ng-container>
 
-      <ng-container *ngIf="selectedReport() === 'marketyo-sales' || selectedReport() === 'marketyo-branch'">
-        <button
-          type="button"
-          class="sort-chip"
-          [class.is-active]="sortField() === 'totalSalesAmount'"
-          (click)="toggleSort('totalSalesAmount')"
-        >
-          Satış Tutarı <i class="fa-solid" [class.fa-arrow-down]="sortField() === 'totalSalesAmount' && sortDirection() === 'desc'" [class.fa-arrow-up]="sortField() === 'totalSalesAmount' && sortDirection() === 'asc'"></i>
-        </button>
-        <button
-          type="button"
-          class="sort-chip"
-          [class.is-active]="sortField() === 'orderCount'"
-          (click)="toggleSort('orderCount')"
-        >
-          Sipariş Sayısı <i class="fa-solid" [class.fa-arrow-down]="sortField() === 'orderCount' && sortDirection() === 'desc'" [class.fa-arrow-up]="sortField() === 'orderCount' && sortDirection() === 'asc'"></i>
-        </button>
-      </ng-container>
+        <ng-container *ngIf="selectedReport() === 'bank-movements' || selectedReport() === 'bank-branch-summary' || selectedReport() === 'z-report-bank'">
+          <button
+            type="button"
+            class="sort-chip"
+            [class.is-active]="sortField() === 'bankAmount'"
+            (click)="toggleSort('bankAmount')"
+          >
+            Tutar
+            <i *ngIf="sortField() === 'bankAmount'" class="fa-solid" [class.fa-arrow-down]="sortDirection() === 'desc'" [class.fa-arrow-up]="sortDirection() === 'asc'"></i>
+          </button>
+          <button
+            type="button"
+            class="sort-chip"
+            [class.is-active]="sortField() === 'bankingNumber'"
+            (click)="toggleSort('bankingNumber')"
+          >
+            Slip
+            <i *ngIf="sortField() === 'bankingNumber'" class="fa-solid" [class.fa-arrow-down]="sortDirection() === 'desc'" [class.fa-arrow-up]="sortDirection() === 'asc'"></i>
+          </button>
+        </ng-container>
+
+        <ng-container *ngIf="selectedReport() === 'bank-payment-summary' || selectedReport() === 'merchant-payment-summary' || selectedReport() === 'valor-payment-summary'">
+          <button
+            type="button"
+            class="sort-chip"
+            [class.is-active]="sortField() === 'amount'"
+            (click)="toggleSort('amount')"
+          >
+            Tutar
+            <i *ngIf="sortField() === 'amount'" class="fa-solid" [class.fa-arrow-down]="sortDirection() === 'desc'" [class.fa-arrow-up]="sortDirection() === 'asc'"></i>
+          </button>
+          <button
+            type="button"
+            class="sort-chip"
+            [class.is-active]="sortField() === 'slipNumber'"
+            (click)="toggleSort('slipNumber')"
+          >
+            Slip Sayısı
+            <i *ngIf="sortField() === 'slipNumber'" class="fa-solid" [class.fa-arrow-down]="sortDirection() === 'desc'" [class.fa-arrow-up]="sortDirection() === 'asc'"></i>
+          </button>
+        </ng-container>
+
+        <ng-container *ngIf="selectedReport() === 'marketyo-sales' || selectedReport() === 'marketyo-branch'">
+          <button
+            type="button"
+            class="sort-chip"
+            [class.is-active]="sortField() === 'amount'"
+            (click)="toggleSort('amount')"
+          >
+            Satış Tutarı
+            <i *ngIf="sortField() === 'amount'" class="fa-solid" [class.fa-arrow-down]="sortDirection() === 'desc'" [class.fa-arrow-up]="sortDirection() === 'asc'"></i>
+          </button>
+        </ng-container>
+
+        <ng-container *ngIf="selectedReport() === 'discount-cards'">
+          <button
+            type="button"
+            class="sort-chip"
+            [class.is-active]="sortField() === 'usageTotal'"
+            (click)="toggleSort('usageTotal')"
+          >
+            Tutar
+            <i *ngIf="sortField() === 'usageTotal'" class="fa-solid" [class.fa-arrow-down]="sortDirection() === 'desc'" [class.fa-arrow-up]="sortDirection() === 'asc'"></i>
+          </button>
+          <button
+            type="button"
+            class="sort-chip"
+            [class.is-active]="sortField() === 'usageCount'"
+            (click)="toggleSort('usageCount')"
+          >
+            Kullanım
+            <i *ngIf="sortField() === 'usageCount'" class="fa-solid" [class.fa-arrow-down]="sortDirection() === 'desc'" [class.fa-arrow-up]="sortDirection() === 'asc'"></i>
+          </button>
+        </ng-container>
+      </div>
+
+      <div class="context-meta">
+        <span>{{ selectedDefinition().label }}</span>
+        <span>&bull;</span>
+        <span>{{ selectedDateRangeLabel() }}</span>
+        <span>&bull;</span>
+        <span>{{ scopeLabel() }}</span>
+        <span>&bull;</span>
+        <strong>{{ totalCount() }} kayıt</strong>
+        <ng-container *ngIf="lastLoadedAt()">
+          <span>&bull;</span>
+          <span>Son: {{ formatDate(lastLoadedAt()) }}</span>
+        </ng-container>
+      </div>
     </section>
 
-    <div class="table-context" *ngIf="rows().length">
-      <span>{{ selectedDefinition().label }}</span>
-      <span>{{ selectedDateRangeLabel() }}</span>
-      <span>{{ scopeLabel() }}</span>
-      <strong>{{ totalCount() }} kayit</strong>
-      <strong *ngIf="lastLoadedAt()">Son yukleme: {{ formatDate(lastLoadedAt()) }}</strong>
-    </div>
-
     <article class="state-card state-card-error" *ngIf="errorMessage() as currentError">
-      <h3>Rapor Yuklenemedi</h3>
+      <h3>Rapor Yüklenemedi</h3>
       <p>{{ currentError }}</p>
     </article>
 
     <article class="state-card" *ngIf="isLoading()">
-      <h3>Rapor Yukleniyor</h3>
-      <p>{{ selectedDefinition().label }} icin secilen tarih araligi okunuyor.</p>
+      <h3>Rapor Yükleniyor</h3>
+      <p>{{ selectedDefinition().label }} için seçilen tarih aralığı okunuyor.</p>
     </article>
 
     <div class="table-shell" *ngIf="!isLoading() && rows().length">
@@ -282,13 +405,13 @@
         [exportSheetName]="selectedDefinition().label"
         [printTitle]="selectedDefinition().label"
         [printSubtitle]="selectedDateRangeLabel() + ' / ' + scopeLabel()"
-        filterPlaceholder="Sube, banka, belge, terminal, kart veya tutar ara"
+        filterPlaceholder="Şube, banka, belge, terminal, kart veya tutar ara..."
       ></app-api-list-table>
     </div>
 
     <article class="state-card empty-state" *ngIf="!isLoading() && !errorMessage() && !rows().length">
-      <h3>Kayit Bulunamadi</h3>
-      <p>Secilen rapor, tarih araligi ve sube kapsami icin kayit donmedi.</p>
+      <h3>Kayıt Bulunamadı</h3>
+      <p>Seçilen rapor, tarih aralığı ve şube kapsamı için kayıt dönmedi.</p>
     </article>
 
     <p class="result-note" *ngIf="resultNote() as note">{{ note }}</p>
