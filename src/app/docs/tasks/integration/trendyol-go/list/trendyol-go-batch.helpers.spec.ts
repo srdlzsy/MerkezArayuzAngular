@@ -5,19 +5,45 @@ import type {
 } from '@interfaces';
 
 import {
+  buildTrendyolGoDirectConfirmScopeDetail,
+  buildTrendyolGoDirectDispatchButtonLabel,
   buildTrendyolGoDirectDispatchSummary,
   buildTrendyolGoModalSessionSummary,
   buildTrendyolGoModalStoreRows,
+  canDispatchTrendyolGoDirectPriceStock,
   classifyTrendyolGoBranchConnectionError,
   filterTrendyolGoWorkflows,
+  formatTrendyolGoBatchWorkflowLabel,
   type ITrendyolGoDirectDispatchSession,
   parseTrendyolGoWorkflowSummary,
   resolveTrendyolGoBatchChipTone,
+  resolveTrendyolGoConnectionLabel,
+  resolveTrendyolGoDirectPreviewStoreId,
   resolveTrendyolGoDirectStoreLiveStatus,
   shortTrendyolGoBatchId
 } from './trendyol-go-batch.helpers';
 
 describe('trendyol-go-batch.helpers', () => {
+  it('bekleyen batch durumlarini insan onayi gibi gostermemeli', () => {
+    const base: ITrendyolGoBatchWorkflowApiDto = {
+      id: 'task-1',
+      kind: 'PriceStock',
+      batchRequestId: 'batch-1',
+      storeId: 426716,
+      warehouseNo: 116,
+      status: 'Pending',
+      attemptCount: 0,
+      nextAttemptAtUtc: '2026-12-02T10:45:00Z',
+      createdAtUtc: '2026-12-02T10:45:00Z'
+    };
+
+    expect(formatTrendyolGoBatchWorkflowLabel(base)).toBe('Trendyol İşliyor');
+    expect(formatTrendyolGoBatchWorkflowLabel({ ...base, kind: 'CatalogThenPriceStock' }))
+      .toBe('Trendyol Kataloğu İşliyor');
+    expect(formatTrendyolGoBatchWorkflowLabel({ ...base, kind: 'SaleStatus', status: 'Processing' }))
+      .toBe('Kapatma Kontrol Ediliyor');
+  });
+
   const dispatchResult: ITrendyolGoDirectPriceStockDispatchResultApiDto = {
     targetStoresCount: 1,
     totalItemsDispatched: 11,
@@ -273,5 +299,121 @@ describe('trendyol-go-batch.helpers', () => {
     );
     expect(filtered.length).toBe(1);
     expect(filterTrendyolGoWorkflows([workflow], 'succeeded', '', () => '').length).toBe(0);
+  });
+
+  it('allows direct dispatch without preview for all/multiple scopes while requiring preview for single store', () => {
+    expect(
+      canDispatchTrendyolGoDirectPriceStock({
+        canUpdate: true,
+        scope: 'all',
+        hasPreview: false,
+        previewCount: 0,
+        selectedStoreId: 50,
+        selectedMultiStoreCount: 0,
+        totalStoreCount: 60
+      })
+    ).toBeTrue();
+
+    expect(
+      canDispatchTrendyolGoDirectPriceStock({
+        canUpdate: true,
+        scope: 'multiple',
+        hasPreview: false,
+        previewCount: 0,
+        selectedStoreId: 50,
+        selectedMultiStoreCount: 3,
+        totalStoreCount: 60
+      })
+    ).toBeTrue();
+
+    expect(
+      canDispatchTrendyolGoDirectPriceStock({
+        canUpdate: true,
+        scope: 'multiple',
+        hasPreview: true,
+        previewCount: 36,
+        selectedStoreId: 50,
+        selectedMultiStoreCount: 0,
+        totalStoreCount: 60
+      })
+    ).toBeFalse();
+
+    expect(
+      canDispatchTrendyolGoDirectPriceStock({
+        canUpdate: true,
+        scope: 'single',
+        hasPreview: false,
+        previewCount: 0,
+        selectedStoreId: 50,
+        selectedMultiStoreCount: 0,
+        totalStoreCount: 60
+      })
+    ).toBeFalse();
+
+    expect(
+      canDispatchTrendyolGoDirectPriceStock({
+        canUpdate: true,
+        scope: 'single',
+        hasPreview: true,
+        previewCount: 36,
+        selectedStoreId: 50,
+        selectedMultiStoreCount: 0,
+        totalStoreCount: 60
+      })
+    ).toBeTrue();
+  });
+
+  it('resolves multi-store preview target from checked stores instead of unrelated header store', () => {
+    const stores = [{ storeId: 50 }, { storeId: 103 }, { storeId: 116 }];
+
+    expect(resolveTrendyolGoDirectPreviewStoreId('multiple', 50, new Set([103, 116]), stores)).toBe(103);
+    expect(resolveTrendyolGoDirectPreviewStoreId('multiple', 116, new Set([103, 116]), stores)).toBe(116);
+    expect(resolveTrendyolGoDirectPreviewStoreId('multiple', 50, new Set(), stores)).toBeNull();
+    expect(resolveTrendyolGoDirectPreviewStoreId('single', 50, new Set([103]), stores)).toBe(50);
+  });
+
+  it('formats dispatch button, confirm scope detail, and Turkish connection status labels accurately', () => {
+    expect(
+      buildTrendyolGoDirectDispatchButtonLabel({
+        scope: 'all',
+        totalStoreCount: 60,
+        selectedMultiStoreCount: 0,
+        selectedBarcodeCount: 0,
+        previewCount: 36
+      })
+    ).toBe('Tüm Şubelere Gönder (60 Şube)');
+
+    expect(
+      buildTrendyolGoDirectDispatchButtonLabel({
+        scope: 'multiple',
+        totalStoreCount: 60,
+        selectedMultiStoreCount: 5,
+        selectedBarcodeCount: 0,
+        previewCount: 36
+      })
+    ).toBe('Seçili 5 Şubeye Gönder');
+
+    expect(
+      buildTrendyolGoDirectDispatchButtonLabel({
+        scope: 'multiple',
+        totalStoreCount: 60,
+        selectedMultiStoreCount: 5,
+        selectedBarcodeCount: 4,
+        previewCount: 36
+      })
+    ).toBe('Seçili 5 Şubeye Gönder (4 seçili barkod)');
+
+    expect(buildTrendyolGoDirectConfirmScopeDetail('all', 0, 36)).toBe('Filtreye uyan şube bazlı tüm ürünler');
+    expect(buildTrendyolGoDirectConfirmScopeDetail('multiple', 0, 36)).toBe('Filtreye uyan şube bazlı tüm ürünler');
+    expect(buildTrendyolGoDirectConfirmScopeDetail('single', 0, 36)).toBe('36 ürün');
+    expect(buildTrendyolGoDirectConfirmScopeDetail('all', 4, 36)).toBe('Seçili 4 barkod');
+
+    expect(resolveTrendyolGoConnectionLabel({ enabled: true, isConnected: null, message: 'Configuration loaded.' })).toBe(
+      'Yapılandırma hazır'
+    );
+    expect(resolveTrendyolGoConnectionLabel({ enabled: false, isConnected: false, message: 'Integration is disabled.' })).toBe(
+      'Kapalı'
+    );
+    expect(resolveTrendyolGoConnectionLabel({ enabled: true, isConnected: true, message: 'OK' })).toBe('Bağlı');
   });
 });

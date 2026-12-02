@@ -21,6 +21,8 @@
   .price-stock-workspace,
   .catalog-sync-workspace { padding-bottom: .5rem; }
   .price-stock-controls { padding: .55rem .75rem; gap: .5rem; }
+  .direct-sample-preview-banner { display: flex; align-items: center; gap: .45rem; margin: .45rem .75rem 0; padding: .42rem .7rem; border: 1px solid #bfdbfe; border-radius: 6px; background: #eff6ff; color: #1e3a8a; font-size: .75rem; line-height: 1.35; }
+  .direct-sample-preview-banner i { color: #2563eb; flex: 0 0 auto; }
   .price-stock-summary { padding: .45rem .75rem; }
   .empty-state { min-height: 140px; padding: .85rem; }
   .advanced-workspace { padding: .75rem; }

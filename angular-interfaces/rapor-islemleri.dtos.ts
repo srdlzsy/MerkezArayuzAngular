@@ -66,6 +66,14 @@ export interface ValorPaymentSummaryReportDto {
   totalSlipNumber: number;
 }
 
+export interface FoodCheckPaymentTypeDto {
+  paymentTypeNo: number;
+  key: string;
+  name: string;
+  accountCode: string;
+  total: number;
+}
+
 export interface FoodCheckReportItemDto {
   branchNo: number;
   branchName: string;
@@ -76,7 +84,12 @@ export interface FoodCheckReportItemDto {
   sodexoPos: number;
   ticketKupon: number;
   ticketPos: number;
+  tokenFlex?: number;
+  paycell?: number;
+  iWallet?: number;
+  paye?: number;
   total: number;
+  amounts?: Record<string, number>;
 }
 
 export interface FoodCheckTotalsDto {
@@ -87,12 +100,19 @@ export interface FoodCheckTotalsDto {
   sodexoPos: number;
   ticketKupon: number;
   ticketPos: number;
+  tokenFlex?: number;
+  paycell?: number;
+  iWallet?: number;
+  paye?: number;
   total: number;
+  amounts?: Record<string, number>;
+  paymentTypes?: FoodCheckPaymentTypeDto[];
 }
 
 export interface FoodCheckReportDto {
   items: FoodCheckReportItemDto[];
   totals: FoodCheckTotalsDto;
+  paymentTypes?: FoodCheckPaymentTypeDto[];
 }
 
 export interface MyoSalesReportItemDto {
@@ -657,6 +677,10 @@ export type SalesAnalysisFoodCheckTotalKind =
   | 'sodexo-pos'
   | 'ticket-kupon'
   | 'ticket-pos'
+  | 'token-flex'
+  | 'paycell'
+  | 'iwallet'
+  | 'paye'
   | 'genel';
 
 export type SupplierPerformanceRiskLevel = 'NoData' | 'Healthy' | 'Warning' | 'Critical';

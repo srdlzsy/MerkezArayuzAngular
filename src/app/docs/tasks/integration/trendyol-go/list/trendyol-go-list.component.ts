@@ -48,6 +48,8 @@ import {
 import { getErrorMessage } from '../../../settings/settings-task.helpers';
 import {
   buildTrendyolGoClaimTemplate,
+  buildTrendyolGoDirectConfirmScopeDetail,
+  buildTrendyolGoDirectDispatchButtonLabel,
   buildTrendyolGoDirectDispatchSummary,
   buildTrendyolGoModalSessionSummary,
   buildTrendyolGoModalStoreRows,
@@ -55,6 +57,7 @@ import {
   buildTrendyolGoProductBatchTemplate,
   calculateTrendyolGoPriceDelta,
   calculateTrendyolGoStockDelta,
+  canDispatchTrendyolGoDirectPriceStock,
   type ClaimAction,
   type DirectDispatchModalFilter,
   type DirectTargetScope,
@@ -91,6 +94,8 @@ import {
   type ITrendyolGoInvoiceLimitSummary,
   type ITrendyolGoWorkflowSummaryView,
   parseTrendyolGoWorkflowSummary,
+  resolveTrendyolGoConnectionLabel,
+  resolveTrendyolGoDirectPreviewStoreId,
   type TrendyolGoWorkflowFilter,
   type ITrendyolGoModalSessionSummary,
   type ITrendyolGoModalStoreRowView,
@@ -210,23 +215,9 @@ export class TrendyolGoListComponent {
   );
   protected readonly canDetail = computed(() => this.canList() || this.hasPermission('detail'));
   protected readonly canUpdate = computed(() => this.hasPermission('update'));
-  protected readonly connectionLabel = computed(() => {
-    const status = this.connectionStatus();
-
-    if (!status) {
-      return 'Bilinmiyor';
-    }
-
-    if (status.isConnected === true) {
-      return 'Bağlı';
-    }
-
-    if (status.enabled === false) {
-      return 'Kapalı';
-    }
-
-    return status.message?.trim() || 'Kontrol gerekli';
-  });
+  protected readonly connectionLabel = computed(() =>
+    resolveTrendyolGoConnectionLabel(this.connectionStatus())
+  );
   protected readonly selectedStore = computed(() => {
     const storeId = this.selectedStoreId();
     return this.stores().find((store) => store.storeId === storeId) ?? null;
@@ -387,15 +378,36 @@ export class TrendyolGoListComponent {
     const selectedIds = this.selectedDirectStoreIds();
     return this.stores().filter((store) => selectedIds.has(store.storeId));
   });
-  protected readonly canDispatchDirect = computed(
-    () => {
-      if (!this.canUpdate() || this.directPreview() === null) return false;
-
-      return this.directTargetScope() === 'all' ||
-        (this.directTargetScope() === 'multiple'
-          ? this.selectedDirectStoreIds().size > 0
-          : this.selectedStore() !== null);
-    }
+  protected readonly directPreviewTargetStoreId = computed(() =>
+    resolveTrendyolGoDirectPreviewStoreId(
+      this.directTargetScope(),
+      this.selectedStoreId(),
+      this.selectedDirectStoreIds(),
+      this.stores()
+    )
+  );
+  protected readonly isSampleDirectPreview = computed(
+    () => this.directTargetScope() !== 'single'
+  );
+  protected readonly directDispatchButtonLabel = computed(() =>
+    buildTrendyolGoDirectDispatchButtonLabel({
+      scope: this.directTargetScope(),
+      totalStoreCount: this.stores().length,
+      selectedMultiStoreCount: this.selectedDirectStoreIds().size,
+      selectedBarcodeCount: this.selectedDirectBarcodes().size,
+      previewCount: this.directPreview()?.totalCount ?? null
+    })
+  );
+  protected readonly canDispatchDirect = computed(() =>
+    canDispatchTrendyolGoDirectPriceStock({
+      canUpdate: this.canUpdate(),
+      scope: this.directTargetScope(),
+      hasPreview: this.directPreview() !== null,
+      previewCount: this.directPreview()?.totalCount ?? 0,
+      selectedStoreId: this.selectedStore()?.storeId ?? null,
+      selectedMultiStoreCount: this.selectedDirectStoreIds().size,
+      totalStoreCount: this.stores().length
+    })
   );
   protected readonly readyItems = computed(() =>
     this.priceStockPreview()?.items.filter((item) => item.status === 'Ready' && !!item.barcode) ?? []
@@ -606,10 +618,26 @@ export class TrendyolGoListComponent {
       .subscribe(() => this.invalidateCatalogSyncPreview());
     this.directPriceStockForm.controls.targetScope.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((scope: DirectTargetScope) => this.directTargetScope.set(scope));
-    this.directPriceStockForm.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.invalidateDirectPreview());
+      .subscribe((scope: DirectTargetScope) => {
+        this.directTargetScope.set(scope);
+        this.selectedDirectBarcodes.set(new Set());
+        if (scope === 'multiple') {
+          const currentPreviewStoreId = this.directPreview()?.storeId ?? null;
+          if (currentPreviewStoreId !== null && !this.selectedDirectStoreIds().has(currentPreviewStoreId)) {
+            this.invalidateDirectPreview();
+          }
+        }
+      });
+    for (const control of [
+      this.directPriceStockForm.controls.mode,
+      this.directPriceStockForm.controls.sinceDate,
+      this.directPriceStockForm.controls.search,
+      this.directPriceStockForm.controls.take
+    ]) {
+      control.valueChanges
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(() => this.invalidateDirectPreview());
+    }
   }
 
   protected loadConnectionStatus(): void {
@@ -1481,11 +1509,30 @@ export class TrendyolGoListComponent {
     return parseTrendyolGoBatchSummary(result);
   }
 
-  protected loadDirectPreview(): void {
-    const storeId = this.selectedStoreId();
+  protected loadDirectPreview(explicitStoreId?: number): void {
+    const scope = this.directTargetScope();
+    const storeId = explicitStoreId ?? resolveTrendyolGoDirectPreviewStoreId(
+      scope,
+      this.selectedStoreId(),
+      this.selectedDirectStoreIds(),
+      this.stores()
+    );
     if (!storeId || !this.canList()) {
-      this.setFeedback('error', 'Mikro fiyat onizlemesi icin magaza secin.');
+      this.setFeedback(
+        'error',
+        scope === 'multiple'
+          ? 'Örnek önizleme için hedef mağazalardan en az birini seçin.'
+          : 'Mikro fiyat önizlemesi için mağaza seçin.'
+      );
       return;
+    }
+
+    if (scope === 'multiple' && this.selectedStoreId() !== storeId) {
+      this.selectedStoreId.set(storeId);
+      this.filterForm.controls.storeId.setValue(storeId, { emitEvent: false });
+      this.catalogForm.controls.storeId.setValue(storeId, { emitEvent: false });
+      this.invalidatePriceStockPreview();
+      this.invalidateCatalogSyncPreview();
     }
 
     const { mode, sinceDate, search, take } = this.directPriceStockForm.getRawValue();
@@ -1509,16 +1556,16 @@ export class TrendyolGoListComponent {
       )
       .subscribe({
         next: (preview: ITrendyolGoDirectPriceStockPreviewApiDto) => {
-          if (requestId !== this.directPreviewRequestId || this.selectedStoreId() !== storeId) return;
+          if (requestId !== this.directPreviewRequestId) return;
           this.directPreview.set(preview);
           this.selectedDirectBarcodes.set(new Set());
           if (!preview.items?.length) {
-            this.setFeedback('info', 'Secilen kriterlerde Mikro urun kaydi bulunamadi.');
+            this.setFeedback('info', 'Seçilen kriterlerde Mikro ürün kaydı bulunamadı.');
           }
         },
         error: (error: unknown) => {
           if (requestId === this.directPreviewRequestId) {
-            this.setFeedback('error', getErrorMessage(error, 'Mikro fiyat onizlemesi alinamadi.'));
+            this.setFeedback('error', getErrorMessage(error, 'Mikro fiyat önizlemesi alınamadı.'));
           }
         }
       });
@@ -1549,6 +1596,13 @@ export class TrendyolGoListComponent {
       next.add(storeId);
     }
     this.selectedDirectStoreIds.set(next);
+    if (
+      this.directTargetScope() === 'multiple' &&
+      !next.has(storeId) &&
+      this.directPreview()?.storeId === storeId
+    ) {
+      this.invalidateDirectPreview();
+    }
   }
 
   protected selectAllDirectStores(): void {
@@ -1557,13 +1611,16 @@ export class TrendyolGoListComponent {
 
   protected clearDirectStores(): void {
     this.selectedDirectStoreIds.set(new Set());
+    if (this.directTargetScope() === 'multiple') {
+      this.invalidateDirectPreview();
+    }
   }
 
   protected previewDirectStore(storeId: number): void {
     if (this.loadingDirectPreview()) return;
 
     this.filterForm.controls.storeId.setValue(storeId);
-    this.loadDirectPreview();
+    this.loadDirectPreview(storeId);
   }
 
   protected async dispatchDirectPriceStock(): Promise<void> {
@@ -1596,11 +1653,11 @@ export class TrendyolGoListComponent {
       : isMultipleStores
         ? `${targetStores.length} SEÇİLİ MAĞAZA`
         : (selectedSingleStore?.storeName ?? `Mağaza #${targetStores[0].storeId}`);
-    const scopeDetail = selectedBarcodes.length > 0
-      ? `Seçili ${selectedBarcodes.length} barkod`
-      : preview
-        ? `${preview.totalCount} ürün`
-        : 'Filtreye uyan tüm ürünler';
+    const scopeDetail = buildTrendyolGoDirectConfirmScopeDetail(
+      targetScope,
+      selectedBarcodes.length,
+      preview ? preview.totalCount : null
+    );
 
     const confirmed = await this.confirmDialog.confirm({
       title: 'Gönderim Onayı',

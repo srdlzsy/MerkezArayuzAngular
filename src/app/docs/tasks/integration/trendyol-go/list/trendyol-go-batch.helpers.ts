@@ -707,9 +707,13 @@ export function formatTrendyolGoBatchWorkflowLabel(item: ITrendyolGoBatchWorkflo
   if (item.status === 'Succeeded') return 'Tamamlandı';
   if (item.status === 'PartiallySucceeded') return 'Kısmi Hata';
   if (item.status === 'Failed') return 'Hata';
-  if (item.kind === 'CatalogThenPriceStock') return 'Katalog Bekleniyor';
-  if (item.kind === 'SaleStatus') return 'Kapatma Bekleniyor';
-  return item.status === 'Processing' ? 'Kontrol Ediliyor' : 'Onay Bekleniyor';
+  if (item.kind === 'CatalogThenPriceStock') {
+    return item.status === 'Processing' ? 'Katalog Kontrol Ediliyor' : 'Trendyol Kataloğu İşliyor';
+  }
+  if (item.kind === 'SaleStatus') {
+    return item.status === 'Processing' ? 'Kapatma Kontrol Ediliyor' : 'Satış Kapatma İşleniyor';
+  }
+  return item.status === 'Processing' ? 'Sonuç Kontrol Ediliyor' : 'Trendyol İşliyor';
 }
 
 export function formatTrendyolGoBatchWorkflowKindLabel(item: ITrendyolGoBatchWorkflowApiDto): string {
@@ -1611,4 +1615,145 @@ export function filterTrendyolGoWorkflows(
 
     return haystack.includes(query);
   });
+}
+
+export interface ITrendyolGoDirectDispatchEligibilityInput {
+  canUpdate: boolean;
+  scope: DirectTargetScope;
+  hasPreview: boolean;
+  previewCount: number;
+  selectedStoreId: number | null;
+  selectedMultiStoreCount: number;
+  totalStoreCount: number;
+}
+
+export interface ITrendyolGoDirectDispatchLabelInput {
+  scope: DirectTargetScope;
+  totalStoreCount: number;
+  selectedMultiStoreCount: number;
+  selectedBarcodeCount: number;
+  previewCount: number | null;
+}
+
+export function resolveTrendyolGoConnectionLabel(
+  status: { isConnected?: boolean | null; enabled?: boolean | null; message?: string | null } | null
+): string {
+  if (!status) {
+    return 'Bilinmiyor';
+  }
+
+  if (status.isConnected === true) {
+    return 'Bağlı';
+  }
+
+  if (status.enabled === false) {
+    return 'Kapalı';
+  }
+
+  const rawMessage = status.message?.trim() ?? '';
+  if (!rawMessage) {
+    return 'Kontrol gerekli';
+  }
+
+  const normalized = rawMessage.toLowerCase();
+  if (normalized === 'configuration loaded.' || normalized === 'configuration loaded') {
+    return 'Yapılandırma hazır';
+  }
+  if (normalized === 'integration is disabled.' || normalized === 'integration is disabled') {
+    return 'Entegrasyon kapalı';
+  }
+
+  return rawMessage;
+}
+
+export function resolveTrendyolGoDirectPreviewStoreId(
+  scope: DirectTargetScope,
+  selectedStoreId: number | null,
+  selectedMultiStoreIds: ReadonlySet<number>,
+  stores: readonly { storeId: number }[]
+): number | null {
+  if (scope === 'multiple') {
+    if (selectedMultiStoreIds.size === 0) {
+      return null;
+    }
+
+    if (selectedStoreId !== null && selectedMultiStoreIds.has(selectedStoreId)) {
+      return selectedStoreId;
+    }
+
+    const firstSelectedStore = stores.find((store) => selectedMultiStoreIds.has(store.storeId));
+    return firstSelectedStore?.storeId ?? Array.from(selectedMultiStoreIds)[0] ?? null;
+  }
+
+  if (selectedStoreId !== null && stores.some((store) => store.storeId === selectedStoreId)) {
+    return selectedStoreId;
+  }
+
+  return stores[0]?.storeId ?? selectedStoreId ?? null;
+}
+
+export function canDispatchTrendyolGoDirectPriceStock(
+  input: ITrendyolGoDirectDispatchEligibilityInput
+): boolean {
+  if (!input.canUpdate) {
+    return false;
+  }
+
+  if (input.scope === 'all') {
+    return input.totalStoreCount > 0;
+  }
+
+  if (input.scope === 'multiple') {
+    return input.selectedMultiStoreCount > 0;
+  }
+
+  return input.selectedStoreId !== null && input.hasPreview && input.previewCount > 0;
+}
+
+export function buildTrendyolGoDirectDispatchButtonLabel(
+  input: ITrendyolGoDirectDispatchLabelInput
+): string {
+  if (input.scope === 'all') {
+    if (input.selectedBarcodeCount > 0) {
+      return `Tüm Şubelere Gönder (${input.totalStoreCount} Şube • ${input.selectedBarcodeCount} seçili barkod)`;
+    }
+    return input.totalStoreCount > 0
+      ? `Tüm Şubelere Gönder (${input.totalStoreCount} Şube)`
+      : 'Tüm Şubelere Gönder';
+  }
+
+  if (input.scope === 'multiple') {
+    if (input.selectedBarcodeCount > 0) {
+      return `Seçili ${input.selectedMultiStoreCount} Şubeye Gönder (${input.selectedBarcodeCount} seçili barkod)`;
+    }
+    return input.selectedMultiStoreCount > 0
+      ? `Seçili ${input.selectedMultiStoreCount} Şubeye Gönder`
+      : 'Seçili Şubelere Gönder';
+  }
+
+  if (input.selectedBarcodeCount > 0) {
+    return `Gönder (${input.selectedBarcodeCount})`;
+  }
+
+  if (input.previewCount !== null && input.previewCount > 0) {
+    return `Gönder (${input.previewCount})`;
+  }
+
+  return 'Gönder';
+}
+
+export function buildTrendyolGoDirectConfirmScopeDetail(
+  scope: DirectTargetScope,
+  selectedBarcodeCount: number,
+  previewCount: number | null
+): string {
+  if (selectedBarcodeCount > 0) {
+    return `Seçili ${selectedBarcodeCount} barkod`;
+  }
+
+  if (scope === 'single' && previewCount !== null) {
+    return `${previewCount} ürün`;
+  }
+
+  return 'Filtreye uyan şube bazlı tüm ürünler';
 }

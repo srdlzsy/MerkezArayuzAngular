@@ -593,7 +593,12 @@
           {{ preview.storeName }} &bull; {{ preview.totalElements }} ürün
         </span>
         <span *ngIf="priceStockSubView() === 'direct' && directPreview() as dp">
-          {{ dp.storeName }} &bull; {{ dp.totalCount }} ürün
+          <ng-container *ngIf="isSampleDirectPreview(); else singleDirectPreviewMeta">
+            Örnek: {{ dp.storeName }} &bull; {{ dp.totalCount }} ürün
+          </ng-container>
+          <ng-template #singleDirectPreviewMeta>
+            {{ dp.storeName }} &bull; {{ dp.totalCount }} ürün
+          </ng-template>
         </span>
       </div>
 
@@ -664,7 +669,7 @@
             type="button"
             class="secondary-button"
             (click)="loadDirectPreview()"
-            [disabled]="loadingDirectPreview() || !selectedStore()"
+            [disabled]="loadingDirectPreview() || !directPreviewTargetStoreId()"
           >
             <i class="fa-solid fa-arrows-rotate" [class.is-spinning]="loadingDirectPreview()"></i>
             <span>{{ loadingDirectPreview() ? 'Yükleniyor...' : 'Mikro\'dan Getir' }}</span>
@@ -676,13 +681,7 @@
             [disabled]="!canDispatchDirect() || busyAction() !== null"
           >
             <i class="fa-solid fa-paper-plane"></i>
-            <span>
-              {{ directPriceStockForm.controls.targetScope.value === 'all'
-                ? 'Tüm Şubelere Gönder'
-                : directPriceStockForm.controls.targetScope.value === 'multiple'
-                  ? 'Seçili Şubelere Gönder'
-                  : 'Gönder' }}
-            </span>
+            <span>{{ directDispatchButtonLabel() }}</span>
           </button>
         </div>
       </div>
@@ -896,6 +895,21 @@
 
       <!-- Direct Preview Metric Strip & Table -->
       <ng-container *ngIf="directPreview() as preview; else directEmpty">
+        <div class="direct-sample-preview-banner" *ngIf="isSampleDirectPreview()">
+          <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+          <span>
+            <strong>Örnek Önizleme: {{ preview.storeName }} (Depo {{ preview.warehouseNo }})</strong> &mdash;
+            <ng-container *ngIf="directTargetScope() === 'all'; else multiSampleCopy">
+              Gönderim tüm {{ stores().length }} şubenin kendi Mikro verisiyle ayrı hesaplanır.
+            </ng-container>
+            <ng-template #multiSampleCopy>
+              {{ selectedDirectStores().length > 0
+                ? 'Gönderim seçili ' + selectedDirectStores().length + ' şubenin kendi Mikro verisiyle ayrı hesaplanır.'
+                : 'Gönderim yukarıdan seçeceğiniz şubelerin kendi Mikro verisiyle ayrı hesaplanır.' }}
+            </ng-template>
+          </span>
+        </div>
+
         <div class="price-stock-summary">
           <div class="summary-metrics">
             <span class="metric-pill">Toplam: <strong>{{ preview.totalCount }}</strong></span>
@@ -921,10 +935,7 @@
               [disabled]="!canDispatchDirect() || busyAction() !== null"
             >
               <i class="fa-solid fa-paper-plane"></i>
-              <span>
-                {{ directPriceStockForm.controls.targetScope.value === 'all' ? 'Tüm Şubelere Gönder' : 'Gönder' }}
-                ({{ selectedDirectCount() > 0 ? selectedDirectCount() : preview.totalCount }})
-              </span>
+              <span>{{ directDispatchButtonLabel() }}</span>
             </button>
           </div>
         </div>
@@ -988,7 +999,13 @@
         <div class="empty-state">
           <div class="empty-state-box">
             <i class="fa-solid fa-bolt empty-icon"></i>
-            <strong>{{ loadingDirectPreview() ? 'Ürünler yükleniyor...' : 'Önizleme için "Mikro\'dan Getir"e tıklayın' }}</strong>
+            <strong>
+              {{ loadingDirectPreview()
+                ? 'Ürünler yükleniyor...'
+                : isSampleDirectPreview()
+                  ? 'Önizleme yapmadan doğrudan gönderebilir veya örnek görmek için "Mikro\'dan Getir"e tıklayabilirsiniz'
+                  : 'Önizleme için "Mikro\'dan Getir"e tıklayın' }}
+            </strong>
           </div>
         </div>
       </ng-template>

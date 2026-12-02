@@ -8,6 +8,7 @@ import type {
   BankPaymentSummaryItemDto,
   BranchBankMovementSummaryItemDto,
   DiscountCardDetailItemDto,
+  FoodCheckPaymentTypeDto,
   FoodCheckReportDto,
   FoodCheckReportItemDto,
   MerchantPaymentSummaryItemDto,
@@ -69,6 +70,7 @@ interface SalesAnalysisMetric {
 interface SalesAnalysisLoadResult {
   rows: readonly object[];
   metrics: readonly SalesAnalysisMetric[];
+  columns?: readonly ApiListTableColumn[];
   note?: string;
 }
 
@@ -200,6 +202,10 @@ const FOOD_CHECK_COLUMNS: readonly ApiListTableColumn<FoodCheckReportItemDto>[] 
   { key: 'sodexoPos', label: 'Sodexo POS', resolveValue: (row) => formatMoney(row.sodexoPos) },
   { key: 'ticketKupon', label: 'Ticket Kupon', resolveValue: (row) => formatMoney(row.ticketKupon) },
   { key: 'ticketPos', label: 'Ticket POS', resolveValue: (row) => formatMoney(row.ticketPos) },
+  { key: 'tokenFlex', label: 'Token Flex', resolveValue: (row) => formatMoney(row.tokenFlex) },
+  { key: 'paycell', label: 'Paycell', resolveValue: (row) => formatMoney(row.paycell) },
+  { key: 'iWallet', label: 'iWallet', resolveValue: (row) => formatMoney(row.iWallet) },
+  { key: 'paye', label: 'Paye', resolveValue: (row) => formatMoney(row.paye) },
   { key: 'total', label: 'Toplam', resolveValue: (row) => formatMoney(row.total) }
 ];
 
@@ -431,6 +437,7 @@ export class SatisAnalizleriListComponent implements OnInit {
   }
 
   protected readonly metrics = signal<readonly SalesAnalysisMetric[]>([]);
+  protected readonly dynamicColumns = signal<readonly ApiListTableColumn[] | null>(null);
   protected readonly isLoading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly lastLoadedAt = signal<string | null>(null);
@@ -446,7 +453,9 @@ export class SatisAnalizleriListComponent implements OnInit {
       this.reportDefinitions.find((report) => report.key === this.selectedReport()) ??
       this.reportDefinitions[0]
   );
-  protected readonly tableColumns = computed(() => this.selectedDefinition().columns);
+  protected readonly tableColumns = computed(
+    () => this.dynamicColumns() ?? this.selectedDefinition().columns
+  );
   protected readonly totalCount = computed(() => this.rows().length);
   protected readonly selectedDateRangeLabel = computed(
     () => `${this.startDate() || 'YYYY-MM-DD'} - ${this.endDate() || 'YYYY-MM-DD'}`
@@ -500,6 +509,7 @@ export class SatisAnalizleriListComponent implements OnInit {
     this.selectedReport.set(reportKey);
     this.rows.set([]);
     this.metrics.set([]);
+    this.dynamicColumns.set(null);
     this.resultNote.set(null);
     this.loadRows();
   }
@@ -561,6 +571,7 @@ export class SatisAnalizleriListComponent implements OnInit {
 
           this.rows.set(result.rows ?? []);
           this.metrics.set(result.metrics ?? []);
+          this.dynamicColumns.set(result.columns ?? null);
           this.resultNote.set(result.note ?? null);
           this.lastLoadedAt.set(new Date().toISOString());
         },
@@ -571,6 +582,7 @@ export class SatisAnalizleriListComponent implements OnInit {
 
           this.rows.set([]);
           this.metrics.set([]);
+          this.dynamicColumns.set(null);
           this.errorMessage.set(
             this.getErrorMessage(error, `${this.selectedDefinition().label} raporu yuklenemedi.`)
           );
@@ -759,16 +771,57 @@ export class SatisAnalizleriListComponent implements OnInit {
   private buildFoodCheckResult(report: FoodCheckReportDto | null | undefined): SalesAnalysisLoadResult {
     const rows = report?.items ?? [];
     const totals = report?.totals;
+    const paymentTypes: readonly FoodCheckPaymentTypeDto[] =
+      report?.paymentTypes ?? totals?.paymentTypes ?? [];
+
+    const columns: readonly ApiListTableColumn<FoodCheckReportItemDto>[] =
+      paymentTypes.length > 0
+        ? [
+            { key: 'branchName', label: 'Sube', resolveValue: (row) => formatBranch(row) },
+            ...paymentTypes.map(
+              (paymentType): ApiListTableColumn<FoodCheckReportItemDto> => ({
+                key: `paymentType_${paymentType.paymentTypeNo}`,
+                label: paymentType.name,
+                resolveValue: (row) =>
+                  formatMoney(row.amounts?.[paymentType.key] ?? 0)
+              })
+            ),
+            { key: 'total', label: 'Toplam', resolveValue: (row) => formatMoney(row.total) }
+          ]
+        : FOOD_CHECK_COLUMNS;
+
+    const topPaymentMetrics: SalesAnalysisMetric[] =
+      paymentTypes.length > 0
+        ? [...paymentTypes]
+            .filter((paymentType) => toSafeNumber(paymentType.total) > 0)
+            .sort((left, right) => toSafeNumber(right.total) - toSafeNumber(left.total))
+            .slice(0, 3)
+            .map((paymentType) => ({
+              label: paymentType.name,
+              value: formatMoney(paymentType.total)
+            }))
+        : [
+            { label: 'Metropol', value: formatMoney(totals?.metropol) },
+            { label: 'Multinet', value: formatMoney(totals?.multinet) },
+            {
+              label: 'Ticket',
+              value: formatMoney(
+                toSafeNumber(totals?.ticketKupon) + toSafeNumber(totals?.ticketPos)
+              )
+            }
+          ];
 
     return {
       rows,
+      columns,
       metrics: [
         { label: 'Genel Toplam', value: formatMoney(totals?.total) },
-        { label: 'Metropol', value: formatMoney(totals?.metropol) },
-        { label: 'Multinet', value: formatMoney(totals?.multinet) },
-        { label: 'Ticket', value: formatMoney(toSafeNumber(totals?.ticketKupon) + toSafeNumber(totals?.ticketPos)) }
+        ...topPaymentMetrics
       ],
-      note: 'Yemek ceki tekil toplam endpointleri servis katmaninda ayrica hazir.'
+      note:
+        paymentTypes.length > 0
+          ? `${paymentTypes.length} yemek kartı ödeme tipi veritabanından dinamik olarak yüklendi.`
+          : 'Yemek ceki tekil toplam endpointleri servis katmaninda ayrica hazir.'
     };
   }
 

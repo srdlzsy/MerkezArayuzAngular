@@ -109,6 +109,10 @@ export class RaporIslemleriService extends BaseApiService {
     'sodexo-pos': 'sodexo-pos-toplam',
     'ticket-kupon': 'ticket-kupon-toplam',
     'ticket-pos': 'ticket-pos-toplam',
+    'token-flex': 'token-flex-toplam',
+    paycell: 'paycell-toplam',
+    iwallet: 'iwallet-toplam',
+    paye: 'paye-toplam',
     genel: 'genel-toplam'
   };
 
@@ -173,6 +177,16 @@ export class RaporIslemleriService extends BaseApiService {
   ): Observable<SalesAnalysisAmountDto> {
     return this.getSalesAnalysis<SalesAnalysisAmountDto>(
       `yemek-cekleri/${this.foodCheckTotalPaths[kind]}`,
+      request
+    );
+  }
+
+  getYemekCekiOdemeTipiToplam(
+    paymentTypeNo: number,
+    request: SalesAnalysisDateRangeHttpRequest
+  ): Observable<SalesAnalysisAmountDto> {
+    return this.getSalesAnalysis<SalesAnalysisAmountDto>(
+      `yemek-cekleri/odeme-tipi/${paymentTypeNo}/toplam`,
       request
     );
   }
