@@ -75,6 +75,15 @@ describe('Trendyol Go price/stock API', () => {
     request.flush({ storeId: 402535, previewHash: 'CAT-1', readyCount: 0, items: [] });
   });
 
+  it('loads the complete catalog preview when no explicit take is supplied', () => {
+    service.getTrendyolGoCatalogPreview(402535).subscribe();
+    const request = http.expectOne((candidate) =>
+      candidate.url.endsWith('/entegrasyon-islemleri/trendyol-go/catalog/preview')
+    );
+    expect(request.request.params.get('take')).toBe('0');
+    request.flush({ storeId: 402535, previewHash: 'CAT-ALL', readyCount: 0, items: [] });
+  });
+
   it('dispatches only the selected catalog-ready barcodes', () => {
     const body = {
       storeId: 402535,
@@ -121,6 +130,15 @@ describe('Trendyol Go price/stock API', () => {
     expect(request.request.params.get('search')).toBe('ayran');
     expect(request.request.params.get('take')).toBe('200');
     request.flush({ storeId: 402535, warehouseNo: 1, storeName: 'Test', mode: 'changed', totalCount: 1, items: [] });
+  });
+
+  it('loads all changed Mikro products when no explicit take is supplied', () => {
+    service.getTrendyolGoDirectPriceStockPreview({ storeId: 402535 }).subscribe();
+    const request = http.expectOne((candidate) =>
+      candidate.url.endsWith('/entegrasyon-islemleri/trendyol-go/price-stock/direct-preview')
+    );
+    expect(request.request.params.get('take')).toBe('0');
+    request.flush({ storeId: 402535, warehouseNo: 1, storeName: 'Test', mode: 'changed', totalCount: 0, items: [] });
   });
 
   it('dispatches direct price and stock from Mikro to Trendyol Go for all stores', () => {

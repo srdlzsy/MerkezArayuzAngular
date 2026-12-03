@@ -1106,7 +1106,7 @@ export class EntegrasyonIslemleriService extends BaseApiService {
             ? String(params.onlyFlaggedChanged)
             : undefined,
         search: params.search?.trim() || undefined,
-        take: params.take ?? 500
+        take: params.take ?? 0
       }
     );
   }
@@ -1126,7 +1126,7 @@ export class EntegrasyonIslemleriService extends BaseApiService {
   getTrendyolGoCatalogPreview(
     storeId: number,
     view: 'actionable' | 'issues' | 'all' | 'existing' = 'actionable',
-    take = 500,
+    take = 0,
     search?: string | null
   ) {
     return this.getWithQuery<TrendyolGoCatalogPreviewDto>(

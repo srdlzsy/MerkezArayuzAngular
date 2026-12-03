@@ -118,6 +118,8 @@ import {
 
 const TASK_ID = 'trendyol-go';
 const PERMISSION_PREFIX = 'entegrasyon-islemleri.trendyol-go';
+const PREVIEW_PAGE_SIZE = 100;
+const DIRECT_STORE_DISPATCH_PARALLELISM = 3;
 
 type FeedbackTone = 'success' | 'error' | 'info';
 
@@ -170,6 +172,7 @@ export class TrendyolGoListComponent {
   protected readonly activeView = signal<'orders' | 'price-stock' | 'catalog-sync' | 'workflows' | 'management' | 'advanced'>('orders');
   protected readonly priceStockSubView = signal<'direct' | 'snapshot'>('direct');
   protected readonly directPreview = signal<ITrendyolGoDirectPriceStockPreviewApiDto | null>(null);
+  protected readonly directPreviewPage = signal(0);
   protected readonly selectedDirectBarcodes = signal<ReadonlySet<string>>(new Set());
   protected readonly loadingDirectPreview = signal(false);
   protected readonly directDispatchResult = signal<ITrendyolGoDirectPriceStockDispatchResultApiDto | null>(null);
@@ -192,6 +195,7 @@ export class TrendyolGoListComponent {
   protected readonly priceStockBatchResults = signal<Readonly<Record<string, TrendyolGoJsonDto>>>({});
   protected readonly loadingPriceStock = signal(false);
   protected readonly catalogSyncPreview = signal<TrendyolGoCatalogPreviewDto | null>(null);
+  protected readonly catalogPreviewPage = signal(0);
   protected readonly selectedCatalogBarcodes = signal<ReadonlySet<string>>(new Set());
   protected readonly catalogBatchIds = signal<readonly string[]>([]);
   protected readonly catalogBatchResults = signal<Readonly<Record<string, TrendyolGoJsonDto>>>({});
@@ -362,6 +366,13 @@ export class TrendyolGoListComponent {
   protected readonly directItems = computed<ITrendyolGoDirectPriceStockItemApiDto[]>(
     () => this.directPreview()?.items ?? []
   );
+  protected readonly directPreviewPageCount = computed(() =>
+    Math.max(1, Math.ceil(this.directItems().length / PREVIEW_PAGE_SIZE))
+  );
+  protected readonly visibleDirectItems = computed(() => {
+    const start = this.directPreviewPage() * PREVIEW_PAGE_SIZE;
+    return this.directItems().slice(start, start + PREVIEW_PAGE_SIZE);
+  });
   protected readonly directChangedCount = computed(
     () => this.directItems().filter((item) => item.priceChangedFlag).length
   );
@@ -437,6 +448,14 @@ export class TrendyolGoListComponent {
       (item): item is ReadyCatalogItem => item.status === 'Ready' && !!item.barcode
     )
   );
+  protected readonly catalogPreviewPageCount = computed(() =>
+    Math.max(1, Math.ceil((this.catalogSyncPreview()?.items?.length ?? 0) / PREVIEW_PAGE_SIZE))
+  );
+  protected readonly visibleCatalogItems = computed(() => {
+    const items = this.catalogSyncPreview()?.items ?? [];
+    const start = this.catalogPreviewPage() * PREVIEW_PAGE_SIZE;
+    return items.slice(start, start + PREVIEW_PAGE_SIZE);
+  });
   protected readonly selectedCatalogReadyCount = computed(() =>
     this.catalogReadyItems().filter((item) => this.selectedCatalogBarcodes().has(item.barcode)).length
   );
@@ -509,7 +528,6 @@ export class TrendyolGoListComponent {
     mode: new FormControl<'changed' | 'all'>('changed', { nonNullable: true }),
     sinceDate: new FormControl(this.getToday(), { nonNullable: true }),
     search: new FormControl('', { nonNullable: true }),
-    take: new FormControl(500, { nonNullable: true, validators: [Validators.min(1), Validators.max(5000)] }),
     autoCreateMissingCatalog: new FormControl<boolean>(true, { nonNullable: true })
   });
   protected readonly catalogSyncForm = new FormGroup({
@@ -517,10 +535,6 @@ export class TrendyolGoListComponent {
     search: new FormControl('', {
       nonNullable: true,
       validators: [Validators.maxLength(100)]
-    }),
-    take: new FormControl(500, {
-      nonNullable: true,
-      validators: [Validators.required, Validators.min(1), Validators.max(5000)]
     })
   });
   protected readonly detailForm = new FormGroup({
@@ -631,8 +645,7 @@ export class TrendyolGoListComponent {
     for (const control of [
       this.directPriceStockForm.controls.mode,
       this.directPriceStockForm.controls.sinceDate,
-      this.directPriceStockForm.controls.search,
-      this.directPriceStockForm.controls.take
+      this.directPriceStockForm.controls.search
     ]) {
       control.valueChanges
         .pipe(takeUntilDestroyed(this.destroyRef))
@@ -1535,7 +1548,7 @@ export class TrendyolGoListComponent {
       this.invalidateCatalogSyncPreview();
     }
 
-    const { mode, sinceDate, search, take } = this.directPriceStockForm.getRawValue();
+    const { mode, sinceDate, search } = this.directPriceStockForm.getRawValue();
     const requestId = ++this.directPreviewRequestId;
     this.loadingDirectPreview.set(true);
     this.directDispatchResult.set(null);
@@ -1545,8 +1558,7 @@ export class TrendyolGoListComponent {
         storeId,
         mode,
         sinceDate: mode === 'changed' ? sinceDate : null,
-        search: search.trim() || null,
-        take
+        search: search.trim() || null
       })
       .pipe(
         takeUntilDestroyed(this.destroyRef),
@@ -1558,6 +1570,7 @@ export class TrendyolGoListComponent {
         next: (preview: ITrendyolGoDirectPriceStockPreviewApiDto) => {
           if (requestId !== this.directPreviewRequestId) return;
           this.directPreview.set(preview);
+          this.directPreviewPage.set(0);
           this.selectedDirectBarcodes.set(new Set());
           if (!preview.items?.length) {
             this.setFeedback('info', 'Seçilen kriterlerde Mikro ürün kaydı bulunamadı.');
@@ -1586,6 +1599,18 @@ export class TrendyolGoListComponent {
     const items = this.directItems();
     const allSelected = items.length > 0 && items.every((item) => this.selectedDirectBarcodes().has(item.barcode));
     this.selectedDirectBarcodes.set(allSelected ? new Set() : new Set(items.map((i) => i.barcode)));
+  }
+
+  protected changeDirectPreviewPage(delta: number): void {
+    this.directPreviewPage.update((page) =>
+      Math.min(Math.max(page + delta, 0), this.directPreviewPageCount() - 1)
+    );
+  }
+
+  protected changeCatalogPreviewPage(delta: number): void {
+    this.catalogPreviewPage.update((page) =>
+      Math.min(Math.max(page + delta, 0), this.catalogPreviewPageCount() - 1)
+    );
   }
 
   protected toggleDirectStore(storeId: number): void {
@@ -1703,17 +1728,29 @@ export class TrendyolGoListComponent {
       stores: initialStores
     });
 
-    const aggregatedResults: ITrendyolGoDirectStoreDispatchResultApiDto[] = [];
+    const resultByStoreId = new Map<number, ITrendyolGoDirectStoreDispatchResultApiDto>();
     const collectedBatchIds = new Set<string>();
     const normalizedSearch = search.trim() || null;
     const normalizedSinceDate = mode === 'changed' ? sinceDate : null;
     const normalizedBarcodes = selectedBarcodes.length > 0 ? selectedBarcodes : [];
+    let nextStoreIndex = 0;
 
-    try {
-      for (let index = 0; index < targetStores.length; index++) {
+    const syncResults = (): void => {
+      const orderedResults = targetStores
+        .map((store) => resultByStoreId.get(store.storeId))
+        .filter((item): item is ITrendyolGoDirectStoreDispatchResultApiDto => !!item);
+      this.syncAggregatedDirectDispatchResult(orderedResults, collectedBatchIds);
+    };
+
+    const processNextStore = async (): Promise<void> => {
+      while (true) {
         if (this.componentDestroyed || this.directDispatchAbortFlag || sessionId !== this.directDispatchSessionSeq) {
-          this.markRemainingSessionStoresCancelled(sessionId, index);
-          break;
+          return;
+        }
+
+        const index = nextStoreIndex++;
+        if (index >= targetStores.length) {
+          return;
         }
 
         const store = targetStores[index];
@@ -1739,7 +1776,7 @@ export class TrendyolGoListComponent {
             this.service.dispatchTrendyolGoDirectPriceStock(request)
           );
           if (this.componentDestroyed || sessionId !== this.directDispatchSessionSeq) {
-            break;
+            return;
           }
 
           const storeResult: ITrendyolGoDirectStoreDispatchResultApiDto =
@@ -1755,7 +1792,7 @@ export class TrendyolGoListComponent {
               workflowStatus: 'PriceStockQueued'
             };
 
-          aggregatedResults.push(storeResult);
+          resultByStoreId.set(store.storeId, storeResult);
           for (const batchId of [
             ...(storeResult.batchRequestIds || []),
             ...(storeResult.catalogBatchRequestIds || [])
@@ -1772,14 +1809,14 @@ export class TrendyolGoListComponent {
             dispatchedAtMs: Date.now()
           }), index);
 
-          this.syncAggregatedDirectDispatchResult(aggregatedResults, collectedBatchIds);
+          syncResults();
 
-          if (index === 0 || (index + 1) % 3 === 0 || index === targetStores.length - 1) {
+          if (resultByStoreId.size === 1 || resultByStoreId.size % 3 === 0 || resultByStoreId.size === targetStores.length) {
             this.loadBatchWorkflows();
           }
         } catch (error: unknown) {
           if (this.componentDestroyed || sessionId !== this.directDispatchSessionSeq) {
-            break;
+            return;
           }
 
           const errorMessage = getErrorMessage(error, 'Subeye gonderim sirasinda baglanti hatasi olustu.');
@@ -1795,7 +1832,7 @@ export class TrendyolGoListComponent {
             catalogBatchRequestIds: [],
             workflowStatus: 'Failed'
           };
-          aggregatedResults.push(failedResult);
+          resultByStoreId.set(store.storeId, failedResult);
 
           this.updateSessionStore(sessionId, index, (current) => ({
             ...current,
@@ -1805,8 +1842,16 @@ export class TrendyolGoListComponent {
             dispatchedAtMs: Date.now()
           }), index);
 
-          this.syncAggregatedDirectDispatchResult(aggregatedResults, collectedBatchIds);
+          syncResults();
         }
+      }
+    };
+
+    try {
+      const workerCount = Math.min(DIRECT_STORE_DISPATCH_PARALLELISM, targetStores.length);
+      await Promise.all(Array.from({ length: workerCount }, () => processNextStore()));
+      if (this.directDispatchAbortFlag) {
+        this.markRemainingSessionStoresCancelled(sessionId, 0);
       }
     } finally {
       if (!this.componentDestroyed && sessionId === this.directDispatchSessionSeq) {
@@ -1840,11 +1885,7 @@ export class TrendyolGoListComponent {
     }
 
     this.directDispatchAbortFlag = true;
-    this.directDispatchSession.update((current) =>
-      current && current.id === session.id
-        ? { ...current, cancelRequested: true }
-        : current
-    );
+    this.markRemainingSessionStoresCancelled(session.id, 0);
   }
 
   protected setDirectDispatchModalFilter(filter: DirectDispatchModalFilter): void {
@@ -2074,6 +2115,7 @@ export class TrendyolGoListComponent {
     this.directPreviewRequestId++;
     this.loadingDirectPreview.set(false);
     this.directPreview.set(null);
+    this.directPreviewPage.set(0);
     this.selectedDirectBarcodes.set(new Set());
     this.directDispatchResult.set(null);
     this.directDispatchAutoCatalogEnabled.set(false);
@@ -2082,13 +2124,13 @@ export class TrendyolGoListComponent {
   protected loadCatalogSyncPreview(): void {
     const storeId = this.selectedStoreId();
     if (!storeId || !this.canList() || this.catalogSyncForm.invalid) {
-      this.setFeedback('error', 'Katalog aktarim onizlemesi icin magaza ve gecerli limit secin.');
+      this.setFeedback('error', 'Katalog aktarim onizlemesi icin magaza secin.');
       return;
     }
 
-    const { view, take, search } = this.catalogSyncForm.getRawValue();
+    const { view, search } = this.catalogSyncForm.getRawValue();
     this.loadingCatalogSync.set(true);
-    this.service.getTrendyolGoCatalogPreview(storeId, view, take, search)
+    this.service.getTrendyolGoCatalogPreview(storeId, view, 0, search)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.loadingCatalogSync.set(false))
@@ -2097,6 +2139,7 @@ export class TrendyolGoListComponent {
         next: (preview: TrendyolGoCatalogPreviewDto) => {
           if (this.selectedStoreId() !== storeId) return;
           this.catalogSyncPreview.set(preview);
+          this.catalogPreviewPage.set(0);
           this.keepSelectableCatalogBarcodes(preview);
         },
         error: (error: unknown) =>
@@ -2211,6 +2254,7 @@ export class TrendyolGoListComponent {
 
   private invalidateCatalogSyncPreview(): void {
     this.catalogSyncPreview.set(null);
+    this.catalogPreviewPage.set(0);
     this.selectedCatalogBarcodes.set(new Set());
     this.loadingCatalogSync.set(false);
   }

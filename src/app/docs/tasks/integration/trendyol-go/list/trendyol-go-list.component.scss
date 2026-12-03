@@ -792,11 +792,9 @@
 .price-stock-controls .store-field { flex: 1 1 220px; min-width: 200px; }
 .price-stock-controls > .filter-select-field { flex: 0 1 195px; min-width: 170px; }
 .price-stock-controls > .date-field { flex: 0 1 155px; min-width: 145px; }
-.price-stock-controls > .limit-field { width: 92px; flex: 0 0 92px; }
 .price-stock-controls > .compact-field { min-width: 145px; }
 .price-stock-controls > .dispatch-mode-field { flex: 1 1 220px; }
 .price-stock-controls > .catalog-search-field { flex: 1 1 230px; min-width: 200px; }
-.price-stock-controls > .catalog-take-field { width: 96px; }
 
 .price-stock-note,
 .snapshot-state {
@@ -1158,6 +1156,18 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .pager button { width: 2.2rem; padding: 0; }
 .pager strong { min-width: 3.2rem; text-align: center; font-size: 0.75rem; }
 
+.preview-table-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 3rem;
+  padding: 0.4rem 0.65rem;
+  border-top: 1px solid #e2e8f0;
+  color: #475569;
+  font-size: 0.75rem;
+}
+
 .table-wrap { overflow: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 0.76rem; }
 th, td {
@@ -1264,7 +1274,6 @@ tbody tr.is-selected { background: #f0f9ff; }
   .control-actions, .wide-field { grid-column: auto; }
   .control-actions > button { flex: 1; }
   .price-stock-controls > .field,
-  .price-stock-controls > .limit-field,
   .price-stock-actions-group { width: 100%; flex: 1 1 100%; margin-left: 0; }
   .price-stock-actions-group > button { flex: 1 1 auto; }
 }

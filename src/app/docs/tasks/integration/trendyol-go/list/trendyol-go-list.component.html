@@ -653,10 +653,6 @@
             (keydown.enter)="$event.preventDefault(); loadDirectPreview()"
           />
         </label>
-        <label class="field limit-field">
-          <span>Limit</span>
-          <input type="number" min="1" max="5000" formControlName="take" />
-        </label>
         <div class="price-stock-actions-group">
           <label
             class="field checkbox-label"
@@ -957,7 +953,7 @@
             </thead>
             <tbody>
               <tr
-                *ngFor="let item of preview.items"
+                *ngFor="let item of visibleDirectItems()"
                 [class.is-selected]="selectedDirectBarcodes().has(item.barcode)"
                 (click)="toggleDirectItem(item.barcode)"
               >
@@ -993,6 +989,28 @@
               </tr>
             </tbody>
           </table>
+        </div>
+        <div class="preview-table-pager" *ngIf="directPreviewPageCount() > 1">
+          <span>TÃ¼m {{ directItems().length }} Ã¼rÃ¼n yÃ¼klendi</span>
+          <div class="pager">
+            <button
+              type="button"
+              title="Ã–nceki sayfa"
+              (click)="changeDirectPreviewPage(-1)"
+              [disabled]="directPreviewPage() === 0"
+            >
+              <i class="fa-solid fa-chevron-left"></i>
+            </button>
+            <strong>{{ directPreviewPage() + 1 }} / {{ directPreviewPageCount() }}</strong>
+            <button
+              type="button"
+              title="Sonraki sayfa"
+              (click)="changeDirectPreviewPage(1)"
+              [disabled]="directPreviewPage() + 1 >= directPreviewPageCount()"
+            >
+              <i class="fa-solid fa-chevron-right"></i>
+            </button>
+          </div>
         </div>
       </ng-container>
       <ng-template #directEmpty>
@@ -1335,10 +1353,6 @@
           (keydown.enter)="$event.preventDefault(); loadCatalogSyncPreview()"
         />
       </label>
-      <label class="field compact-field catalog-take-field" [formGroup]="catalogSyncForm">
-        <span>Limit</span>
-        <input type="number" min="1" max="5000" formControlName="take" />
-      </label>
       <button
         type="button"
         class="secondary-button"
@@ -1405,7 +1419,7 @@
           </thead>
           <tbody>
             <tr
-              *ngFor="let item of preview.items || []"
+              *ngFor="let item of visibleCatalogItems()"
               [class.is-selected]="selectedCatalogBarcodes().has(item.barcode || '')"
             >
               <td>
@@ -1446,6 +1460,28 @@
             </tr>
           </tbody>
         </table>
+      </div>
+      <div class="preview-table-pager" *ngIf="catalogPreviewPageCount() > 1">
+        <span>TÃ¼m {{ (preview.items || []).length }} Ã¼rÃ¼n yÃ¼klendi</span>
+        <div class="pager">
+          <button
+            type="button"
+            title="Ã–nceki sayfa"
+            (click)="changeCatalogPreviewPage(-1)"
+            [disabled]="catalogPreviewPage() === 0"
+          >
+            <i class="fa-solid fa-chevron-left"></i>
+          </button>
+          <strong>{{ catalogPreviewPage() + 1 }} / {{ catalogPreviewPageCount() }}</strong>
+          <button
+            type="button"
+            title="Sonraki sayfa"
+            (click)="changeCatalogPreviewPage(1)"
+            [disabled]="catalogPreviewPage() + 1 >= catalogPreviewPageCount()"
+          >
+            <i class="fa-solid fa-chevron-right"></i>
+          </button>
+        </div>
       </div>
     </ng-container>
     <ng-template #catalogSyncEmpty>
