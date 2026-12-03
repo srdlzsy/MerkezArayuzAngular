@@ -1145,7 +1145,8 @@ Depo sevkleri, toptan cikislar ve e-irsaliye aksiyonlari burada yogundur.
 
 Not:
 
-- E-irsaliye aksiyonunda kayitli sofor secimi varsa `driverId` gonderilir.
+- E-irsaliye aksiyonunda kayitli sofor secimi varsa `driverId` ile birlikte cozulmus plaka, ad soyad ve TCKN de gonderilir. Bu genis request hem Durable hem Direct modda calisir.
+- Durable mod bos alanlari Auth DB sofor kaydindan tamamlayabilir; Direct mod Auth DB'ye basvurmaz ve request'teki sofor alanlarini kullanir.
 - Manuel plaka/sofor/TCKN alanlari sadece gerekli durumda zorunlu olmalidir.
 - PDF ve e-irsaliye islemlerinde loading gostermek sarttir.
 

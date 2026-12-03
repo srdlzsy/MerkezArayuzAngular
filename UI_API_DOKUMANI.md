@@ -7,6 +7,15 @@ Tum kayitli endpointlerin route, method, request/response ve yetki metadata refe
 Kasa, POS/PAV, banka katalogu ve icmal ekraninin veri kaynaklari icin: [Kasa, POS, Banka ve Icmal Veri Akisi](KASA_POS_BANKA_ICMAL_VERI_AKISI.md).
 Bu kontrol tum endpointlerin uctan uca canli onayi degildir. Yayin oncesi migration, acik riskler ve smoke testleri icin [Canliya Gecis Kontrol Listesi](CANLIYA_GECIS_KONTROL_LISTESI.md) kullanilmalidir.
 
+## Manav Kasa Referans Modu
+
+Depo 56 icin aktif `CaseRequestReference` modunda KG manav urunlerinde siparis
+miktari kasa talebidir: kullanicinin girdigi `3`, Mikro siparisine `3` olarak
+yazilir ve siparisli sevkte `3 kasa istendi` diye gosterilir. Sevk miktari,
+okutulan etiketlerin gercek KG toplamidir. ADET urunlerde `3`, her yerde
+`3 ADET` olarak kalir; kasa referansi uretilmez ve Mikro siparis satiri bagi
+korunur. Tam ayar ve akis: [Manav Kasa Siparis ve Sevk Akisi](MANAV_KASA_SIPARIS_SEVK_AKISI.md).
+
 ## Genel Bilgiler
 
 - API normalde JSON dondurur; PDF/dosya indirme endpointleri binary, 204 ve bazi 201 cevaplari govdesizdir.
@@ -4027,9 +4036,10 @@ E-irsaliye modal entegrasyonu:
 
 1. Modal acilirken veya arama yazildikca `GET /api/ayar-islemleri/soforler?search={text}&take=20` cagrilir.
 2. Kullanici sofor secince UI `fullName`, `plateNumber`, `tckn` alanlarini forma basabilir.
-3. Gonderimde body'ye sadece `driverId` gonderilebilir; backend aktif sofor kaydindan plaka/ad soyad/TCKN alanlarini doldurur.
+3. Durable modda body'ye sadece `driverId` gonderilebilir; backend aktif sofor kaydindan plaka/ad soyad/TCKN alanlarini doldurur.
 4. Kullanici secilen sofor bilgisini formda degistirdiyse `driverId` ile birlikte manuel alanlar da gonderilebilir. Manuel dolu alanlar, secili sofor kaydinin ustune yazilir.
 5. Kullanici listeden secmeden eski akisi kullanacaksa `driverId` gondermez; bu durumda `plaque`, `driverNameSurname`, `driverTckn` zorunludur.
+6. Direct mod Auth DB'ye sorgu atmaz. Bu nedenle secilen soforun `plaque`, `driverNameSurname` ve `driverTckn` alanlari `driverId` ile birlikte body'ye eklenmelidir. Mevcut Angular dialogu bu alanlari forma basip birlikte gonderir.
 
 ### B2B Ayarlari
 
@@ -5219,6 +5229,8 @@ Amac:
 
 - Yalnizca `STOKLAR.sto_model_kodu = '12'` olan satirlari sube ve evrak bilgisiyle listeler.
 - `typeCode` query verilse bile bu endpoint yesillik tipine sabitlenir.
+- `GreenGrocerProductCases:Enabled = true` oldugunda `caseInfo` raporda da doldurulur. Auth DB snapshot varsa o kullanilir; snapshot takibi kapaliysa ADET urunlerde Mikro ikinci birim katsayisi, KG urunlerde Furpa etiket gecmisi ortalamasi salt-okunur olarak hesaplanir. Bu hesap siparis miktarini degistirmez.
+- `GreenGrocerProductCases:Enabled = false` oldugunda canli kasa ortalamasi hesaplanmaz ve `caseInfo` bos kalabilir.
 
 Response item:
 
@@ -5265,7 +5277,19 @@ Response item:
   "quantity": 25,
   "latestCreateDate": "2026-06-04T09:15:10",
   "canDelete": true,
-  "caseInfo": null
+  "caseInfo": {
+    "inputQuantity": 25,
+    "inputMode": "Piece",
+    "estimatedQuantity": 25,
+    "microUnit": "ADET",
+    "averageKgPerCase": null,
+    "unitsPerCase": 12,
+    "averageSource": "StockUnitFactor",
+    "confidence": "High",
+    "averageRecordCount": null,
+    "averageCaseCount": null,
+    "coefficientOfVariation": null
+  }
 }
 ```
 
@@ -5660,8 +5684,10 @@ Desteklenen tipik `operationType` / `screenCode` degerleri:
 
 Onemli not:
 
-- Endpoint once 13 haneli terazi barkodunu normalize eder. `27` veya `29` ile baslayan EAN-13 barkodlarda ilk 7 hane urun barkodu kabul edilir; 8-12. haneler KG miktari olarak `embeddedQuantity` alanina yazilir.
-- Ornek: `2700174041103` okutulursa `lookupBarcode = 2700174`, `embeddedQuantity = 4.11`, `embeddedQuantityUnit = KG` doner.
+- Endpoint once 13 haneli terazi barkodunu normalize eder. `27` veya `29` ile baslayan EAN-13 barkodlarda ilk 7 hane urun barkodu kabul edilir.
+- `27` on ekinde 8-12. haneler gram kabul edilip 1000'e bolunur. Ornek: `2700174041103` okutulursa `lookupBarcode = 2700174`, `embeddedQuantity = 4.11`, `embeddedQuantityUnit = KG` doner.
+- `29` on ekinde 8-12. haneler `< 1000` ise dogrudan tam sayi adet (`2900284000032` -> `3 ADET`), `>= 1000` ise 3 ondalikli adet (`2900282010002` -> `1 ADET`, `2900282150005` -> `15 ADET`) olarak cozulur. `29xxxxx00000C` icin miktar sifirdir; UI varsayilan 1 adet davranisini kullanabilir.
+- `isVariableWeightBarcode` alani geriye uyumluluk nedeniyle `29` barkodlarinda da `true` kalir; miktarin KG veya ADET oldugu `embeddedQuantityUnit` alanindan okunmalidir.
 - Endpoint normalize edilen barkodu `BARKOD_TANIMLARI` tablosunda exact arar. Terazi barkodunda sonuc bulunamazsa ayni urun/PLU kismi icin `27`/`29` alternatif prefix'i denenir. Ornek: `2700740000008` icin `2700740`, sonra `2900740`, sonra orijinal barkod aranir.
 - Cozumleme sirasi tam barkod, tam stok kodu, tam GTIN ve en son kismi barkod seklindedir. Girilen deger gercek bir stok koduysa baska bir urunun uzun barkodu ayni rakamlarla bitse bile o urune gecilmez.
 - Tam barkod ve stok/GTIN eslesmesi bulunamazsa, en az 6 rakamlik girislerde barkod son hane fallback'i denenir. Bu fallback tek stoga denk gelirse barkod cozumlenir ve `warnings` icinde kismi barkodla eslesme uyarisi gelir. Birden fazla stoga denk gelirse yanlis urun secmemek icin `isFound=false`, `resolutionSource=ambiguous-partial-barcode` ve tam barkod isteme hatasi doner.
@@ -11405,7 +11431,7 @@ Hal faturasi odakli en saglikli senaryo:
 7. UI fatura secilmeden Mikro aktarim butonunu acmaz. Fatura secili degilse sadece tartim/etiket taslagi yapilabilir.
 8. Kullanici her urun icin fatura miktari/fiyati/KDV bilgisini kontrol eder; eslesmeyen urunlerde `GET /stocks?query=...&prefix=MNV` ile MNV stokunu secer.
 9. Tartim geldikce `POST /acceptance-records/calculate` ile net kg ve kasa ortalamasi hesaplanir.
-10. Onaylanan her tartim satiri `POST /acceptance-records` ile Furpa etiket kaydina yazilir. Bu satirda `documentSeries/documentNo` alanlari secili hal faturasinin gorunen belge bilgisiyle doldurulmalidir.
+10. Onaylanan her tartim satiri `POST /acceptance-records` ile Furpa etiket kaydina yazilir. `documentSeries/documentNo` opsiyoneldir; yalniz etiket kaydedecek kullanici bu alanlari bos birakabilir.
 11. Etiket basimi `GET /acceptance-records/{id}/label` ile yapilir. Etiket basmak Mikro'ya aktarim anlamina gelmez.
 12. Fatura satirlari ve tartim satirlari kontrol edildikten sonra UI `POST /micro/goods-receipts` ile Mikro alis/mal kabul belgesini olusturur.
 13. Aktarimdan sonra UI `GET /micro/goods-receipts?date=...&supplierCode=...` ve `GET /micro/goods-receipts/comparison?date=...&supplierCode=...` cagirip ekrani yeniler.
@@ -11433,8 +11459,10 @@ UI karar kurallari:
 
 Mikro aktarim ne zaman kullanilir:
 
-- `POST /micro/goods-receipts`, hal faturasinin Manav Depo'ya Mikro alis/mal kabul belgesi olarak yazilacagi son onay adimidir.
+- `POST /micro/goods-receipts`, hal faturasinin stok girisi ve tedarikci cari hareketiyle tam Mikro alis faturasi olarak yazilacagi son onay adimidir.
 - Bu endpoint etiket basma endpointi degildir. Sadece etiket veya tartim kaydi gerekiyorsa `acceptance-records` ve `label` endpointleri kullanilir.
+- E-fatura aktariminda `invoiceUuid` ETTN, `invoiceDocumentId` resmi GIB belge numarasidir. API mevcut ETTN'yi Mikro'da kontrol eder; varsa ikinci faturayi `409 Conflict` ile engeller.
+- Uygun GIB numarasindan Mikro seri/sira otomatik uretilir. Seri/sira cakisirsa ilk bos son-ekli seri secilir.
 - Fatura kalemleri grid'e alindi, stok eslesmeleri tamamlandi, tartim/net kg kontrol edildi, fiyat ve KDV netlesti ise kullanilir.
 - Fatura secilmeden normal akista Mikro aktarim acilmamalidir. Manuel belge akisi sadece fatura bulunamadigi istisna durumda kullanilmalidir.
 - Bir satir sadece tartildi ama fiyat/KDV bilinmiyorsa Mikro aktarim yerine `Etiket Kaydi` durumunda bekletilmelidir.
@@ -13349,10 +13377,18 @@ Response:
 
 Dort e-irsaliye gonderme endpointi de ayni request body modelini bekler ve ayni response modelini doner. UI bu bilgileri sevk/iade create ekraninda degil, e-irsaliye gonderme aninda almalidir.
 
+Calisma modu `EDespatchRuntime:SubmissionMode` ayarindan gelir:
+
+- `Durable` varsayilandir. Auth DB'de kalici gonderim kaydi acar; Uyumsoft basarisindan sonra Mikro metadata worker tarafindan tamamlanabilir.
+- `Direct` UBL, Uyumsoft ve Mikro guncellemesini ayni HTTP isteginde yapar. Auth DB gonderim tablolarini kullanmaz ve worker kurtarma kaydi olusturmaz.
+- Direct response'ta `localMikroMetadataUpdated=false` ise Uyumsoft gonderimi yine basarilidir. UI `warning`, FRM ve UUID'yi gostermeli, otomatik veya kullanici kaynakli yeniden POST'u engellemelidir.
+- Direct'e gecmeden once bekleyen Durable kayitlar kontrol edilmelidir. Mod degisikligi mevcut kuyruk kayitlarini silmez; worker bunlari islemeye devam eder.
+
 Sofor bilgisi iki sekilde gonderilebilir:
 
 - Elle giris: `driverId` bos gonderilir; `plaque`, `driverNameSurname` ve `driverTckn` zorunludur.
-- Listeden secim: `driverId` gonderilir; backend `despatch_drivers` tablosundaki aktif soforu okuyup plaka/ad soyad/TCKN alanlarini doldurur.
+- Listeden secim / Durable: `driverId` gonderilir; backend `despatch_drivers` tablosundaki aktif soforu okuyup bos plaka/ad soyad/TCKN alanlarini doldurur.
+- Listeden secim / Direct: `driverId` ile birlikte plaka/ad soyad/TCKN gonderilir; backend Auth DB'den sofor okumaz.
 
 `driverNameSurname` dolu gonderilirse en az iki kelime olacak sekilde `Ad Soyad` formatinda olmalidir; tek kelime gelirse API 400 doner. `driverTckn` dolu gonderilirse 11 haneli numeric olmalidir. Backend UBL uretiminde `DriverPerson` icinde sirayi `FirstName`, `FamilyName`, `NationalityID` olarak yazar; `NationalityID` soyaddan once gonderilmez.
 
@@ -13390,9 +13426,15 @@ Request - kayitli sofor secimi:
 
 ```json
 {
-  "driverId": "1bc27065-f775-468f-9fc9-0e1ad107d105"
+  "driverId": "1bc27065-f775-468f-9fc9-0e1ad107d105",
+  "plaque": "16 ABC 123",
+  "driverNameSurname": "Ad Soyad",
+  "driverTckn": "11111111111"
 }
 ```
+
+Bu genis request hem Durable hem Direct modda calisir. Yalniz `driverId`
+gonderilen kisa bicim sadece Durable modda desteklenir.
 
 Request - kayitli sofor secilip plaka manuel duzeltilirse:
 
@@ -13403,11 +13445,16 @@ Request - kayitli sofor secilip plaka manuel duzeltilirse:
 }
 ```
 
+Bu kisa override ornegi Durable moda aittir. Direct modda plaka ile birlikte
+ad soyad ve TCKN de request'te bulunmalidir.
+
 Notlar:
 
 - `driverId` bos veya yoksa eski manuel zorunlu alan mantigi calisir.
-- `driverId` doluysa kayit aktif degilse veya bulunamazsa `404 Not Found` doner.
-- `driverId` ile birlikte gelen dolu manuel alanlar secili sofor kaydinin ustune yazilir; bos manuel alanlar sofor tanimindan doldurulur.
+- Durable modda `driverId` doluysa kayit aktif degilse veya bulunamazsa `404 Not Found` doner.
+- Durable modda `driverId` ile birlikte gelen dolu manuel alanlar secili sofor kaydinin ustune yazilir; bos manuel alanlar sofor tanimindan doldurulur.
+- Direct modda `driverId` yalniz iz bilgisidir; Auth DB sofor kaydi okunmaz ve request'teki cozulmus alanlar kullanilir.
+- Asagidaki kalici kayit, worker, create-audit kurtarma ve `Unknown/PendingMetadata/NeedsReview` maddeleri Durable moda aittir. Direct modda ayni Mikro evrak/satir butunlugu kontrolleri korunur fakat Auth DB create izi ve kalici gonderim kuyrugu kullanilmaz.
 - Uyumsoft cagrilmadan once FRM numarasi, UUID, sofor/teslim bilgileri ve gonderilecek Mikro satirlarinin sabit kopyasi Auth DB `edespatch_submissions` tablosuna kaydedilir. Bu kayit yazilamazsa gonderim yapilmaz.
 - Uyumsoft basarili cevap verdikten sonra basari durumu, belge akis olayi ve bekleyen Mikro isaretleme isi ayni Auth DB kaydetme islemiyle kalicilastirilir. HTTP `200` cevabi Mikro API isaretlemesini beklemeden doner. Basari kaydi hatasi yutulmaz.
 - Mevcut Production profilinde `MikroWriteRouting:EDespatchMarkAsSent=Database` kullanilir. Bu modda worker Mikro hareket metadata alanlarini dogrudan DB uzerinden gunceller ve sonucu geri okuyarak dogrular. Ayar ileride `MikroApi` yapilirsa `DahiliStokHareketDuzeltV2` kullanilir ve API hatasinda SQL yazma fallback'i yapilmaz.
@@ -20148,6 +20195,8 @@ Not: Bu listede eski teknik route'lar da bulunabilir. Yeni UI icin oncelikli rou
   - response `AxataOutboundDeliveryImportPreviewDto`
 - `POST /api/integrations/axata-sync/live/axata/outbound-deliveries/c01/import`
   - AXATA C01 bekleyen teslimatlarini Mikro depolar arasi sevk fisine cevirir
+  - kaynak Mikro siparisi silinmisse pozitif ve iptal olmayan AXATA fiziksel cikisi, mevcut Mikro sevki bulunmadigi dogrulandiktan sonra siparis linki olmadan yazilir; otomatik yeni siparis acilmaz
+  - siparissiz kurtarma `C01-{AXATA sequence}` belge izi ve sabit create kimligiyle idempotenttir; tekrar cagrida ikinci fis uretilmez
   - Mikro fis ve `STOK_HAREKETLERI_EK` linkleri basarili yazildiktan sonra AXATA `AxataServicePoolEXT.svc/updIntegrationTableAsync` ile `ENT006.S06STAT=1` yapar
   - JWT'deki talep eden kullanici kimligi backend tarafindan alt depolar arasi sevk create request'ine aktarilir. UI body icinde `requestedByUserId` veya `clientRequestId` gondermez
   - Alt create akisi kalici guvenli yazma rezervasyonu acar. Mikro yazimi baslamadan once bu rezervasyon olusamazsa AXATA ack atilmaz
@@ -20190,7 +20239,8 @@ Not: Bu listede eski teknik route'lar da bulunabilir. Yeni UI icin oncelikli rou
   - response `AxataOutboundDeliveryImportPreviewDto`
 - `POST /api/integrations/axata-sync/live/axata/outbound-deliveries/c01/documents/{documentSerie}/{documentOrderNo}/import`
   - AXATA'da teslimati kesilmis ama Mikro sevk linki eksik C01 belgeyi Mikro depolar arasi sevk fisine cevirir
-  - AXATA satirlari Mikro siparis satirlariyla guvenli eslesmezse veya AXATA miktari Mikro kalan siparis miktarini asarsa veri yazmaz
+  - Mikro siparisi silinmisse `mikroCheckState=OrderMissingReadyForImport` ve `allowedAction=ImportWithoutOrder` ile ayni siparissiz kurtarma yolu manuel ekrandan da calisir
+  - ayni AXATA sequence icin Mikro'da farkli stok veya miktar izi bulunursa `ExistingMikroShipmentConflict` doner ve veri yazilmaz
   - Guvenli eslesme sirasi: `S07KALN + S07SKOD`, 1-bazli satir no farki, son olarak tekil stok + kalan miktar eslesmesi
   - Talep eden kullanici ve guvenli create kimligi backend tarafinda yonetilir; UI bunlari body'ye eklemez
   - body `AxataOutboundDeliveryDocumentImportExecuteHttpRequest`
@@ -31272,9 +31322,12 @@ Enum degerleri JSON sozlesmesinde bulunur.
 | `enabled` | boolean | Hayir |  |
 | `modelCodes` | string[] | Hayir | nullable |
 | `orderLinkingEnabled` | boolean | Hayir |  |
+| `quantityConversionEnabled` | boolean | Hayir |  |
 | `requireOrderUserManualApproval` | boolean | Hayir |  |
 | `severeOverDeliveryMultiplier` | number (double) | Hayir |  |
 | `sourceWarehouseNo` | integer (int32) | Hayir |  |
+| `workflowEnabled` | boolean | Hayir |  |
+| `workflowMode` | string | Hayir | nullable |
 
 ### FurpaMerkezApi.Application.Modules.GreenGrocer.ProductCases.GreenGrocerProductCaseProfileDto
 
@@ -33143,10 +33196,13 @@ Enum degerleri JSON sozlesmesinde bulunur.
 
 | JSON alani | Tip | Zorunlu | Sinirlar |
 |---|---|---|---|
+| `alreadyInMicro` | boolean | Hayir |  |
 | `canStartAcceptance` | boolean | Hayir |  |
+| `canTransferToMicro` | boolean | Hayir |  |
 | `despatchId` | string | Hayir | nullable |
 | `documentCurrencyCode` | string | Hayir | nullable |
 | `documentId` | string | Hayir | nullable |
+| `existingMicroDocument` | string | Hayir | nullable |
 | `invoiceId` | string | Hayir | nullable |
 | `invoiceLookupId` | string | Hayir | nullable |
 | `invoiceTypeCode` | string | Hayir | nullable |
@@ -33154,7 +33210,10 @@ Enum degerleri JSON sozlesmesinde bulunur.
 | `lines` | FurpaMerkezApi.Application.Modules.KasaIslemleri.ManavMalKabulVeEtiket.ManavMalKabulVeEtiketInvoiceLineDto[] | Hayir | nullable |
 | `matchedSupplierCode` | string | Hayir | nullable |
 | `matchedSupplierName` | string | Hayir | nullable |
+| `microTransferMessage` | string | Hayir | nullable |
 | `payableAmount` | number (double) | Hayir |  |
+| `suggestedDocumentOrderNo` | integer (int32) | Hayir | nullable |
+| `suggestedDocumentSeries` | string | Hayir | nullable |
 | `supplierTaxNo` | string | Hayir | nullable |
 | `supplierTitle` | string | Hayir | nullable |
 | `taxExclusiveAmount` | number (double) | Hayir |  |
@@ -36044,6 +36103,15 @@ Enum degerleri JSON sozlesmesinde bulunur.
 | `status` | string | Hayir | nullable |
 | `unitsPerCase` | number (double) | Hayir | nullable |
 
+### FurpaMerkezApi.Application.Modules.SiparisIslemleri.Common.WarehouseOrderLineGreenGrocerRequestDto
+
+| JSON alani | Tip | Zorunlu | Sinirlar |
+|---|---|---|---|
+| `displayUnit` | string | Hayir | nullable |
+| `isReferenceOnly` | boolean | Hayir |  |
+| `mode` | string | Hayir | nullable |
+| `requestedCaseCount` | number (double) | Hayir |  |
+
 ### FurpaMerkezApi.Application.Modules.SiparisIslemleri.Common.WarehouseOrderLineItemDto
 
 | JSON alani | Tip | Zorunlu | Sinirlar |
@@ -36052,6 +36120,7 @@ Enum degerleri JSON sozlesmesinde bulunur.
 | `deliveredQuantity` | number (double) | Hayir |  |
 | `description` | string | Hayir | nullable |
 | `greenGrocerCase` | FurpaMerkezApi.Application.Modules.SiparisIslemleri.Common.WarehouseOrderLineGreenGrocerCaseDto | Hayir |  |
+| `greenGrocerRequest` | FurpaMerkezApi.Application.Modules.SiparisIslemleri.Common.WarehouseOrderLineGreenGrocerRequestDto | Hayir |  |
 | `isClosed` | boolean | Hayir |  |
 | `lineAmount` | number (double) | Hayir |  |
 | `lineGuid` | string (uuid) | Hayir | nullable |
@@ -37338,11 +37407,11 @@ Enum degerleri JSON sozlesmesinde bulunur.
 | `documentSerie` | string | Evet | minLength=0; maxLength=20 |
 | `documentType` | integer (int32) | Hayir | min=0; max=255; nullable |
 | `hardDelete` | boolean | Hayir |  |
-| `inputWarehouseNo` | integer (int32) | Hayir | min=1; max=2147483647; nullable |
+| `inputWarehouseNo` | integer (int32) | Hayir | min=0; max=2147483647; nullable |
 | `movementKind` | integer (int32) | Hayir | min=0; max=255; nullable |
 | `movementType` | integer (int32) | Hayir | min=0; max=255; nullable |
 | `normalReturn` | integer (int32) | Hayir | min=0; max=255; nullable |
-| `outputWarehouseNo` | integer (int32) | Hayir | min=1; max=2147483647; nullable |
+| `outputWarehouseNo` | integer (int32) | Hayir | min=0; max=2147483647; nullable |
 | `warehouseNo` | integer (int32) | Hayir | min=1; max=2147483647; nullable |
 
 ### FurpaMerkezApi.WebApi.Controllers.Modules.DuzeltmeIslemleri.MikroEvrakDuzenleme.StockMovementHeaderPatchHttpRequest
@@ -38441,6 +38510,8 @@ Enum degerleri JSON sozlesmesinde bulunur.
 | `documentNo` | string | Hayir | minLength=0; maxLength=25; nullable |
 | `documentOrderNo` | integer (int32) | Hayir | min=0; max=2147483647; nullable |
 | `documentSeries` | string | Hayir | minLength=0; maxLength=25; nullable |
+| `invoiceDocumentId` | string | Hayir | minLength=0; maxLength=25; nullable |
+| `invoiceUuid` | string | Hayir | minLength=0; maxLength=50; nullable |
 | `lines` | FurpaMerkezApi.WebApi.Controllers.Modules.KasaIslemleri.ManavMalKabulVeEtiket.ManavMalKabulVeEtiketCreateMicroGoodsReceiptLineHttpRequest[] | Evet |  |
 | `markAcceptanceRecordsTransferred` | boolean | Hayir |  |
 | `mikroUserNo` | integer (int32) | Hayir | min=0; max=32767; nullable |
@@ -38467,7 +38538,7 @@ Enum degerleri JSON sozlesmesinde bulunur.
 | `caseCount` | integer (int32) | Hayir | nullable |
 | `caseTare` | number (double) | Hayir |  |
 | `caseType` | string | Evet | minLength=0; maxLength=20 |
-| `documentNo` | string | Evet | minLength=0; maxLength=25 |
+| `documentNo` | string | Hayir | minLength=0; maxLength=25; nullable |
 | `documentSeries` | string | Hayir | minLength=0; maxLength=25; nullable |
 | `grossWeight` | number (double) | Hayir |  |
 | `palletTare` | number (double) | Hayir | nullable |
