@@ -9,8 +9,8 @@
         <strong>{{ selectedWarehouseLabel() }}</strong>
       </span>
       <span>
-        <b>Gun</b>
-        <strong>{{ lastLoadedDate() }}</strong>
+        <b>Tarih</b>
+        <strong>{{ lastLoadedDateRangeLabel() }}</strong>
       </span>
       <span>
         <b>Kayit</b>
@@ -40,8 +40,18 @@
     <form class="query-card banknote-query" [formGroup]="filtersForm" (ngSubmit)="loadTracks()" novalidate>
       <div class="query-grid banknote-query-grid">
         <label class="field date-field">
-          <span>Takip Gunu</span>
+          <span>Baslangic Tarihi</span>
           <input type="date" formControlName="targetDate" [max]="maxTargetDate" />
+        </label>
+
+        <label class="field date-field">
+          <span>Bitis Tarihi</span>
+          <input
+            type="date"
+            formControlName="endDate"
+            [min]="filtersForm.controls.targetDate.value || null"
+            [max]="maxTargetDate"
+          />
         </label>
 
         <label class="field search-field">
@@ -97,7 +107,7 @@
 
     <article class="state-card" *ngIf="isLoading()">
       <h3>Liste Yukleniyor</h3>
-      <p>{{ selectedWarehouseLabel() }} icin {{ filtersForm.controls.targetDate.value }} tarihli kayitlar getiriliyor.</p>
+      <p>{{ selectedWarehouseLabel() }} icin {{ getSelectedDateRangeLabel() }} tarihli kayitlar getiriliyor.</p>
     </article>
 
     <app-api-list-table
@@ -108,13 +118,13 @@
       [fitToWidth]="true"
       filterPlaceholder="ID, depo, teslim eden, teslim alan veya tutar ara"
       printTitle="Banknot Takipleri"
-      [printSubtitle]="selectedWarehouseLabel() + ' / ' + filtersForm.controls.targetDate.value"
+      [printSubtitle]="selectedWarehouseLabel() + ' / ' + lastLoadedDateRangeLabel()"
       (rowAction)="openDetail($event)"
     ></app-api-list-table>
 
     <article class="state-card" *ngIf="!isLoading() && !feedback() && !tracks().length">
       <h3>Kayit Bulunamadi</h3>
-      <p>Secilen gun ve depo kapsami icin banknot takip kaydi bulunmuyor.</p>
+      <p>Secilen tarih araligi ve depo kapsami icin banknot takip kaydi bulunmuyor.</p>
     </article>
 
     <section class="banknote-dialog-backdrop" *ngIf="isDetailDialogOpen()" (click)="closeDetail()">

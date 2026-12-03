@@ -558,12 +558,18 @@ export class KasaIslemleriService extends BaseApiService {
   getBanknotTakipleri(
     dateToGet: string,
     warehouseNo?: number | null,
-    search?: string | null
+    search?: string | null,
+    endDate?: string | null
   ): Observable<IFurpaBanknoteTrackApiDto[]> {
+    const normalizedEndDate = endDate?.trim() || undefined;
     return this.getWithQuery<IFurpaBanknoteTrackApiDto[]>(
       'kasa-islemleri/banknot-takipleri',
       {
         dateToGet,
+        endDate:
+          normalizedEndDate && normalizedEndDate !== dateToGet.trim()
+            ? normalizedEndDate
+            : undefined,
         warehouseNo: warehouseNo ?? undefined,
         search: search?.trim() || undefined
       }

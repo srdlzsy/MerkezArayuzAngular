@@ -126,6 +126,10 @@ export class BanknotTakipleriListComponent {
       nonNullable: true,
       validators: [Validators.required]
     }),
+    endDate: new FormControl<string>(this.getToday(), {
+      nonNullable: true,
+      validators: [Validators.required]
+    }),
     search: new FormControl<string>('', {
       nonNullable: true,
       validators: [Validators.maxLength(100)]
@@ -177,6 +181,12 @@ export class BanknotTakipleriListComponent {
   protected readonly isCreating = signal(false);
   protected readonly isSummaryTotalLoading = signal(false);
   protected readonly lastLoadedDate = signal(this.getToday());
+  protected readonly lastLoadedEndDate = signal(this.getToday());
+  protected readonly lastLoadedDateRangeLabel = computed(() => {
+    const start = this.lastLoadedDate();
+    const end = this.lastLoadedEndDate();
+    return !end || start === end ? start : `${start} - ${end}`;
+  });
   protected readonly maxTargetDate = this.getToday();
   private readonly activeDetailTrackId = signal<string | null>(null);
 
@@ -214,8 +224,13 @@ export class BanknotTakipleriListComponent {
   });
   protected readonly requestPath = computed(() => {
     const targetDate = this.filtersForm.controls.targetDate.value.trim() || 'YYYY-MM-DD';
+    const endDate = this.filtersForm.controls.endDate.value.trim();
     const warehouseNo = this.getRequestedWarehouseNo();
     const params = [`dateToGet=${targetDate}`];
+
+    if (endDate && endDate !== targetDate) {
+      params.push(`endDate=${endDate}`);
+    }
 
     if (warehouseNo) {
       params.push(`warehouseNo=${warehouseNo}`);
@@ -260,14 +275,47 @@ export class BanknotTakipleriListComponent {
     this.loadTracks();
   }
 
+  protected getSelectedDateRangeLabel(): string {
+    const start = this.filtersForm.controls.targetDate.value.trim();
+    const end = this.filtersForm.controls.endDate.value.trim();
+
+    if (!start) {
+      return end || '-';
+    }
+
+    return !end || start === end ? start : `${start} - ${end}`;
+  }
+
   protected loadTracks(): void {
     const targetDate = this.filtersForm.controls.targetDate.value.trim();
+    const endDate = this.filtersForm.controls.endDate.value.trim() || targetDate;
 
     if (!targetDate) {
       this.feedback.set({
         tone: 'error',
         title: 'Tarih gerekli',
-        message: 'Banknot takip kayitlarini getirmek icin once bir gun secin.'
+        message: 'Banknot takip kayitlarini getirmek icin once baslangic tarihi secin.'
+      });
+      return;
+    }
+
+    if (endDate < targetDate) {
+      this.feedback.set({
+        tone: 'error',
+        title: 'Tarih araligi gecersiz',
+        message: 'Bitis tarihi baslangic tarihinden once olamaz.'
+      });
+      return;
+    }
+
+    const inclusiveDayCount = Math.round(
+      (Date.parse(`${endDate}T00:00:00Z`) - Date.parse(`${targetDate}T00:00:00Z`)) / 86_400_000
+    ) + 1;
+    if (Number.isFinite(inclusiveDayCount) && inclusiveDayCount > 366) {
+      this.feedback.set({
+        tone: 'error',
+        title: 'Tarih araligi cok genis',
+        message: 'En fazla 366 gunluk tarih araligi sorgulanabilir.'
       });
       return;
     }
@@ -294,7 +342,8 @@ export class BanknotTakipleriListComponent {
       .getBanknotTakipleri(
         targetDate,
         this.getRequestedWarehouseNo(),
-        this.filtersForm.controls.search.value
+        this.filtersForm.controls.search.value,
+        endDate
       )
       .pipe(
         takeUntilDestroyed(this.destroyRef),
@@ -304,12 +353,13 @@ export class BanknotTakipleriListComponent {
         next: (tracks: IFurpaBanknoteTrackApiDto[]) => {
           this.tracks.set(this.sortTracks(tracks ?? []));
           this.lastLoadedDate.set(targetDate);
+          this.lastLoadedEndDate.set(endDate);
 
           if (!tracks?.length) {
             this.feedback.set({
               tone: 'info',
               title: 'Kayit bulunamadi',
-              message: 'Secilen gun ve depo kapsami icin banknot takip kaydi donmedi.'
+              message: 'Secilen tarih araligi ve depo kapsami icin banknot takip kaydi donmedi.'
             });
           }
         },
@@ -532,9 +582,15 @@ export class BanknotTakipleriListComponent {
               : 'Ayni depo ve gun icin mevcut kayit dondu.'
           });
           this.isCreatePanelOpen.set(true);
-          this.filtersForm.controls.targetDate.setValue(
-            toDateOnly(response.banknoteTrackDate) || this.getToday()
-          );
+          const createdDate = toDateOnly(response.banknoteTrackDate) || this.getToday();
+          const currentStart = this.filtersForm.controls.targetDate.value.trim();
+          const currentEnd = this.filtersForm.controls.endDate.value.trim();
+          if (!currentStart || createdDate < currentStart) {
+            this.filtersForm.controls.targetDate.setValue(createdDate);
+          }
+          if (!currentEnd || createdDate > currentEnd) {
+            this.filtersForm.controls.endDate.setValue(createdDate);
+          }
           this.createForm.markAsPristine();
           this.loadTracks();
         },
@@ -550,7 +606,10 @@ export class BanknotTakipleriListComponent {
 
   protected resetCreateForm(): void {
     this.createForm.reset({
-      banknoteTrackDate: this.filtersForm.controls.targetDate.value || this.getToday(),
+      banknoteTrackDate:
+        this.filtersForm.controls.endDate.value ||
+        this.filtersForm.controls.targetDate.value ||
+        this.getToday(),
       warehouseNo:
         this.canUseWarehouseScope() && this.warehouseMode() === 'custom'
           ? this.toOptionalNumber(this.filtersForm.getRawValue().customWarehouseNo) ?? null

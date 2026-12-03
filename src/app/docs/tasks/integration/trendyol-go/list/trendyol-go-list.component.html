@@ -682,12 +682,49 @@
         </div>
       </div>
 
-      <section class="multi-store-picker" *ngIf="directPriceStockForm.controls.targetScope.value === 'multiple'">
-        <header>
-          <div>
-            <strong>Hedef Mağazalar ({{ selectedDirectStores().length }} / {{ stores().length }})</strong>
-          </div>
+      <section
+        class="multi-store-picker"
+        [class.is-open]="multiStorePickerOpen()"
+        *ngIf="directPriceStockForm.controls.targetScope.value === 'multiple'"
+      >
+        <header class="multi-store-accordion-head">
+          <button
+            type="button"
+            class="multi-store-accordion-toggle"
+            [attr.aria-expanded]="multiStorePickerOpen()"
+            (click)="toggleMultiStorePicker()"
+          >
+            <i
+              class="fa-solid multi-store-chevron"
+              [class.fa-chevron-down]="multiStorePickerOpen()"
+              [class.fa-chevron-right]="!multiStorePickerOpen()"
+              aria-hidden="true"
+            ></i>
+            <strong>Hedef Mağazalar</strong>
+            <span
+              class="multi-store-count-badge"
+              [class.has-selection]="selectedDirectStores().length > 0"
+            >
+              {{ selectedDirectStores().length }} / {{ stores().length }}
+            </span>
+            <span class="multi-store-summary" *ngIf="!multiStorePickerOpen()">
+              <ng-container *ngIf="selectedDirectStoresPreview() as preview; else noStorePickedHint">
+                {{ preview }}
+              </ng-container>
+              <ng-template #noStorePickedHint>Şube seçmek için tıklayın</ng-template>
+            </span>
+          </button>
+
           <div class="multi-store-actions">
+            <input
+              *ngIf="multiStorePickerOpen()"
+              type="search"
+              class="multi-store-search-input"
+              [value]="multiStoreSearch()"
+              placeholder="Şube veya depo ara..."
+              aria-label="Hedef mağazalarda ara"
+              (input)="onMultiStoreSearchInput($event)"
+            />
             <button type="button" class="secondary-button compact-btn" (click)="selectAllDirectStores()">
               <i class="fa-solid fa-check-double"></i>
               <span>Tümünü Seç</span>
@@ -703,34 +740,40 @@
             </button>
           </div>
         </header>
-        <div class="multi-store-grid">
-          <div
-            class="multi-store-option"
-            *ngFor="let store of stores(); trackBy: trackByStore"
-            [class.is-selected]="selectedDirectStoreIds().has(store.storeId)"
-            [class.is-previewed]="selectedStoreId() === store.storeId"
-          >
-            <label>
-              <input
-                type="checkbox"
-                [checked]="selectedDirectStoreIds().has(store.storeId)"
-                (change)="toggleDirectStore(store.storeId)"
-              />
-              <span>
-                <strong>{{ store.storeName }}</strong>
-                <small>Depo {{ store.warehouseNo }} &bull; #{{ store.storeId }}</small>
-              </span>
-            </label>
-            <button
-              type="button"
-              class="icon-button store-preview-button"
-              (click)="previewDirectStore(store.storeId)"
-              [disabled]="loadingDirectPreview()"
-              [title]="store.storeName + ' ürün listesini göster'"
+
+        <div class="multi-store-body" *ngIf="multiStorePickerOpen()">
+          <div class="multi-store-grid" *ngIf="filteredDirectStores().length > 0; else emptyMultiStoreFilter">
+            <div
+              class="multi-store-option"
+              *ngFor="let store of filteredDirectStores(); trackBy: trackByStore"
+              [class.is-selected]="selectedDirectStoreIds().has(store.storeId)"
+              [class.is-previewed]="selectedStoreId() === store.storeId"
             >
-              <i class="fa-solid fa-eye"></i>
-            </button>
+              <label>
+                <input
+                  type="checkbox"
+                  [checked]="selectedDirectStoreIds().has(store.storeId)"
+                  (change)="toggleDirectStore(store.storeId)"
+                />
+                <span>
+                  <strong>{{ store.storeName }}</strong>
+                  <small>Depo {{ store.warehouseNo }} &bull; #{{ store.storeId }}</small>
+                </span>
+              </label>
+              <button
+                type="button"
+                class="icon-button store-preview-button"
+                (click)="previewDirectStore(store.storeId)"
+                [disabled]="loadingDirectPreview()"
+                [title]="store.storeName + ' ürün listesini göster'"
+              >
+                <i class="fa-solid fa-eye"></i>
+              </button>
+            </div>
           </div>
+          <ng-template #emptyMultiStoreFilter>
+            <div class="multi-store-empty">Aramaya uygun mağaza bulunamadı.</div>
+          </ng-template>
         </div>
       </section>
 

@@ -22,6 +22,7 @@ import { finalize } from 'rxjs';
 import { AramaService } from '../../../../../core/api/module-services/arama.service';
 import { formatDateOnly } from '../../../../../core/api/furpa-merkez-api.utils';
 import { GreenGrocerService } from '../../../../../core/api/module-services/green-grocer.service';
+import { resolveEffectiveGreenGrocerWorkflow } from '../../../../../core/api/module-services/green-grocer-capabilities.helpers';
 import { SiparisIslemleriService } from '../../../../../core/api/module-services/siparis-islemleri.service';
 import { AuthService } from '../../../../../core/auth/services/auth.service';
 import { DOCS_PAGES } from '../../../../config/docs-pages.config';
@@ -458,13 +459,10 @@ export class AlinanDepoSiparisleriCreateComponent extends DocsTaskDialogBase {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (capabilities: GreenGrocerProductCaseCapabilitiesDto) => {
+          const workflow = resolveEffectiveGreenGrocerWorkflow(capabilities);
           this.greenGrocerCapabilitiesLoaded = true;
-          this.greenGrocerQuantityConversionEnabled =
-            capabilities.quantityConversionEnabled ?? capabilities.enabled;
-          this.greenGrocerCaseRequestReferenceMode =
-            capabilities.workflowEnabled === true &&
-            (capabilities.workflowMode ?? '').toLocaleLowerCase('tr-TR') ===
-              'caserequestreference';
+          this.greenGrocerQuantityConversionEnabled = workflow.quantityConversionEnabled;
+          this.greenGrocerCaseRequestReferenceMode = workflow.caseRequestReferenceMode;
           if (capabilities.sourceWarehouseNo > 0) {
             this.greenGrocerSourceWarehouseNo = capabilities.sourceWarehouseNo;
           }

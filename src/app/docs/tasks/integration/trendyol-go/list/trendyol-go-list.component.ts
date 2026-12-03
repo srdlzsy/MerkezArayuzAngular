@@ -169,6 +169,8 @@ export class TrendyolGoListComponent {
   protected readonly selectedStoreId = signal<number | null>(null);
   protected readonly directTargetScope = signal<DirectTargetScope>('single');
   protected readonly selectedDirectStoreIds = signal<ReadonlySet<number>>(new Set());
+  protected readonly multiStorePickerOpen = signal(false);
+  protected readonly multiStoreSearch = signal('');
   protected readonly activeView = signal<'orders' | 'price-stock' | 'catalog-sync' | 'workflows' | 'management' | 'advanced'>('orders');
   protected readonly priceStockSubView = signal<'direct' | 'snapshot'>('direct');
   protected readonly directPreview = signal<ITrendyolGoDirectPriceStockPreviewApiDto | null>(null);
@@ -392,6 +394,31 @@ export class TrendyolGoListComponent {
   protected readonly selectedDirectStores = computed(() => {
     const selectedIds = this.selectedDirectStoreIds();
     return this.stores().filter((store) => selectedIds.has(store.storeId));
+  });
+  protected readonly filteredDirectStores = computed(() => {
+    const term = this.multiStoreSearch().trim().toLocaleLowerCase('tr-TR');
+    const allStores = this.stores();
+    if (!term) {
+      return allStores;
+    }
+    return allStores.filter((store) =>
+      `${store.storeName} ${store.warehouseNo} ${store.storeId}`
+        .toLocaleLowerCase('tr-TR')
+        .includes(term)
+    );
+  });
+  protected readonly selectedDirectStoresPreview = computed(() => {
+    const selected = this.selectedDirectStores();
+    if (selected.length === 0) {
+      return '';
+    }
+    if (selected.length === this.stores().length && selected.length > 1) {
+      return 'Tüm şubeler seçili';
+    }
+    const maxNames = 4;
+    const names = selected.slice(0, maxNames).map((store) => store.storeName).join(', ');
+    const overflow = selected.length - maxNames;
+    return overflow > 0 ? `${names} +${overflow} şube` : names;
   });
   protected readonly directPreviewTargetStoreId = computed(() =>
     resolveTrendyolGoDirectPreviewStoreId(
@@ -1535,6 +1562,9 @@ export class TrendyolGoListComponent {
       this.stores()
     );
     if (!storeId || !this.canList()) {
+      if (scope === 'multiple' && this.selectedDirectStores().length === 0) {
+        this.multiStorePickerOpen.set(true);
+      }
       this.setFeedback(
         'error',
         scope === 'multiple'
@@ -1542,6 +1572,10 @@ export class TrendyolGoListComponent {
           : 'Mikro fiyat önizlemesi için mağaza seçin.'
       );
       return;
+    }
+
+    if (scope === 'multiple' && explicitStoreId === undefined) {
+      this.multiStorePickerOpen.set(false);
     }
 
     if (scope === 'multiple' && this.selectedStoreId() !== storeId) {
@@ -1615,6 +1649,15 @@ export class TrendyolGoListComponent {
     this.catalogPreviewPage.update((page) =>
       Math.min(Math.max(page + delta, 0), this.catalogPreviewPageCount() - 1)
     );
+  }
+
+  protected toggleMultiStorePicker(): void {
+    this.multiStorePickerOpen.update((open) => !open);
+  }
+
+  protected onMultiStoreSearchInput(event: Event): void {
+    const target = event.target as HTMLInputElement | null;
+    this.multiStoreSearch.set(target?.value ?? '');
   }
 
   protected toggleDirectStore(storeId: number): void {

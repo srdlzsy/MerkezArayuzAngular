@@ -461,6 +461,59 @@ describe('EtiketBelgeleriListComponent document print order', () => {
     expect(getEtiketBelgesi).toHaveBeenCalledOnceWith(456);
     expect(component.products()).toEqual([]);
   });
+
+  it('expands label print list by per-row copy count while keeping table and price report unique', () => {
+    const documentProducts = [
+      { productCode: 'A', productName: 'Urun A', barcode: '111', price: 30, oldPrice: 25, pluNo: 0 },
+      { productCode: 'B', productName: 'Urun B', barcode: '222', price: 10, oldPrice: 12, pluNo: 0 }
+    ];
+    const getEtiketBelgesi = jasmine.createSpy('getEtiketBelgesi').and.returnValue(of(documentProducts));
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AuthService, useValue: { currentUser: signal(null) } },
+        { provide: KasaIslemleriService, useValue: { getEtiketBelgesi } },
+        { provide: InPlacePrintService, useValue: {} },
+        { provide: Dialog, useValue: {} }
+      ]
+    });
+
+    const component = TestBed.runInInjectionContext(
+      () => new EtiketBelgeleriListComponent()
+    ) as any;
+    spyOn(component, 'printWithStylesheet').and.returnValue(Promise.resolve());
+    component.filtersForm.controls.documentSearch.setValue('123');
+    component.searchDocument();
+
+    const firstRow = component.products()[0];
+    const secondRow = component.products()[1];
+    expect(component.getProductCopyCount(firstRow)).toBe(1);
+    expect(component.hasCustomCopyCounts()).toBeFalse();
+
+    component.setProductCopyCount(firstRow, 3);
+    component.incrementProductCopyCount(secondRow);
+    expect(component.getProductCopyCount(firstRow)).toBe(3);
+    expect(component.getProductCopyCount(secondRow)).toBe(2);
+    expect(component.hasCustomCopyCounts()).toBeTrue();
+
+    expect(component.visibleProducts().map((p: any) => p.productCode)).toEqual(['A', 'B']);
+    expect(component.priceChangePrintProducts().map((p: any) => p.productCode)).toEqual(['A', 'B']);
+    expect(component.labelPrintProducts().map((p: any) => p.productCode)).toEqual(['A', 'A', 'A', 'B', 'B']);
+    expect(component.printPageCount()).toBe(5);
+
+    component.printLabels();
+    expect(component.printPreviewProducts().map((p: any) => p.productCode)).toEqual(['A', 'A', 'A', 'B', 'B']);
+
+    component.setProductCopyCount(firstRow, 999);
+    expect(component.getProductCopyCount(firstRow)).toBe(50);
+
+    component.setProductCopyCount(firstRow, 0);
+    expect(component.getProductCopyCount(firstRow)).toBe(1);
+
+    component.resetAllCopyCounts();
+    expect(component.hasCustomCopyCounts()).toBeFalse();
+    expect(component.labelPrintProducts().map((p: any) => p.productCode)).toEqual(['A', 'B']);
+  });
 });
 
 describe('Etiket Belgeleri label registry', () => {

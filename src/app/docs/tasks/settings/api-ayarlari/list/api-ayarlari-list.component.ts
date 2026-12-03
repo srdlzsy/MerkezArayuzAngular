@@ -134,7 +134,9 @@ export class ApiAyarlariListComponent implements OnInit {
     if (field.type === 'number-list') {
       const values = raw
         .split(',')
-        .map((item) => Number(item.trim()))
+        .map((item) => item.trim())
+        .filter(Boolean)
+        .map((item) => Number(item))
         .filter((item) => Number.isFinite(item));
       this.setValue(field.path, values);
       return;

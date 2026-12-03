@@ -659,6 +659,44 @@ export class OnerilenDepoSiparisleriListComponent {
     }).format(this.safeNumber(value));
   }
 
+  protected formatExclusionShortLabel(code: string, fallback: string): string {
+    switch (code) {
+      case 'BARCODE_MISSING':
+        return 'Barkod eksik';
+      case 'OPEN_ORDER_COVERS_NEED':
+        return 'Açık sipariş karşılıyor';
+      case 'TARGET_STOCK_SUFFICIENT':
+        return 'Stok yeterli';
+      case 'MAXIMUM_STOCK_REACHED':
+        return 'Azami stokta';
+      case 'SOURCE_STOCK_UNAVAILABLE':
+        return 'Kaynakta yok';
+      case 'PACKAGE_OR_LIMIT':
+        return 'Koli / sınır';
+      default:
+        return fallback;
+    }
+  }
+
+  protected formatExclusionTitle(code: string, fallback: string): string {
+    switch (code) {
+      case 'BARCODE_MISSING':
+        return 'Ana barkod tanımsız';
+      case 'OPEN_ORDER_COVERS_NEED':
+        return 'Açık depo siparişi ihtiyacı karşılıyor';
+      case 'TARGET_STOCK_SUFFICIENT':
+        return 'Hedef depo stoğu yeterli';
+      case 'MAXIMUM_STOCK_REACHED':
+        return 'Azami stok sınırına ulaşılmış';
+      case 'SOURCE_STOCK_UNAVAILABLE':
+        return 'Kaynak depoda stok yok';
+      case 'PACKAGE_OR_LIMIT':
+        return 'Koli veya stok sınırı nedeniyle miktar oluşmadı';
+      default:
+        return fallback;
+    }
+  }
+
   protected getUnitMultiplier(item: SuggestedWarehouseOrderListItemDto): number {
     const unitMultiplier = this.safeNumber(item.unitMultiplier);
     return unitMultiplier > 0 ? unitMultiplier : this.safeNumber(item.packageFactor);

@@ -141,8 +141,11 @@ export class EtiketBelgeleriListComponent {
     return key ? `${key}:${this.productSortDirection()}` : '';
   });
 
+  protected readonly minLabelCopyCount = 1;
+  protected readonly maxLabelCopyCount = 50;
   protected readonly products = signal<IEtiketBasimProduct[]>([]);
   private readonly hiddenProductKeysState = signal<readonly string[]>([]);
+  private readonly productCopyCountsState = signal<Record<string, number>>({});
   protected readonly recentDocuments = signal<ILabelDocument[]>([]);
   protected readonly feedback = signal<ActionFeedback | null>(null);
   protected readonly isLoadingProducts = signal(false);
@@ -217,8 +220,11 @@ export class EtiketBelgeleriListComponent {
       ? this.promotionProducts()
       : this.activeProducts();
   });
+  protected readonly hasCustomCopyCounts = computed(
+    () => Object.keys(this.productCopyCountsState()).length > 0
+  );
   protected readonly labelPrintProducts = computed(() =>
-    this.applyProductTools(this.previewProducts())
+    this.expandProductsByCopyCount(this.applyProductTools(this.previewProducts()))
   );
   protected readonly priceChangePrintProducts = computed(() =>
     this.applyProductTools(this.activeProducts())
@@ -244,7 +250,7 @@ export class EtiketBelgeleriListComponent {
     return Math.ceil(this.labelPrintProducts().length / capacity);
   });
   protected readonly printMissingBarcodeCount = computed(
-    () => this.labelPrintProducts().filter((product) => !product.barcode.trim()).length
+    () => this.applyProductTools(this.previewProducts()).filter((product) => !product.barcode.trim()).length
   );
   protected readonly labelPreviewInputs = computed<Record<string, unknown>>(() => ({
     productsToPrint: this.printPreviewProducts()
@@ -487,6 +493,7 @@ export class EtiketBelgeleriListComponent {
   protected clearList(): void {
     this.products.set([]);
     this.hiddenProductKeysState.set([]);
+    this.productCopyCountsState.set({});
     this.resetPrintPreview();
     this.clearProductTableTools();
     this.currentPage.set(1);
@@ -568,6 +575,53 @@ export class EtiketBelgeleriListComponent {
       'Urun geri alindi',
       `${this.getProductDisplayName(product)} yeniden yazdirma listesine eklendi.`
     );
+  }
+
+  protected getProductCopyCount(product: IEtiketBasimProduct): number {
+    const key = this.getProductRowKey(product);
+    return this.normalizeCopyCount(this.productCopyCountsState()[key]);
+  }
+
+  protected setProductCopyCount(product: IEtiketBasimProduct, rawValue: string | number): void {
+    const key = this.getProductRowKey(product);
+    if (!key) {
+      return;
+    }
+
+    const parsed = typeof rawValue === 'number' ? rawValue : Number.parseInt(rawValue, 10);
+    const nextCount = this.normalizeCopyCount(parsed);
+
+    this.productCopyCountsState.update((current) => {
+      if (nextCount === this.minLabelCopyCount) {
+        if (!(key in current)) {
+          return current;
+        }
+        const { [key]: _removed, ...rest } = current;
+        return rest;
+      }
+
+      if (current[key] === nextCount) {
+        return current;
+      }
+
+      return { ...current, [key]: nextCount };
+    });
+  }
+
+  protected incrementProductCopyCount(product: IEtiketBasimProduct): void {
+    this.setProductCopyCount(product, this.getProductCopyCount(product) + 1);
+  }
+
+  protected decrementProductCopyCount(product: IEtiketBasimProduct): void {
+    this.setProductCopyCount(product, this.getProductCopyCount(product) - 1);
+  }
+
+  protected resetAllCopyCounts(): void {
+    if (!this.hasCustomCopyCounts()) {
+      return;
+    }
+
+    this.productCopyCountsState.set({});
   }
 
   protected getPriceTrendLabel(product: IEtiketBasimProduct): string {
@@ -847,6 +901,7 @@ export class EtiketBelgeleriListComponent {
 
           this.products.set(productRows);
           this.hiddenProductKeysState.set([]);
+          this.productCopyCountsState.set({});
           this.clearProductTableTools();
           this.currentPage.set(1);
           this.lastLoadedSource.set(sourceLabel);
@@ -865,6 +920,7 @@ export class EtiketBelgeleriListComponent {
 
           this.products.set([]);
           this.hiddenProductKeysState.set([]);
+          this.productCopyCountsState.set({});
           this.setFeedback(
             'error',
             'Veri getirilemedi',
@@ -1025,6 +1081,33 @@ export class EtiketBelgeleriListComponent {
 
   private clearHiddenProducts(): void {
     this.hiddenProductKeysState.set([]);
+  }
+
+  private normalizeCopyCount(value: number | undefined): number {
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      return this.minLabelCopyCount;
+    }
+
+    return Math.min(
+      this.maxLabelCopyCount,
+      Math.max(this.minLabelCopyCount, Math.trunc(value))
+    );
+  }
+
+  private expandProductsByCopyCount(
+    products: readonly IEtiketBasimProduct[]
+  ): IEtiketBasimProduct[] {
+    const copyCounts = this.productCopyCountsState();
+    const expanded: IEtiketBasimProduct[] = [];
+
+    for (const product of products) {
+      const count = this.normalizeCopyCount(copyCounts[this.getProductRowKey(product)]);
+      for (let copyIndex = 0; copyIndex < count; copyIndex++) {
+        expanded.push(product);
+      }
+    }
+
+    return expanded;
   }
 
   private applyProductTools(products: readonly IEtiketBasimProduct[]): IEtiketBasimProduct[] {

@@ -2,24 +2,25 @@
   <article class="suggested-workspace warehouse-suggested">
     <header class="page-head">
       <div class="title-block">
-        <span class="section-kicker">Sipariş İşlemleri</span>
         <div class="title-row">
-          <h2>{{ current.title }}</h2>
+          <span class="section-kicker">Sipariş İşlemleri</span>
+          <span class="title-sep" aria-hidden="true">/</span>
+          <h2>Önerilen Depo Siparişleri</h2>
           <span class="scope-pill">Hedef: {{ targetWarehouseLabel() }}</span>
         </div>
       </div>
 
-      <div class="metric-strip">
+      <div class="metric-strip" aria-label="Özet metrikler">
         <article>
-          <span>Öneri Satırı</span>
-          <strong>{{ lines().length }}</strong>
+          <span>Öneri</span>
+          <strong>{{ formatNumber(lines().length) }}</strong>
         </article>
         <article>
           <span>Seçili</span>
-          <strong>{{ selectedCount() }}</strong>
+          <strong>{{ formatNumber(selectedCount()) }}</strong>
         </article>
         <article>
-          <span>Toplam İhtiyaç</span>
+          <span>İhtiyaç</span>
           <strong>{{ formatNumber(totalNeed()) }}</strong>
         </article>
         <article class="is-accent">
@@ -59,19 +60,28 @@
         <button type="submit" class="task-action task-action-primary" [disabled]="isLoading()">
           {{ isLoading() ? 'Yükleniyor...' : 'Listele' }}
         </button>
+
+        <span
+          class="query-hint"
+          title="Merkez depo gibi güvenilir kaynak depolardaki açık gelen depo siparişleri ihtiyaç hesabından otomatik düşülür."
+        >
+          Açık depo siparişleri ihtiyaçtan düşülür
+        </span>
       </div>
 
-      <div class="analysis-strip">
-        <span class="analysis-pill analysis-pill-muted">Açık depo siparişleri ihtiyaç hesabından düşülür</span>
+      <div class="analysis-strip" *ngIf="analysis() || sourceWarehousesError()">
         <ng-container *ngIf="analysis() as currentAnalysis">
-          <span class="analysis-pill">
-            {{ currentAnalysis.candidateCount }} ürün incelendi · {{ currentAnalysis.suggestedCount }} önerildi
+          <span class="analysis-pill analysis-pill-strong">
+            {{ formatNumber(currentAnalysis.candidateCount) }} ürün incelendi ·
+            {{ formatNumber(currentAnalysis.suggestedCount) }} önerildi
           </span>
           <span
             class="analysis-pill analysis-pill-muted"
             *ngFor="let reason of currentAnalysis.exclusions"
+            [title]="formatExclusionTitle(reason.code, reason.label)"
           >
-            {{ reason.label }}: {{ reason.count }}
+            {{ formatExclusionShortLabel(reason.code, reason.label) }}:
+            <strong>{{ formatNumber(reason.count) }}</strong>
           </span>
         </ng-container>
         <span class="warning-text" *ngIf="sourceWarehousesError()">{{ sourceWarehousesError() }}</span>
@@ -91,79 +101,6 @@
       </div>
     </article>
 
-    <section class="table-toolbar" *ngIf="lines().length">
-      <div class="toolbar-left">
-        <div class="toolbar-search">
-          <input
-            type="search"
-            [value]="searchTerm()"
-            placeholder="Liste içinde stok adı, kodu veya barkod ara..."
-            (input)="onSearchInput($event)"
-          />
-        </div>
-
-        <div class="filter-pills" role="group" aria-label="Satır filtresi">
-          <button
-            type="button"
-            [class.is-active]="lineFilter() === 'all'"
-            (click)="lineFilter.set('all')"
-          >
-            Tümü ({{ lines().length }})
-          </button>
-          <button
-            type="button"
-            [class.is-active]="lineFilter() === 'selected'"
-            (click)="lineFilter.set('selected')"
-          >
-            Seçili ({{ selectedCount() }})
-          </button>
-          <button
-            type="button"
-            class="pill-warn"
-            *ngIf="warningCount() > 0"
-            [class.is-active]="lineFilter() === 'warning'"
-            (click)="lineFilter.set('warning')"
-          >
-            Koli Uyarısı ({{ warningCount() }})
-          </button>
-        </div>
-      </div>
-
-      <div class="toolbar-right">
-        <span class="selection-summary-chip" *ngIf="selectedCount() > 0">
-          {{ selectedCount() }} satır · {{ formatNumber(selectedQuantity()) }} miktar
-        </span>
-        <button
-          type="button"
-          class="task-action task-action-accent"
-          (click)="printSuggestions()"
-          [disabled]="isLoading() || !lines().length"
-        >
-          {{
-            selectedCount() > 0 && selectedCount() < lines().length
-              ? 'Seçilenleri Yazdır (A4)'
-              : 'Yazdır (A4)'
-          }}
-        </button>
-        <button
-          type="button"
-          class="task-action task-action-secondary"
-          *ngIf="selectedCount() > 0"
-          (click)="clearSelection()"
-        >
-          Seçimi Temizle
-        </button>
-        <button
-          type="button"
-          class="task-action task-action-primary"
-          (click)="openConvertDialog()"
-          [disabled]="selectedCount() === 0"
-        >
-          Siparişe Çevir ({{ selectedCount() }})
-        </button>
-      </div>
-    </section>
-
     <div class="list-panel">
       <article class="state-card" *ngIf="isLoading()">
         <div class="state-card-copy">
@@ -172,7 +109,78 @@
         </div>
       </article>
 
-      <div class="table-wrap" *ngIf="!isLoading() && visibleLines().length">
+      <section class="table-shell" *ngIf="!isLoading() && lines().length">
+        <div class="table-toolbar">
+          <div class="toolbar-left">
+            <div class="toolbar-search">
+              <input
+                type="search"
+                [value]="searchTerm()"
+                placeholder="Stok adı, kodu veya barkod ara..."
+                (input)="onSearchInput($event)"
+              />
+            </div>
+
+            <div class="filter-pills" role="group" aria-label="Satır filtresi">
+              <button
+                type="button"
+                [class.is-active]="lineFilter() === 'all'"
+                (click)="lineFilter.set('all')"
+              >
+                Tümü ({{ lines().length }})
+              </button>
+              <button
+                type="button"
+                [class.is-active]="lineFilter() === 'selected'"
+                (click)="lineFilter.set('selected')"
+              >
+                Seçili ({{ selectedCount() }})
+              </button>
+              <button
+                type="button"
+                class="pill-warn"
+                *ngIf="warningCount() > 0"
+                [class.is-active]="lineFilter() === 'warning'"
+                (click)="lineFilter.set('warning')"
+              >
+                Koli Uyarısı ({{ warningCount() }})
+              </button>
+            </div>
+          </div>
+
+          <div class="toolbar-right">
+            <button
+              type="button"
+              class="task-action task-action-accent"
+              (click)="printSuggestions()"
+              [disabled]="isLoading() || !lines().length"
+            >
+              {{
+                selectedCount() > 0 && selectedCount() < lines().length
+                  ? 'Seçilenleri Yazdır (A4)'
+                  : 'Yazdır (A4)'
+              }}
+            </button>
+            <button
+              type="button"
+              class="task-action task-action-secondary"
+              *ngIf="selectedCount() > 0"
+              (click)="clearSelection()"
+            >
+              Seçimi Temizle
+            </button>
+            <button
+              type="button"
+              class="task-action task-action-primary"
+              (click)="openConvertDialog()"
+              [disabled]="selectedCount() === 0"
+            >
+              Siparişe Çevir ({{ selectedCount() }})
+            </button>
+          </div>
+        </div>
+
+        <div class="table-wrap" *ngIf="visibleLines().length">
         <table class="data-table">
           <thead>
             <tr>
@@ -280,19 +288,20 @@
         </table>
       </div>
 
-      <article class="state-card" *ngIf="!isLoading() && lines().length && !visibleLines().length">
-        <div class="state-card-copy">
-          <h3>Filtreye uygun satır yok</h3>
-          <p>Arama veya durum filtresini temizleyerek tüm öneri satırlarını görebilirsiniz.</p>
-        </div>
-        <button
-          type="button"
-          class="task-action task-action-secondary"
-          (click)="searchTerm.set(''); lineFilter.set('all')"
-        >
-          Filtreyi Temizle
-        </button>
-      </article>
+        <article class="state-card state-card-inline" *ngIf="!visibleLines().length">
+          <div class="state-card-copy">
+            <h3>Filtreye uygun satır yok</h3>
+            <p>Arama veya durum filtresini temizleyerek tüm öneri satırlarını görebilirsiniz.</p>
+          </div>
+          <button
+            type="button"
+            class="task-action task-action-secondary"
+            (click)="searchTerm.set(''); lineFilter.set('all')"
+          >
+            Filtreyi Temizle
+          </button>
+        </article>
+      </section>
 
       <article class="state-card" *ngIf="!isLoading() && !lines().length">
         <div class="state-card-copy">

@@ -58,10 +58,11 @@ describe('Print layout regression', () => {
     document.body.appendChild(frame);
 
     const frameDocument = frame.contentDocument as Document;
+    const measurableCss = css.replace(/@media\s+print/gi, '@media all');
     frameDocument.open();
     frameDocument.write(`<!doctype html>
       <html>
-        <head><style>${css}</style></head>
+        <head><style>${measurableCss}</style></head>
         <body>${buildFixture(profile)}</body>
       </html>`);
     frameDocument.close();
