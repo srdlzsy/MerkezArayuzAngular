@@ -29,3 +29,5 @@ export * from './rol-yetki.dtos';
 export * from './arama.dtos';
 export * from './operasyon-islemleri.dtos';
 export * from './entegrasyon-islemleri.dtos';
+export * from './muhasebe-islemleri.dtos';
+export * from './muhasebe-islemleri.service';

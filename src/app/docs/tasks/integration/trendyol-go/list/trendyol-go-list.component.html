@@ -2299,6 +2299,27 @@
             [style.width.%]="modalSum.progressPercent"
           ></div>
         </div>
+        <div class="modal-product-totals" *ngIf="modalSum.hasItemCounts">
+          <span class="modal-total-pill">
+            Toplam: <strong>{{ modalSum.totalItemsDispatched | number:'1.0-0' }}</strong> ürün
+          </span>
+          <span class="modal-total-pill is-success">
+            <i class="fa-solid fa-check"></i>
+            <strong>{{ modalSum.totalSucceededItems | number:'1.0-0' }}</strong> başarılı
+          </span>
+          <span class="modal-total-pill is-danger" *ngIf="modalSum.totalFailedItems > 0">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <strong>{{ modalSum.totalFailedItems | number:'1.0-0' }}</strong> hatalı
+          </span>
+          <span class="modal-total-pill is-info" *ngIf="modalSum.totalAlternateRecoveredItems > 0">
+            <i class="fa-solid fa-arrows-rotate"></i>
+            <strong>{{ modalSum.totalAlternateRecoveredItems | number:'1.0-0' }}</strong> alternatif barkodla düzeltildi
+          </span>
+          <span class="modal-total-pill is-info" *ngIf="modalSum.totalCatalogCreatedItems > 0">
+            <i class="fa-solid fa-boxes-stacked"></i>
+            <strong>{{ modalSum.totalCatalogCreatedItems | number:'1.0-0' }}</strong> yeni katalog açıldı
+          </span>
+        </div>
       </div>
 
       <div class="dispatch-modal-kpis">
@@ -2369,76 +2390,170 @@
             </tr>
           </thead>
           <tbody>
-            <tr
-              *ngFor="let row of filteredDirectDispatchModalRows(); trackBy: trackModalStoreRow"
-              [class.is-sending-row]="row.stage === 'sending'"
-              [class.is-issue-row]="row.overallCategory === 'issues'"
-            >
-              <td class="modal-col-store">
-                <div class="modal-store-cell">
-                  <strong>{{ row.storeName }}</strong>
-                  <span>
-                    Depo {{ row.warehouseNo }}
-                    <ng-container *ngIf="row.itemCount > 0">
-                      &bull; <strong>{{ row.itemCount }} ürün</strong>
-                    </ng-container>
-                  </span>
-                </div>
-              </td>
-              <td class="modal-col-tgo">
-                <div class="modal-stage-cell">
-                  <span class="modal-stage-pill" [attr.data-tone]="row.trendyol.tone">
+            <ng-container *ngFor="let row of filteredDirectDispatchModalRows(); trackBy: trackModalStoreRow">
+              <tr
+                [class.is-sending-row]="row.stage === 'sending'"
+                [class.is-issue-row]="row.overallCategory === 'issues'"
+                [class.is-expanded-row]="expandedModalStoreId() === row.storeId"
+                [class.is-clickable-row]="row.metrics.batches.length > 0 || row.metrics.errorDetails.length > 0"
+                (click)="(row.metrics.batches.length > 0 || row.metrics.errorDetails.length > 0) && toggleModalStoreExpand(row.storeId)"
+              >
+                <td class="modal-col-store">
+                  <div class="modal-store-cell">
+                    <strong>{{ row.storeName }}</strong>
+                    <span>
+                      Depo {{ row.warehouseNo }}
+                      <ng-container *ngIf="row.itemCount > 0">
+                        &bull; <strong>{{ row.itemCount | number:'1.0-0' }} ürün</strong>
+                      </ng-container>
+                      <ng-container *ngIf="row.metrics.totalBatchCount > 1">
+                        &bull; {{ row.metrics.totalBatchCount }} paket
+                      </ng-container>
+                    </span>
+                  </div>
+                </td>
+                <td class="modal-col-tgo">
+                  <div class="modal-stage-cell">
+                    <div class="modal-stage-head-row">
+                      <span class="modal-stage-pill" [attr.data-tone]="row.trendyol.tone">
+                        <i
+                          class="fa-solid"
+                          [class.fa-arrows-rotate]="row.trendyol.isPending && row.trendyol.tone === 'info'"
+                          [class.fa-spin]="row.trendyol.isPending && row.trendyol.tone === 'info'"
+                          [class.fa-clock]="row.trendyol.isPending && row.trendyol.tone === 'neutral'"
+                          [class.fa-circle-check]="!row.trendyol.isPending && row.trendyol.tone === 'success'"
+                          [class.fa-triangle-exclamation]="row.trendyol.tone === 'warning'"
+                          [class.fa-wifi]="row.trendyol.isConnectionIssue"
+                          [class.fa-circle-xmark]="!row.trendyol.isConnectionIssue && row.trendyol.tone === 'danger'"
+                          [class.fa-minus]="!row.trendyol.isPending && row.trendyol.tone === 'neutral'"
+                        ></i>
+                        <span>{{ row.trendyol.label }}</span>
+                      </span>
+                      <div class="modal-inline-counts" *ngIf="row.metrics.hasProductCounts">
+                        <span class="mini-count-chip is-ok">{{ row.metrics.succeededItemCount | number:'1.0-0' }} başarılı</span>
+                        <span class="mini-count-chip is-fail" *ngIf="row.metrics.failedItemCount > 0">
+                          {{ row.metrics.failedItemCount | number:'1.0-0' }} hatalı
+                        </span>
+                      </div>
+                    </div>
+                    <small class="modal-stage-detail" *ngIf="row.trendyol.detail" [title]="row.trendyol.detail">
+                      {{ row.trendyol.detail }}
+                    </small>
+                  </div>
+                </td>
+                <td class="modal-col-pos">
+                  <div class="modal-stage-cell">
+                    <span class="modal-stage-pill" [attr.data-tone]="row.branchPos.tone">
+                      <i
+                        class="fa-solid"
+                        [class.fa-arrows-rotate]="row.branchPos.isPending && row.branchPos.tone === 'info'"
+                        [class.fa-spin]="row.branchPos.isPending && row.branchPos.tone === 'info'"
+                        [class.fa-clock]="row.branchPos.isPending && row.branchPos.tone === 'neutral'"
+                        [class.fa-circle-check]="!row.branchPos.isPending && row.branchPos.tone === 'success'"
+                        [class.fa-plug-circle-xmark]="row.branchPos.isConnectionIssue"
+                        [class.fa-circle-xmark]="!row.branchPos.isConnectionIssue && row.branchPos.tone === 'danger'"
+                        [class.fa-minus]="!row.branchPos.isPending && row.branchPos.tone === 'neutral'"
+                      ></i>
+                      <span>{{ row.branchPos.label }}</span>
+                    </span>
+                    <small class="modal-stage-detail" *ngIf="row.branchPos.detail" [title]="row.branchPos.detail">
+                      {{ row.branchPos.detail }}
+                    </small>
+                  </div>
+                </td>
+                <td class="modal-detail-col" (click)="$event.stopPropagation()">
+                  <button
+                    type="button"
+                    class="modal-inspect-btn"
+                    [class.is-warn-btn]="row.metrics.failedItemCount > 0 || row.metrics.errorDetails.length > 0"
+                    *ngIf="row.metrics.batches.length > 0 || row.metrics.errorDetails.length > 0; else directInspectBtn"
+                    (click)="toggleModalStoreExpand(row.storeId)"
+                  >
                     <i
                       class="fa-solid"
-                      [class.fa-arrows-rotate]="row.trendyol.isPending && row.trendyol.tone === 'info'"
-                      [class.fa-spin]="row.trendyol.isPending && row.trendyol.tone === 'info'"
-                      [class.fa-clock]="row.trendyol.isPending && row.trendyol.tone === 'neutral'"
-                      [class.fa-circle-check]="!row.trendyol.isPending && row.trendyol.tone === 'success'"
-                      [class.fa-triangle-exclamation]="row.trendyol.tone === 'warning'"
-                      [class.fa-wifi]="row.trendyol.isConnectionIssue"
-                      [class.fa-circle-xmark]="!row.trendyol.isConnectionIssue && row.trendyol.tone === 'danger'"
-                      [class.fa-minus]="!row.trendyol.isPending && row.trendyol.tone === 'neutral'"
+                      [class.fa-chevron-up]="expandedModalStoreId() === row.storeId"
+                      [class.fa-chevron-down]="expandedModalStoreId() !== row.storeId"
                     ></i>
-                    <span>{{ row.trendyol.label }}</span>
-                  </span>
-                  <small class="modal-stage-detail" *ngIf="row.trendyol.detail" [title]="row.trendyol.detail">
-                    {{ row.trendyol.detail }}
-                  </small>
-                </div>
-              </td>
-              <td class="modal-col-pos">
-                <div class="modal-stage-cell">
-                  <span class="modal-stage-pill" [attr.data-tone]="row.branchPos.tone">
-                    <i
-                      class="fa-solid"
-                      [class.fa-arrows-rotate]="row.branchPos.isPending && row.branchPos.tone === 'info'"
-                      [class.fa-spin]="row.branchPos.isPending && row.branchPos.tone === 'info'"
-                      [class.fa-clock]="row.branchPos.isPending && row.branchPos.tone === 'neutral'"
-                      [class.fa-circle-check]="!row.branchPos.isPending && row.branchPos.tone === 'success'"
-                      [class.fa-plug-circle-xmark]="row.branchPos.isConnectionIssue"
-                      [class.fa-circle-xmark]="!row.branchPos.isConnectionIssue && row.branchPos.tone === 'danger'"
-                      [class.fa-minus]="!row.branchPos.isPending && row.branchPos.tone === 'neutral'"
-                    ></i>
-                    <span>{{ row.branchPos.label }}</span>
-                  </span>
-                  <small class="modal-stage-detail" *ngIf="row.branchPos.detail" [title]="row.branchPos.detail">
-                    {{ row.branchPos.detail }}
-                  </small>
-                </div>
-              </td>
-              <td class="modal-detail-col">
-                <button
-                  type="button"
-                  class="modal-inspect-btn"
-                  *ngIf="row.batchRequestIds.length > 0"
-                  (click)="inspectBatchFromModal(row.batchRequestIds[0])"
-                  [title]="'İşlem detayını incele: ' + row.batchRequestIds[0]"
-                >
-                  <i class="fa-solid fa-magnifying-glass-chart"></i>
-                  <span>İncele</span>
-                </button>
-              </td>
-            </tr>
+                    <span>
+                      {{ expandedModalStoreId() === row.storeId
+                        ? 'Gizle'
+                        : (row.metrics.failedItemCount > 0 || row.metrics.errorDetails.length > 0 ? 'Özet' : 'Paketler') }}
+                    </span>
+                  </button>
+                  <ng-template #directInspectBtn>
+                    <button
+                      type="button"
+                      class="modal-inspect-btn"
+                      *ngIf="row.batchRequestIds.length > 0"
+                      (click)="inspectBatchFromModal(row.batchRequestIds[0])"
+                      [title]="'İşlem detayını incele: ' + row.batchRequestIds[0]"
+                    >
+                      <i class="fa-solid fa-magnifying-glass-chart"></i>
+                      <span>İncele</span>
+                    </button>
+                  </ng-template>
+                </td>
+              </tr>
+
+              <tr
+                class="modal-store-detail-row"
+                *ngIf="expandedModalStoreId() === row.storeId"
+              >
+                <td colspan="4">
+                  <div class="modal-store-detail-box">
+                    <div class="modal-detail-summary-strip">
+                      <span class="modal-total-pill">Gönderilen: <strong>{{ row.itemCount | number:'1.0-0' }}</strong></span>
+                      <span class="modal-total-pill is-success" *ngIf="row.metrics.hasProductCounts">
+                        Başarılı: <strong>{{ row.metrics.succeededItemCount | number:'1.0-0' }}</strong>
+                      </span>
+                      <span class="modal-total-pill is-danger" *ngIf="row.metrics.failedItemCount > 0">
+                        Hatalı: <strong>{{ row.metrics.failedItemCount | number:'1.0-0' }}</strong>
+                      </span>
+                      <span class="modal-total-pill is-info" *ngIf="row.metrics.alternateBarcodeRecoveredCount > 0">
+                        Alt. Barkodla Düzeltilen: <strong>{{ row.metrics.alternateBarcodeRecoveredCount | number:'1.0-0' }}</strong>
+                      </span>
+                      <span class="modal-total-pill is-info" *ngIf="row.metrics.catalogCreatedCount > 0">
+                        Katalog Açılan: <strong>{{ row.metrics.catalogCreatedCount | number:'1.0-0' }}</strong>
+                      </span>
+                      <span class="modal-total-pill">
+                        Paket: <strong>{{ row.metrics.completedBatchCount }} / {{ row.metrics.totalBatchCount }}</strong>
+                      </span>
+                    </div>
+
+                    <div class="modal-error-groups" *ngIf="row.metrics.errorGroups.length > 0">
+                      <strong class="modal-detail-subtitle">Hata Nedenleri Özeti</strong>
+                      <ul>
+                        <li *ngFor="let grp of row.metrics.errorGroups">
+                          <span class="error-group-reason">{{ grp.reason }}</span>
+                          <strong class="error-group-count" *ngIf="grp.count > 1">{{ grp.count }} kayıt</strong>
+                        </li>
+                      </ul>
+                    </div>
+
+                    <div class="modal-batch-breakdown" *ngIf="row.metrics.batches.length > 0">
+                      <strong class="modal-detail-subtitle">Paketler (Detay sorgulamak için tıklayın)</strong>
+                      <div class="modal-batch-chip-grid">
+                        <button
+                          type="button"
+                          class="modal-batch-item"
+                          *ngFor="let batch of row.metrics.batches"
+                          [attr.data-tone]="batch.tone"
+                          (click)="inspectBatchFromModal(batch.batchRequestId)"
+                          [title]="batch.detail || batch.batchRequestId"
+                        >
+                          <code>{{ shortBatchId(batch.batchRequestId) }}</code>
+                          <span>{{ batch.statusLabel }}</span>
+                          <strong *ngIf="batch.succeededCount !== null || batch.failedCount !== null">
+                            {{ batch.succeededCount ?? 0 }}✓
+                            <ng-container *ngIf="(batch.failedCount ?? 0) > 0"> / {{ batch.failedCount }}✕</ng-container>
+                          </strong>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            </ng-container>
           </tbody>
         </table>
         <ng-template #emptyModalRows>

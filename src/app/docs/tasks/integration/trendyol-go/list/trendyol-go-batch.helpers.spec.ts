@@ -416,4 +416,95 @@ describe('trendyol-go-batch.helpers', () => {
     );
     expect(resolveTrendyolGoConnectionLabel({ enabled: true, isConnected: true, message: 'OK' })).toBe('Bağlı');
   });
+
+  it('aggregates multi-batch store product totals and grouped failure reasons for the live modal', () => {
+    const startedAtMs = Date.parse('2026-12-03T07:45:00Z');
+    const session: ITrendyolGoDirectDispatchSession = {
+      id: 9,
+      startedAtMs,
+      modeLabel: 'Tüm Ürünler',
+      scopeDetail: '4903 ürün',
+      autoCreateMissingCatalog: true,
+      isSending: false,
+      cancelRequested: false,
+      currentStoreIndex: 0,
+      stores: [
+        {
+          storeId: 426716,
+          warehouseNo: 116,
+          storeName: 'Ozluce Premium',
+          stage: 'dispatched',
+          result: {
+            storeId: 426716,
+            warehouseNo: 116,
+            storeName: 'Ozluce Premium',
+            itemCount: 2000,
+            batchCount: 2,
+            success: true,
+            batchRequestIds: ['batch-1', 'batch-2'],
+            catalogBatchRequestIds: [],
+            workflowStatus: 'PriceStockQueued'
+          },
+          clientError: null,
+          startedAtMs,
+          dispatchedAtMs: startedAtMs + 1000
+        }
+      ]
+    };
+
+    const workflows: ITrendyolGoBatchWorkflowApiDto[] = [
+      {
+        id: 'wf-b1',
+        kind: 'PriceStock',
+        batchRequestId: 'batch-1',
+        storeId: 426716,
+        warehouseNo: 116,
+        status: 'PartiallySucceeded',
+        attemptCount: 1,
+        nextAttemptAtUtc: '2026-12-03T07:46:00Z',
+        resultSummary: 'TGO fiyat/stok batch tamamlandi. Basarili=977, Hatali=23. Farkli barkodla kayitli 10 urun Trendyol barkodu ile otomatik yeniden gonderildi.',
+        lastError: 'Trendyol Go batch basarisiz. Hatali=23. Barkodlu Ürün bulunamadı (20 urun) | Fiyat limiti aşıldı (3 urun)',
+        createdAtUtc: '2026-12-03T07:45:02Z'
+      },
+      {
+        id: 'wf-b2',
+        kind: 'PriceStock',
+        batchRequestId: 'batch-2',
+        storeId: 426716,
+        warehouseNo: 116,
+        status: 'PartiallySucceeded',
+        attemptCount: 1,
+        nextAttemptAtUtc: '2026-12-03T07:46:00Z',
+        resultSummary: 'TGO fiyat/stok batch tamamlandi. Basarili=985, Hatali=15.',
+        lastError: 'Trendyol Go batch basarisiz. Hatali=15. Barkodlu Ürün bulunamadı (15 urun)',
+        createdAtUtc: '2026-12-03T07:45:04Z'
+      },
+      {
+        id: 'wf-b1-alt',
+        kind: 'PriceStock',
+        batchRequestId: 'batch-alt-1',
+        storeId: 426716,
+        warehouseNo: 116,
+        status: 'Succeeded',
+        attemptCount: 1,
+        nextAttemptAtUtc: '2026-12-03T07:46:15Z',
+        resultSummary: 'TGO fiyat/stok batch tamamlandi. Basarili=10, Hatali=0.',
+        createdAtUtc: '2026-12-03T07:45:10Z'
+      }
+    ];
+
+    const rows = buildTrendyolGoModalStoreRows(session, workflows, [], false);
+    expect(rows.length).toBe(1);
+    expect(rows[0].metrics.succeededItemCount).toBe(1972); // 977 + 985 + 10 recovered
+    expect(rows[0].metrics.failedItemCount).toBe(28); // (23 + 15) - 10 recovered
+    expect(rows[0].metrics.alternateBarcodeRecoveredCount).toBe(10);
+    expect(rows[0].metrics.batches.length).toBe(3);
+    expect(rows[0].metrics.errorGroups[0]).toEqual({ reason: 'Barkodlu Ürün bulunamadı', count: 35 });
+    expect(rows[0].branchPos.label).toBe('Kasa aktarımı kapalı');
+
+    const summary = buildTrendyolGoModalSessionSummary(session, rows);
+    expect(summary.totalSucceededItems).toBe(1972);
+    expect(summary.totalFailedItems).toBe(28);
+    expect(summary.totalAlternateRecoveredItems).toBe(10);
+  });
 });

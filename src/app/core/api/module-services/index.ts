@@ -17,3 +17,4 @@ export * from './rapor-islemleri.service';
 export * from './taslak.service';
 export * from './ayar-islemleri.service';
 export * from './duzeltme-islemleri.service';
+export * from './muhasebe-islemleri.service';

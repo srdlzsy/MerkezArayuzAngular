@@ -18,6 +18,7 @@ import { RAPOR_ISLEMLERI_TASK_SOURCE } from './rapor-islemleri.task-source';
 import { AYAR_ISLEMLERI_TASK_SOURCE } from './ayar-islemleri.task-source';
 import { DUZELTME_ISLEMLERI_TASK_SOURCE } from './duzeltme-islemleri.task-source';
 import { OPERATION_TASK_SOURCE } from './operation.task-source';
+import { MUHASEBE_ISLEMLERI_TASK_SOURCE } from './muhasebe-islemleri.task-source';
 
 export type { DocsTaskRouteSource, DocsTaskSource } from './docs-task-source.helpers';
 
@@ -35,6 +36,7 @@ const DOCS_DOMAIN_TASK_SOURCES: ReadonlyArray<Record<string, DocsTaskSource>> = 
   AYAR_ISLEMLERI_TASK_SOURCE,
   DUZELTME_ISLEMLERI_TASK_SOURCE,
   OPERATION_TASK_SOURCE,
+  MUHASEBE_ISLEMLERI_TASK_SOURCE,
   USER_TASK_SOURCE,
   SEARCH_TASK_SOURCE,
   COMMON_TASK_SOURCE
@@ -88,6 +90,7 @@ const DOCS_TASK_ROUTE_PERMISSION_CODES: Readonly<Record<string, readonly string[
   'ciro-hedef-raporlari': ['rapor-islemleri.ciro-hedef-raporlari.page'],
   'mal-kabul-raporlari': ['rapor-islemleri.mal-kabul-raporlari.page'],
   'kasa-raporlari': ['rapor-islemleri.kasa-raporlari.page'],
+  'muhasebe-izleme-merkezi': ['muhasebe-islemleri.muhasebe-izleme-merkezi.page'],
   'verilen-firma-siparisleri-onay': ['siparis-islemleri.verilen-firma-siparisleri.page'],
   'authorization-files': ['operasyon-islemleri.operations.page'],
   'belge-akis-takibi': ['operasyon-islemleri.belge-akis-takibi.page'],

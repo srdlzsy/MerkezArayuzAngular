@@ -62,6 +62,36 @@ export interface ITrendyolGoStoreStageBadge {
   isConnectionIssue: boolean;
 }
 
+export interface ITrendyolGoStoreErrorGroup {
+  reason: string;
+  count: number;
+}
+
+export interface ITrendyolGoStoreBatchSummaryItem {
+  batchRequestId: string;
+  kindLabel: string;
+  statusLabel: string;
+  tone: TrendyolGoLiveTone | 'neutral';
+  succeededCount: number | null;
+  failedCount: number | null;
+  alternateBarcodeRecoveredCount: number;
+  catalogCreatedCount: number;
+  detail: string;
+}
+
+export interface ITrendyolGoStoreAggregatedMetrics {
+  totalBatchCount: number;
+  completedBatchCount: number;
+  succeededItemCount: number;
+  failedItemCount: number;
+  alternateBarcodeRecoveredCount: number;
+  catalogCreatedCount: number;
+  hasProductCounts: boolean;
+  errorGroups: ITrendyolGoStoreErrorGroup[];
+  errorDetails: string[];
+  batches: ITrendyolGoStoreBatchSummaryItem[];
+}
+
 export interface ITrendyolGoModalStoreRowView {
   storeId: number;
   warehouseNo: number;
@@ -75,6 +105,7 @@ export interface ITrendyolGoModalStoreRowView {
   branchPos: ITrendyolGoStoreStageBadge;
   batchRequestIds: string[];
   catalogBatchRequestIds: string[];
+  metrics: ITrendyolGoStoreAggregatedMetrics;
 }
 
 export interface ITrendyolGoModalSessionSummary {
@@ -85,6 +116,11 @@ export interface ITrendyolGoModalSessionSummary {
   issueCount: number;
   connectionIssueCount: number;
   totalItemsDispatched: number;
+  totalSucceededItems: number;
+  totalFailedItems: number;
+  totalAlternateRecoveredItems: number;
+  totalCatalogCreatedItems: number;
+  hasItemCounts: boolean;
   progressPercent: number;
   isActive: boolean;
   activeStoreLabel: string;
@@ -1033,6 +1069,222 @@ function parseUtcTimestampMs(value: string | null | undefined): number | null {
   return Number.isNaN(parsed) ? null : parsed;
 }
 
+export interface ITrendyolGoWorkflowItemCounts {
+  succeededCount: number | null;
+  failedCount: number | null;
+  alternateBarcodeRecoveredCount: number;
+  catalogCreatedCount: number;
+}
+
+export function parseTrendyolGoWorkflowCounts(
+  wf: ITrendyolGoBatchWorkflowApiDto
+): ITrendyolGoWorkflowItemCounts {
+  const summary = wf.resultSummary || '';
+  const error = wf.lastError || '';
+
+  const readMatch = (text: string, regex: RegExp): number | null => {
+    const match = text.match(regex);
+    if (!match?.[1]) return null;
+    const parsed = Number(match[1]);
+    return Number.isFinite(parsed) ? parsed : null;
+  };
+
+  const succeededCount =
+    typeof wf.succeededItemCount === 'number'
+      ? wf.succeededItemCount
+      : readMatch(summary, /Basarili\s*=\s*(\d+)/i);
+
+  const failedCount =
+    typeof wf.failedItemCount === 'number'
+      ? wf.failedItemCount
+      : readMatch(summary, /Hatali\s*=\s*(\d+)/i) ?? readMatch(error, /Hatali\s*=\s*(\d+)/i);
+
+  const alternateBarcodeRecoveredCount =
+    typeof wf.alternateBarcodeRecoveredCount === 'number'
+      ? wf.alternateBarcodeRecoveredCount
+      : readMatch(summary, /Farkli\s+barkodla\s+kayitli\s+(\d+)\s+urun/i) ?? 0;
+
+  const catalogCreatedCount =
+    typeof wf.catalogCreatedCount === 'number'
+      ? wf.catalogCreatedCount
+      : readMatch(summary, /Katalogda\s+olmayan\s+(\d+)\s+urun/i) ?? 0;
+
+  return {
+    succeededCount,
+    failedCount,
+    alternateBarcodeRecoveredCount,
+    catalogCreatedCount
+  };
+}
+
+function normalizeStoreErrorReason(rawEntry: string): { reason: string; count: number } | null {
+  let cleaned = rawEntry
+    .replace(/^Trendyol Go batch basarisiz\.\s*/i, '')
+    .replace(/^Hatali\s*=\s*\d+\.\s*/i, '')
+    .replace(/^Otomatik katalog:\s*/i, 'Otomatik katalog: ')
+    .trim();
+
+  if (!cleaned) {
+    return null;
+  }
+
+  let count = 1;
+  const trailingCountMatch = cleaned.match(/\s*\((\d+)\s*(?:urun|ürün|adet)\)\s*$/i);
+  if (trailingCountMatch?.[1]) {
+    const parsedCount = Number(trailingCountMatch[1]);
+    if (Number.isFinite(parsedCount) && parsedCount > 0) {
+      count = parsedCount;
+      cleaned = cleaned.slice(0, trailingCountMatch.index).trim();
+    }
+  }
+
+  // Strip specific leading barcode/product prefix when grouping identical errors across batches
+  const normalizedCategory = cleaned
+    .replace(/^\d{6,18}\s*(?:barkodlu\s*)?/i, '')
+    .replace(/\b\d{8,18}\s*barkodlu\b/gi, 'Barkodlu')
+    .replace(/\bstoreId\s*:\s*\d+\b/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return {
+    reason: normalizedCategory || cleaned,
+    count
+  };
+}
+
+function aggregateStoreWorkflowMetrics(
+  store: ITrendyolGoDirectDispatchStoreProgress,
+  initialBatchIds: readonly string[],
+  catalogBatchIds: readonly string[],
+  workflows: readonly ITrendyolGoBatchWorkflowApiDto[]
+): ITrendyolGoStoreAggregatedMetrics {
+  const initialIdSet = new Set([...initialBatchIds, ...catalogBatchIds]);
+  const itemCount = store.result?.itemCount ?? 0;
+  const totalBatchCount = Math.max(initialIdSet.size, workflows.length);
+
+  let completedBatchCount = 0;
+  let initialSucceeded = 0;
+  let initialFailed = 0;
+  let recoverySucceeded = 0;
+  let recoveryFailed = 0;
+  let alternateBarcodeRecoveredCount = 0;
+  let catalogCreatedCount = 0;
+  let hasProductCounts = false;
+
+  const groupedErrors = new Map<string, { reason: string; count: number }>();
+  const errorDetails: string[] = [];
+  const batches: ITrendyolGoStoreBatchSummaryItem[] = [];
+
+  for (const wf of workflows) {
+    const isCompleted =
+      wf.status === 'Succeeded' ||
+      wf.status === 'PartiallySucceeded' ||
+      wf.status === 'Failed';
+    if (isCompleted) {
+      completedBatchCount++;
+    }
+
+    const counts = parseTrendyolGoWorkflowCounts(wf);
+    const isFollowUpRecovery =
+      initialIdSet.size > 0 && !initialIdSet.has(wf.batchRequestId);
+
+    if (counts.succeededCount !== null || counts.failedCount !== null) {
+      hasProductCounts = true;
+      if (isFollowUpRecovery) {
+        recoverySucceeded += counts.succeededCount ?? 0;
+        recoveryFailed += counts.failedCount ?? 0;
+      } else {
+        initialSucceeded += counts.succeededCount ?? 0;
+        initialFailed += counts.failedCount ?? 0;
+      }
+    } else if (wf.status === 'Succeeded' && workflows.length === 1 && itemCount > 0) {
+      hasProductCounts = true;
+      initialSucceeded += itemCount;
+    }
+
+    alternateBarcodeRecoveredCount += counts.alternateBarcodeRecoveredCount;
+    catalogCreatedCount += counts.catalogCreatedCount;
+
+    if (wf.status === 'Failed' || wf.status === 'PartiallySucceeded') {
+      const rawError = (wf.lastError || '').trim();
+      if (rawError) {
+        const segments = rawError
+          .split(/\s*(?:\||;)\s*/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        for (const seg of segments) {
+          if (!errorDetails.includes(seg)) {
+            errorDetails.push(seg);
+          }
+          const normalized = normalizeStoreErrorReason(seg);
+          if (normalized) {
+            const key = normalized.reason.toLocaleLowerCase('tr-TR');
+            const existing = groupedErrors.get(key);
+            if (existing) {
+              existing.count += normalized.count;
+            } else {
+              groupedErrors.set(key, { reason: normalized.reason, count: normalized.count });
+            }
+          }
+        }
+      }
+    }
+
+    const batchTone: TrendyolGoLiveTone | 'neutral' =
+      wf.status === 'Succeeded'
+        ? 'success'
+        : wf.status === 'PartiallySucceeded'
+          ? 'warning'
+          : wf.status === 'Failed'
+            ? 'danger'
+            : 'info';
+
+    batches.push({
+      batchRequestId: wf.batchRequestId,
+      kindLabel: formatTrendyolGoBatchWorkflowKindLabel(wf),
+      statusLabel: formatTrendyolGoBatchWorkflowLabel(wf),
+      tone: batchTone,
+      succeededCount: counts.succeededCount,
+      failedCount: counts.failedCount,
+      alternateBarcodeRecoveredCount: counts.alternateBarcodeRecoveredCount,
+      catalogCreatedCount: counts.catalogCreatedCount,
+      detail: wf.lastError || wf.resultSummary || ''
+    });
+  }
+
+  if (store.result?.errorMessage && !errorDetails.includes(store.result.errorMessage)) {
+    errorDetails.push(store.result.errorMessage);
+  }
+  if (store.clientError && !errorDetails.includes(store.clientError)) {
+    errorDetails.push(store.clientError);
+  }
+
+  const rawSucceeded = initialSucceeded + recoverySucceeded;
+  const succeededItemCount =
+    itemCount > 0 ? Math.min(itemCount, rawSucceeded) : rawSucceeded;
+  const failedItemCount = Math.max(
+    0,
+    initialFailed > 0
+      ? Math.max(0, initialFailed - recoverySucceeded)
+      : recoveryFailed
+  );
+
+  const errorGroups = Array.from(groupedErrors.values()).sort((a, b) => b.count - a.count);
+
+  return {
+    totalBatchCount,
+    completedBatchCount,
+    succeededItemCount,
+    failedItemCount,
+    alternateBarcodeRecoveredCount,
+    catalogCreatedCount,
+    hasProductCounts,
+    errorGroups,
+    errorDetails,
+    batches
+  };
+}
+
 export function buildTrendyolGoModalStoreRows(
   session: ITrendyolGoDirectDispatchSession,
   workflows: readonly ITrendyolGoBatchWorkflowApiDto[],
@@ -1046,7 +1298,7 @@ export function buildTrendyolGoModalStoreRows(
     }
   }
 
-  const sessionFloorMs = session.startedAtMs - 15_000;
+  const sessionFloorMs = session.startedAtMs - 60_000;
 
   return session.stores.map((store) => {
     const result = store.result;
@@ -1067,7 +1319,13 @@ export function buildTrendyolGoModalStoreRows(
       return createdMs === null || createdMs >= sessionFloorMs;
     });
 
-    const trendyol = resolveModalTrendyolBadge(store, relatedWorkflows);
+    const metrics = aggregateStoreWorkflowMetrics(
+      store,
+      initialBatchIds,
+      catalogBatchIds,
+      relatedWorkflows
+    );
+    const trendyol = resolveModalTrendyolBadge(store, relatedWorkflows, metrics);
     const branchPos = resolveModalBranchPosBadge(store, trendyol, relatedPosTasks, branchPosSyncEnabled);
 
     const hasConnectionIssue = trendyol.isConnectionIssue || branchPos.isConnectionIssue;
@@ -1108,7 +1366,8 @@ export function buildTrendyolGoModalStoreRows(
       trendyol,
       branchPos,
       batchRequestIds: [...initialBatchIds, ...extraBatchIds],
-      catalogBatchRequestIds: [...catalogBatchIds]
+      catalogBatchRequestIds: [...catalogBatchIds],
+      metrics
     };
   });
 }
@@ -1144,7 +1403,8 @@ function collectStoreSessionWorkflows(
 
 function resolveModalTrendyolBadge(
   store: ITrendyolGoDirectDispatchStoreProgress,
-  workflows: readonly ITrendyolGoBatchWorkflowApiDto[]
+  workflows: readonly ITrendyolGoBatchWorkflowApiDto[],
+  metrics: ITrendyolGoStoreAggregatedMetrics
 ): ITrendyolGoStoreStageBadge {
   if (store.stage === 'queued') {
     return {
@@ -1301,20 +1561,29 @@ function resolveModalTrendyolBadge(
       succeededWorkflows.length > 0 &&
       partialWorkflows.every((wf) => !(wf.resultSummary || '').toLocaleLowerCase('tr-TR').includes('otomatik katalog acilamadi'));
 
-    if (allRecoveredViaAlternateBarcode) {
+    if (allRecoveredViaAlternateBarcode && metrics.failedItemCount === 0) {
       return {
         label: 'Trendyol güncel',
-        detail: 'Farklı barkodlu ürünler alternatif barkodla otomatik düzeltildi',
+        detail: `${metrics.succeededItemCount || result.itemCount} ürün güncel (${metrics.alternateBarcodeRecoveredCount} alt. barkodla düzeltildi)`,
         tone: 'success',
         isPending: false,
         isConnectionIssue: false
       };
     }
 
-    const detail = partialWorkflows[0]?.resultSummary || partialWorkflows[0]?.lastError || result.errorMessage || 'Bazı ürünlerde hata var';
+    const topReason = metrics.errorGroups[0]
+      ? `${metrics.errorGroups[0].reason}${metrics.errorGroups[0].count > 1 ? ` (${metrics.errorGroups[0].count})` : ''}`
+      : (partialWorkflows[0]?.lastError || result.errorMessage || 'Bazı ürünlerde hata var');
+
+    const compactDetail = metrics.hasProductCounts
+      ? topReason
+      : (partialWorkflows[0]?.resultSummary || topReason);
+
     return {
-      label: 'Kısmi hata',
-      detail: detail.length > 110 ? `${detail.slice(0, 107)}...` : detail,
+      label: metrics.hasProductCounts && metrics.failedItemCount > 0
+        ? `Kısmi hata (${metrics.failedItemCount})`
+        : 'Kısmi hata',
+      detail: compactDetail.length > 120 ? `${compactDetail.slice(0, 117)}...` : compactDetail,
       tone: 'warning',
       isPending: false,
       isConnectionIssue: false
@@ -1323,7 +1592,7 @@ function resolveModalTrendyolBadge(
 
   return {
     label: 'Trendyol güncel',
-    detail: `${result.itemCount} ürün başarıyla güncellendi`,
+    detail: `${metrics.hasProductCounts ? metrics.succeededItemCount : result.itemCount} ürün başarıyla güncellendi`,
     tone: 'success',
     isPending: false,
     isConnectionIssue: false
@@ -1463,6 +1732,14 @@ export function buildTrendyolGoModalSessionSummary(
   const issueCount = rows.filter((r) => r.overallCategory === 'issues').length;
   const connectionIssueCount = rows.filter((r) => r.hasConnectionIssue).length;
   const totalItemsDispatched = rows.reduce((sum, r) => sum + r.itemCount, 0);
+  const totalSucceededItems = rows.reduce(
+    (sum, r) => sum + (r.metrics.hasProductCounts ? r.metrics.succeededItemCount : (r.trendyol.tone === 'success' ? r.itemCount : 0)),
+    0
+  );
+  const totalFailedItems = rows.reduce((sum, r) => sum + r.metrics.failedItemCount, 0);
+  const totalAlternateRecoveredItems = rows.reduce((sum, r) => sum + r.metrics.alternateBarcodeRecoveredCount, 0);
+  const totalCatalogCreatedItems = rows.reduce((sum, r) => sum + r.metrics.catalogCreatedCount, 0);
+  const hasItemCounts = rows.some((r) => r.metrics.hasProductCounts || (!r.trendyol.isPending && r.itemCount > 0));
 
   const completedOrFinalCount = rows.filter((r) => !r.trendyol.isPending && !r.branchPos.isPending).length;
   const progressPercent = totalCount === 0
@@ -1518,6 +1795,11 @@ export function buildTrendyolGoModalSessionSummary(
     issueCount,
     connectionIssueCount,
     totalItemsDispatched,
+    totalSucceededItems,
+    totalFailedItems,
+    totalAlternateRecoveredItems,
+    totalCatalogCreatedItems,
+    hasItemCounts,
     progressPercent,
     isActive,
     activeStoreLabel,

@@ -1724,9 +1724,14 @@ export interface ITrendyolGoBatchWorkflowApiDto {
   resultSummary?: string | null;
   createdAtUtc: string;
   completedAtUtc?: string | null;
+  succeededItemCount?: number | null;
+  failedItemCount?: number | null;
+  alternateBarcodeRecoveredCount?: number | null;
+  catalogCreatedCount?: number | null;
 }
 
 export interface ITrendyolGoWorkflowStatusApiDto {
   batchWorkflows: ITrendyolGoBatchWorkflowApiDto[];
   branchPosSyncTasks: ITrendyolGoBranchPosSyncTaskApiDto[];
+  branchPosPriceSyncEnabled?: boolean | null;
 }

@@ -188,6 +188,41 @@
   .modal-detail-col { width: 12%; text-align: right; }
   .modal-inspect-btn { display: inline-flex; align-items: center; gap: .3rem; min-height: 1.85rem; padding: .22rem .55rem; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #334155; font: inherit; font-size: .72rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
   .modal-inspect-btn:hover { border-color: #0f766e; color: #0f766e; background: #f0fdfa; }
+  .modal-inspect-btn.is-warn-btn { border-color: #fcd34d; background: #fffbeb; color: #92400e; }
+  .modal-inspect-btn.is-warn-btn:hover { border-color: #f59e0b; background: #fef3c7; }
+  .modal-product-totals { display: flex; align-items: center; flex-wrap: wrap; gap: .38rem; margin-top: .5rem; }
+  .modal-total-pill { display: inline-flex; align-items: center; gap: .28rem; padding: .16rem .5rem; border: 1px solid #dbe3ee; border-radius: 999px; background: #f8fafc; color: #334155; font-size: .72rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .modal-total-pill strong { color: #0f172a; font-weight: 800; }
+  .modal-total-pill.is-success { border-color: #bbf7d0; background: #f0fdf4; color: #166534; }
+  .modal-total-pill.is-success strong { color: #15803d; }
+  .modal-total-pill.is-danger { border-color: #fecaca; background: #fef2f2; color: #991b1b; }
+  .modal-total-pill.is-danger strong { color: #b91c1c; }
+  .modal-total-pill.is-info { border-color: #bae6fd; background: #f0f9ff; color: #075985; }
+  .modal-total-pill.is-info strong { color: #0369a1; }
+  .modal-stage-head-row { display: flex; align-items: center; flex-wrap: wrap; gap: .32rem; max-width: 100%; }
+  .modal-inline-counts { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .25rem; }
+  .mini-count-chip { padding: .08rem .4rem; border-radius: 999px; font-size: .69rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .mini-count-chip.is-ok { background: #dcfce7; color: #166534; }
+  .mini-count-chip.is-fail { background: #fee2e2; color: #b91c1c; }
+  .dispatch-modal-table tbody tr.is-clickable-row { cursor: pointer; }
+  .dispatch-modal-table tbody tr.is-expanded-row td { background: #f0fdfa; border-bottom-color: #99f6e4; }
+  .dispatch-modal-table tbody tr.modal-store-detail-row { cursor: default; }
+  .dispatch-modal-table tbody tr.modal-store-detail-row td { padding: .7rem .95rem; background: #f8fafc; border-bottom: 1px solid #cbd5e1; }
+  .dispatch-modal-table tbody tr.modal-store-detail-row:hover td { background: #f8fafc; }
+  .modal-store-detail-box { display: grid; gap: .6rem; }
+  .modal-detail-summary-strip { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; }
+  .modal-detail-subtitle { display: block; margin-bottom: .3rem; font-size: .72rem; font-weight: 800; color: #334155; text-transform: uppercase; letter-spacing: .03em; }
+  .modal-error-groups ul { margin: 0; padding: 0; list-style: none; display: grid; gap: .28rem; max-height: 150px; overflow-y: auto; }
+  .modal-error-groups li { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .35rem .55rem; border: 1px solid #fecaca; border-radius: 6px; background: #fff; font-size: .74rem; color: #7f1d1d; }
+  .error-group-reason { min-width: 0; overflow-wrap: break-word; }
+  .error-group-count { flex: 0 0 auto; padding: .08rem .42rem; border-radius: 999px; background: #fee2e2; color: #b91c1c; font-size: .7rem; font-variant-numeric: tabular-nums; }
+  .modal-batch-chip-grid { display: flex; flex-wrap: wrap; gap: .35rem; }
+  .modal-batch-item { display: inline-flex; align-items: center; gap: .4rem; padding: .24rem .55rem; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #334155; font: inherit; font-size: .72rem; font-weight: 600; cursor: pointer; }
+  .modal-batch-item:hover { border-color: #0f766e; background: #f0fdfa; }
+  .modal-batch-item code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: .7rem; color: #475569; }
+  .modal-batch-item[data-tone='success'] { border-color: #86efac; background: #f0fdf4; color: #166534; }
+  .modal-batch-item[data-tone='warning'] { border-color: #fcd34d; background: #fffbeb; color: #92400e; }
+  .modal-batch-item[data-tone='danger'] { border-color: #fca5a5; background: #fef2f2; color: #991b1b; }
   .modal-empty-state { display: grid; place-items: center; gap: .4rem; padding: 2.2rem 1rem; color: #64748b; font-size: .84rem; }
   .modal-empty-state i { font-size: 1.4rem; color: #94a3b8; }
 

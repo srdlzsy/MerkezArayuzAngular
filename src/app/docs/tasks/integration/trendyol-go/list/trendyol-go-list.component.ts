@@ -181,11 +181,13 @@ export class TrendyolGoListComponent {
   protected readonly directDispatchModalOpen = signal(false);
   protected readonly directDispatchModalFilter = signal<DirectDispatchModalFilter>('all');
   protected readonly directDispatchModalSearch = signal('');
+  protected readonly expandedModalStoreId = signal<number | null>(null);
   protected readonly batchWorkflows = signal<ITrendyolGoBatchWorkflowApiDto[]>([]);
   protected readonly workflowFilter = signal<TrendyolGoWorkflowFilter>('all');
   protected readonly workflowSearch = signal('');
   protected readonly expandedWorkflowKey = signal<string | null>(null);
   protected readonly branchPosSyncTasks = signal<ITrendyolGoBranchPosSyncTaskApiDto[]>([]);
+  protected readonly workflowBranchPosSyncEnabled = signal<boolean | null>(null);
   protected readonly loadingBatchWorkflows = signal(false);
   protected readonly managementOverview = signal<ITrendyolGoAdministrationOverviewApiDto | null>(null);
   protected readonly loadingManagement = signal(false);
@@ -292,7 +294,9 @@ export class TrendyolGoListComponent {
       session,
       this.batchWorkflows(),
       this.branchPosSyncTasks(),
-      this.managementOverview()?.runtimeSettings?.branchPosPriceSyncEnabled ?? null
+      this.workflowBranchPosSyncEnabled() ??
+        this.managementOverview()?.runtimeSettings?.branchPosPriceSyncEnabled ??
+        null
     );
   });
   protected readonly directDispatchModalSummary = computed<ITrendyolGoModalSessionSummary | null>(() => {
@@ -1702,6 +1706,7 @@ export class TrendyolGoListComponent {
     this.directDispatchAutoCatalogEnabled.set(autoCreateMissingCatalog);
     this.directDispatchModalFilter.set('all');
     this.directDispatchModalSearch.set('');
+    this.expandedModalStoreId.set(null);
     this.directDispatchModalOpen.set(true);
     this.busyAction.set('direct-price-stock-dispatch');
 
@@ -1899,6 +1904,10 @@ export class TrendyolGoListComponent {
 
   protected trackModalStoreRow = (_index: number, row: ITrendyolGoModalStoreRowView): number => row.storeId;
 
+  protected toggleModalStoreExpand(storeId: number): void {
+    this.expandedModalStoreId.update((current) => (current === storeId ? null : storeId));
+  }
+
   protected inspectBatchFromModal(batchId: string): void {
     this.checkPriceStockBatch(batchId);
     this.directDispatchModalOpen.set(false);
@@ -2021,6 +2030,9 @@ export class TrendyolGoListComponent {
         next: (status: ITrendyolGoWorkflowStatusApiDto) => {
           this.batchWorkflows.set(status.batchWorkflows ?? []);
           this.branchPosSyncTasks.set(status.branchPosSyncTasks ?? []);
+          if (typeof status.branchPosPriceSyncEnabled === 'boolean') {
+            this.workflowBranchPosSyncEnabled.set(status.branchPosPriceSyncEnabled);
+          }
           const modalSummary = this.directDispatchModalSummary();
           const summary = this.directDispatchSummary();
           if (modalSummary && !modalSummary.isActive && !this.directDispatchCompletionNotified) {
