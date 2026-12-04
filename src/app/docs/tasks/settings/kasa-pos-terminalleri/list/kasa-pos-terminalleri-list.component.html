@@ -410,6 +410,16 @@
               <span>POSKON Mesaj Durumları</span>
               <span class="tab-count" *ngIf="messageStatuses().length">{{ messageStatuses().length }}</span>
             </button>
+            <button
+              type="button"
+              class="tab-btn"
+              [class.is-active]="activeTab() === 'locations'"
+              (click)="setActiveTab('locations')"
+            >
+              <i class="fa-solid fa-magnifying-glass-location"></i>
+              <span>PAV / IBL Konum Sorgula</span>
+              <span class="tab-count" *ngIf="locationDirectory().length">{{ locationDirectory().length }}</span>
+            </button>
           </div>
 
           <div class="tab-actions" *ngIf="activeTab() === 'terminals'">
@@ -1018,6 +1028,95 @@
               <i class="fa-solid fa-envelope-open-text"></i>
               <span>Mesaj Durumlarını Sorgula</span>
             </button>
+          </div>
+        </div>
+
+        <!-- ============================================== -->
+        <!-- SEKME 3: PAV / IBL KONUM SORGULA               -->
+        <!-- ============================================== -->
+        <div class="tab-content" *ngIf="activeTab() === 'locations'">
+          <header class="messages-tab-head">
+            <div class="head-title">
+              <i class="fa-solid fa-magnifying-glass-location"></i>
+              <div>
+                <h4>PAV / IBL / Terminal Konum Sorgulama</h4>
+                <p>Hangi PAV, IBL, UB0 veya POS terminalinin hangi şube ve fiziksel kasada tanımlı olduğunu sorgulayın.</p>
+              </div>
+            </div>
+            <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
+              <button type="button" class="btn-action btn-secondary btn-sm" (click)="applyLocationQuickPrefix('')">Tümü</button>
+              <button type="button" class="btn-action btn-secondary btn-sm" (click)="applyLocationQuickPrefix('PAV')">PAV</button>
+              <button type="button" class="btn-action btn-secondary btn-sm" (click)="applyLocationQuickPrefix('UB0')">UB0</button>
+              <button type="button" class="btn-action btn-secondary btn-sm" (click)="applyLocationQuickPrefix('IBL')">IBL</button>
+            </div>
+          </header>
+
+          <form
+            (ngSubmit)="searchTerminalLocationsDirectory()"
+            style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin-bottom: 1rem;"
+          >
+            <input
+              type="text"
+              [formControl]="locationSearchControl"
+              placeholder="PAV, IBL, UB0 veya seri numarası (boş bırakılırsa tümü)"
+              style="flex: 1 1 260px; min-width: 220px; padding: 0.5rem 0.75rem; border: 1px solid var(--border-color, #d5dbe5); border-radius: 8px;"
+            />
+            <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.875rem; cursor: pointer;">
+              <input type="checkbox" [formControl]="locationOnlySelectedBranchControl" />
+              <span>Yalnız seçili şube</span>
+            </label>
+            <button
+              type="submit"
+              class="btn-action btn-primary btn-sm"
+              [disabled]="isLoading('location-directory')"
+            >
+              <i class="fa-solid fa-magnifying-glass" [class.is-spinning]="isLoading('location-directory')"></i>
+              <span>{{ isLoading('location-directory') ? 'Sorgulanıyor...' : 'Sorgula' }}</span>
+            </button>
+          </form>
+
+          <div class="loading-state-card" *ngIf="isLoading('location-directory')">
+            <i class="fa-solid fa-spinner fa-spin"></i>
+            <span>Terminal konumları sorgulanıyor...</span>
+          </div>
+
+          <div class="table-container" *ngIf="!isLoading('location-directory') && locationDirectory().length">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>PAV / IBL / Terminal No</th>
+                  <th>Şube</th>
+                  <th style="width: 100px;">Kasa No</th>
+                  <th style="width: 110px;">Banka Satırı</th>
+                  <th>Bankalar</th>
+                  <th style="width: 120px; text-align: right;">İşlem</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let loc of locationDirectory(); trackBy: trackByTerminalLocation">
+                  <td><strong class="font-mono">{{ loc.terminalNo }}</strong></td>
+                  <td>{{ getBranchLabel(loc.branchNo) }}</td>
+                  <td><strong class="font-mono">#{{ loc.cashNo }}</strong></td>
+                  <td>{{ loc.bankRowCount }}</td>
+                  <td>{{ loc.banks.length ? loc.banks.join(', ') : 'Banka satırı yok' }}</td>
+                  <td style="text-align: right;">
+                    <button
+                      type="button"
+                      class="btn-action btn-secondary btn-sm"
+                      (click)="openTerminalLocation(loc)"
+                    >
+                      Kasayı Aç
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="empty-state-card" *ngIf="!isLoading('location-directory') && locationDirectoryLoaded() && !locationDirectory().length">
+            <i class="fa-solid fa-magnifying-glass empty-icon"></i>
+            <h4>Eşleşen Terminal Bulunamadı</h4>
+            <p>Aranan PAV / IBL numarası için kayıtlı kasa eşleşmesi dönmedi.</p>
           </div>
         </div>
       </section>

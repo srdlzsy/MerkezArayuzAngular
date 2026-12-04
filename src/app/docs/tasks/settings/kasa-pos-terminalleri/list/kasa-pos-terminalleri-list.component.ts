@@ -55,6 +55,7 @@ type PosAction =
   | 'cash-type'
   | 'terminal-save'
   | 'terminal-location'
+  | 'location-directory'
   | 'target-cash'
   | 'move'
   | 'delete';
@@ -104,6 +105,10 @@ export class KasaPosTerminalleriListComponent {
     targetCashNo: new FormControl<number | null>(null, [Validators.required, Validators.min(1)]),
   });
   protected readonly searchControl = new FormControl<string>('', { nonNullable: true });
+  protected readonly locationSearchControl = new FormControl<string>('', { nonNullable: true });
+  protected readonly locationOnlySelectedBranchControl = new FormControl<boolean>(false, {
+    nonNullable: true,
+  });
 
   private readonly authService = inject(AuthService);
   private readonly aramaService = inject(AramaService);
@@ -118,6 +123,8 @@ export class KasaPosTerminalleriListComponent {
   protected readonly terminals = signal<CashRegisterTerminalDto[]>([]);
   protected readonly messageStatuses = signal<CashRegisterMessageStatusDto[]>([]);
   protected readonly terminalLocations = signal<CashRegisterTerminalLocationDto[]>([]);
+  protected readonly locationDirectory = signal<CashRegisterTerminalLocationDto[]>([]);
+  protected readonly locationDirectoryLoaded = signal(false);
   protected readonly definitionIssues = signal<CashRegisterDefinitionIssueDto[]>([]);
   protected readonly moveTargetCashRegistries = signal<CashRegistryDto[]>([]);
   protected readonly terminalDrafts = signal<TerminalDraft[]>([]);
@@ -127,7 +134,7 @@ export class KasaPosTerminalleriListComponent {
   protected readonly selectedCashRegistry = signal<CashRegistryDto | null>(null);
   protected readonly editingTerminal = signal<CashRegisterTerminalDto | null>(null);
   protected readonly movingTerminalNo = signal<string | null>(null);
-  protected readonly activeTab = signal<'terminals' | 'messages'>('terminals');
+  protected readonly activeTab = signal<'terminals' | 'messages' | 'locations'>('terminals');
   protected readonly feedback = signal<ActionFeedback | null>(null);
   protected readonly loadingAction = signal<PosAction | null>(null);
   protected readonly lookupsLoading = signal(false);
@@ -470,9 +477,65 @@ export class KasaPosTerminalleriListComponent {
     this.loadTerminals();
   }
 
-  protected setActiveTab(tab: 'terminals' | 'messages'): void {
+  protected setActiveTab(tab: 'terminals' | 'messages' | 'locations'): void {
     this.activeTab.set(tab);
+    if (tab === 'locations' && !this.locationDirectoryLoaded()) {
+      this.searchTerminalLocationsDirectory();
+    }
   }
+
+  protected applyLocationQuickPrefix(prefix: string): void {
+    this.locationSearchControl.setValue(prefix);
+    this.searchTerminalLocationsDirectory();
+  }
+
+  protected searchTerminalLocationsDirectory(): void {
+    const query = getOptionalText(this.locationSearchControl.value);
+    const branchNo = this.locationOnlySelectedBranchControl.value
+      ? toOptionalNumber(this.scopeForm.getRawValue().branchNo)
+      : null;
+
+    this.loadingAction.set('location-directory');
+    this.feedback.set(null);
+
+    this.ayarIslemleriService
+      .getCashRegisterTerminalLocations(query || null, branchNo)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.loadingAction.set(null)),
+      )
+      .subscribe({
+        next: (rows: CashRegisterTerminalLocationDto[]) => {
+          this.locationDirectory.set(rows ?? []);
+          this.locationDirectoryLoaded.set(true);
+        },
+        error: (error: unknown) => {
+          this.locationDirectory.set([]);
+          this.feedback.set({
+            tone: 'error',
+            title: 'Terminal konumlari sorgulanamadi',
+            message: getErrorMessage(error, 'PAV/IBL kasa eslesmeleri alinirken hata olustu.'),
+          });
+        },
+      });
+  }
+
+  protected openTerminalLocation(location: CashRegisterTerminalLocationDto): void {
+    this.activeTab.set('terminals');
+    this.scopeForm.patchValue(
+      {
+        branchNo: location.branchNo,
+        cashNo: location.cashNo,
+      },
+      { emitEvent: false },
+    );
+    this.loadCashRegistries();
+  }
+
+  protected readonly trackByTerminalLocation = (
+    _index: number,
+    item: CashRegisterTerminalLocationDto,
+  ): string => `${item.terminalNo}-${item.branchNo}-${item.cashNo}`;
 
   protected onScopeCashNoChanged(): void {
     const branchNo = toOptionalNumber(this.scopeForm.getRawValue().branchNo);

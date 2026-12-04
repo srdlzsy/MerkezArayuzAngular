@@ -205,12 +205,12 @@ export class AyarIslemleriService extends BaseApiService {
   }
 
   getCashRegisterTerminalLocations(
-    terminalNo: string,
+    terminalNo?: string | null,
     branchNo?: number | null,
   ): Observable<CashRegisterTerminalLocationDto[]> {
     return this.getWithQuery<CashRegisterTerminalLocationDto[]>(
       'ayar-islemleri/kasa-pos-terminalleri/terminaller/konum',
-      { terminalNo, branchNo },
+      { terminalNo: terminalNo?.trim() || null, branchNo },
     );
   }
 
