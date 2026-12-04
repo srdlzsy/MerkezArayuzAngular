@@ -2,23 +2,67 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 type ValidationErrorsBag = Record<string, string[] | string>;
 
+const MAX_SUMMARY_ERRORS = 4;
+
 const FIELD_LABELS: Record<string, string> = {
   acceptor: 'Kontrol Eden',
-  customerCode: 'Cari Kod',
+  amount: 'Tutar',
+  approvedkgpercase: 'Onaylı KG/Kasa',
+  barcode: 'Barkod',
+  barcodes: 'Barkodlar',
+  branchno: 'Şube No',
+  casecount: 'Kasa Sayısı',
+  cashno: 'Kasa No',
   creator: 'Tespit Eden',
+  customercode: 'Cari Kod',
   deliverer: 'Teslim Eden',
-  description: 'Aciklama',
-  description1: 'Aciklama 1',
-  description2: 'Aciklama 2',
-  documentNo: 'Belge No',
-  modelKodu: 'Model Kodu',
-  packageCode: 'Model Kodu',
-  partyCode: 'Parti',
-  projectCode: 'Proje',
+  deliverydate: 'Teslim Tarihi',
+  description: 'Açıklama',
+  description1: 'Açıklama 1',
+  description2: 'Açıklama 2',
+  details: 'Satır',
+  documentdate: 'Belge Tarihi',
+  documentno: 'Belge No',
+  documentorderno: 'Belge Sıra No',
+  documentserie: 'Belge Seri',
+  drivernamesurname: 'Şoför Adı Soyadı',
+  drivertckn: 'Şoför TCKN',
+  email: 'E-posta',
+  enddate: 'Bitiş Tarihi',
+  items: 'Satır',
+  lines: 'Satır',
+  lotno: 'Lot No',
+  modelkodu: 'Model Kodu',
+  movementdate: 'Hareket Tarihi',
+  orderguid: 'Sipariş Satırı',
+  orderlines: 'Satır',
+  packagecode: 'Model Kodu',
+  partycode: 'Parti Kodu',
+  password: 'Şifre',
+  plaque: 'Plaka',
+  platenumber: 'Plaka',
+  price: 'Fiyat',
+  products: 'Satır',
+  projectcode: 'Proje Kodu',
+  quantity: 'Miktar',
   receiver: 'Teslim Alan',
-  stockCode: 'Stok Kodu',
-  warehouseNo: 'Depo No'
+  satirlar: 'Satır',
+  sourcewarehouseno: 'Kaynak Depo',
+  startdate: 'Başlangıç Tarihi',
+  stockcode: 'Stok Kodu',
+  targetwarehouseno: 'Hedef Depo',
+  tckn: 'TCKN',
+  totalamount: 'Toplam Tutar',
+  totalquantity: 'Toplam Miktar',
+  unitno: 'Birim',
+  unitpointer: 'Birim',
+  unitprice: 'Birim Fiyat',
+  username: 'Kullanıcı Adı',
+  warehouseno: 'Depo No',
+  warehouseorderlineguid: 'Sipariş Satırı'
 };
+
+const INDEXED_SEGMENT_PATTERN = /^([A-Za-z_][A-Za-z0-9_]*)\[(\d+)\]$/;
 
 export function resolveHttpErrorMessage(error: HttpErrorResponse, fallback: string): string {
   if (typeof error.error === 'string' && error.error.trim()) {
@@ -51,6 +95,47 @@ export function resolveHttpErrorMessage(error: HttpErrorResponse, fallback: stri
   }
 
   return appendHttpErrorCorrelation(error, fallback);
+}
+
+export function formatErrorFieldPath(field: string): string {
+  let normalized = (field ?? '').trim();
+  if (!normalized || normalized === '$') {
+    return '';
+  }
+
+  if (normalized.startsWith('$.')) {
+    normalized = normalized.slice(2);
+  }
+
+  const segments = normalized
+    .split('.')
+    .map((segment) => segment.trim())
+    .filter(Boolean);
+
+  if (!segments.length) {
+    return '';
+  }
+
+  const formattedParts: string[] = [];
+  for (const segment of segments) {
+    const indexed = INDEXED_SEGMENT_PATTERN.exec(segment);
+    if (indexed) {
+      const name = indexed[1];
+      const index = Number.parseInt(indexed[2], 10);
+      if (!Number.isNaN(index) && index >= 0) {
+        formattedParts.push(`${translateFieldSegment(name)} ${index + 1}`);
+        continue;
+      }
+    }
+
+    if (segment.toLowerCase() === 'request' && segments.length > 1) {
+      continue;
+    }
+
+    formattedParts.push(translateFieldSegment(segment));
+  }
+
+  return formattedParts.join(' - ');
 }
 
 export function appendHttpErrorCorrelation(error: unknown, message: string): string {
@@ -97,22 +182,48 @@ function resolveValidationErrors(errors: unknown): string {
     return '';
   }
 
-  return entries
-    .flatMap(([field, messages]) => {
-      const label = FIELD_LABELS[normalizeFieldName(field)] ?? field;
-      const messageList = Array.isArray(messages) ? messages : [messages];
+  const seen = new Set<string>();
+  const resolvedMessages: string[] = [];
 
-      return messageList
-        .map((message) => (typeof message === 'string' ? message.trim() : ''))
-        .filter(Boolean)
-        .map((message) => `${label}: ${message}`);
-    })
-    .join(' ');
+  for (const [field, messages] of entries) {
+    const label = formatErrorFieldPath(field);
+    const messageList = Array.isArray(messages) ? messages : [messages];
+
+    for (const rawMessage of messageList) {
+      const trimmed = typeof rawMessage === 'string' ? rawMessage.trim() : '';
+      if (!trimmed) {
+        continue;
+      }
+
+      const formatted =
+        !label || trimmed.toLowerCase().startsWith(label.toLowerCase())
+          ? trimmed
+          : `${label}: ${trimmed}`;
+
+      const dedupeKey = formatted.toLowerCase();
+      if (!seen.has(dedupeKey)) {
+        seen.add(dedupeKey);
+        resolvedMessages.push(formatted);
+      }
+    }
+  }
+
+  if (!resolvedMessages.length) {
+    return '';
+  }
+
+  if (resolvedMessages.length <= MAX_SUMMARY_ERRORS) {
+    return resolvedMessages.join(' ');
+  }
+
+  const visible = resolvedMessages.slice(0, MAX_SUMMARY_ERRORS).join(' ');
+  const remaining = resolvedMessages.length - MAX_SUMMARY_ERRORS;
+  return `${visible} (+${remaining} hata)`;
 }
 
-function normalizeFieldName(field: string): string {
-  const parts = field.split('.');
-  return (parts[parts.length - 1] ?? field).trim();
+function translateFieldSegment(segment: string): string {
+  const compact = segment.trim().replace(/[-_\s]+/g, '').toLowerCase();
+  return FIELD_LABELS[compact] ?? segment.trim();
 }
 
 function resolveHttpErrorCorrelationId(error: unknown): string {
