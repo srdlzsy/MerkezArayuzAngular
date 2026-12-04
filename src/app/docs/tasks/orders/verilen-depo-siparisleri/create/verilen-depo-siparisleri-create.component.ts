@@ -150,7 +150,6 @@ export class VerilenDepoSiparisleriCreateComponent extends DocsTaskDialogBase {
   private greenGrocerFeatureEnabled = true;
   private greenGrocerSourceWarehouseNo = 56;
   private greenGrocerRequireOrderUserManualApproval = false;
-  private greenGrocerAuthDbTrackingEnabled = false;
   private greenGrocerCaseRequestReferenceMode = false;
   private greenGrocerModelCodes = new Set(['10', '11', '12', '23']);
 
@@ -765,7 +764,6 @@ export class VerilenDepoSiparisleriCreateComponent extends DocsTaskDialogBase {
           this.greenGrocerCaseRequestReferenceMode = workflow.caseRequestReferenceMode;
           this.greenGrocerRequireOrderUserManualApproval =
             capabilities.requireOrderUserManualApproval;
-          this.greenGrocerAuthDbTrackingEnabled = capabilities.authDbTrackingEnabled;
           this.greenGrocerModelCodes = new Set(
             (capabilities.modelCodes ?? ['10', '11', '12', '23'])
               .map((code) => code.trim().toLocaleUpperCase('tr-TR'))
@@ -1487,7 +1485,7 @@ export class VerilenDepoSiparisleriCreateComponent extends DocsTaskDialogBase {
       confidence: resolution.confidence,
       requiresManualApproval:
         this.greenGrocerRequireOrderUserManualApproval && resolution.requiresManualApproval,
-      allowOrderLinking: this.greenGrocerAuthDbTrackingEnabled && resolution.isOrderLinkable,
+      allowOrderLinking: resolution.isOrderLinkable,
       overDeliveryTolerancePercent: resolution.overDeliveryTolerancePercent ?? 20,
       severeOverDeliveryMultiplier: resolution.severeOverDeliveryMultiplier ?? 1.5,
       calculationTier: resolution.calculationTier ?? null,

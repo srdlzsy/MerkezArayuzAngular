@@ -1,4 +1,4 @@
-﻿import { CommonModule } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -44,12 +44,31 @@ function toDateOnly(value: string | null | undefined): string {
   return normalizedValue.includes('T') ? normalizedValue.split('T')[0] ?? normalizedValue : normalizedValue;
 }
 
+const AMOUNT_FORMATTER = new Intl.NumberFormat('tr-TR', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2
+});
+
 function formatAmount(value: number | null | undefined): string {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
     return '';
   }
 
-  return value.toFixed(2);
+  return AMOUNT_FORMATTER.format(value);
+}
+
+function formatDateDisplay(value: string | null | undefined): string {
+  const dateOnly = toDateOnly(value);
+  if (!dateOnly) {
+    return '';
+  }
+
+  const parts = dateOnly.split('-');
+  if (parts.length === 3 && parts[0].length === 4) {
+    return `${parts[2]}.${parts[1]}.${parts[0]}`;
+  }
+
+  return dateOnly;
 }
 
 function buildWarehouseLabel(track: IFurpaBanknoteTrackApiDto): string {
@@ -68,46 +87,70 @@ function buildWarehouseLabel(track: IFurpaBanknoteTrackApiDto): string {
 
 const BANKNOTE_TRACK_COLUMNS: readonly ApiListTableColumn<IFurpaBanknoteTrackApiDto>[] = [
   {
-    key: 'banknoteTrackId',
-    label: 'ID'
+    key: 'banknoteTrackDate',
+    label: 'Tarih',
+    type: 'date-only',
+    tableWidth: '8%',
+    printWidth: '9%'
   },
   {
     key: 'warehouseName',
     label: 'Depo',
-    resolveValue: (track) => buildWarehouseLabel(track)
-  },
-  {
-    key: 'banknoteTrackDate',
-    label: 'Tarih',
-    type: 'date'
+    resolveValue: (track) => buildWarehouseLabel(track),
+    tableWidth: '18%',
+    printWidth: '18%'
   },
   {
     key: 'totalAmount',
     label: 'Toplam (TL)',
-    resolveValue: (track) => formatAmount(track.totalAmount)
+    resolveValue: (track) => formatAmount(track.totalAmount),
+    tableWidth: '9%',
+    tableAlign: 'right',
+    printWidth: '10%',
+    printAlign: 'right'
   },
   {
     key: 'deliveryTotalAmount',
     label: 'Teslim (TL)',
-    resolveValue: (track) => formatAmount(track.deliveryTotalAmount)
+    resolveValue: (track) => formatAmount(track.deliveryTotalAmount),
+    tableWidth: '9%',
+    tableAlign: 'right',
+    printWidth: '10%',
+    printAlign: 'right'
   },
   {
     key: 'differenceAmount',
     label: 'Fark (TL)',
-    resolveValue: (track) => formatAmount(track.differenceAmount)
+    resolveValue: (track) => formatAmount(track.differenceAmount),
+    tableWidth: '8%',
+    tableAlign: 'right',
+    printWidth: '9%',
+    printAlign: 'right'
   },
   {
     key: 'deliverer',
-    label: 'Teslim Eden'
+    label: 'Teslim Eden',
+    tableWidth: '11%',
+    printWidth: '11%'
   },
   {
     key: 'receiver',
-    label: 'Teslim Alan'
+    label: 'Teslim Alan',
+    tableWidth: '11%',
+    printWidth: '11%'
   },
   {
     key: 'createDate',
-    label: 'Kayit Tarihi',
-    type: 'date'
+    label: 'Kayıt Tarihi',
+    type: 'date',
+    tableWidth: '10%',
+    printWidth: '12%'
+  },
+  {
+    key: 'banknoteTrackId',
+    label: 'ID',
+    tableWidth: '8%',
+    printWidth: '10%'
   }
 ];
 
@@ -183,9 +226,9 @@ export class BanknotTakipleriListComponent {
   protected readonly lastLoadedDate = signal(this.getToday());
   protected readonly lastLoadedEndDate = signal(this.getToday());
   protected readonly lastLoadedDateRangeLabel = computed(() => {
-    const start = this.lastLoadedDate();
-    const end = this.lastLoadedEndDate();
-    return !end || start === end ? start : `${start} - ${end}`;
+    const start = formatDateDisplay(this.lastLoadedDate());
+    const end = formatDateDisplay(this.lastLoadedEndDate());
+    return !end || start === end ? start : `${start} – ${end}`;
   });
   protected readonly maxTargetDate = this.getToday();
   private readonly activeDetailTrackId = signal<string | null>(null);
@@ -212,10 +255,10 @@ export class BanknotTakipleriListComponent {
 
     switch (this.warehouseMode()) {
       case 'all':
-        return 'Tum Depolar';
+        return 'Tüm Depolar';
       case 'custom': {
         const warehouseNo = this.toOptionalNumber(this.filtersForm.getRawValue().customWarehouseNo);
-        return warehouseNo ? `Depo ${warehouseNo}` : 'Ozel Depo';
+        return warehouseNo ? `Depo ${warehouseNo}` : 'Özel Depo';
       }
       case 'current':
       default:
@@ -276,14 +319,14 @@ export class BanknotTakipleriListComponent {
   }
 
   protected getSelectedDateRangeLabel(): string {
-    const start = this.filtersForm.controls.targetDate.value.trim();
-    const end = this.filtersForm.controls.endDate.value.trim();
+    const start = formatDateDisplay(this.filtersForm.controls.targetDate.value.trim());
+    const end = formatDateDisplay(this.filtersForm.controls.endDate.value.trim());
 
     if (!start) {
       return end || '-';
     }
 
-    return !end || start === end ? start : `${start} - ${end}`;
+    return !end || start === end ? start : `${start} – ${end}`;
   }
 
   protected loadTracks(): void {
@@ -696,7 +739,7 @@ export class BanknotTakipleriListComponent {
   }
 
   protected formatCurrency(value: number | null | undefined): string {
-    return `${formatAmount(value) || '0.00'} TL`;
+    return `${formatAmount(value) || '0,00'} TL`;
   }
 
   protected copyCreateTotalToDelivery(): void {

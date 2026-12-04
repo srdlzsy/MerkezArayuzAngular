@@ -15,6 +15,7 @@ import type {
   IFurpaWarehouseOrderItemApiDto,
   IFurpaProductSearchItemApiDto,
   IFurpaCreateWarehouseShippingRequestApiDto,
+  GreenGrocerProductCaseCapabilitiesDto,
   WarehouseOrderLineGreenGrocerCaseDto,
   WarehouseOrderLineGreenGrocerRequestDto
 } from '@interfaces';
@@ -22,6 +23,8 @@ import { finalize } from 'rxjs';
 
 import { AramaService } from '../../../../../core/api/module-services/arama.service';
 import { formatDateOnly } from '../../../../../core/api/furpa-merkez-api.utils';
+import { resolveEffectiveGreenGrocerWorkflow } from '../../../../../core/api/module-services/green-grocer-capabilities.helpers';
+import { GreenGrocerService } from '../../../../../core/api/module-services/green-grocer.service';
 import { SevkIslemleriService } from '../../../../../core/api/module-services/sevk-islemleri.service';
 import { TaslakService } from '../../../../../core/api/module-services/taslak.service';
 import { AuthService } from '../../../../../core/auth/services/auth.service';
@@ -113,11 +116,15 @@ type KalemFormGroup = FormGroup<{
 export class DepolarArasiNakliyeSevkFisleriCreateComponent extends DocsTaskDialogBase {
   private readonly authService = inject(AuthService);
   private readonly aramaService = inject(AramaService);
+  private readonly greenGrocerService = inject(GreenGrocerService);
   private readonly taslakService = inject(TaslakService);
   private readonly sevkIslemleriService = inject(SevkIslemleriService);
   private readonly pendingStore = inject(SafeCreatePendingStore);
   private readonly destroyRef = inject(DestroyRef);
   private readonly today = formatDateOnly(new Date());
+  private greenGrocerWorkflowEnabled = false;
+  private greenGrocerSourceWarehouseNo = 56;
+  private greenGrocerModelCodes = new Set(['10', '11', '12', '23']);
   private readonly safeCreateRetry = new SafeCreateRetryDraft<IFurpaCreateWarehouseShippingRequestApiDto>({
     store: this.pendingStore,
     resolveScope: (request) => buildSafeCreatePendingScope(
@@ -184,6 +191,7 @@ export class DepolarArasiNakliyeSevkFisleriCreateComponent extends DocsTaskDialo
 
   constructor() {
     super();
+    this.loadGreenGrocerCapabilities();
     effect(() => {
       const hasWarehouse = !!this.selectedWarehouse();
       if (hasWarehouse) {
@@ -664,10 +672,79 @@ export class DepolarArasiNakliyeSevkFisleriCreateComponent extends DocsTaskDialo
     });
   }
 
+  protected allowsOrderOverDelivery(
+    value: Pick<KalemFormValue, 'greenGrocerCase' | 'greenGrocerRequest' | 'modelKodu'>
+  ): boolean {
+    if (value.greenGrocerCase || value.greenGrocerRequest) {
+      return true;
+    }
+
+    const sourceWarehouseNo = this.resolveRequestWarehouseNo();
+    const modelCode = value.modelKodu?.trim() ?? '';
+    return this.greenGrocerWorkflowEnabled &&
+      sourceWarehouseNo === this.greenGrocerSourceWarehouseNo &&
+      this.greenGrocerModelCodes.has(modelCode);
+  }
+
+  private loadGreenGrocerCapabilities(): void {
+    this.greenGrocerService
+      .getProductCaseCapabilities()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (capabilities: GreenGrocerProductCaseCapabilitiesDto) => {
+          const workflow = resolveEffectiveGreenGrocerWorkflow(capabilities);
+          this.greenGrocerWorkflowEnabled =
+            workflow.caseRequestReferenceMode || workflow.quantityConversionEnabled;
+
+          if (Number.isFinite(capabilities.sourceWarehouseNo) && capabilities.sourceWarehouseNo > 0) {
+            this.greenGrocerSourceWarehouseNo = capabilities.sourceWarehouseNo;
+          }
+
+          this.greenGrocerModelCodes = new Set(
+            (capabilities.modelCodes ?? ['10', '11', '12', '23'])
+              .map((code) => code.trim())
+              .filter((code) => code.length > 0)
+          );
+          this.refreshOrderQuantityValidators();
+        },
+        error: () => {
+          // Capability karari alinamiyorsa normal siparis limiti korunur.
+          this.greenGrocerWorkflowEnabled = false;
+          this.refreshOrderQuantityValidators();
+        }
+      });
+  }
+
+  private refreshOrderQuantityValidators(): void {
+    for (const control of this.kalemler.controls) {
+      const validators = [Validators.required, Validators.min(0.01)];
+      const remainingQuantity = Number(control.controls.siparisMiktari.value ?? 0);
+      if (!this.allowsOrderOverDelivery(control.getRawValue()) && remainingQuantity > 0) {
+        validators.push(Validators.max(remainingQuantity));
+      }
+
+      control.controls.miktar.setValidators(validators);
+      control.controls.miktar.updateValueAndValidity({ emitEvent: false });
+    }
+  }
+
+  protected isOrderOverDeliveryWarning(control: KalemFormGroup): boolean {
+    if (control.controls.greenGrocerCase.value || control.controls.greenGrocerRequest.value) {
+      return false;
+    }
+
+    const remaining = Number(control.controls.siparisMiktari.value ?? 0);
+    const quantity = Number(control.controls.miktar.value ?? 0);
+    return remaining > 0 &&
+      Number.isFinite(quantity) &&
+      quantity > remaining &&
+      this.allowsOrderOverDelivery(control.getRawValue());
+  }
+
   private createKalemFormGroupFromValue(value: KalemFormValue): KalemFormGroup {
-    const isGreenGrocer = !!value.greenGrocerCase || !!value.greenGrocerRequest;
+    const allowsOverDelivery = this.allowsOrderOverDelivery(value);
     const quantityValidators = [Validators.required, Validators.min(0.01)];
-    if (!isGreenGrocer && Number(value.siparisMiktari ?? 0) > 0) {
+    if (!allowsOverDelivery && Number(value.siparisMiktari ?? 0) > 0) {
       quantityValidators.push(Validators.max(Number(value.siparisMiktari)));
     }
 
@@ -780,6 +857,11 @@ export class DepolarArasiNakliyeSevkFisleriCreateComponent extends DocsTaskDialo
     const greenGrocerCase = kalem.greenGrocerCase ?? null;
     const greenGrocerRequest = kalem.greenGrocerRequest ?? null;
     const isGreenGrocer = !!greenGrocerCase || !!greenGrocerRequest;
+    const allowsOverDelivery = this.allowsOrderOverDelivery({
+      greenGrocerCase,
+      greenGrocerRequest,
+      modelKodu: kalem.modelCode?.trim() ?? ''
+    });
 
     if (existingControl) {
       const currentSevk = Number(existingControl.controls.miktar.value ?? 0);
@@ -787,13 +869,13 @@ export class DepolarArasiNakliyeSevkFisleriCreateComponent extends DocsTaskDialo
       existingControl.controls.greenGrocerCase.setValue(greenGrocerCase);
       existingControl.controls.greenGrocerRequest.setValue(greenGrocerRequest);
       const validators = [Validators.required, Validators.min(0.01)];
-      if (!isGreenGrocer) {
+      if (!allowsOverDelivery) {
         validators.push(Validators.max(incomingQuantity));
       }
       existingControl.controls.miktar.setValidators(validators);
 
       if (!isGreenGrocer &&
-          (!Number.isFinite(currentSevk) || currentSevk <= 0 || currentSevk > incomingQuantity)) {
+          (!Number.isFinite(currentSevk) || currentSevk <= 0 || (!allowsOverDelivery && currentSevk > incomingQuantity))) {
         existingControl.controls.miktar.setValue(incomingQuantity);
       }
 
@@ -965,12 +1047,15 @@ export class DepolarArasiNakliyeSevkFisleriCreateComponent extends DocsTaskDialo
     const orderGuid = this.normalizeOptionalText(kalem.siparisGuid);
     const isCaseRequestReference = !!kalem.greenGrocerRequest;
     const isGreenGrocer = !!kalem.greenGrocerCase || isCaseRequestReference;
+    const isKgLine = kalem.birim.trim().toLocaleUpperCase('tr-TR') === 'KG';
     const canLinkGreenGrocerOrder =
-      !isCaseRequestReference && kalem.greenGrocerCase?.allowOrderLinking === true;
+      !isCaseRequestReference &&
+      !!kalem.greenGrocerCase &&
+      (!isKgLine || kalem.greenGrocerCase.allowOrderLinking === true);
     const warehouseOrderLineGuid =
       !isGreenGrocer || canLinkGreenGrocerOrder ? orderGuid : null;
     const greenGrocerReferenceOrderLineGuid =
-      !isCaseRequestReference && !!kalem.greenGrocerCase && orderGuid ? orderGuid : null;
+      isGreenGrocer && orderGuid ? orderGuid : null;
     const enteredActualCaseCount =
       typeof kalem.greenGrocerActualCaseCount === 'number' && kalem.greenGrocerActualCaseCount > 0
         ? this.roundMetric(kalem.greenGrocerActualCaseCount)

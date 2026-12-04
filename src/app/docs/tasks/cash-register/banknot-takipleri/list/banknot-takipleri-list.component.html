@@ -1,19 +1,18 @@
 ﻿<section class="task-page banknote-page" *ngIf="page as current">
   <header class="hero">
     <div class="welcome-box">
-      <h2>{{ current.title }}</h2>
+      <div class="title-line">
+        <span class="section-kicker">Kasa İşlemleri</span>
+        <span class="title-sep" aria-hidden="true">/</span>
+        <h2>{{ current.title }}</h2>
+        <span class="scope-badge">{{ selectedWarehouseLabel() }}</span>
+        <span class="scope-badge scope-badge-muted">{{ lastLoadedDateRangeLabel() }}</span>
+      </div>
     </div>
-    <div class="banknote-metrics" aria-label="Banknot takip ozeti">
+
+    <div class="banknote-metrics" aria-label="Banknot takip özeti">
       <span>
-        <b>Depo</b>
-        <strong>{{ selectedWarehouseLabel() }}</strong>
-      </span>
-      <span>
-        <b>Tarih</b>
-        <strong>{{ lastLoadedDateRangeLabel() }}</strong>
-      </span>
-      <span>
-        <b>Kayit</b>
+        <b>Kayıt</b>
         <strong>{{ totalCount() }}</strong>
       </span>
       <span>
@@ -24,7 +23,7 @@
         <b>Teslim</b>
         <strong>{{ formatCurrency(deliveryTotalAmount()) }}</strong>
       </span>
-      <span>
+      <span class="metric-diff">
         <b>Fark</b>
         <strong
           [class.amount-negative]="differenceTotalAmount() < 0"
@@ -38,14 +37,14 @@
 
   <section class="task-block">
     <form class="query-card banknote-query" [formGroup]="filtersForm" (ngSubmit)="loadTracks()" novalidate>
-      <div class="query-grid banknote-query-grid">
+      <div class="banknote-query-grid">
         <label class="field date-field">
-          <span>Baslangic Tarihi</span>
+          <span>Başlangıç Tarihi</span>
           <input type="date" formControlName="targetDate" [max]="maxTargetDate" />
         </label>
 
         <label class="field date-field">
-          <span>Bitis Tarihi</span>
+          <span>Bitiş Tarihi</span>
           <input
             type="date"
             formControlName="endDate"
@@ -55,28 +54,28 @@
         </label>
 
         <label class="field search-field">
-          <span>Kod / Kisi Ara</span>
+          <span>Kod / Kişi Ara</span>
           <input
             type="search"
             formControlName="search"
             maxlength="100"
-            placeholder="Kayit kodu, depo, teslim eden veya alan"
+            placeholder="Kayıt kodu, depo, teslim eden veya alan..."
           />
         </label>
 
         <label class="field mode-field" *ngIf="canUseWarehouseScope(); else lockedWarehouseScope">
-          <span>Depo Kapsami</span>
+          <span>Depo Kapsamı</span>
           <select [value]="warehouseMode()" (change)="updateWarehouseMode($any($event.target).value ?? '')">
             <option value="current">Aktif Depo</option>
-            <option value="all">Tum Depolar</option>
-            <option value="custom">Ozel Depo</option>
+            <option value="all">Tüm Depolar</option>
+            <option value="custom">Özel Depo</option>
           </select>
         </label>
 
         <ng-template #lockedWarehouseScope>
           <div class="field mode-field locked-scope">
             <span>Depo</span>
-            <strong>{{ currentWarehouseLabel() }}</strong>
+            <strong [title]="currentWarehouseLabel()">{{ currentWarehouseLabel() }}</strong>
           </div>
         </ng-template>
 
@@ -85,13 +84,17 @@
           <input type="number" min="1" formControlName="customWarehouseNo" placeholder="110" />
         </label>
 
-        <button type="submit" class="task-action task-action-primary query-submit" [disabled]="isLoading()">
-          {{ isLoading() ? 'Yukleniyor...' : 'Listele' }}
-        </button>
+        <div class="query-actions">
+          <button type="submit" class="task-action task-action-primary query-submit" [disabled]="isLoading()">
+            <i class="fa-solid" [class.fa-spinner]="isLoading()" [class.fa-spin]="isLoading()" [class.fa-magnifying-glass]="!isLoading()"></i>
+            <span>{{ isLoading() ? 'Yükleniyor...' : 'Listele' }}</span>
+          </button>
 
-        <button type="button" class="task-action task-action-secondary query-create" (click)="openCreatePanel()">
-          Yeni
-        </button>
+          <button type="button" class="task-action task-action-accent query-create" (click)="openCreatePanel()">
+            <i class="fa-solid fa-plus"></i>
+            <span>Yeni Kayıt</span>
+          </button>
+        </div>
       </div>
     </form>
 
@@ -100,14 +103,15 @@
       *ngIf="feedback() as currentFeedback"
       [class.state-card-error]="currentFeedback.tone === 'error'"
       [class.state-card-success]="currentFeedback.tone === 'success'"
+      [class.state-card-info]="currentFeedback.tone === 'info'"
     >
       <h3>{{ currentFeedback.title }}</h3>
       <p>{{ currentFeedback.message }}</p>
     </article>
 
     <article class="state-card" *ngIf="isLoading()">
-      <h3>Liste Yukleniyor</h3>
-      <p>{{ selectedWarehouseLabel() }} icin {{ getSelectedDateRangeLabel() }} tarihli kayitlar getiriliyor.</p>
+      <h3>Liste Yükleniyor</h3>
+      <p>{{ selectedWarehouseLabel() }} için {{ getSelectedDateRangeLabel() }} tarihli kayıtlar getiriliyor.</p>
     </article>
 
     <app-api-list-table
@@ -116,15 +120,15 @@
       [columns]="tableColumns"
       actionLabel="Detay"
       [fitToWidth]="true"
-      filterPlaceholder="ID, depo, teslim eden, teslim alan veya tutar ara"
+      filterPlaceholder="ID, depo, teslim eden, teslim alan veya tutar ara..."
       printTitle="Banknot Takipleri"
       [printSubtitle]="selectedWarehouseLabel() + ' / ' + lastLoadedDateRangeLabel()"
       (rowAction)="openDetail($event)"
     ></app-api-list-table>
 
     <article class="state-card" *ngIf="!isLoading() && !feedback() && !tracks().length">
-      <h3>Kayit Bulunamadi</h3>
-      <p>Secilen tarih araligi ve depo kapsami icin banknot takip kaydi bulunmuyor.</p>
+      <h3>Kayıt Bulunamadı</h3>
+      <p>Seçilen tarih aralığı ve depo kapsamı için banknot takip kaydı bulunmuyor.</p>
     </article>
 
     <section class="banknote-dialog-backdrop" *ngIf="isDetailDialogOpen()" (click)="closeDetail()">
@@ -138,10 +142,10 @@
         <div class="panel-head dialog-head">
           <div>
             <span class="section-kicker">Detay</span>
-            <h3>Banknot Takip Kaydi</h3>
+            <h3>Banknot Takip Kaydı</h3>
           </div>
           <div class="dialog-head-actions">
-            <span class="panel-chip" *ngIf="isDetailLoading()">Yukleniyor</span>
+            <span class="panel-chip" *ngIf="isDetailLoading()">Yükleniyor</span>
             <button
               type="button"
               class="detail-delete-action"
@@ -155,7 +159,7 @@
                 [class.fa-spin]="isDeleting()"
                 [class.fa-trash-can]="!isDeleting()"
               ></i>
-              <span>{{ isDeleting() ? 'Siliniyor...' : 'Kaydi Sil' }}</span>
+              <span>{{ isDeleting() ? 'Siliniyor...' : 'Kaydı Sil' }}</span>
             </button>
             <button
               type="button"
@@ -170,7 +174,7 @@
         </div>
 
         <article class="state-card state-card-error compact-state" *ngIf="detailError() as currentDetailError">
-          <h3>Detay Yuklenemedi</h3>
+          <h3>Detay Yüklenemedi</h3>
           <p>{{ currentDetailError }}</p>
         </article>
 
@@ -212,7 +216,7 @@
               <dd>{{ detail.receiver || '-' }}</dd>
             </div>
             <div>
-              <dt>Kayit Tarihi</dt>
+              <dt>Kayıt Tarihi</dt>
               <dd>{{ formatDateTime(detail.createDate) }}</dd>
             </div>
           </dl>
@@ -232,8 +236,8 @@
       >
         <div class="panel-head dialog-head">
           <div>
-            <span class="section-kicker">Olustur</span>
-            <h3 id="banknote-create-title">Yeni Teslim Kaydi</h3>
+            <span class="section-kicker">Oluştur</span>
+            <h3 id="banknote-create-title">Yeni Teslim Kaydı</h3>
           </div>
           <div class="dialog-head-actions">
             <span class="panel-chip">{{ getCreateScopeLabel() }}</span>
@@ -288,7 +292,7 @@
               <span class="create-section-title">Tutar</span>
               <div class="create-amount-grid">
                 <div class="field create-amount-field">
-                  <span>Sayim Toplami</span>
+                  <span>Sayım Toplamı</span>
                   <div class="field-action-row">
                     <input
                       type="number"
@@ -296,7 +300,7 @@
                       step="0.01"
                       inputmode="decimal"
                       formControlName="totalAmount"
-                      placeholder="0.00"
+                      placeholder="0,00"
                     />
                     <button
                       type="button"
@@ -304,13 +308,13 @@
                       (click)="loadCreateSummaryTotal()"
                       [disabled]="isSummaryTotalLoading()"
                     >
-                      {{ isSummaryTotalLoading() ? 'Aliniyor' : 'Sayimdan Al' }}
+                      {{ isSummaryTotalLoading() ? 'Alınıyor...' : 'Sayımdan Al' }}
                     </button>
                   </div>
                 </div>
 
                 <div class="field create-amount-field">
-                  <span>Teslim Tutar</span>
+                  <span>Teslim Tutarı</span>
                   <div class="field-action-row">
                     <input
                       type="number"
@@ -318,10 +322,10 @@
                       step="0.01"
                       inputmode="decimal"
                       formControlName="deliveryTotalAmount"
-                      placeholder="0.00"
+                      placeholder="0,00"
                     />
                     <button type="button" class="inline-field-action" (click)="copyCreateTotalToDelivery()">
-                      Esitle
+                      Eşitle
                     </button>
                   </div>
                 </div>
@@ -345,9 +349,9 @@
           </div>
 
           <aside class="create-summary-panel">
-            <div class="create-live-summary" aria-label="Yeni teslim tutar ozeti">
+            <div class="create-live-summary" aria-label="Yeni teslim tutar özeti">
               <span>
-                <b>Sayim</b>
+                <b>Sayım</b>
                 <strong>{{ formatCurrency(getCreateTotalAmount()) }}</strong>
               </span>
               <span>
@@ -366,7 +370,7 @@
             </div>
 
             <article class="create-result" *ngIf="createdResponse() as response">
-              <span>{{ response.created ? 'Yeni kayit' : 'Mevcut kayit' }}</span>
+              <span>{{ response.created ? 'Yeni kayıt' : 'Mevcut kayıt' }}</span>
               <strong>ID {{ response.banknoteTrackId }}</strong>
               <p>{{ response.banknoteTrackDate }} - Depo {{ response.warehouseNo }}</p>
             </article>
