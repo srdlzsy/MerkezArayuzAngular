@@ -20,11 +20,11 @@
         <strong>{{ labelPrintProducts().length }}</strong>
       </span>
       <span>
-        <b>Etiket sayfasi</b>
+        <b>Etiket sayfası</b>
         <strong>{{ printPageCount() }}</strong>
       </span>
       <span>
-        <b>Dokum satiri</b>
+        <b>Döküm satırı</b>
         <strong>{{ priceChangePrintProducts().length }}</strong>
       </span>
       <span [class.has-warning]="printMissingBarcodeCount() > 0">
@@ -34,9 +34,20 @@
     </div>
 
     <div class="header-actions">
-      <span class="status-badge" [class.is-busy]="isBusy()">
+      <span
+        class="status-badge"
+        [class.is-busy]="isBusy()"
+        [class.is-success]="!isBusy() && feedback()?.tone === 'success'"
+        [attr.title]="feedback()?.tone === 'success' ? feedback()?.message : null"
+      >
         <span class="status-dot"></span>
-        {{ busyLabel() }}
+        <span>
+          {{
+            !isBusy() && feedback()?.tone === 'success'
+              ? feedback()?.message
+              : busyLabel()
+          }}
+        </span>
       </span>
 
       <button
@@ -78,7 +89,7 @@
               [value]="tip.etiketTipi"
               [disabled]="!tip.kullanimaHazir"
             >
-              {{ tip.etiketIsmi }}{{ tip.kullanimaHazir ? '' : ' - Hazir degil' }}
+              {{ tip.etiketIsmi }}{{ tip.kullanimaHazir ? '' : ' - Hazır değil' }}
             </option>
           </select>
         </label>
@@ -151,26 +162,26 @@
           >
             Belgeyi Ara
           </button>
-        </div>
-      </div>
 
-      <div class="sub-actions utility-actions">
-        <button
-          type="button"
-          class="text-button"
-          [disabled]="isBusy() || !canLoadDocuments()"
-          (click)="refreshRecentDocuments()"
-        >
-          Belgeleri yenile
-        </button>
-        <button
-          type="button"
-          class="text-button text-button-danger"
-          [disabled]="isBusy() || !products().length"
-          (click)="clearList()"
-        >
-          Listeyi temizle
-        </button>
+          <div class="sub-actions utility-actions">
+            <button
+              type="button"
+              class="text-button"
+              [disabled]="isBusy() || !canLoadDocuments()"
+              (click)="refreshRecentDocuments()"
+            >
+              Belgeleri yenile
+            </button>
+            <button
+              type="button"
+              class="text-button text-button-danger"
+              [disabled]="isBusy() || !products().length"
+              (click)="clearList()"
+            >
+              Listeyi temizle
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -178,35 +189,26 @@
   <article
     class="feedback etiket-print-hidden"
     *ngIf="feedback() as currentFeedback"
-    [class.feedback-success]="currentFeedback.tone === 'success'"
+    [hidden]="currentFeedback.tone === 'success'"
     [class.feedback-error]="currentFeedback.tone === 'error'"
     [class.feedback-info]="currentFeedback.tone === 'info'"
   >
-    <strong>{{ currentFeedback.title }}</strong>
-    <span>{{ currentFeedback.message }}</span>
+    <div class="feedback-copy">
+      <strong>{{ currentFeedback.title }}</strong>
+      <span>{{ currentFeedback.message }}</span>
+    </div>
+    <button
+      type="button"
+      class="feedback-dismiss"
+      aria-label="Bildirimi kapat"
+      title="Kapat"
+      (click)="dismissFeedback()"
+    >
+      &times;
+    </button>
   </article>
 
   <section class="product-panel etiket-print-hidden">
-    <header class="product-panel-header">
-      <div>
-        <h3>Kalem Listesi</h3>
-        <p class="loaded-source">{{ lastLoadedSource() }}</p>
-        <p *ngIf="visibleProducts().length">
-          {{ visibleProducts().length }} ürün · {{ pageStartIndex() }}-{{ pageEndIndex() }} arası
-        </p>
-      </div>
-
-      <div class="selected-label">
-        <strong>{{ selectedEtiket()?.etiketIsmi || 'Etiket seçilmedi' }}</strong>
-        <small>{{ labelPrintProducts().length }} etiket hazır</small>
-        <small>{{ printPageCount() }} sayfa</small>
-        <small [class.has-warning]="printMissingBarcodeCount()">
-          {{ printMissingBarcodeCount() }} barkod eksik
-        </small>
-        <small *ngIf="hiddenProductCount()">{{ hiddenProductCount() }} urun tum etiketlerde gizli</small>
-      </div>
-    </header>
-
     <div class="product-tools">
       <label class="field search-field">
         <span>Ürün ara</span>
@@ -218,7 +220,7 @@
       </label>
 
       <label class="field page-size-field" *ngIf="visibleProducts().length">
-        <span>Sayfa boyutu</span>
+        <span>Sayfa</span>
         <select [value]="pageSize()" (change)="setPageSize(+$any($event.target).value)">
           <option *ngFor="let option of readonlyPageSizeOptions" [value]="option">
             {{ option }}
@@ -254,6 +256,7 @@
         <button
           type="button"
           class="filter-tab"
+          *ngIf="promotionProducts().length > 0 || productTableFilter() === 'promotions'"
           [class.is-active]="productTableFilter() === 'promotions'"
           (click)="setProductTableFilter('promotions')"
         >
@@ -262,6 +265,7 @@
         <button
           type="button"
           class="filter-tab"
+          *ngIf="priceChangeProducts().length > 0 || productTableFilter() === 'price-changes'"
           [class.is-active]="productTableFilter() === 'price-changes'"
           (click)="setProductTableFilter('price-changes')"
         >
@@ -270,6 +274,7 @@
         <button
           type="button"
           class="filter-tab filter-tab-initial"
+          *ngIf="initialPriceProducts().length > 0 || productTableFilter() === 'price-initial'"
           [class.is-active]="productTableFilter() === 'price-initial'"
           (click)="setProductTableFilter('price-initial')"
         >
@@ -278,6 +283,7 @@
         <button
           type="button"
           class="filter-tab filter-tab-up"
+          *ngIf="priceIncreasedProducts().length > 0 || productTableFilter() === 'price-increased'"
           [class.is-active]="productTableFilter() === 'price-increased'"
           (click)="setProductTableFilter('price-increased')"
         >
@@ -286,6 +292,7 @@
         <button
           type="button"
           class="filter-tab filter-tab-down"
+          *ngIf="priceDecreasedProducts().length > 0 || productTableFilter() === 'price-decreased'"
           [class.is-active]="productTableFilter() === 'price-decreased'"
           (click)="setProductTableFilter('price-decreased')"
         >
@@ -294,6 +301,7 @@
         <button
           type="button"
           class="filter-tab filter-tab-same"
+          *ngIf="priceUnchangedProducts().length > 0 || productTableFilter() === 'price-unchanged'"
           [class.is-active]="productTableFilter() === 'price-unchanged'"
           (click)="setProductTableFilter('price-unchanged')"
         >
@@ -302,37 +310,38 @@
         <button
           type="button"
           class="filter-tab"
+          *ngIf="missingBarcodeProducts().length > 0 || productTableFilter() === 'missing-barcode'"
           [class.is-active]="productTableFilter() === 'missing-barcode'"
           (click)="setProductTableFilter('missing-barcode')"
         >
           Barkod eksik <strong>{{ missingBarcodeProducts().length }}</strong>
         </button>
-      </div>
 
-      <button
-        type="button"
-        class="text-button"
-        *ngIf="hasActiveTableTools()"
-        (click)="clearProductTableTools()"
-      >
-        Filtreyi temizle
-      </button>
-      <button
-        type="button"
-        class="text-button"
-        *ngIf="hasCustomCopyCounts()"
-        (click)="resetAllCopyCounts()"
-      >
-        Adetleri sıfırla (1)
-      </button>
-      <button
-        type="button"
-        class="text-button restore-hidden-button"
-        *ngIf="hiddenProductCount()"
-        (click)="restoreHiddenProducts()"
-      >
-        Gizlenenleri geri al ({{ hiddenProductCount() }})
-      </button>
+        <button
+          type="button"
+          class="text-button tool-inline-action"
+          *ngIf="hasActiveTableTools()"
+          (click)="clearProductTableTools()"
+        >
+          Filtreyi temizle
+        </button>
+        <button
+          type="button"
+          class="text-button tool-inline-action"
+          *ngIf="hasCustomCopyCounts()"
+          (click)="resetAllCopyCounts()"
+        >
+          Adetleri sıfırla (1)
+        </button>
+        <button
+          type="button"
+          class="text-button restore-hidden-button"
+          *ngIf="hiddenProductCount()"
+          (click)="restoreHiddenProducts()"
+        >
+          Gizlenenleri geri al ({{ hiddenProductCount() }})
+        </button>
+      </div>
     </div>
 
     <details class="hidden-products-panel" *ngIf="hiddenProductCount()">
@@ -415,35 +424,37 @@
                 {{ alternativeBarcodes }}
               </span>
             </td>
-            <td data-label="Fiyat">
+            <td class="price-cell" data-label="Fiyat">
               <strong>{{ product.price | number:'1.2-2' }} TL</strong>
               <span class="old-price" *ngIf="product.promotion?.effectiveUnitPrice as effectivePrice">
-                Kampanya birim fiyatı: {{ effectivePrice | number:'1.2-2' }} TL
+                Kampanya: {{ effectivePrice | number:'1.2-2' }} TL
               </span>
               <span class="old-price" *ngIf="shouldShowOldPrice(product)">
                 Önceki: {{ product.oldPrice | number:'1.2-2' }} TL
               </span>
             </td>
-            <td data-label="Durum">
-              <span
-                class="table-badge"
-                [class.table-badge-success]="hasActivePromotion(product)"
-              >
-                {{
-                  hasActivePromotion(product)
-                    ? 'Promosyonlu'
-                    : 'Standart'
-                }}
-              </span>
+            <td class="status-cell" data-label="Durum">
+              <div class="status-badges">
+                <span
+                  class="table-badge"
+                  [class.table-badge-success]="hasActivePromotion(product)"
+                >
+                  {{
+                    hasActivePromotion(product)
+                      ? 'Promosyonlu'
+                      : 'Standart'
+                  }}
+                </span>
+                <span class="table-badge price-trend-badge" [ngClass]="getPriceTrendClass(product)">
+                  {{ getPriceTrendLabel(product) }}
+                </span>
+              </div>
               <span class="campaign-text" *ngIf="getCampaignText(product) as campaignText">
                 {{ campaignText }}
               </span>
-              <span class="table-badge price-trend-badge" [ngClass]="getPriceTrendClass(product)">
-                {{ getPriceTrendLabel(product) }}
-              </span>
             </td>
-            <td data-label="Birim / Koli">{{ getProductUnitLabel(product) }}</td>
-            <td data-label="Değişim Tarihi">{{ formatPriceChangeDate(product.priceChangeDate) }}</td>
+            <td class="unit-cell" data-label="Birim / Koli">{{ getProductUnitLabel(product) }}</td>
+            <td class="date-cell" data-label="Değişim Tarihi">{{ formatPriceChangeDate(product.priceChangeDate) }}</td>
             <td class="copy-count-cell" data-label="Adet">
               <div
                 class="copy-count-stepper"
@@ -491,7 +502,11 @@
     </div>
 
     <footer class="product-footer" *ngIf="visibleProducts().length">
-      <span>Sayfa {{ currentPageSafe() }} / {{ totalPages() }}</span>
+      <span>
+        {{ visibleProducts().length }} ürün ({{ pageStartIndex() }}–{{ pageEndIndex() }}) ·
+        Sayfa {{ currentPageSafe() }} / {{ totalPages() }} ·
+        {{ selectedEtiket()?.etiketIsmi || 'Etiket seçilmedi' }}
+      </span>
 
       <div class="pagination">
         <button

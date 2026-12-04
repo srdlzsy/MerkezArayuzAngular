@@ -663,6 +663,10 @@ export class EtiketBelgeleriListComponent {
     this.currentPage.set(1);
   }
 
+  protected dismissFeedback(): void {
+    this.feedback.set(null);
+  }
+
   protected clearProductTableTools(): void {
     this.productTableFilter.set('all');
     this.productSortKey.set(null);
