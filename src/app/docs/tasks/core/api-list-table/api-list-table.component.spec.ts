@@ -220,4 +220,31 @@ describe('ApiListTableComponent', () => {
     component.resetColumnVisibility();
     expect(component.visibleColumns().length).toBe(2);
   });
+
+  it('computes a readable minimum width for fitToWidth tables so flexible columns never collapse', () => {
+    TestBed.configureTestingModule({
+      imports: [ApiListTableComponent],
+      providers: [
+        {
+          provide: InPlacePrintService,
+          useValue: { print: jasmine.createSpy('print').and.resolveTo(true) }
+        }
+      ]
+    });
+
+    const fixture = TestBed.createComponent(ApiListTableComponent<Record<string, unknown>>);
+    fixture.componentRef.setInput('rows', [{ documentDate: '2026-12-04', documentSerie: 'F51', documentOrderNo: 1 }]);
+    fixture.componentRef.setInput('columns', FIRMA_STOK_HAREKETI_LIST_COLUMNS);
+    fixture.componentRef.setInput('fitToWidth', true);
+    fixture.componentRef.setInput('showSelection', true);
+    fixture.componentRef.setInput('additionalActions', [{ key: 'pdf', label: 'PDF' }]);
+    fixture.detectChanges();
+
+    const table = fixture.nativeElement.querySelector('.data-table') as HTMLTableElement;
+    // 38 (selection) + 92 + 96 + 118 + 155 (Cari) + 155 (Depo) + 116 + 98 + 88 + 104 (actions) = 1060px
+    expect(table.style.minWidth).toBe('1060px');
+
+    const wrapCells = fixture.nativeElement.querySelectorAll('td.cell-wrap');
+    expect(wrapCells.length).toBe(2);
+  });
 });

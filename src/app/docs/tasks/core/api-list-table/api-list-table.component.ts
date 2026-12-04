@@ -90,6 +90,38 @@ export class ApiListTableComponent<Row extends object = object> {
   protected readonly hiddenColumnCount = computed(
     () => this.columns().length - this.visibleColumns().length
   );
+  protected readonly fitTableMinWidth = computed<string | null>(() => {
+    if (!this.fitToWidth()) {
+      return null;
+    }
+
+    let totalWidth = 0;
+
+    if (this.showSelection()) {
+      totalWidth += 38;
+    }
+
+    for (const column of this.visibleColumns()) {
+      const rawWidth = column.tableWidth?.trim() ?? '';
+
+      if (rawWidth.endsWith('px')) {
+        const parsed = Number.parseFloat(rawWidth);
+        totalWidth += Number.isFinite(parsed) && parsed > 0 ? parsed : 100;
+      } else if (column.allowWrap) {
+        totalWidth += 155;
+      } else if (rawWidth.endsWith('%')) {
+        totalWidth += 96;
+      } else {
+        totalWidth += 108;
+      }
+    }
+
+    if (this.showRowAction() || this.additionalActions().length > 0) {
+      totalWidth += this.additionalActions().length > 0 ? 104 : 68;
+    }
+
+    return totalWidth > 0 ? `${Math.round(totalWidth)}px` : null;
+  });
   protected readonly statusColumn = computed(
     () => this.columns().find((column) => column.type === 'status') ?? null
   );

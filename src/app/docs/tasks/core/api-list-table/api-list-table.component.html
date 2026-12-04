@@ -162,7 +162,7 @@
       [class.has-selection]="showSelection()"
       [class.has-additional-actions]="additionalActions().length > 0"
     >
-      <table class="data-table">
+      <table class="data-table" [style.min-width]="fitTableMinWidth()">
         <thead>
           <tr>
             <th class="selection-cell" *ngIf="showSelection()">
