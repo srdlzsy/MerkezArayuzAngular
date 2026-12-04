@@ -223,6 +223,7 @@ export class KasaPosTerminalleriListComponent {
     this.loadLookups();
     this.loadBranchOptions();
     this.loadWarehouseOptions();
+    this.loadDefinitionIssues();
 
     if (branchNo) {
       this.loadCashRegistries();
@@ -287,7 +288,6 @@ export class KasaPosTerminalleriListComponent {
     }
 
     this.cashRegistries.set([]);
-    this.definitionIssues.set([]);
     this.terminals.set([]);
     this.selectedCashRegistry.set(null);
     this.scopeForm.patchValue({ cashNo: null });
@@ -305,7 +305,7 @@ export class KasaPosTerminalleriListComponent {
           const sortedCashRegistries = this.sortCashRegistries(cashRegistries ?? []);
           this.cashRegistries.set(sortedCashRegistries);
           this.cashRegisterForm.patchValue({ branchNo });
-          this.loadDefinitionIssues(branchNo);
+          this.loadDefinitionIssues();
 
           const selectedCash = sortedCashRegistries.find((item) => item.cashNo === preferredCashNo)
             ?? sortedCashRegistries[0];
@@ -332,18 +332,11 @@ export class KasaPosTerminalleriListComponent {
       });
   }
 
-  protected loadDefinitionIssues(branchNo?: number): void {
-    const resolvedBranchNo = branchNo ?? toOptionalNumber(this.scopeForm.getRawValue().branchNo);
-    if (!resolvedBranchNo) {
-      this.definitionIssuesRequestId += 1;
-      this.definitionIssues.set([]);
-      return;
-    }
-
+  protected loadDefinitionIssues(branchNo?: number | null): void {
     const requestId = ++this.definitionIssuesRequestId;
     this.definitionIssuesLoading.set(true);
     this.ayarIslemleriService
-      .getCashRegisterDefinitionIssues(resolvedBranchNo)
+      .getCashRegisterDefinitionIssues(branchNo ?? null)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {
@@ -369,13 +362,24 @@ export class KasaPosTerminalleriListComponent {
   }
 
   protected openDefinitionIssue(issue: CashRegisterDefinitionIssueDto): void {
-    const cash = this.cashRegistries().find((item) => item.cashNo === issue.cashNo);
-    if (!cash) {
+    const cash = this.cashRegistries().find(
+      (item) => item.branchNo === issue.branchNo && item.cashNo === issue.cashNo,
+    );
+    if (cash) {
+      this.scopeForm.patchValue({ cashNo: cash.cashNo }, { emitEvent: false });
+      this.selectCashRegistry(cash);
       return;
     }
 
-    this.scopeForm.patchValue({ cashNo: cash.cashNo });
-    this.selectCashRegistry(cash);
+    this.activeTab.set('terminals');
+    this.scopeForm.patchValue(
+      {
+        branchNo: issue.branchNo,
+        cashNo: issue.cashNo,
+      },
+      { emitEvent: false },
+    );
+    this.loadCashRegistries();
   }
 
   protected loadTerminals(): void {
@@ -711,7 +715,7 @@ export class KasaPosTerminalleriListComponent {
             this.sortTerminals([...rows.filter((row) => row.id !== terminal.id), terminal]),
           );
           this.cancelTerminalEdit();
-          this.loadDefinitionIssues(selectedCash.branchNo);
+          this.loadDefinitionIssues();
           this.feedback.set({
             tone: 'success',
             title: editing ? 'Terminal guncellendi' : 'Terminal eklendi',
@@ -895,7 +899,7 @@ export class KasaPosTerminalleriListComponent {
         next: (movedRows: CashRegisterTerminalDto[]) => {
           this.terminals.update((rows) => rows.filter((item) => item.terminalNo !== terminalNo));
           this.cancelMoveTerminalGroup();
-          this.loadDefinitionIssues(selectedCash.branchNo);
+          this.loadDefinitionIssues();
           this.feedback.set({
             tone: 'success',
             title: 'POS/PAV grubu tasindi',
@@ -993,7 +997,7 @@ export class KasaPosTerminalleriListComponent {
             cashFinanceNumber: response.terminals?.[0]?.terminalNo ?? '',
           };
           this.selectedCashRegistry.set(selectedCash);
-          this.loadDefinitionIssues(response.branchNo);
+          this.loadDefinitionIssues();
           this.feedback.set({
             tone: 'success',
             title: 'Kasa olusturuldu',
@@ -1049,7 +1053,7 @@ export class KasaPosTerminalleriListComponent {
             this.selectedCashRegistry.set(null);
           }
 
-          this.loadDefinitionIssues(cashRegistry.branchNo);
+          this.loadDefinitionIssues();
 
           this.feedback.set({
             tone: 'success',
@@ -1104,7 +1108,7 @@ export class KasaPosTerminalleriListComponent {
           if (this.editingTerminal()?.id === terminal.id) {
             this.cancelTerminalEdit();
           }
-          this.loadDefinitionIssues(branchNo);
+          this.loadDefinitionIssues();
           this.feedback.set({
             tone: 'success',
             title: 'Terminal silindi',

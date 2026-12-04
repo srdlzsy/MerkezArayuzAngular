@@ -214,10 +214,12 @@ export class AyarIslemleriService extends BaseApiService {
     );
   }
 
-  getCashRegisterDefinitionIssues(branchNo: number): Observable<CashRegisterDefinitionIssueDto[]> {
+  getCashRegisterDefinitionIssues(
+    branchNo?: number | null,
+  ): Observable<CashRegisterDefinitionIssueDto[]> {
     return this.getWithQuery<CashRegisterDefinitionIssueDto[]>(
       'ayar-islemleri/kasa-pos-terminalleri/tanim-sorunlari',
-      { branchNo },
+      { branchNo: branchNo ?? null },
     );
   }
 
