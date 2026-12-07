@@ -114,10 +114,10 @@
             <button
               type="button"
               class="print-action"
-              [disabled]="!canPrintReport('summary')"
+              [disabled]="!canPrintReport('summary') || isPrinting()"
               (click)="printReport('summary')"
             >
-              Yazdir
+              {{ isPrinting() ? 'Hazırlanıyor...' : 'Yazdır' }}
             </button>
           </div>
         </div>
@@ -216,10 +216,10 @@
             <button
               type="button"
               class="print-action"
-              [disabled]="!canPrintReport('byBranch')"
+              [disabled]="!canPrintReport('byBranch') || isPrinting()"
               (click)="printReport('byBranch')"
             >
-              Yazdir
+              {{ isPrinting() ? 'Hazırlanıyor...' : 'Tümünü Yazdır' }}
             </button>
           </div>
         </div>
@@ -241,6 +241,14 @@
               </div>
               <div class="document-actions">
                 <span class="panel-chip">{{ formatQuantity(group.totalQuantity) }}</span>
+                <button
+                  type="button"
+                  class="print-action print-action-compact"
+                  [disabled]="isPrinting()"
+                  (click)="$event.stopPropagation(); printSingleDocument(group, 'byBranch')"
+                >
+                  Yazdır
+                </button>
                 <button
                   type="button"
                   class="row-action row-action-danger"
@@ -354,10 +362,19 @@
             <button
               type="button"
               class="print-action"
-              [disabled]="!canPrintReport('byProduct')"
+              *ngIf="selectedProduct()"
+              [disabled]="isPrinting()"
+              (click)="printSelectedProduct()"
+            >
+              Seçili Ürünü Yazdır
+            </button>
+            <button
+              type="button"
+              class="print-action"
+              [disabled]="!canPrintReport('byProduct') || isPrinting()"
               (click)="printReport('byProduct')"
             >
-              Yazdir
+              {{ isPrinting() ? 'Hazırlanıyor...' : 'Tümünü Yazdır' }}
             </button>
           </div>
         </div>
@@ -529,8 +546,8 @@
       <section class="task-item report-panel" data-report-print="greens" *ngSwitchCase="'greens'">
         <div class="panel-head">
           <div>
-            <span class="section-kicker">Yesillik Raporu</span>
-            <h3>Yesillik Evraklari</h3>
+            <span class="section-kicker">Yeşillik Raporu</span>
+            <h3>Yeşillik Evrakları</h3>
           </div>
           <div class="panel-actions">
             <span class="panel-chip">{{ formatQuantity(greenTotalQuantity()) }}</span>
@@ -543,10 +560,10 @@
             <button
               type="button"
               class="print-action"
-              [disabled]="!canPrintReport('greens')"
+              [disabled]="!canPrintReport('greens') || isPrinting()"
               (click)="printReport('greens')"
             >
-              Yazdir
+              {{ isPrinting() ? 'Hazırlanıyor...' : 'Tümünü Yazdır' }}
             </button>
           </div>
         </div>
@@ -568,6 +585,14 @@
               </div>
               <div class="document-actions">
                 <span class="panel-chip">{{ formatQuantity(group.totalQuantity) }}</span>
+                <button
+                  type="button"
+                  class="print-action print-action-compact"
+                  [disabled]="isPrinting()"
+                  (click)="$event.stopPropagation(); printSingleDocument(group, 'greens')"
+                >
+                  Yazdır
+                </button>
                 <button
                   type="button"
                   class="row-action row-action-danger"
@@ -629,10 +654,12 @@
 
         <ng-template #emptyGreens>
           <article class="state-card compact-state" *ngIf="!isLoading()">
-            <h3>Yesillik raporu bos</h3>
+            <h3>Yeşillik raporu boş</h3>
           </article>
         </ng-template>
       </section>
     </ng-container>
   </section>
+
+  <div #printHost [id]="printRootId" class="manav-print-host" aria-hidden="true"></div>
 </section>

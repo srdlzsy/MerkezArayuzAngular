@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, ViewChild, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import type {
@@ -33,7 +33,7 @@ import {
   ExcelExportSheet,
   exportRowsToExcel,
 } from '../../../core/excel-export/excel-export.utils';
-import { DocumentPrintService } from '../../../core/document-print/document-print.service';
+import { InPlacePrintService } from '../../../core/document-print/in-place-print.service';
 
 type ReportTab = 'summary' | 'byBranch' | 'byProduct' | 'greens';
 type FeedbackTone = 'error' | 'info' | 'success';
@@ -161,11 +161,15 @@ export class ManavRaporlariListComponent {
   });
   protected readonly maxTargetDate = this.getToday();
 
+  @ViewChild('printHost') private printHost?: ElementRef<HTMLElement>;
+
   private readonly destroyRef = inject(DestroyRef);
   private readonly authService = inject(AuthService);
   private readonly greenGrocerService = inject(GreenGrocerService);
   private readonly confirmDialog = inject(AppConfirmDialogService);
-  private readonly documentPrintService = inject(DocumentPrintService);
+  private readonly inPlacePrintService = inject(InPlacePrintService);
+  protected readonly printRootId = 'manav-rapor-print-root';
+  protected readonly isPrinting = signal(false);
   private loadSequence = 0;
   private readonly quantityFormatter = new Intl.NumberFormat('tr-TR', {
     minimumFractionDigits: 0,
@@ -197,7 +201,7 @@ export class ManavRaporlariListComponent {
   protected readonly warehouseScopeLabel = computed(() => {
     if (this.canUseAllWarehouses()) {
       const warehouseNo = toPositiveWarehouseNo(this.filtersForm.controls.warehouseNo.value);
-      return warehouseNo ? `Depo ${warehouseNo}` : 'Tum Depolar';
+      return warehouseNo ? `Depo ${warehouseNo}` : 'Tüm Depolar';
     }
 
     return formatCurrentWarehouseLabel(this.currentUser());
@@ -403,25 +407,116 @@ export class ManavRaporlariListComponent {
     }
   }
 
-  protected printReport(tab: ReportTab): void {
-    if (!this.canPrintReport(tab)) {
+  protected async printReport(tab: ReportTab): Promise<void> {
+    if (!this.canPrintReport(tab) || this.isPrinting()) {
       return;
     }
 
     const reportTitle = this.getPrintReportTitle(tab);
+    const isGreens = tab === 'greens';
 
-    const opened = this.documentPrintService.printHtml({
-      markup: this.buildPrintMarkup(tab, reportTitle),
-      windowFeatures: 'width=900,height=1100',
-      printDelayMs: 400,
-      closeAfterPrint: true,
+    await this.executeInPlacePrint({
+      reportTitle,
+      scopeOverride: null,
+      statsHtml: this.buildPrintStats(tab),
+      bodyHtml: this.buildPrintBody(tab),
+      isGreens,
+    });
+  }
+
+  protected async printSingleDocument(
+    group: DocumentGroup,
+    tab: 'byBranch' | 'greens',
+  ): Promise<void> {
+    if (!group.items.length || this.isPrinting()) {
+      return;
+    }
+
+    const isGreens = tab === 'greens';
+    const reportTitle = isGreens ? 'Yeşillik Evrak Çıktısı' : 'Şube Manav Evrak Çıktısı';
+    const statsHtml = this.renderPrintStats([
+      ['Şube', group.branchLabel],
+      ['Evrak', group.documentLabel],
+      ['Toplam miktar', `${this.formatQuantity(group.totalQuantity)} (${group.items.length} satır)`],
+    ]);
+
+    await this.executeInPlacePrint({
+      reportTitle,
+      scopeOverride: group.branchLabel,
+      statsHtml,
+      bodyHtml: this.buildDocumentPrintBody([group], !isGreens),
+      isGreens,
+    });
+  }
+
+  protected async printSelectedProduct(): Promise<void> {
+    const product = this.selectedProduct();
+    if (!product || this.isPrinting()) {
+      return;
+    }
+
+    const statsHtml = this.renderPrintStats([
+      ['Ürün', `${product.productName} (${product.productCode})`],
+      ['Şube / Evrak', String(product.breakdownItems.length)],
+      ['Toplam miktar', this.formatQuantity(product.quantity)],
+    ]);
+
+    await this.executeInPlacePrint({
+      reportTitle: 'Ürün Bazlı Manav Raporu',
+      scopeOverride: null,
+      statsHtml,
+      bodyHtml: this.buildProductPrintBody([product]),
+      isGreens: false,
+    });
+  }
+
+  private async executeInPlacePrint(options: {
+    reportTitle: string;
+    scopeOverride: string | null;
+    statsHtml: string;
+    bodyHtml: string;
+    isGreens: boolean;
+  }): Promise<void> {
+    const hostElement = this.printHost?.nativeElement;
+    if (!hostElement) {
+      return;
+    }
+
+    this.isPrinting.set(true);
+
+    const started = await this.inPlacePrintService.print({
+      styleId: `${this.printRootId}-style`,
+      styles: this.buildPrintStyles(options.isGreens),
+      mount: {
+        element: hostElement,
+        documentClassName: 'manav-rapor-printing',
+      },
+      beforePrint: () => {
+        hostElement.className = options.isGreens
+          ? 'manav-print-host is-greens-print'
+          : 'manav-print-host';
+        hostElement.innerHTML = this.buildPrintInnerHtml(
+          options.reportTitle,
+          options.scopeOverride,
+          options.statsHtml,
+          options.bodyHtml,
+        );
+      },
+      afterPrint: () => {
+        hostElement.innerHTML = '';
+        hostElement.className = 'manav-print-host';
+        this.isPrinting.set(false);
+      },
     });
 
-    if (!opened) {
+    if (!started) {
+      hostElement.innerHTML = '';
+      hostElement.className = 'manav-print-host';
+      this.isPrinting.set(false);
       this.feedback.set({
         tone: 'error',
-        title: 'Yazdirma acilamadi',
-        message: 'Tarayici yeni pencereyi engelledi. Pop-up iznini kontrol edin.',
+        title: 'Yazdırma başlatılamadı',
+        message: 'Tarayıcı yazdırma penceresi açılamadı. Lütfen tekrar deneyin.',
       });
     }
   }
@@ -1275,122 +1370,327 @@ export class ManavRaporlariListComponent {
     return `${year}-${month}-${day}`;
   }
 
-  private buildPrintMarkup(tab: ReportTab, reportTitle: string): string {
+  private buildPrintStyles(isGreens: boolean): string {
+    const root = `#${this.printRootId}`;
+    const bodySize = isGreens ? '11.5px' : '10px';
+    const titleSize = isGreens ? '17px' : '15px';
+    const metaSize = isGreens ? '9.5px' : '8.5px';
+    const statLabelSize = isGreens ? '8.5px' : '7.5px';
+    const statValueSize = isGreens ? '12px' : '10.5px';
+    const headingSize = isGreens ? '13.5px' : '11px';
+    const headingSubSize = isGreens ? '9.5px' : '8px';
+    const sectionTotalSize = isGreens ? '13px' : '10.5px';
+    const thSize = isGreens ? '9.5px' : '8px';
+    const tdSize = isGreens ? '11.5px' : '9.5px';
+    const cellPadding = isGreens ? '1.8mm 2mm' : '1.3mm 1.6mm';
+    const productNameSize = isGreens ? '12.5px' : '10px';
+    const quantitySize = isGreens ? '13px' : '10.5px';
+    const sublineSize = isGreens ? '9.5px' : '8px';
+
+    return `
+      @page {
+        size: A4 portrait;
+        margin: 8mm 8mm 10mm;
+      }
+
+      @media screen {
+        ${root} {
+          display: none !important;
+        }
+      }
+
+      @media print {
+        html,
+        body {
+          width: auto !important;
+          height: auto !important;
+          margin: 0 !important;
+          padding: 0 !important;
+          background: #fff !important;
+          overflow: visible !important;
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
+
+        body.manav-rapor-printing > app-root,
+        body.manav-rapor-printing > *:not(${root}) {
+          display: none !important;
+        }
+
+        ${root} {
+          display: block !important;
+          width: 100% !important;
+          margin: 0 !important;
+          padding: 0 !important;
+          background: #fff !important;
+          color: #172033 !important;
+          font-family: Arial, Helvetica, sans-serif !important;
+          font-size: ${bodySize} !important;
+          line-height: 1.32 !important;
+          box-sizing: border-box !important;
+        }
+
+        ${root} * {
+          box-sizing: border-box !important;
+        }
+
+        ${root} .report-sheet { width: 100%; }
+        ${root} .print-header {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto;
+          gap: 3mm;
+          align-items: end;
+          margin-bottom: 3mm;
+          padding: 0 0 2mm;
+          border-bottom: 1.8px solid #0f766e;
+        }
+        ${root} .brand {
+          margin-bottom: 0.8mm;
+          color: #0f766e;
+          font-size: 8.5px;
+          font-weight: 900;
+          letter-spacing: 0.14em;
+        }
+        ${root} h1 {
+          margin: 0;
+          color: #0f172a;
+          font-size: ${titleSize};
+          line-height: 1.1;
+          font-weight: 900;
+        }
+        ${root} .print-meta {
+          display: grid;
+          gap: 0.6mm;
+          min-width: 48mm;
+          color: #475569;
+          text-align: right;
+          font-size: ${metaSize};
+        }
+        ${root} .print-meta strong { color: #0f172a; }
+        ${root} .print-stats {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 1.5mm;
+          margin-bottom: 3.5mm;
+        }
+        ${root} .stat {
+          min-width: 0;
+          padding: 1.6mm 2mm;
+          border: 1px solid #cbd5e1;
+          border-radius: 1.2mm;
+          background: #f8fafc;
+        }
+        ${root} .stat span {
+          display: block;
+          color: #64748b;
+          font-size: ${statLabelSize};
+          font-weight: 800;
+          text-transform: uppercase;
+        }
+        ${root} .stat strong {
+          display: block;
+          margin-top: 0.5mm;
+          color: #0f172a;
+          font-size: ${statValueSize};
+          font-weight: 900;
+        }
+        ${root} .print-section { margin: 0 0 4mm; }
+        ${root} .print-section.is-keep-together {
+          break-inside: avoid;
+          page-break-inside: avoid;
+        }
+        ${root} .section-heading {
+          display: flex;
+          align-items: flex-end;
+          justify-content: space-between;
+          gap: 2.5mm;
+          margin-bottom: 1.2mm;
+          padding: 1.6mm 2mm;
+          border-left: 2.5px solid #0f766e;
+          background: #ecfdf5;
+          break-after: avoid;
+          page-break-after: avoid;
+        }
+        ${root} .section-heading h2 {
+          margin: 0;
+          color: #0f172a;
+          font-size: ${headingSize};
+          line-height: 1.2;
+          font-weight: 900;
+        }
+        ${root} .section-heading p {
+          margin: 0.5mm 0 0;
+          color: #475569;
+          font-size: ${headingSubSize};
+          line-height: 1.25;
+        }
+        ${root} .section-total {
+          flex: 0 0 auto;
+          color: #064e3b;
+          font-size: ${sectionTotalSize};
+          font-weight: 900;
+          text-align: right;
+          white-space: nowrap;
+        }
+        ${root} table {
+          width: 100%;
+          border-collapse: collapse;
+          table-layout: fixed;
+        }
+        ${root} thead { display: table-header-group; }
+        ${root} tr { break-inside: avoid; page-break-inside: avoid; }
+        ${root} th,
+        ${root} td {
+          padding: ${cellPadding};
+          border: 1px solid #cbd5e1;
+          vertical-align: middle;
+          overflow-wrap: break-word;
+          word-break: break-word;
+        }
+        ${root} th {
+          color: #334155;
+          background: #eaf0f5;
+          font-size: ${thSize};
+          font-weight: 900;
+          letter-spacing: 0.02em;
+          text-align: left;
+          text-transform: uppercase;
+        }
+        ${root} td { font-size: ${tdSize}; }
+        ${root} tbody tr:nth-child(even) td { background: #f8fafc; }
+        ${root} .index-cell { width: 8mm; color: #64748b; text-align: center; }
+        ${root} .code-cell { width: 22mm; white-space: nowrap; }
+        ${root} .type-cell { width: 20mm; }
+        ${root} .unit-cell { width: 15mm; text-align: center; white-space: nowrap; }
+        ${root} .quantity-cell {
+          width: ${isGreens ? '24mm' : '20mm'};
+          text-align: right;
+          white-space: nowrap;
+        }
+        ${root} .quantity-cell strong {
+          font-size: ${quantitySize};
+          font-weight: 900;
+          color: #0f172a;
+        }
+        ${root} .case-cell { width: ${isGreens ? '44mm' : '40mm'}; }
+        ${root} .document-cell { width: 28mm; white-space: nowrap; }
+        ${root} .date-cell { width: 28mm; white-space: nowrap; }
+        ${root} .product-name {
+          color: #0f172a;
+          font-size: ${productNameSize};
+          font-weight: 800;
+        }
+        ${root} .subline {
+          display: block;
+          margin-top: 0.4mm;
+          color: #475569;
+          font-size: ${sublineSize};
+          line-height: 1.25;
+        }
+        ${root} .case-line {
+          display: block;
+          color: #0f766e;
+          font-size: ${sublineSize};
+          font-weight: 700;
+          line-height: 1.25;
+        }
+        ${root} .empty-line {
+          margin: 0;
+          padding: 2.5mm;
+          border: 1px solid #cbd5e1;
+          color: #64748b;
+          background: #f8fafc;
+        }
+        ${root} .lazy-section { margin-top: 4mm; }
+        ${root} .lazy-grid {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 1.4mm;
+        }
+        ${root} .lazy-card {
+          padding: 1.5mm;
+          border: 1px solid #cbd5e1;
+          background: #f8fafc;
+          break-inside: avoid;
+        }
+        ${root} .lazy-card strong { display: block; color: #0f172a; font-size: 9px; }
+        ${root} .lazy-card span { display: block; margin-top: 0.4mm; color: #64748b; font-size: 7.5px; }
+        ${root} .print-signatures {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 8mm;
+          margin-top: 5mm;
+          break-inside: avoid;
+          page-break-inside: avoid;
+        }
+        ${root} .signature-box {
+          padding: 2mm 2.5mm;
+          border: 1px solid #cbd5e1;
+          border-radius: 1mm;
+          min-height: 15mm;
+        }
+        ${root} .signature-box span {
+          display: block;
+          color: #64748b;
+          font-size: 7.5px;
+          font-weight: 800;
+          text-transform: uppercase;
+        }
+        ${root} .signature-box p {
+          margin: 5mm 0 0;
+          color: #94a3b8;
+          font-size: 8px;
+        }
+        ${root} .print-note {
+          margin-top: 3.5mm;
+          padding-top: 1.5mm;
+          border-top: 1px solid #cbd5e1;
+          color: #64748b;
+          font-size: 7.5px;
+        }
+      }
+    `;
+  }
+
+  private buildPrintInnerHtml(
+    reportTitle: string,
+    scopeOverride: string | null,
+    statsHtml: string,
+    bodyHtml: string,
+  ): string {
     const reportDate = this.formatPrintDate(this.lastLoadedDate());
-    const scope = this.warehouseScopeLabel();
+    const scope = scopeOverride ?? this.warehouseScopeLabel();
     const generatedAt = new Intl.DateTimeFormat('tr-TR', {
       dateStyle: 'short',
       timeStyle: 'short',
     }).format(new Date());
 
-    return `<!doctype html>
-<html lang="tr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${this.escapeHtml(reportTitle)}</title>
-  <style>
-    @page { size: A4 portrait; margin: 10mm 9mm 12mm; }
-    * { box-sizing: border-box; }
-    html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    body {
-      margin: 0;
-      color: #172033;
-      font-family: Arial, Helvetica, sans-serif;
-      font-size: 8.5px;
-      line-height: 1.25;
-      background: #fff;
-    }
-
-    .report-sheet { width: 100%; }
-    .print-header {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 3mm;
-      align-items: end;
-      margin-bottom: 3mm;
-      padding: 0 0 2mm;
-      border-bottom: 1.5px solid #0f766e;
-    }
-    .brand { margin-bottom: 0.8mm; color: #0f766e; font-size: 7px; font-weight: 900; letter-spacing: 0.16em; }
-    h1 { margin: 0; color: #0f172a; font-size: 14px; line-height: 1.05; }
-    .print-meta { display: grid; gap: 0.5mm; min-width: 42mm; color: #475569; text-align: right; font-size: 7px; }
-    .print-meta strong { color: #0f172a; }
-    .print-stats {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 1mm;
-      margin-bottom: 3mm;
-    }
-    .stat {
-      min-width: 0;
-      padding: 1.4mm 1.7mm;
-      border: 1px solid #cbd5e1;
-      border-radius: 1mm;
-      background: #f8fafc;
-    }
-    .stat span { display: block; color: #64748b; font-size: 7px; font-weight: 800; text-transform: uppercase; }
-    .stat strong { display: block; margin-top: 0.4mm; color: #0f172a; font-size: 9px; }
-    .print-section { margin: 0 0 3.5mm; }
-    .section-heading {
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 2mm;
-      margin-bottom: 1mm;
-      padding: 1.3mm 1.6mm;
-      border-left: 2px solid #0f766e;
-      background: #ecfdf5;
-      break-after: avoid-page;
-      page-break-after: avoid;
-    }
-    .section-heading h2 { margin: 0; color: #0f172a; font-size: 9.5px; line-height: 1.15; }
-    .section-heading p { margin: 0.4mm 0 0; color: #475569; font-size: 7px; }
-    .section-total { flex: 0 0 auto; color: #064e3b; font-size: 8.5px; font-weight: 900; text-align: right; }
-    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-    thead { display: table-header-group; }
-    tr { break-inside: avoid; page-break-inside: avoid; }
-    th, td { padding: 1.1mm 1.3mm; border: 1px solid #cbd5e1; vertical-align: top; overflow-wrap: anywhere; }
-    th { color: #334155; background: #eaf0f5; font-size: 6.5px; font-weight: 900; letter-spacing: 0.02em; text-transform: uppercase; }
-    td { font-size: 8px; }
-    tbody tr:nth-child(even) td { background: #f8fafc; }
-    .index-cell { width: 6mm; color: #64748b; text-align: center; }
-    .code-cell { width: 20mm; }
-    .type-cell { width: 19mm; }
-    .unit-cell { width: 12mm; text-align: center; }
-    .quantity-cell { width: 24mm; text-align: right; }
-    .document-cell { width: 24mm; }
-    .product-name { color: #0f172a; font-weight: 800; }
-    .subline { display: block; margin-top: 0.35mm; color: #64748b; font-size: 6.5px; line-height: 1.15; }
-    .case-line { color: #0f766e; font-weight: 700; }
-    .empty-line { margin: 0; padding: 2.5mm; border: 1px solid #cbd5e1; color: #64748b; background: #f8fafc; }
-    .lazy-section { margin-top: 4mm; break-before: auto; }
-    .lazy-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.2mm; }
-    .lazy-card { padding: 1.3mm; border: 1px solid #cbd5e1; background: #f8fafc; break-inside: avoid; }
-    .lazy-card strong { display: block; color: #0f172a; }
-    .lazy-card span { display: block; margin-top: 0.3mm; color: #64748b; font-size: 6.5px; }
-    .print-note { margin-top: 4mm; padding-top: 1.5mm; border-top: 1px solid #cbd5e1; color: #64748b; font-size: 6.5px; }
-  </style>
-</head>
-<body>
-  <main class="report-sheet">
-    <header class="print-header">
-      <div>
-        <div class="brand">FURPA</div>
-        <h1>${this.escapeHtml(reportTitle)}</h1>
-      </div>
-      <div class="print-meta">
-        <span>Rapor tarihi <strong>${this.escapeHtml(reportDate)}</strong></span>
-        <span>Kapsam <strong>${this.escapeHtml(scope)}</strong></span>
-        <span>Hazırlanma <strong>${this.escapeHtml(generatedAt)}</strong></span>
-      </div>
-    </header>
-    ${this.buildPrintStats(tab)}
-    ${this.buildPrintBody(tab)}
-    <footer class="print-note">Miktarlar rapor servisinden dönen birim ve kasa/koli bilgileriyle gösterilmiştir.</footer>
-  </main>
-</body>
-</html>`;
+    return `<main class="report-sheet">
+      <header class="print-header">
+        <div>
+          <div class="brand">FURPA</div>
+          <h1>${this.escapeHtml(reportTitle)}</h1>
+        </div>
+        <div class="print-meta">
+          <span>Rapor tarihi: <strong>${this.escapeHtml(reportDate)}</strong></span>
+          <span>Kapsam: <strong>${this.escapeHtml(scope)}</strong></span>
+          <span>Hazırlanma: <strong>${this.escapeHtml(generatedAt)}</strong></span>
+        </div>
+      </header>
+      ${statsHtml}
+      ${bodyHtml}
+      <section class="print-signatures">
+        <div class="signature-box">
+          <span>Hazırlayan</span>
+          <p>Ad Soyad / İmza</p>
+        </div>
+        <div class="signature-box">
+          <span>Kontrol Eden</span>
+          <p>Ad Soyad / İmza</p>
+        </div>
+      </section>
+      <footer class="print-note">Miktarlar rapor servisinden dönen birim ve kasa/koli bilgileriyle gösterilmiştir.</footer>
+    </main>`;
   }
 
   private buildPrintStats(tab: ReportTab): string {
@@ -1432,6 +1732,10 @@ export class ManavRaporlariListComponent {
         break;
     }
 
+    return this.renderPrintStats(stats);
+  }
+
+  private renderPrintStats(stats: readonly [string, string][]): string {
     return `<section class="print-stats">${stats
       .map(
         ([label, value]) =>
@@ -1447,7 +1751,7 @@ export class ManavRaporlariListComponent {
       case 'byBranch':
         return `${this.buildDocumentPrintBody(this.branchDocumentGroups(), true)}${this.buildLazyBranchesPrintBody()}`;
       case 'byProduct':
-        return this.buildProductPrintBody();
+        return this.buildProductPrintBody(this.productRows());
       case 'greens':
         return this.buildDocumentPrintBody(this.greenDocumentGroups(), false);
     }
@@ -1455,36 +1759,53 @@ export class ManavRaporlariListComponent {
 
   private buildSummaryPrintBody(): string {
     return this.summaryGroups()
-      .map(
-        (group) => `<section class="print-section">
+      .map((group) => {
+        const hasCaseColumn = group.items.some((item) => this.hasCasePrintContent(item.caseInfo));
+        const keepTogetherClass = group.items.length <= 10 ? ' is-keep-together' : '';
+
+        return `<section class="print-section${keepTogetherClass}">
           ${this.buildPrintSectionHeading(
             group.typeLabel,
             `${group.items.length} ürün`,
             this.formatQuantity(group.totalQuantity),
           )}
           <table>
-            <thead><tr><th class="index-cell">#</th><th>Ürün</th><th class="code-cell">Kod</th><th class="unit-cell">Birim</th><th class="quantity-cell">Miktar</th></tr></thead>
+            <thead>
+              <tr>
+                <th class="index-cell">#</th>
+                <th>Ürün</th>
+                <th class="code-cell">Kod</th>
+                <th class="unit-cell">Birim</th>
+                <th class="quantity-cell">Miktar</th>
+                ${hasCaseColumn ? '<th class="case-cell">Kasa / Koli</th>' : ''}
+              </tr>
+            </thead>
             <tbody>${group.items
-              .map(
-                (item, index) => `<tr>
+              .map((item, index) => {
+                const productName = this.getProductName(item);
+                return `<tr>
                   <td class="index-cell">${index + 1}</td>
-                  <td><span class="product-name">${this.escapeHtml(this.getProductName(item))}</span>${this.buildPrintSubline(item.stockName)}</td>
+                  <td><span class="product-name">${this.escapeHtml(productName)}</span>${this.buildDistinctSubline(item.stockName, productName)}</td>
                   <td class="code-cell">${this.escapeHtml(this.getProductCode(item))}</td>
                   <td class="unit-cell">${this.escapeHtml(this.getUnitName(item) || '-')}</td>
-                  <td class="quantity-cell"><strong>${this.escapeHtml(this.formatQuantity(item.quantity))}</strong>${this.buildCasePrintLines(item.caseInfo)}</td>
-                </tr>`,
-              )
+                  <td class="quantity-cell"><strong>${this.escapeHtml(this.formatQuantity(item.quantity))}</strong></td>
+                  ${hasCaseColumn ? `<td class="case-cell">${this.buildCasePrintLines(item.caseInfo) || '-'}</td>` : ''}
+                </tr>`;
+              })
               .join('')}</tbody>
           </table>
-        </section>`,
-      )
+        </section>`;
+      })
       .join('');
   }
 
   private buildDocumentPrintBody(groups: readonly DocumentGroup[], showType: boolean): string {
     return groups
-      .map(
-        (group) => `<section class="print-section">
+      .map((group) => {
+        const hasCaseColumn = group.items.some((item) => this.hasCasePrintContent(item.caseInfo));
+        const keepTogetherClass = group.items.length <= 10 ? ' is-keep-together' : '';
+
+        return `<section class="print-section${keepTogetherClass}">
           ${this.buildPrintSectionHeading(
             group.branchLabel,
             [this.formatDateTime(group.orderDate), group.documentLabel, ...group.typeLabels]
@@ -1493,54 +1814,90 @@ export class ManavRaporlariListComponent {
             this.formatQuantity(group.totalQuantity),
           )}
           <table>
-            <thead><tr><th class="index-cell">#</th><th>Ürün</th><th class="code-cell">Kod</th>${showType ? '<th class="type-cell">Tip</th>' : ''}<th class="unit-cell">Birim</th><th class="quantity-cell">Miktar</th></tr></thead>
+            <thead>
+              <tr>
+                <th class="index-cell">#</th>
+                <th>Ürün</th>
+                <th class="code-cell">Kod</th>
+                ${showType ? '<th class="type-cell">Tip</th>' : ''}
+                <th class="unit-cell">Birim</th>
+                <th class="quantity-cell">Miktar</th>
+                ${hasCaseColumn ? '<th class="case-cell">Kasa / Koli</th>' : ''}
+              </tr>
+            </thead>
             <tbody>${group.items
-              .map(
-                (item, index) => `<tr>
+              .map((item, index) => {
+                const productName = this.getProductName(item);
+                return `<tr>
                   <td class="index-cell">${index + 1}</td>
-                  <td><span class="product-name">${this.escapeHtml(this.getProductName(item))}</span></td>
+                  <td><span class="product-name">${this.escapeHtml(productName)}</span>${this.buildDistinctSubline(item.stockName, productName)}</td>
                   <td class="code-cell">${this.escapeHtml(this.getProductCode(item))}</td>
                   ${showType ? `<td class="type-cell">${this.escapeHtml(this.getReportTypeLabel(item))}</td>` : ''}
                   <td class="unit-cell">${this.escapeHtml(this.getUnitName(item) || '-')}</td>
-                  <td class="quantity-cell"><strong>${this.escapeHtml(this.formatQuantity(item.quantity))}</strong>${this.buildCasePrintLines(item.caseInfo)}</td>
-                </tr>`,
-              )
+                  <td class="quantity-cell"><strong>${this.escapeHtml(this.formatQuantity(item.quantity))}</strong></td>
+                  ${hasCaseColumn ? `<td class="case-cell">${this.buildCasePrintLines(item.caseInfo) || '-'}</td>` : ''}
+                </tr>`;
+              })
               .join('')}</tbody>
           </table>
-        </section>`,
-      )
+        </section>`;
+      })
       .join('');
   }
 
-  private buildProductPrintBody(): string {
-    return this.productRows()
-      .map(
-        (product) => `<section class="print-section">
+  private buildProductPrintBody(products: readonly ProductReportRow[]): string {
+    return products
+      .map((product) => {
+        const hasCaseColumn = product.breakdownItems.some((item) =>
+          this.hasCasePrintContent(item.caseInfo),
+        );
+        const keepTogetherClass = product.breakdownItems.length <= 10 ? ' is-keep-together' : '';
+        const productCaseSummary = this.getCasePrintLineTexts(product.caseInfo).join(' · ');
+        const subtitle = [
+          product.typeLabel,
+          product.productCode,
+          product.unitName,
+          productCaseSummary,
+        ]
+          .filter(Boolean)
+          .join(' · ');
+
+        return `<section class="print-section${keepTogetherClass}">
           ${this.buildPrintSectionHeading(
             product.productName,
-            [product.typeLabel, product.productCode, product.unitName].filter(Boolean).join(' · '),
+            subtitle,
             this.formatQuantity(product.quantity),
           )}
           ${
             product.breakdownItems.length
               ? `<table>
-                  <thead><tr><th class="index-cell">#</th><th>Şube</th><th class="document-cell">Evrak</th><th>Tarih</th><th class="quantity-cell">Miktar</th></tr></thead>
+                  <thead>
+                    <tr>
+                      <th class="index-cell">#</th>
+                      <th>Şube</th>
+                      <th class="document-cell">Evrak</th>
+                      <th class="date-cell">Tarih</th>
+                      <th class="quantity-cell">Miktar</th>
+                      ${hasCaseColumn ? '<th class="case-cell">Kasa / Koli</th>' : ''}
+                    </tr>
+                  </thead>
                   <tbody>${product.breakdownItems
                     .map(
                       (item, index) => `<tr>
                         <td class="index-cell">${index + 1}</td>
                         <td><span class="product-name">${this.escapeHtml(this.formatBranch(item))}</span></td>
                         <td class="document-cell">${this.escapeHtml(item.document?.documentNo?.trim() || this.formatDocument(item))}</td>
-                        <td>${this.escapeHtml(this.formatDateTime(item.latestCreateDate || item.orderDate))}</td>
-                        <td class="quantity-cell"><strong>${this.escapeHtml(this.formatQuantity(item.quantity))}</strong>${this.buildCasePrintLines(item.caseInfo)}</td>
+                        <td class="date-cell">${this.escapeHtml(this.formatDateTime(item.latestCreateDate || item.orderDate))}</td>
+                        <td class="quantity-cell"><strong>${this.escapeHtml(this.formatQuantity(item.quantity))}</strong></td>
+                        ${hasCaseColumn ? `<td class="case-cell">${this.buildCasePrintLines(item.caseInfo) || '-'}</td>` : ''}
                       </tr>`,
                     )
                     .join('')}</tbody>
                 </table>`
               : '<p class="empty-line">Şube / evrak kırılımı bulunamadı.</p>'
           }
-        </section>`,
-      )
+        </section>`;
+      })
       .join('');
   }
 
@@ -1573,21 +1930,36 @@ export class ManavRaporlariListComponent {
     </header>`;
   }
 
-  private buildPrintSubline(value: string | null | undefined): string {
+  private buildDistinctSubline(
+    value: string | null | undefined,
+    primaryText: string,
+  ): string {
     const text = value?.trim();
-    return text ? `<span class="subline">${this.escapeHtml(text)}</span>` : '';
+    if (!text || text.toLocaleLowerCase('tr-TR') === primaryText.trim().toLocaleLowerCase('tr-TR')) {
+      return '';
+    }
+
+    return `<span class="subline">${this.escapeHtml(text)}</span>`;
   }
 
-  private buildCasePrintLines(caseInfo: GreenGrocerProductCaseInfoDto | null | undefined): string {
-    const lines = [
+  private getCasePrintLineTexts(caseInfo: GreenGrocerProductCaseInfoDto | null | undefined): string[] {
+    return [
       this.formatCaseInfo(caseInfo),
       this.formatCaseAverage(caseInfo),
       this.formatCaseTierStatus(caseInfo),
       this.formatCaseShipment(caseInfo),
     ].filter(Boolean);
+  }
+
+  private hasCasePrintContent(caseInfo: GreenGrocerProductCaseInfoDto | null | undefined): boolean {
+    return this.getCasePrintLineTexts(caseInfo).length > 0;
+  }
+
+  private buildCasePrintLines(caseInfo: GreenGrocerProductCaseInfoDto | null | undefined): string {
+    const lines = this.getCasePrintLineTexts(caseInfo);
 
     return lines.length
-      ? `<span class="subline case-line">${lines.map((line) => this.escapeHtml(line)).join('<br>')}</span>`
+      ? `<span class="case-line">${lines.map((line) => this.escapeHtml(line)).join('<br>')}</span>`
       : '';
   }
 
@@ -1606,11 +1978,11 @@ export class ManavRaporlariListComponent {
       case 'summary':
         return 'Genel Manav Raporu';
       case 'byBranch':
-        return 'Sube Evrak Manav Raporu';
+        return 'Şube / Evrak Manav Raporu';
       case 'byProduct':
-        return 'Urun Bazli Manav Raporu';
+        return 'Ürün Bazlı Manav Raporu';
       case 'greens':
-        return 'Yesillik Raporu';
+        return 'Yeşillik Raporu';
       default:
         return 'Manav Raporu';
     }

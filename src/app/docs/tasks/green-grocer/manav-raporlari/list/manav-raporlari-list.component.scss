@@ -376,6 +376,50 @@ td small {
   opacity: 0.6;
 }
 
+.print-action-compact {
+  min-height: 30px;
+  padding: 0.24rem 0.56rem;
+  font-size: 0.76rem;
+}
+
+.manav-print-host {
+  display: none;
+}
+
+/* Yeşillik Raporu okunurluk için büyütülmüş ekran tipografisi */
+[data-report-print='greens'] .document-title {
+  font-size: 1.06rem;
+}
+
+[data-report-print='greens'] .document-head small {
+  font-size: 0.84rem;
+}
+
+[data-report-print='greens'] .line-table th {
+  font-size: 0.82rem;
+  padding: 0.56rem 0.72rem;
+}
+
+[data-report-print='greens'] .line-table td {
+  font-size: 0.96rem;
+  padding: 0.62rem 0.72rem;
+}
+
+[data-report-print='greens'] .line-table .product-name {
+  font-size: 1.02rem;
+  line-height: 1.3;
+}
+
+[data-report-print='greens'] .line-table .number-cell > span {
+  font-size: 1.04rem;
+  font-weight: 850;
+}
+
+[data-report-print='greens'] .line-table .case-info {
+  font-size: 0.8rem;
+  line-height: 1.3;
+}
+
 .lazy-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
