@@ -140,9 +140,9 @@ export const AYAR_ISLEMLERI_TASK_SOURCE = {
         'branchNo + cashNo duplicate ise backend 409 doner',
         'Terminal satirlari secili kasa altinda id ile eklenir, guncellenir ve silinir',
         'Ayni terminal numarasi farkli banka satirlarinda tekrar kullanilabilir',
-        'Yanlis kasaya baglanan POS/PAV grubu mevcut konumu gorulerek tum banka satirlariyla birlikte tasinabilir',
+        'Yanlis kasaya baglanan terminal/finans numarasi grubu mevcut konumu gorulerek tum banka satirlariyla birlikte tasinabilir',
         'Banka adlari Mikro odeme katalogundan secilir; API katalog disi banka adini kaydetmez',
-        'Eksik PAV, katalog disi banka ve coklu PAV tanimlari sorun listesinde gorulur',
+        'Eksik terminal/finans no, katalog disi banka ve coklu terminal gruplari sorun listesinde gorulur',
         'Mesaj durumlari POSKON MESAJ.xxx dosyalarindan stateName metniyle hesaplanir',
       ],
       listTitle: 'Endpointler',
@@ -165,12 +165,12 @@ export const AYAR_ISLEMLERI_TASK_SOURCE = {
               method: 'GET',
               path: '/api/ayar-islemleri/kasa-pos-terminalleri/terminaller/konum?terminalNo=PAV210009468',
               description:
-                'POS/PAV numarasinin bagli oldugu sube, fiziksel kasa ve banka satirlarini getirir',
+                'Terminal/finans numarasinin bagli oldugu sube, fiziksel kasa ve banka satirlarini getirir',
             },
             {
               method: 'GET',
               path: '/api/ayar-islemleri/kasa-pos-terminalleri/tanim-sorunlari?branchNo=110',
-              description: 'Eksik veya cakisan kasa, PAV ve banka tanimlarini listeler',
+              description: 'Eksik veya cakisan kasa, terminal/finans no ve banka tanimlarini listeler',
             },
             {
               method: 'GET',
@@ -205,7 +205,7 @@ export const AYAR_ISLEMLERI_TASK_SOURCE = {
               method: 'PUT',
               path: '/api/ayar-islemleri/kasa-pos-terminalleri/subeler/{branchNo}/kasalar/{cashNo}/terminal-gruplari/{terminalNo}/tasi',
               description:
-                'POS/PAV grubundaki tum banka satirlarini dogru sube ve fiziksel kasaya tasir',
+                'Terminal/finans no grubundaki tum banka satirlarini dogru sube ve fiziksel kasaya tasir',
               payload: 'MoveCashRegisterTerminalGroupHttpRequest',
             },
             {

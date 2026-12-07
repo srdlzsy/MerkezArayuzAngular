@@ -85,7 +85,6 @@ export interface CashRegisterResponse {
 export interface CashRegisterTerminalDto {
   id: number;
   terminalNo: string;
-  cashRegisterNo?: string | null;
   bank: string;
   terminalId: string;
   merchantNo: string;

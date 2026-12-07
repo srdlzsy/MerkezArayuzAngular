@@ -160,11 +160,11 @@
           </div>
         </div>
 
-        <!-- Global PAV / IBL / Kasa Arama Kutusu -->
+        <!-- Global terminal / finans / kasa arama kutusu -->
         <div class="filter-field search-field">
           <label for="pos-search-input">
             <i class="fa-solid fa-magnifying-glass-location"></i>
-            <span>Tüm Şubelerde PAV / IBL / Kasa Ara</span>
+            <span>Tüm Şubelerde Terminal / Finans No / Kasa Ara</span>
           </label>
           <div class="search-input-wrap">
             <input
@@ -172,7 +172,7 @@
               type="text"
               [formControl]="searchControl"
               (keydown.enter)="$event.preventDefault(); triggerGlobalTerminalSearchNow()"
-              placeholder="PAV, IBL, UB0, Kasa No veya Terminal ID yazın (tüm şubelerde arar)..."
+              placeholder="PAV, UB0, finans no, kasa no veya terminal ID yazın (tüm şubelerde arar)..."
             />
             <i
               *ngIf="globalSearchLoading()"
@@ -229,7 +229,7 @@
       </div>
     </div>
 
-    <!-- GLOBAL PAV / IBL ARAMA SONUÇ ŞERİDİ -->
+    <!-- GLOBAL TERMINAL / FINANS NO ARAMA SONUÇ ŞERİDİ -->
     <section
       class="global-search-panel"
       *ngIf="globalSearchLoading() || globalSearchQueriedTerm()"
@@ -323,7 +323,7 @@
       >
         <i class="fa-solid fa-circle-info"></i>
         <span>
-          <strong>"{{ globalSearchQueriedTerm() }}"</strong> hiçbir şubede kayıtlı PAV / IBL / kasa olarak bulunamadı.
+          <strong>"{{ globalSearchQueriedTerm() }}"</strong> hiçbir şubede kayıtlı terminal, finans no veya kasa olarak bulunamadı.
         </span>
       </div>
     </section>
@@ -509,7 +509,7 @@
           <p>
             {{
               globalSearchResults().length
-                ? 'Aradığınız PAV/IBL başka şubede bulundu. Yukarıdaki sonuçtan doğrudan ilgili şube ve kasaya geçebilirsiniz.'
+                ? 'Aradığınız terminal/finans numarası başka şubede bulundu. Yukarıdaki sonuçtan doğrudan ilgili şube ve kasaya geçebilirsiniz.'
                 : cashRegistries().length
                   ? 'Seçili şubede arama kriterinize uygun kasa bulunamadı.'
                   : 'Seçili şubede tanımlı kasa bulunmuyor. Yeni kasa ekleyebilirsiniz.'
@@ -569,7 +569,7 @@
               (click)="setActiveTab('locations')"
             >
               <i class="fa-solid fa-magnifying-glass-location"></i>
-              <span>PAV / IBL Konum Sorgula</span>
+              <span>Terminal / Finans No Konumu</span>
               <span class="tab-count" *ngIf="locationDirectory().length">{{ locationDirectory().length }}</span>
             </button>
           </div>
@@ -738,7 +738,7 @@
               <p>
                 {{
                   globalSearchResults().length
-                    ? 'Aradığınız PAV/IBL başka bir kasa veya şubede bulundu. Yukarıdaki sonuçtan doğrudan o kasaya gidebilirsiniz.'
+                    ? 'Aradığınız terminal/finans numarası başka bir kasa veya şubede bulundu. Yukarıdaki sonuçtan doğrudan o kasaya gidebilirsiniz.'
                     : terminals().length
                       ? 'Arama filtresine uygun terminal kaydı bulunamadı.'
                       : 'Bu fiziksel kasaya henüz POS/PAV terminali veya banka satırı tanımlanmamış.'
@@ -893,7 +893,7 @@
               <!-- TERMINAL KONUMU SORGULAMA BİLGİSİ -->
               <div class="location-banner" *ngIf="isLoading('terminal-location')">
                 <i class="fa-solid fa-spinner fa-spin"></i>
-                <span>Girdiğiniz PAV/IBL numarası tüm şubelerde taranıyor...</span>
+                <span>Girdiğiniz terminal/finans numarası tüm şubelerde taranıyor...</span>
               </div>
 
               <div class="location-results" *ngIf="terminalLocations().length">
@@ -1082,7 +1082,7 @@
                       type="text"
                       formControlName="terminalNo"
                       (blur)="checkTerminalLocation(true)"
-                      placeholder="PAV / IBL No (Örn: PAV210009468)"
+                      placeholder="Terminal / Finans No (Örn: PAV210009468)"
                     />
                     <select formControlName="bank" [disabled]="lookupsLoading()">
                       <option value="" disabled>Banka Seçiniz</option>
@@ -1253,22 +1253,21 @@
         </div>
 
         <!-- ============================================== -->
-        <!-- SEKME 3: PAV / IBL KONUM SORGULA               -->
+        <!-- SEKME 3: TERMINAL / FINANS NO KONUM SORGULA    -->
         <!-- ============================================== -->
         <div class="tab-content" *ngIf="activeTab() === 'locations'">
           <header class="messages-tab-head">
             <div class="head-title">
               <i class="fa-solid fa-magnifying-glass-location"></i>
               <div>
-                <h4>PAV / IBL / Terminal Konum Sorgulama</h4>
-                <p>Hangi PAV, IBL, UB0 veya POS terminalinin hangi şube ve fiziksel kasada tanımlı olduğunu sorgulayın.</p>
+                <h4>Terminal / Finans No Konum Sorgulama</h4>
+                <p>PAV, UB0 ve diğer terminal/finans numaralarının hangi şube ve fiziksel kasada tanımlı olduğunu sorgulayın.</p>
               </div>
             </div>
             <div class="location-quick-filters">
               <button type="button" class="btn-action btn-secondary btn-sm" (click)="applyLocationQuickPrefix('')">Tümü</button>
               <button type="button" class="btn-action btn-secondary btn-sm" (click)="applyLocationQuickPrefix('PAV')">PAV</button>
               <button type="button" class="btn-action btn-secondary btn-sm" (click)="applyLocationQuickPrefix('UB0')">UB0</button>
-              <button type="button" class="btn-action btn-secondary btn-sm" (click)="applyLocationQuickPrefix('IBL')">IBL</button>
             </div>
           </header>
 
@@ -1277,7 +1276,7 @@
               type="text"
               class="location-search-input"
               [formControl]="locationSearchControl"
-              placeholder="PAV, IBL, UB0 veya seri numarası (boş bırakılırsa tümü)"
+              placeholder="PAV, UB0, finans no veya terminal seri numarası (boş bırakılırsa tümü)"
             />
             <label class="location-checkbox">
               <input type="checkbox" [formControl]="locationOnlySelectedBranchControl" />
@@ -1302,7 +1301,7 @@
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>PAV / IBL / Terminal No</th>
+                  <th>Terminal / Finans No</th>
                   <th>Şube</th>
                   <th style="width: 100px;">Kasa No</th>
                   <th style="width: 110px;">Banka Satırı</th>
@@ -1334,7 +1333,7 @@
           <div class="empty-state-card" *ngIf="!isLoading('location-directory') && locationDirectoryLoaded() && !locationDirectory().length">
             <i class="fa-solid fa-magnifying-glass empty-icon"></i>
             <h4>Eşleşen Terminal Bulunamadı</h4>
-            <p>Aranan PAV / IBL numarası için kayıtlı kasa eşleşmesi dönmedi.</p>
+            <p>Aranan terminal/finans numarası için kayıtlı kasa eşleşmesi dönmedi.</p>
           </div>
         </div>
       </section>

@@ -671,7 +671,7 @@ export class KasaPosTerminalleriListComponent {
           this.feedback.set({
             tone: 'error',
             title: 'Terminal konumlari sorgulanamadi',
-            message: getErrorMessage(error, 'PAV/IBL kasa eslesmeleri alinirken hata olustu.'),
+            message: getErrorMessage(error, 'Terminal/finans numarasi kasa eslesmeleri alinirken hata olustu.'),
           });
         },
       });
