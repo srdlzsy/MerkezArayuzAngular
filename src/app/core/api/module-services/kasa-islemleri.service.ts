@@ -58,6 +58,8 @@ import {
   KasaHareketReportHttpRequest,
   KasaHareketReportRowDto,
   KasaHareketReportSummaryDto,
+  KasaHareketGunlukSatisIadeRaporuHttpRequest,
+  KasaHareketGunlukSatisIadeRaporuRowDto,
   KasaHareketSalesComparisonDto,
   KasaHareketSalesComparisonHttpRequest,
   KasaHareketSatisMutabakatReportDto,
@@ -852,6 +854,15 @@ export class KasaIslemleriService extends BaseApiService {
       'kasa-islemleri/kasa-hareket-aktarimi/rapor/ozet',
       request
     );
+  }
+
+  getKasaHareketGunlukSatisIadeRaporu(
+    request: KasaHareketGunlukSatisIadeRaporuHttpRequest
+  ): Observable<KasaHareketGunlukSatisIadeRaporuRowDto[]> {
+    return this.getWithQuery<
+      KasaHareketGunlukSatisIadeRaporuRowDto[],
+      KasaHareketGunlukSatisIadeRaporuHttpRequest
+    >('kasa-islemleri/kasa-hareket-aktarimi/gunluk-satis-iade-raporu', request);
   }
 
   getKasaHareketSatisKarsilastirma(

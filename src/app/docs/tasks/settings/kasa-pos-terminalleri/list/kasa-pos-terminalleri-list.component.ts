@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { finalize } from 'rxjs';
+import { debounceTime, distinctUntilChanged, finalize } from 'rxjs';
 import type {
   BranchDetailDto,
   CashRegisterDefinitionIssueDto,
@@ -116,6 +116,9 @@ export class KasaPosTerminalleriListComponent {
   private readonly confirmDialog = inject(AppConfirmDialogService);
   private readonly destroyRef = inject(DestroyRef);
   private definitionIssuesRequestId = 0;
+  private globalSearchRequestId = 0;
+  private terminalLocationRequestId = 0;
+  private previousBranchNo: number | null = null;
 
   protected readonly cashRegistries = signal<CashRegistryDto[]>([]);
   protected readonly branchOptions = signal<BranchDetailDto[]>([]);
@@ -123,6 +126,11 @@ export class KasaPosTerminalleriListComponent {
   protected readonly terminals = signal<CashRegisterTerminalDto[]>([]);
   protected readonly messageStatuses = signal<CashRegisterMessageStatusDto[]>([]);
   protected readonly terminalLocations = signal<CashRegisterTerminalLocationDto[]>([]);
+  protected readonly globalSearchResults = signal<CashRegisterTerminalLocationDto[]>([]);
+  protected readonly globalSearchLoading = signal(false);
+  protected readonly globalSearchQueriedTerm = signal('');
+  protected readonly highlightedTerminalNo = signal<string | null>(null);
+  protected readonly showDefinitionIssues = signal(false);
   protected readonly locationDirectory = signal<CashRegisterTerminalLocationDto[]>([]);
   protected readonly locationDirectoryLoaded = signal(false);
   protected readonly definitionIssues = signal<CashRegisterDefinitionIssueDto[]>([]);
@@ -140,7 +148,7 @@ export class KasaPosTerminalleriListComponent {
   protected readonly lookupsLoading = signal(false);
   protected readonly definitionIssuesLoading = signal(false);
   protected readonly branchesLoading = signal(false);
-  private readonly searchTerm = signal('');
+  protected readonly searchTerm = signal('');
 
   protected readonly canCreate = computed(() =>
     hasSettingsPermission(
@@ -197,42 +205,66 @@ export class KasaPosTerminalleriListComponent {
   });
 
   constructor() {
-    const branchNo = this.authService.currentUser()?.depoNo ?? null;
-    this.scopeForm.patchValue({ branchNo });
-    this.cashRegisterForm.patchValue({ branchNo });
-    let previousBranchNo = branchNo;
     this.scopeForm.controls.branchNo.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((selectedBranchNo: number | null) => {
-        if (selectedBranchNo === previousBranchNo) {
+        if (selectedBranchNo === this.previousBranchNo) {
           return;
         }
-        previousBranchNo = selectedBranchNo;
+        this.previousBranchNo = selectedBranchNo;
         this.scopeForm.controls.cashNo.setValue(null, { emitEvent: false });
         this.cashRegistries.set([]);
         this.terminals.set([]);
         this.selectedCashRegistry.set(null);
+        this.highlightedTerminalNo.set(null);
         if (selectedBranchNo) {
           this.loadCashRegistries();
         }
       });
+
     this.searchControl.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((value: string) => this.searchTerm.set(value));
+      .subscribe((value: string) => {
+        this.searchTerm.set(value);
+        if (value.trim().length < 3) {
+          this.globalSearchRequestId++;
+          this.globalSearchResults.set([]);
+          this.globalSearchQueriedTerm.set('');
+          this.globalSearchLoading.set(false);
+        }
+      });
+
+    this.searchControl.valueChanges
+      .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe((value: string) => {
+        const trimmed = value.trim();
+        if (trimmed.length >= 3) {
+          this.runGlobalTerminalSearch(trimmed);
+        }
+      });
+
+    this.terminalDraftForm.controls.terminalNo.valueChanges
+      .pipe(debounceTime(350), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe((value: string) => {
+        const trimmed = value.trim();
+        if (trimmed.length < 3) {
+          this.terminalLocationRequestId++;
+          this.terminalLocations.set([]);
+          return;
+        }
+        this.checkTerminalLocation(true);
+      });
 
     this.loadLookups();
     this.loadBranchOptions();
     this.loadWarehouseOptions();
     this.loadDefinitionIssues();
-
-    if (branchNo) {
-      this.loadCashRegistries();
-      this.loadMessageStatuses();
-    }
   }
 
   protected loadBranchOptions(): void {
     this.branchesLoading.set(true);
+    const userDepoNo = this.authService.currentUser()?.depoNo ?? null;
+
     this.ayarIslemleriService
       .getBranchSettings()
       .pipe(
@@ -240,11 +272,37 @@ export class KasaPosTerminalleriListComponent {
         finalize(() => this.branchesLoading.set(false)),
       )
       .subscribe({
-        next: (branches: BranchDetailDto[]) =>
-          this.branchOptions.set(
-            [...(branches ?? [])].sort((left, right) => left.branchNo - right.branchNo),
-          ),
-        error: () => this.branchOptions.set([]),
+        next: (branches: BranchDetailDto[]) => {
+          const sortedBranches = [...(branches ?? [])].sort(
+            (left, right) => left.branchNo - right.branchNo,
+          );
+          this.branchOptions.set(sortedBranches);
+
+          if (!toOptionalNumber(this.scopeForm.getRawValue().branchNo) && sortedBranches.length) {
+            const matchedUserBranch =
+              userDepoNo !== null
+                ? sortedBranches.find((item) => item.branchNo === userDepoNo)?.branchNo ?? null
+                : null;
+            const initialBranchNo = matchedUserBranch ?? sortedBranches[0].branchNo;
+            this.previousBranchNo = initialBranchNo;
+            this.scopeForm.patchValue({ branchNo: initialBranchNo }, { emitEvent: false });
+            this.cashRegisterForm.patchValue({ branchNo: initialBranchNo }, { emitEvent: false });
+            this.loadCashRegistries();
+          }
+        },
+        error: () => {
+          this.branchOptions.set([]);
+          if (
+            !toOptionalNumber(this.scopeForm.getRawValue().branchNo) &&
+            userDepoNo &&
+            userDepoNo > 1
+          ) {
+            this.previousBranchNo = userDepoNo;
+            this.scopeForm.patchValue({ branchNo: userDepoNo }, { emitEvent: false });
+            this.cashRegisterForm.patchValue({ branchNo: userDepoNo }, { emitEvent: false });
+            this.loadCashRegistries();
+          }
+        },
       });
   }
 
@@ -290,7 +348,7 @@ export class KasaPosTerminalleriListComponent {
     this.cashRegistries.set([]);
     this.terminals.set([]);
     this.selectedCashRegistry.set(null);
-    this.scopeForm.patchValue({ cashNo: null });
+    this.scopeForm.patchValue({ cashNo: null }, { emitEvent: false });
     this.loadingAction.set('cash');
     this.feedback.set(null);
 
@@ -304,8 +362,7 @@ export class KasaPosTerminalleriListComponent {
         next: (cashRegistries: CashRegistryDto[]) => {
           const sortedCashRegistries = this.sortCashRegistries(cashRegistries ?? []);
           this.cashRegistries.set(sortedCashRegistries);
-          this.cashRegisterForm.patchValue({ branchNo });
-          this.loadDefinitionIssues();
+          this.cashRegisterForm.patchValue({ branchNo }, { emitEvent: false });
 
           const selectedCash = sortedCashRegistries.find((item) => item.cashNo === preferredCashNo)
             ?? sortedCashRegistries[0];
@@ -361,7 +418,16 @@ export class KasaPosTerminalleriListComponent {
       });
   }
 
+  protected toggleDefinitionIssues(): void {
+    this.showDefinitionIssues.update((open) => !open);
+  }
+
   protected openDefinitionIssue(issue: CashRegisterDefinitionIssueDto): void {
+    this.clearGlobalSearch();
+    this.highlightedTerminalNo.set(issue.terminalNo?.trim() || null);
+    this.showDefinitionIssues.set(false);
+    this.activeTab.set('terminals');
+
     const cash = this.cashRegistries().find(
       (item) => item.branchNo === issue.branchNo && item.cashNo === issue.cashNo,
     );
@@ -371,7 +437,7 @@ export class KasaPosTerminalleriListComponent {
       return;
     }
 
-    this.activeTab.set('terminals');
+    this.previousBranchNo = issue.branchNo;
     this.scopeForm.patchValue(
       {
         branchNo: issue.branchNo,
@@ -380,6 +446,86 @@ export class KasaPosTerminalleriListComponent {
       { emitEvent: false },
     );
     this.loadCashRegistries();
+  }
+
+  protected triggerGlobalTerminalSearchNow(): void {
+    const trimmed = this.searchControl.value.trim();
+    if (!trimmed) {
+      this.clearGlobalSearch();
+      return;
+    }
+    this.runGlobalTerminalSearch(trimmed);
+  }
+
+  protected clearGlobalSearch(): void {
+    this.globalSearchRequestId++;
+    this.searchControl.setValue('', { emitEvent: false });
+    this.searchTerm.set('');
+    this.globalSearchResults.set([]);
+    this.globalSearchQueriedTerm.set('');
+    this.globalSearchLoading.set(false);
+  }
+
+  protected openGlobalSearchInDirectory(): void {
+    const query = this.globalSearchQueriedTerm() || this.searchControl.value.trim();
+    this.locationSearchControl.setValue(query);
+    this.locationOnlySelectedBranchControl.setValue(false);
+    this.activeTab.set('locations');
+    this.searchTerminalLocationsDirectory();
+  }
+
+  protected openGlobalSearchLocation(location: CashRegisterTerminalLocationDto): void {
+    this.clearGlobalSearch();
+    this.highlightedTerminalNo.set(location.terminalNo);
+    this.openTerminalLocation(location);
+  }
+
+  protected isCurrentLocation(location: CashRegisterTerminalLocationDto): boolean {
+    const selected = this.selectedCashRegistry();
+    return (
+      selected !== null &&
+      selected.branchNo === location.branchNo &&
+      selected.cashNo === location.cashNo
+    );
+  }
+
+  protected isHighlightedTerminal(terminalNo: string): boolean {
+    const highlighted = this.highlightedTerminalNo()?.trim();
+    return (
+      !!highlighted &&
+      highlighted.localeCompare(terminalNo.trim(), 'tr', { sensitivity: 'accent' }) === 0
+    );
+  }
+
+  private runGlobalTerminalSearch(query: string): void {
+    const requestId = ++this.globalSearchRequestId;
+    this.globalSearchLoading.set(true);
+    this.globalSearchQueriedTerm.set(query);
+
+    this.ayarIslemleriService
+      .getCashRegisterTerminalLocations(query, null)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          if (requestId === this.globalSearchRequestId) {
+            this.globalSearchLoading.set(false);
+          }
+        }),
+      )
+      .subscribe({
+        next: (rows: CashRegisterTerminalLocationDto[]) => {
+          if (requestId !== this.globalSearchRequestId) {
+            return;
+          }
+          this.globalSearchResults.set(rows ?? []);
+        },
+        error: () => {
+          if (requestId !== this.globalSearchRequestId) {
+            return;
+          }
+          this.globalSearchResults.set([]);
+        },
+      });
   }
 
   protected loadTerminals(): void {
@@ -468,15 +614,22 @@ export class KasaPosTerminalleriListComponent {
   protected selectCashRegistry(cashRegistry: CashRegistryDto): void {
     this.activeTab.set('terminals');
     this.selectedCashRegistry.set(cashRegistry);
-    this.scopeForm.patchValue({
-      branchNo: cashRegistry.branchNo,
-      cashNo: cashRegistry.cashNo,
-    });
-    this.cashRegisterForm.patchValue({
-      branchNo: cashRegistry.branchNo,
-      cashNo: cashRegistry.cashNo,
-      cashType: cashRegistry.cashType,
-    });
+    this.previousBranchNo = cashRegistry.branchNo;
+    this.scopeForm.patchValue(
+      {
+        branchNo: cashRegistry.branchNo,
+        cashNo: cashRegistry.cashNo,
+      },
+      { emitEvent: false },
+    );
+    this.cashRegisterForm.patchValue(
+      {
+        branchNo: cashRegistry.branchNo,
+        cashNo: cashRegistry.cashNo,
+        cashType: cashRegistry.cashType,
+      },
+      { emitEvent: false },
+    );
     this.cancelTerminalEdit();
     this.loadTerminals();
   }
@@ -526,6 +679,18 @@ export class KasaPosTerminalleriListComponent {
 
   protected openTerminalLocation(location: CashRegisterTerminalLocationDto): void {
     this.activeTab.set('terminals');
+    this.highlightedTerminalNo.set(location.terminalNo);
+
+    const existingCash = this.cashRegistries().find(
+      (item) => item.branchNo === location.branchNo && item.cashNo === location.cashNo,
+    );
+    if (existingCash) {
+      this.scopeForm.patchValue({ cashNo: existingCash.cashNo }, { emitEvent: false });
+      this.selectCashRegistry(existingCash);
+      return;
+    }
+
+    this.previousBranchNo = location.branchNo;
     this.scopeForm.patchValue(
       {
         branchNo: location.branchNo,
@@ -759,26 +924,36 @@ export class KasaPosTerminalleriListComponent {
     this.resetTerminalForm();
   }
 
-  protected checkTerminalLocation(): void {
+  protected checkTerminalLocation(silent = false): void {
     const terminalNo = getOptionalText(this.terminalDraftForm.controls.terminalNo.value);
-    if (!terminalNo) {
+    if (!terminalNo || terminalNo.length < 3) {
+      this.terminalLocationRequestId++;
       this.terminalLocations.set([]);
       return;
     }
 
-    this.loadingAction.set('terminal-location');
-    this.terminalLocations.set([]);
+    const requestId = ++this.terminalLocationRequestId;
+    if (!silent) {
+      this.loadingAction.set('terminal-location');
+    }
 
     this.ayarIslemleriService
-      .getCashRegisterTerminalLocations(terminalNo)
+      .getCashRegisterTerminalLocations(terminalNo, null)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.loadingAction.set(null)),
+        finalize(() => {
+          if (!silent && this.loadingAction() === 'terminal-location') {
+            this.loadingAction.set(null);
+          }
+        }),
       )
       .subscribe({
         next: (locations: CashRegisterTerminalLocationDto[]) => {
+          if (requestId !== this.terminalLocationRequestId) {
+            return;
+          }
           this.terminalLocations.set(locations ?? []);
-          if (!locations?.length) {
+          if (!locations?.length || silent) {
             return;
           }
 
@@ -786,16 +961,21 @@ export class KasaPosTerminalleriListComponent {
             tone: 'info',
             title: 'POS/PAV zaten tanimli',
             message: `${terminalNo} su anda ${locations
-              .map((item) => `${item.branchNo} sube / ${item.cashNo} kasa`)
+              .map((item) => `${this.getBranchLabel(item.branchNo)} / Kasa #${item.cashNo}`)
               .join(', ')} altinda bulunuyor.`,
           });
         },
         error: (error: unknown) => {
-          this.feedback.set({
-            tone: 'error',
-            title: 'Terminal konumu bulunamadi',
-            message: getErrorMessage(error, 'POS/PAV konumu kontrol edilemedi.'),
-          });
+          if (requestId !== this.terminalLocationRequestId) {
+            return;
+          }
+          if (!silent) {
+            this.feedback.set({
+              tone: 'error',
+              title: 'Terminal konumu bulunamadi',
+              message: getErrorMessage(error, 'POS/PAV konumu kontrol edilemedi.'),
+            });
+          }
         },
       });
   }

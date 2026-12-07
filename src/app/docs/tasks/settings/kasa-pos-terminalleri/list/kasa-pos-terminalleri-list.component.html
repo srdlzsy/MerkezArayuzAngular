@@ -81,10 +81,15 @@
       </article>
 
       <article
-        class="kpi-card"
+        class="kpi-card kpi-interactive"
         [class.kpi-amber]="definitionErrorCount() === 0 && definitionIssues().length > 0"
         [class.kpi-red]="definitionErrorCount() > 0"
         [class.kpi-green]="definitionIssues().length === 0"
+        [class.is-expanded]="showDefinitionIssues()"
+        (click)="definitionIssues().length ? toggleDefinitionIssues() : null"
+        [attr.role]="definitionIssues().length ? 'button' : null"
+        [attr.tabindex]="definitionIssues().length ? 0 : null"
+        title="Tüm şubelerdeki tanım sorunlarını göster / gizle"
       >
         <div class="kpi-icon-wrap">
           <i
@@ -95,17 +100,22 @@
           ></i>
         </div>
         <div class="kpi-content">
-          <span class="kpi-label">Tanım Sağlığı</span>
+          <span class="kpi-label">Tanım Sağlığı (Tüm Şubeler)</span>
           <strong class="kpi-value">{{ definitionIssues().length }}</strong>
           <span class="kpi-sub">
-            {{ definitionErrorCount() > 0 ? definitionErrorCount() + ' Kritik Sorun' : 'Tanımlar Tutarlı' }}
+            {{
+              definitionIssues().length === 0
+                ? 'Tüm şubeler tutarlı'
+                : (definitionErrorCount() > 0 ? definitionErrorCount() + ' Kritik • ' : '') +
+                  (showDefinitionIssues() ? 'Listeyi Gizle ▲' : 'Listeyi Aç ▼')
+            }}
           </span>
         </div>
       </article>
     </section>
 
-    <!-- UNIFIED FILTER TOOLBAR -->
-    <form class="pos-toolbar-card" [formGroup]="scopeForm" (ngSubmit)="loadCashRegistries()" novalidate>
+    <!-- UNIFIED FILTER & GLOBAL PAV SEARCH TOOLBAR -->
+    <div class="pos-toolbar-card" [formGroup]="scopeForm">
       <div class="toolbar-filters">
         <!-- Şube Seçimi -->
         <div class="filter-field branch-field">
@@ -117,7 +127,6 @@
             <select
               id="pos-branch-select"
               formControlName="branchNo"
-              (change)="loadCashRegistries()"
               [disabled]="branchesLoading()"
             >
               <option [ngValue]="null">Şube seçin...</option>
@@ -128,7 +137,7 @@
           </div>
         </div>
 
-        <!-- Hızlı Kasa Seçimi (Opsiyonel kısayol) -->
+        <!-- Hızlı Kasa Seçimi -->
         <div class="filter-field cash-select-field" *ngIf="cashRegistries().length > 0">
           <label for="pos-cash-select">
             <i class="fa-solid fa-hashtag"></i>
@@ -151,24 +160,30 @@
           </div>
         </div>
 
-        <!-- Arama Kutusu -->
+        <!-- Global PAV / IBL / Kasa Arama Kutusu -->
         <div class="filter-field search-field">
           <label for="pos-search-input">
-            <i class="fa-solid fa-magnifying-glass"></i>
-            <span>Kasa / Terminal Arama</span>
+            <i class="fa-solid fa-magnifying-glass-location"></i>
+            <span>Tüm Şubelerde PAV / IBL / Kasa Ara</span>
           </label>
           <div class="search-input-wrap">
             <input
               id="pos-search-input"
-              type="search"
+              type="text"
               [formControl]="searchControl"
-              placeholder="Kasa No, PAV No, Banka veya Terminal ID ara..."
+              (keydown.enter)="$event.preventDefault(); triggerGlobalTerminalSearchNow()"
+              placeholder="PAV, IBL, UB0, Kasa No veya Terminal ID yazın (tüm şubelerde arar)..."
             />
+            <i
+              *ngIf="globalSearchLoading()"
+              class="fa-solid fa-spinner fa-spin search-spinner"
+              aria-hidden="true"
+            ></i>
             <button
-              *ngIf="searchControl.value"
+              *ngIf="searchControl.value && !globalSearchLoading()"
               type="button"
               class="btn-clear"
-              (click)="searchControl.setValue('')"
+              (click)="clearGlobalSearch()"
               title="Aramayı Temizle"
             >
               <i class="fa-solid fa-xmark"></i>
@@ -180,13 +195,14 @@
       <!-- Aksiyon Butonları -->
       <div class="toolbar-actions">
         <button
-          type="submit"
+          type="button"
           class="btn-action btn-primary"
+          (click)="loadCashRegistries()"
           [disabled]="isLoading('cash') || !scopeForm.controls.branchNo.value"
           title="Seçili şubenin kasalarını yenile"
         >
           <i class="fa-solid fa-rotate" [class.is-spinning]="isLoading('cash')"></i>
-          <span>{{ isLoading('cash') ? 'Yükleniyor...' : 'Kasaları Getir' }}</span>
+          <span>{{ isLoading('cash') ? 'Yükleniyor...' : 'Yenile' }}</span>
         </button>
 
         <button
@@ -211,7 +227,106 @@
           <span>Yeni Kasa Ekle</span>
         </button>
       </div>
-    </form>
+    </div>
+
+    <!-- GLOBAL PAV / IBL ARAMA SONUÇ ŞERİDİ -->
+    <section
+      class="global-search-panel"
+      *ngIf="globalSearchLoading() || globalSearchQueriedTerm()"
+    >
+      <div class="global-search-loading" *ngIf="globalSearchLoading()">
+        <i class="fa-solid fa-spinner fa-spin"></i>
+        <span>Tüm şubelerde <strong>{{ globalSearchQueriedTerm() }}</strong> aranıyor...</span>
+      </div>
+
+      <ng-container *ngIf="!globalSearchLoading() && globalSearchResults().length">
+        <header class="global-search-head">
+          <div class="global-search-title">
+            <i class="fa-solid fa-location-dot"></i>
+            <div>
+              <strong>
+                "{{ globalSearchQueriedTerm() }}" tüm şubelerde bulundu
+                <span class="match-count-pill">{{ globalSearchResults().length }} Eşleşme</span>
+              </strong>
+              <span>İlgili şube ve kasaya tek tıkla geçebilirsiniz.</span>
+            </div>
+          </div>
+          <div class="global-search-head-actions">
+            <button
+              *ngIf="globalSearchResults().length > 6"
+              type="button"
+              class="btn-action btn-sm btn-secondary"
+              (click)="openGlobalSearchInDirectory()"
+            >
+              <span>Tümünü Listede Gör</span>
+            </button>
+            <button
+              type="button"
+              class="btn-close-feedback"
+              (click)="clearGlobalSearch()"
+              title="Aramayı temizle"
+            >
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+        </header>
+
+        <div class="global-search-list">
+          <div
+            class="global-search-row"
+            *ngFor="let loc of globalSearchResults().slice(0, 8); trackBy: trackByTerminalLocation"
+            [class.is-here]="isCurrentLocation(loc)"
+          >
+            <div class="global-row-main">
+              <span class="badge-pav">{{ loc.terminalNo }}</span>
+              <span class="global-row-branch">
+                <i class="fa-solid fa-store"></i>
+                <strong>{{ getBranchLabel(loc.branchNo) }}</strong>
+              </span>
+              <span class="badge-cash-no">#{{ loc.cashNo }}</span>
+              <span class="global-row-banks">
+                {{
+                  loc.bankRowCount > 0
+                    ? loc.bankRowCount + ' banka (' + loc.banks.join(', ') + ')'
+                    : 'Banka satırı yok'
+                }}
+              </span>
+            </div>
+            <div class="global-row-action">
+              <span class="here-pill" *ngIf="isCurrentLocation(loc)">
+                <i class="fa-solid fa-check"></i>
+                Şu an bu kasadasınız
+              </span>
+              <button
+                *ngIf="!isCurrentLocation(loc)"
+                type="button"
+                class="btn-action btn-sm btn-primary"
+                (click)="openGlobalSearchLocation(loc)"
+              >
+                <span>Bu Kasaya Git</span>
+                <i class="fa-solid fa-arrow-right"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </ng-container>
+
+      <div
+        class="global-search-empty"
+        *ngIf="
+          !globalSearchLoading() &&
+          globalSearchQueriedTerm() &&
+          !globalSearchResults().length &&
+          !filteredCashRegistries().length &&
+          !filteredTerminals().length
+        "
+      >
+        <i class="fa-solid fa-circle-info"></i>
+        <span>
+          <strong>"{{ globalSearchQueriedTerm() }}"</strong> hiçbir şubede kayıtlı PAV / IBL / kasa olarak bulunamadı.
+        </span>
+      </div>
+    </section>
 
     <!-- FEEDBACK ALERT -->
     <article
@@ -238,17 +353,25 @@
       </button>
     </article>
 
-    <!-- TANIM SORUNLARI (DEFINITION ISSUES) SECTION -->
+    <!-- TANIM SORUNLARI (COLLAPSIBLE COMPACT STRIP) -->
     <section
       class="definition-issues-card"
+      [class.is-collapsed]="!showDefinitionIssues()"
       *ngIf="definitionIssuesLoading() || definitionIssues().length"
     >
-      <div class="definition-head">
+      <div
+        class="definition-head"
+        (click)="!definitionIssuesLoading() ? toggleDefinitionIssues() : null"
+        role="button"
+        tabindex="0"
+      >
         <div class="definition-title-group">
           <i class="fa-solid fa-shield-halved"></i>
           <div>
-            <h3>Kasa ve Terminal Tanım Sorunları</h3>
-            <p>Sistemde tutarsızlık oluşturan çift PAV kullanımı, eksik terminal veya banka tanımları.</p>
+            <h3>Kasa ve Terminal Tanım Sorunları (Tüm Şubeler)</h3>
+            <p *ngIf="showDefinitionIssues()">
+              Sistemde tutarsızlık oluşturan çift PAV kullanımı, eksik terminal veya banka tanımları.
+            </p>
           </div>
         </div>
         <div class="definition-badges">
@@ -256,15 +379,27 @@
             {{ definitionErrorCount() }} Kritik Hata
           </span>
           <span class="badge-total">{{ definitionIssues().length }} Toplam Sorun</span>
+          <button
+            type="button"
+            class="btn-issue-toggle"
+            (click)="$event.stopPropagation(); toggleDefinitionIssues()"
+          >
+            <span>{{ showDefinitionIssues() ? 'Gizle' : 'Sorunları Göster' }}</span>
+            <i
+              class="fa-solid"
+              [class.fa-chevron-up]="showDefinitionIssues()"
+              [class.fa-chevron-down]="!showDefinitionIssues()"
+            ></i>
+          </button>
         </div>
       </div>
 
-      <div class="definition-loading-indicator" *ngIf="definitionIssuesLoading()">
+      <div class="definition-loading-indicator" *ngIf="definitionIssuesLoading() && showDefinitionIssues()">
         <i class="fa-solid fa-spinner fa-spin"></i>
-        <span>Tanımlar kontrol ediliyor, lütfen bekleyin...</span>
+        <span>Tüm şubelerdeki tanımlar kontrol ediliyor...</span>
       </div>
 
-      <div class="definition-issue-list" *ngIf="!definitionIssuesLoading()">
+      <div class="definition-issue-list" *ngIf="showDefinitionIssues() && !definitionIssuesLoading()">
         <article
           class="definition-issue-row"
           *ngFor="let issue of definitionIssues(); trackBy: trackByDefinitionIssue"
@@ -279,7 +414,7 @@
           </div>
           <div class="issue-content">
             <div class="issue-header">
-              <span class="issue-loc">Şube {{ issue.branchNo }} &bull; Kasa {{ issue.cashNo }}</span>
+              <span class="issue-loc">{{ getBranchLabel(issue.branchNo) }} &bull; Kasa #{{ issue.cashNo }}</span>
               <span class="issue-code" *ngIf="issue.code">{{ issue.code }}</span>
             </div>
             <p class="issue-msg">{{ issue.message }}</p>
@@ -288,7 +423,7 @@
             type="button"
             class="btn-issue-action"
             (click)="openDefinitionIssue(issue)"
-            title="Sorunlu kasayı seç ve aç"
+            title="Sorunlu şube ve kasayı aç"
           >
             <span>Kasayı Aç</span>
             <i class="fa-solid fa-arrow-right"></i>
@@ -364,16 +499,33 @@
         <!-- Boş Durum -->
         <div class="empty-state-card" *ngIf="!isLoading('cash') && !filteredCashRegistries().length">
           <i class="fa-solid fa-cash-register empty-icon"></i>
-          <h4>Kasa Bulunamadı</h4>
+          <h4>
+            {{
+              globalSearchResults().length
+                ? 'Bu Şubede Eşleşme Yok'
+                : 'Kasa Bulunamadı'
+            }}
+          </h4>
           <p>
             {{
-              cashRegistries().length
-                ? 'Arama kriterinize uygun kasa bulunamadı.'
-                : 'Seçili şubede tanımlı kasa bulunmuyor. Yeni kasa ekleyebilirsiniz.'
+              globalSearchResults().length
+                ? 'Aradığınız PAV/IBL başka şubede bulundu. Yukarıdaki sonuçtan doğrudan ilgili şube ve kasaya geçebilirsiniz.'
+                : cashRegistries().length
+                  ? 'Seçili şubede arama kriterinize uygun kasa bulunamadı.'
+                  : 'Seçili şubede tanımlı kasa bulunmuyor. Yeni kasa ekleyebilirsiniz.'
             }}
           </p>
           <button
-            *ngIf="canCreate()"
+            *ngIf="globalSearchResults().length"
+            type="button"
+            class="btn-action btn-secondary"
+            (click)="clearGlobalSearch()"
+          >
+            <i class="fa-solid fa-xmark"></i>
+            <span>Aramayı Temizle</span>
+          </button>
+          <button
+            *ngIf="canCreate() && !globalSearchResults().length"
             type="button"
             class="btn-action btn-primary"
             (click)="newCashRegister()"
@@ -458,7 +610,7 @@
                   <i class="fa-solid fa-desktop"></i>
                   <div>
                     <strong>Kasa #{{ selectedCash.cashNo }}</strong>
-                    <span>Şube {{ selectedCash.branchNo }}</span>
+                    <span>{{ getBranchLabel(selectedCash.branchNo) }}</span>
                   </div>
                 </div>
                 <div class="pav-info-pill">
@@ -515,7 +667,10 @@
                   </tr>
                 </thead>
                 <tbody>
-                  <tr *ngFor="let terminal of filteredTerminals(); trackBy: trackByTerminal">
+                  <tr
+                    *ngFor="let terminal of filteredTerminals(); trackBy: trackByTerminal"
+                    [class.is-highlighted]="isHighlightedTerminal(terminal.terminalNo)"
+                  >
                     <td>
                       <span class="badge-pav">{{ terminal.terminalNo }}</span>
                     </td>
@@ -573,16 +728,24 @@
             <!-- BOŞ TERMİNAL DURUMU -->
             <div class="empty-state-card" *ngIf="!isLoading('terminals') && !filteredTerminals().length">
               <i class="fa-solid fa-credit-card empty-icon"></i>
-              <h4>Terminal Satırı Bulunamadı</h4>
+              <h4>
+                {{
+                  globalSearchResults().length
+                    ? 'Bu Kasada Eşleşme Yok'
+                    : 'Terminal Satırı Bulunamadı'
+                }}
+              </h4>
               <p>
                 {{
-                  terminals().length
-                    ? 'Arama filtresine uygun terminal kaydı bulunamadı.'
-                    : 'Bu fiziksel kasaya henüz POS/PAV terminali veya banka satırı tanımlanmamış.'
+                  globalSearchResults().length
+                    ? 'Aradığınız PAV/IBL başka bir kasa veya şubede bulundu. Yukarıdaki sonuçtan doğrudan o kasaya gidebilirsiniz.'
+                    : terminals().length
+                      ? 'Arama filtresine uygun terminal kaydı bulunamadı.'
+                      : 'Bu fiziksel kasaya henüz POS/PAV terminali veya banka satırı tanımlanmamış.'
                 }}
               </p>
               <button
-                *ngIf="canCreate()"
+                *ngIf="canCreate() && !globalSearchResults().length"
                 type="button"
                 class="btn-action btn-primary"
                 (click)="newTerminal()"
@@ -730,17 +893,42 @@
               <!-- TERMINAL KONUMU SORGULAMA BİLGİSİ -->
               <div class="location-banner" *ngIf="isLoading('terminal-location')">
                 <i class="fa-solid fa-spinner fa-spin"></i>
-                <span>Girdiğiniz PAV numarasının diğer kasa ve şubelerdeki geçmişi taranıyor...</span>
+                <span>Girdiğiniz PAV/IBL numarası tüm şubelerde taranıyor...</span>
               </div>
 
               <div class="location-results" *ngIf="terminalLocations().length">
                 <div class="location-header">
-                  <i class="fa-solid fa-triangle-exclamation"></i>
-                  <span>Bu PAV numarası daha önce başka bir konumda kullanılmış:</span>
+                  <i class="fa-solid fa-location-dot"></i>
+                  <span>Bu PAV / Finans No tüm şubelerde bulundu:</span>
                 </div>
-                <div class="location-item" *ngFor="let location of terminalLocations()">
-                  <strong>Şube {{ location.branchNo }} / Kasa {{ location.cashNo }}</strong>
-                  <span>{{ location.bankRowCount }} Banka Satırı: {{ location.banks.join(', ') || 'Banka yok' }}</span>
+                <div
+                  class="location-item"
+                  *ngFor="let location of terminalLocations(); trackBy: trackByTerminalLocation"
+                >
+                  <div class="location-item-info">
+                    <span class="badge-pav">{{ location.terminalNo }}</span>
+                    <strong>{{ getBranchLabel(location.branchNo) }} / Kasa #{{ location.cashNo }}</strong>
+                    <span class="location-item-banks">
+                      {{
+                        location.bankRowCount > 0
+                          ? location.bankRowCount + ' banka (' + location.banks.join(', ') + ')'
+                          : 'Banka satırı yok'
+                      }}
+                    </span>
+                  </div>
+                  <button
+                    *ngIf="!isCurrentLocation(location)"
+                    type="button"
+                    class="btn-issue-action"
+                    (click)="openGlobalSearchLocation(location)"
+                  >
+                    <span>Bu Kasaya Git</span>
+                    <i class="fa-solid fa-arrow-right"></i>
+                  </button>
+                  <span class="here-pill" *ngIf="isCurrentLocation(location)">
+                    <i class="fa-solid fa-check"></i>
+                    Bu kasada
+                  </span>
                 </div>
               </div>
             </div>
@@ -893,7 +1081,8 @@
                     <input
                       type="text"
                       formControlName="terminalNo"
-                      placeholder="PAV No (Örn: PAV210009468)"
+                      (blur)="checkTerminalLocation(true)"
+                      placeholder="PAV / IBL No (Örn: PAV210009468)"
                     />
                     <select formControlName="bank" [disabled]="lookupsLoading()">
                       <option value="" disabled>Banka Seçiniz</option>
@@ -924,6 +1113,38 @@
                       <i class="fa-solid fa-plus"></i>
                       <span>Satır Ekle</span>
                     </button>
+                  </div>
+
+                  <!-- YENİ KASA FORMU İÇİN CANLI PAV KONUM UYARISI -->
+                  <div class="location-results" *ngIf="terminalLocations().length">
+                    <div class="location-header">
+                      <i class="fa-solid fa-location-dot"></i>
+                      <span>Girdiğiniz PAV / Finans No zaten sistemde tanımlı:</span>
+                    </div>
+                    <div
+                      class="location-item"
+                      *ngFor="let location of terminalLocations(); trackBy: trackByTerminalLocation"
+                    >
+                      <div class="location-item-info">
+                        <span class="badge-pav">{{ location.terminalNo }}</span>
+                        <strong>{{ getBranchLabel(location.branchNo) }} / Kasa #{{ location.cashNo }}</strong>
+                        <span class="location-item-banks">
+                          {{
+                            location.bankRowCount > 0
+                              ? location.bankRowCount + ' banka (' + location.banks.join(', ') + ')'
+                              : 'Banka satırı yok'
+                          }}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        class="btn-issue-action"
+                        (click)="openGlobalSearchLocation(location)"
+                      >
+                        <span>Bu Kasaya Git</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                      </button>
+                    </div>
                   </div>
 
                   <!-- Taslak Satırlar Listesi -->
@@ -1043,7 +1264,7 @@
                 <p>Hangi PAV, IBL, UB0 veya POS terminalinin hangi şube ve fiziksel kasada tanımlı olduğunu sorgulayın.</p>
               </div>
             </div>
-            <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
+            <div class="location-quick-filters">
               <button type="button" class="btn-action btn-secondary btn-sm" (click)="applyLocationQuickPrefix('')">Tümü</button>
               <button type="button" class="btn-action btn-secondary btn-sm" (click)="applyLocationQuickPrefix('PAV')">PAV</button>
               <button type="button" class="btn-action btn-secondary btn-sm" (click)="applyLocationQuickPrefix('UB0')">UB0</button>
@@ -1051,17 +1272,14 @@
             </div>
           </header>
 
-          <form
-            (ngSubmit)="searchTerminalLocationsDirectory()"
-            style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin-bottom: 1rem;"
-          >
+          <form class="location-search-bar" (ngSubmit)="searchTerminalLocationsDirectory()">
             <input
               type="text"
+              class="location-search-input"
               [formControl]="locationSearchControl"
               placeholder="PAV, IBL, UB0 veya seri numarası (boş bırakılırsa tümü)"
-              style="flex: 1 1 260px; min-width: 220px; padding: 0.5rem 0.75rem; border: 1px solid var(--border-color, #d5dbe5); border-radius: 8px;"
             />
-            <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.875rem; cursor: pointer;">
+            <label class="location-checkbox">
               <input type="checkbox" [formControl]="locationOnlySelectedBranchControl" />
               <span>Yalnız seçili şube</span>
             </label>

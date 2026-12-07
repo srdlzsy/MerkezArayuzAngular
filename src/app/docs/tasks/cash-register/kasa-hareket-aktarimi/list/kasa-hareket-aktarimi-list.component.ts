@@ -50,6 +50,7 @@ import { AppConfirmDialogService } from '../../../../../core/ui/app-confirm-dial
 import { DOCS_PAGES } from '../../../../config/docs-pages.config';
 import { DocsContentPage } from '../../../../models/docs.models';
 import { ExcelExportButtonComponent } from '../../../core/excel-export/excel-export-button.component';
+import { KasaHareketGunlukSatisIadeRaporuComponent } from '../../gunluk-satis-iade-raporu/gunluk-satis-iade-raporu.component';
 import {
   ExcelExportColumn,
   ExcelExportSheet,
@@ -63,7 +64,15 @@ import {
   hasSalesComparisonWarning
 } from './kasa-hareket-sales-comparison.utils';
 
-type KasaHareketTab = 'import' | 'rapor' | 'satis' | 'icmal' | 'mikro' | 'dosya-kopyala' | 'ek-raporlar';
+type KasaHareketTab =
+  | 'import'
+  | 'rapor'
+  | 'satis'
+  | 'gunluk-satis-iade'
+  | 'icmal'
+  | 'mikro'
+  | 'dosya-kopyala'
+  | 'ek-raporlar';
 type EkRaporSubTab = 'kasa-z-detay' | 'birlik-kart' | 'fis-iptal' | 'gider-pusulasi' | 'trendyol' | 'nakit' | 'kdv-uyumsuzluk';
 type MikroTransferFilter = 'all' | 'transferred' | 'pending';
 type KasaHareketDetailTab =
@@ -100,7 +109,12 @@ interface MissingReceiptRow {
 @Component({
   selector: 'app-kasa-hareket-aktarimi-list',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, ExcelExportButtonComponent],
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    ExcelExportButtonComponent,
+    KasaHareketGunlukSatisIadeRaporuComponent
+  ],
   templateUrl: './kasa-hareket-aktarimi-list.component.html',
   styleUrl: './kasa-hareket-aktarimi-list.component.scss'
 })

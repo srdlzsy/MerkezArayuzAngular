@@ -1,0 +1,77 @@
+<section class="tab-panel">
+  <form class="filter-card" [formGroup]="filterForm">
+    <div class="filter-grid">
+      <div class="field-group">
+        <label for="gunlukSatisIadeStartDate">Baslangic Tarihi</label>
+        <input id="gunlukSatisIadeStartDate" type="date" formControlName="startDate" />
+      </div>
+      <div class="field-group">
+        <label for="gunlukSatisIadeEndDate">Bitis Tarihi (Dahil Degil)</label>
+        <input id="gunlukSatisIadeEndDate" type="date" formControlName="endDate" />
+      </div>
+      <div class="field-group">
+        <label for="gunlukSatisIadeBranch">Sube</label>
+        <select id="gunlukSatisIadeBranch" formControlName="branchNo">
+          <option [ngValue]="null">Yetkili Oldugum Tum Subeler</option>
+          <option *ngFor="let branch of branches()" [ngValue]="branch.branchNo">
+            {{ branch.branchNo }} - {{ branch.branchName }}
+          </option>
+        </select>
+      </div>
+    </div>
+    <div class="filter-actions">
+      <button type="button" class="btn btn-primary" [disabled]="loading()" (click)="fetchReport()">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        {{ loading() ? 'Sorgulaniyor...' : 'Sorgula' }}
+      </button>
+    </div>
+  </form>
+
+  <article class="surface-card">
+    <div class="state-card state-card-error" *ngIf="errorMessage() as error">
+      <div class="state-card-header"><strong>Rapor sorgulanamadi</strong></div>
+      <p>{{ error }}</p>
+    </div>
+    <div class="state-card" *ngIf="loading()">
+      <div class="state-card-header"><strong>Rapor hazirlaniyor</strong></div>
+    </div>
+    <div class="table-wrap" *ngIf="!loading() && rows().length">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Gun</th>
+            <th>Sube No</th>
+            <th>Sube</th>
+            <th class="num">Fis Sayisi</th>
+            <th class="num">Toplam Ciro</th>
+            <th class="num">Iade Sayisi</th>
+            <th class="num">Toplam Iade</th>
+            <th class="num">Net Ciro</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let row of rows()">
+            <td>{{ row.date | date:'dd.MM.yyyy' }}</td>
+            <td>{{ row.branchNo }}</td>
+            <td>{{ row.branchName }}</td>
+            <td class="num">{{ row.receiptCount | number }}</td>
+            <td class="num">{{ row.grossSales | currency:'TRY':'symbol-narrow':'1.2-2' }}</td>
+            <td class="num">{{ row.refundCount | number }}</td>
+            <td class="num">{{ row.totalRefund | currency:'TRY':'symbol-narrow':'1.2-2' }}</td>
+            <td class="num">
+              <strong>{{ row.netSales | currency:'TRY':'symbol-narrow':'1.2-2' }}</strong>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="state-card" *ngIf="queried() && !loading() && !errorMessage() && !rows().length">
+      <div class="state-card-header"><strong>Gosterilecek rapor yok</strong></div>
+      <p>Secilen tarih araligi ve sube icin rapor satiri bulunamadi.</p>
+    </div>
+    <div class="state-card" *ngIf="!queried() && !loading() && !errorMessage()">
+      <div class="state-card-header"><strong>Gunluk Satis-Iade Raporu</strong></div>
+      <p>Tarih araligini ve istege bagli subeyi secip Sorgula'ya basin.</p>
+    </div>
+  </article>
+</section>

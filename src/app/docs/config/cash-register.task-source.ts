@@ -1041,6 +1041,11 @@ export const CASH_REGISTER_TASK_SOURCE = {
               method: 'GET',
               path: '/api/kasa-islemleri/kasa-hareket-aktarimi/satis-karsilastirma?date=2026-06-09&branchNo=110',
               description: 'Mikro stok, Mikro cari (PS), Z raporu ve Furpa aktarilan ciro mutabakatini belge turu kirilimlariyla getirir'
+            },
+            {
+              method: 'GET',
+              path: '/api/kasa-islemleri/kasa-hareket-aktarimi/gunluk-satis-iade-raporu?StartDate=2026-11-01&EndDate=2026-12-01',
+              description: 'Gunluk satis ve iade adet/tutarlarini tarih araligi (bitis haric) ve istege bagli sube filtresiyle getirir'
             }
           ]
         }

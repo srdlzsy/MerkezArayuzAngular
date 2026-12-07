@@ -462,6 +462,23 @@ export interface KasaHareketReportHttpRequest {
   cashRegisterNo?: number | null;
 }
 
+export interface KasaHareketGunlukSatisIadeRaporuHttpRequest {
+  startDate: string;
+  endDate: string;
+  branchNo?: number | null;
+}
+
+export interface KasaHareketGunlukSatisIadeRaporuRowDto {
+  date: string;
+  branchNo: number;
+  branchName: string;
+  receiptCount: number;
+  grossSales: number;
+  refundCount: number;
+  totalRefund: number;
+  netSales: number;
+}
+
 export interface KasaHareketSalesComparisonHttpRequest {
   date: string;
   branchNo?: number | null;

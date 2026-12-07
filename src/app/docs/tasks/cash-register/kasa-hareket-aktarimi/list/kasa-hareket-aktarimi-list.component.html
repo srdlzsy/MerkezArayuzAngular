@@ -33,6 +33,15 @@
         <button
           type="button"
           class="task-tab"
+          [class.is-active]="activeTab() === 'gunluk-satis-iade'"
+          (click)="selectTab('gunluk-satis-iade')"
+        >
+          <i class="fa-solid fa-calendar-days tab-icon"></i>
+          Gunluk Satis-Iade
+        </button>
+        <button
+          type="button"
+          class="task-tab"
           [class.is-active]="activeTab() === 'rapor'"
           (click)="selectTab('rapor')"
         >
@@ -2073,6 +2082,11 @@
           </div>
         </article>
       </section>
+
+      <app-kasa-hareket-gunluk-satis-iade-raporu
+        *ngSwitchCase="'gunluk-satis-iade'"
+        [branches]="branches()"
+      />
     </ng-container>
   </article>
 </section>
