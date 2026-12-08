@@ -63,4 +63,58 @@ describe('MuhasebeIslemleriService', () => {
     expect(request.request.method).toBe('GET');
     request.flush({});
   });
+
+  it('reads period analysis for a date range', () => {
+    service.getDonemAnalizi({ startDate: '2026-12-01', endDate: '2026-12-07', warehouseNo: null }).subscribe();
+
+    const request = httpTesting.expectOne(
+      'https://api.test/api/muhasebe-islemleri/izleme/donem-analizi?startDate=2026-12-01&endDate=2026-12-07'
+    );
+    expect(request.request.method).toBe('GET');
+    request.flush({});
+  });
+
+  it('reads collection/bank, VAT, e-document, journal health, journal detail, and inventory impact', () => {
+    service.getTahsilatBankaMutabakat({ startDate: '2026-12-01', endDate: '2026-12-07', warehouseNo: 101 }).subscribe();
+    const collectionRequest = httpTesting.expectOne(
+      'https://api.test/api/muhasebe-islemleri/izleme/tahsilat-banka-mutabakat?startDate=2026-12-01&endDate=2026-12-07&warehouseNo=101'
+    );
+    expect(collectionRequest.request.method).toBe('GET');
+    collectionRequest.flush({});
+
+    service.getKdvMatrahMutabakat({ startDate: '2026-12-01', endDate: '2026-12-07', warehouseNo: null }).subscribe();
+    const vatRequest = httpTesting.expectOne(
+      'https://api.test/api/muhasebe-islemleri/izleme/kdv-matrah-mutabakat?startDate=2026-12-01&endDate=2026-12-07'
+    );
+    expect(vatRequest.request.method).toBe('GET');
+    vatRequest.flush({});
+
+    service.getEBelgeButunluk({ startDate: '2026-12-01', endDate: '2026-12-07', warehouseNo: null }).subscribe();
+    const eDocumentRequest = httpTesting.expectOne(
+      'https://api.test/api/muhasebe-islemleri/izleme/ebelge-butunluk?startDate=2026-12-01&endDate=2026-12-07'
+    );
+    expect(eDocumentRequest.request.method).toBe('GET');
+    eDocumentRequest.flush({});
+
+    service.getYevmiyeSaglik({ startDate: '2026-12-01', endDate: '2026-12-07', warehouseNo: 110 }).subscribe();
+    const journalHealthRequest = httpTesting.expectOne(
+      'https://api.test/api/muhasebe-islemleri/izleme/yevmiye-saglik?startDate=2026-12-01&endDate=2026-12-07&warehouseNo=110'
+    );
+    expect(journalHealthRequest.request.method).toBe('GET');
+    journalHealthRequest.flush({});
+
+    service.getYevmiyeDetay({ date: '2026-12-01', slipNo: 42, warehouseNo: null, zNo: null }).subscribe();
+    const journalDetailRequest = httpTesting.expectOne(
+      'https://api.test/api/muhasebe-islemleri/izleme/yevmiye-detay?date=2026-12-01&slipNo=42'
+    );
+    expect(journalDetailRequest.request.method).toBe('GET');
+    journalDetailRequest.flush({});
+
+    service.getStokLojistikEtkisi({ startDate: '2026-12-01', endDate: '2026-12-07', warehouseNo: null }).subscribe();
+    const inventoryRequest = httpTesting.expectOne(
+      'https://api.test/api/muhasebe-islemleri/izleme/stok-lojistik-etkisi?startDate=2026-12-01&endDate=2026-12-07'
+    );
+    expect(inventoryRequest.request.method).toBe('GET');
+    inventoryRequest.flush({});
+  });
 });

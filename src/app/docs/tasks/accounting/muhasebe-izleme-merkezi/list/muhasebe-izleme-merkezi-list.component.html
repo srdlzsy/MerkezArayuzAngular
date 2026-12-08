@@ -1,166 +1,235 @@
 <section class="accounting-page">
-  <!-- COMPACT FILTER & WAREHOUSE SELECTION TOOLBAR -->
-  <section class="filter-bar" aria-label="Muhasebe izleme filtreleri">
-    <div class="filter-controls">
-      <label class="field date-field">
-        <span>Tarih</span>
-        <input
-          type="date"
-          [ngModel]="selectedDate()"
-          (ngModelChange)="onDateChanged($event)"
-        />
-      </label>
-
-      <div class="date-presets" role="group" aria-label="Hızlı tarih seçimi">
-        <button
-          type="button"
-          class="preset-pill"
-          [class.is-active]="isDatePresetActive(-1)"
-          (click)="setDatePreset(-1)"
-        >
-          Dün
-        </button>
-        <button
-          type="button"
-          class="preset-pill"
-          [class.is-active]="isDatePresetActive(0)"
-          (click)="setDatePreset(0)"
-        >
-          Bugün
-        </button>
-        <button
-          type="button"
-          class="preset-pill"
-          [class.is-active]="isDatePresetActive(-2)"
-          (click)="setDatePreset(-2)"
-        >
-          2 Gün Önce
-        </button>
-      </div>
-
-      <div class="scope-switch" *ngIf="canUseAllWarehouses()" role="group" aria-label="Depo kapsamı">
-        <button
-          type="button"
-          class="scope-pill"
-          [class.is-active]="warehouseScope() === 'single'"
-          (click)="selectScope('single')"
-        >
-          Tek Depo
-        </button>
-        <button
-          type="button"
-          class="scope-pill"
-          [class.is-active]="warehouseScope() === 'all'"
-          (click)="selectScope('all')"
-        >
-          Tüm Depolar
-        </button>
-      </div>
-
-      <ng-container *ngIf="canUseAllWarehouses() && warehouseScope() === 'single'">
-        <div class="warehouse-selector" *ngIf="warehouses().length; else manualWarehouseInput">
-          <label class="field warehouse-search-field">
-            <span>Depo Ara</span>
-            <input
-              type="search"
-              placeholder="No veya ad..."
-              [ngModel]="warehouseSearch()"
-              (ngModelChange)="onWarehouseSearchChanged($event)"
-              (keyup.enter)="canQuery() && queryActiveTab()"
-            />
-          </label>
-          <label class="field warehouse-select-field">
-            <span>Depo Seçimi ({{ filteredWarehouses().length }})</span>
-            <select
-              [ngModel]="warehouseNo()"
-              (ngModelChange)="onWarehouseSelected($event)"
-            >
-              <option [ngValue]="null" disabled>Depo seçin...</option>
-              <option
-                *ngFor="let wh of filteredWarehouses(); trackBy: trackWarehouse"
-                [ngValue]="wh.warehouseNo"
-              >
-                {{ wh.warehouseNo }} - {{ wh.warehouseName }}
-              </option>
-            </select>
-          </label>
+  <!-- UNIFIED CONTROL SHELL: GROUPED TABS + COMPACT FILTER BAR -->
+  <section class="control-shell" aria-label="Muhasebe izleme kontrol merkezi">
+    <nav class="tabs-bar" aria-label="Muhasebe izleme sekmeleri">
+      <div class="tabs-groups">
+        <div class="tab-group">
+          <span class="tab-group-label">Günlük</span>
+          <div class="tabs">
+            <button type="button" [class.active]="activeTab() === 'overview'" (click)="selectTab('overview')">
+              <i class="fa-solid fa-gauge-high"></i>
+              <span>Günlük Kokpit</span>
+              <small
+                *ngIf="overview() as ov"
+                [class.has-issue]="ov.summary.criticalCount > 0"
+              >{{ ov.summary.criticalCount > 0 ? ov.summary.criticalCount + ' kr.' : ov.summary.warehouseCount }}</small>
+            </button>
+            <button type="button" [class.active]="activeTab() === 'pavo'" (click)="selectTab('pavo')">
+              <i class="fa-solid fa-credit-card"></i>
+              <span>Pavo - Mikro</span>
+              <small
+                *ngIf="pavoReport() as pv"
+                [class.has-issue]="pv.summary.missingCurrentCount + pv.summary.missingStockCount > 0"
+              >{{ pv.summary.sourceReceiptCount }}</small>
+            </button>
+            <button type="button" [class.active]="activeTab() === 'zreport'" (click)="selectTab('zreport')">
+              <i class="fa-solid fa-file-invoice"></i>
+              <span>Z Raporu - Yevmiye</span>
+              <small
+                *ngIf="zReport() as zr"
+                [class.has-issue]="zr.summary.criticalCount > 0"
+              >{{ zr.summary.reportCount }}</small>
+            </button>
+          </div>
         </div>
 
-        <ng-template #manualWarehouseInput>
-          <label class="field manual-wh-field">
-            <span>Depo No</span>
+        <span class="tab-group-divider" aria-hidden="true"></span>
+
+        <div class="tab-group">
+          <span class="tab-group-label">Dönem</span>
+          <div class="tabs">
+            <button type="button" [class.active]="activeTab() === 'period'" (click)="selectTab('period')">
+              <i class="fa-solid fa-table-cells"></i>
+              <span>Isı Haritası</span>
+              <small
+                *ngIf="periodReport() as pr"
+                [class.has-issue]="pr.summary.criticalCellCount > 0"
+              >{{ pr.summary.averageHealthScore }}p</small>
+            </button>
+            <button type="button" [class.active]="activeTab() === 'collections'" (click)="selectTab('collections')">
+              <i class="fa-solid fa-building-columns"></i>
+              <span>Tahsilat & Banka</span>
+              <small
+                *ngIf="collectionsReport() as cr"
+                [class.has-issue]="cr.summary.issueCount > 0"
+              >{{ cr.summary.issueCount }}</small>
+            </button>
+            <button type="button" [class.active]="activeTab() === 'vat'" (click)="selectTab('vat')">
+              <i class="fa-solid fa-percent"></i>
+              <span>KDV & Matrah</span>
+              <small
+                *ngIf="vatReport() as vr"
+                [class.has-issue]="vr.summary.anomalyCount > 0"
+              >{{ vr.summary.anomalyCount }}</small>
+            </button>
+            <button type="button" [class.active]="activeTab() === 'edocument'" (click)="selectTab('edocument')">
+              <i class="fa-solid fa-file-shield"></i>
+              <span>E-Belge</span>
+              <small
+                *ngIf="eDocReport() as er"
+                [class.has-issue]="er.summary.inboxMissingInMikroCount + er.summary.eDespatchUnknownCount + er.summary.eDespatchNeedsReviewCount > 0"
+              >{{ er.summary.inboxMissingInMikroCount + er.summary.eDespatchUnknownCount + er.summary.eDespatchNeedsReviewCount }}</small>
+            </button>
+            <button type="button" [class.active]="activeTab() === 'journalhealth'" (click)="selectTab('journalhealth')">
+              <i class="fa-solid fa-scale-balanced"></i>
+              <span>Yevmiye & Mizan</span>
+              <small
+                *ngIf="journalHealthReport() as jr"
+                [class.has-issue]="jr.summary.unbalancedSlipCount + jr.summary.reverseBalanceAccountCount > 0"
+              >{{ jr.summary.unbalancedSlipCount + jr.summary.reverseBalanceAccountCount }}</small>
+            </button>
+            <button type="button" [class.active]="activeTab() === 'inventory'" (click)="selectTab('inventory')">
+              <i class="fa-solid fa-truck-fast"></i>
+              <span>Stok (153)</span>
+              <small
+                *ngIf="inventoryReport() as ir"
+                [class.has-issue]="ir.summary.delayedInTransitCount + ir.summary.axataFailedCount > 0"
+              >{{ ir.summary.delayedInTransitCount + ir.summary.axataFailedCount }}</small>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-meta" *ngIf="activeLastQueriedLabel() && hasCurrentTabData()">
+        <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+        <span>{{ activeLastQueriedLabel() }}</span>
+      </div>
+    </nav>
+
+    <div class="filter-bar" aria-label="Muhasebe izleme filtreleri">
+      <div class="filter-controls">
+        <!-- Single Day Controls -->
+        <ng-container *ngIf="!isRangeTab(); else rangeDateControls">
+          <label class="field date-field">
+            <span>Tarih</span>
             <input
-              type="number"
-              min="1"
-              placeholder="Örn: 116"
-              [ngModel]="warehouseNo()"
-              (ngModelChange)="onWarehouseSelected($event)"
-              (keyup.enter)="queryActiveTab()"
+              type="date"
+              [max]="maxSelectableDate"
+              [ngModel]="selectedDate()"
+              (ngModelChange)="onDateChanged($event)"
             />
           </label>
+
+          <div class="date-presets" role="group" aria-label="Hızlı tarih seçimi">
+            <button type="button" class="preset-pill" [class.is-active]="isDatePresetActive(-1)" (click)="setDatePreset(-1)">Dün</button>
+            <button type="button" class="preset-pill" [class.is-active]="isDatePresetActive(0)" (click)="setDatePreset(0)">Bugün</button>
+            <button type="button" class="preset-pill" [class.is-active]="isDatePresetActive(-2)" (click)="setDatePreset(-2)">2 Gün Önce</button>
+          </div>
+        </ng-container>
+
+        <!-- Date Range Controls -->
+        <ng-template #rangeDateControls>
+          <label class="field date-field">
+            <span>Başlangıç</span>
+            <input
+              type="date"
+              [max]="maxSelectableDate"
+              [ngModel]="startDate()"
+              (ngModelChange)="onRangeChanged('start', $event)"
+            />
+          </label>
+          <label class="field date-field">
+            <span>Bitiş</span>
+            <input
+              type="date"
+              [max]="maxSelectableDate"
+              [ngModel]="endDate()"
+              (ngModelChange)="onRangeChanged('end', $event)"
+            />
+          </label>
+          <div class="date-presets" role="group" aria-label="Hızlı dönem seçimi">
+            <button type="button" class="preset-pill" [class.is-active]="isRangePresetActive('last7')" (click)="setRangePreset('last7')">Son 7 Gün</button>
+            <button type="button" class="preset-pill" [class.is-active]="isRangePresetActive('last14')" (click)="setRangePreset('last14')">Son 14 Gün</button>
+            <button type="button" class="preset-pill" [class.is-active]="isRangePresetActive('thisMonth')" (click)="setRangePreset('thisMonth')">Bu Ay</button>
+            <button type="button" class="preset-pill" [class.is-active]="isRangePresetActive('lastMonth')" (click)="setRangePreset('lastMonth')">Geçen Ay</button>
+          </div>
+          <span
+            class="range-days-badge"
+            [class.is-over]="selectedRangeDays() > 31 || selectedRangeDays() <= 0"
+            *ngIf="selectedRangeDays() > 0"
+          >
+            {{ selectedRangeDays() }}g / 31g
+          </span>
         </ng-template>
-      </ng-container>
 
-      <div class="all-scope-hint" *ngIf="canUseAllWarehouses() && warehouseScope() === 'all'">
-        <i class="fa-solid fa-clock" aria-hidden="true"></i>
-        <span>Tüm depolar sorgusu uzun sürebilir</span>
-      </div>
+        <div class="scope-switch" *ngIf="canUseAllWarehouses()" role="group" aria-label="Depo kapsamı">
+          <button type="button" class="scope-pill" [class.is-active]="warehouseScope() === 'single'" (click)="selectScope('single')">Tek Depo</button>
+          <button type="button" class="scope-pill" [class.is-active]="warehouseScope() === 'all'" (click)="selectScope('all')">Tüm Depolar</button>
+        </div>
 
-      <div class="fixed-scope" *ngIf="!canUseAllWarehouses()">
-        <span>Aktif Depo</span>
-        <strong>{{ selectedWarehouseLabel() }}</strong>
-      </div>
+        <ng-container *ngIf="canUseAllWarehouses() && warehouseScope() === 'single'">
+          <div class="warehouse-selector" *ngIf="warehouses().length; else manualWarehouseInput">
+            <label class="field warehouse-search-field">
+              <span>Depo Ara</span>
+              <input
+                type="search"
+                placeholder="No veya ad..."
+                [ngModel]="warehouseSearch()"
+                (ngModelChange)="onWarehouseSearchChanged($event)"
+                (keyup.enter)="canQuery() && queryActiveTab()"
+              />
+            </label>
+            <label class="field warehouse-select-field">
+              <span>Depo Seçimi ({{ filteredWarehouses().length }})</span>
+              <select [ngModel]="warehouseNo()" (ngModelChange)="onWarehouseSelected($event)">
+                <option [ngValue]="null" disabled>Depo seçin...</option>
+                <option *ngFor="let wh of filteredWarehouses(); trackBy: trackWarehouse" [ngValue]="wh.warehouseNo">
+                  {{ wh.warehouseNo }} - {{ wh.warehouseName }}
+                </option>
+              </select>
+            </label>
+          </div>
 
-      <div class="filter-actions">
-        <button
-          type="button"
-          class="cancel-action"
-          *ngIf="loading()"
-          (click)="cancelActiveRequest()"
-        >
-          <i class="fa-solid fa-stop"></i>
-          <span>İptal</span>
-        </button>
-        <button
-          type="button"
-          class="primary-action"
-          [disabled]="loading() || !canQuery()"
-          (click)="queryActiveTab()"
-        >
-          <i class="fa-solid" [ngClass]="loading() ? 'fa-circle-notch fa-spin' : 'fa-magnifying-glass'"></i>
-          <span>{{ loading() ? 'Sorgulanıyor...' : 'Sorgula' }}</span>
-        </button>
+          <ng-template #manualWarehouseInput>
+            <label class="field manual-wh-field">
+              <span>Depo No</span>
+              <input
+                type="number"
+                min="1"
+                placeholder="Örn: 116"
+                [ngModel]="warehouseNo()"
+                (ngModelChange)="onWarehouseSelected($event)"
+                (keyup.enter)="queryActiveTab()"
+              />
+            </label>
+          </ng-template>
+        </ng-container>
+
+        <div class="fixed-scope" *ngIf="!canUseAllWarehouses()">
+          <span>Aktif Depo</span>
+          <strong>{{ selectedWarehouseLabel() }}</strong>
+        </div>
+
+        <div class="filter-actions">
+          <button
+            type="button"
+            class="secondary-action"
+            [disabled]="!hasCurrentTabData() || exporting() || loading()"
+            (click)="exportActiveTab()"
+            title="Aktif sekmedeki verileri Excel (.xlsx) olarak indir"
+          >
+            <i class="fa-solid" [ngClass]="exporting() ? 'fa-circle-notch fa-spin' : 'fa-file-excel'"></i>
+            <span>Excel</span>
+          </button>
+          <button type="button" class="cancel-action" *ngIf="loading()" (click)="cancelActiveRequest()">
+            <i class="fa-solid fa-stop"></i>
+            <span>İptal</span>
+          </button>
+          <button type="button" class="primary-action" [disabled]="loading() || !canQuery()" (click)="queryActiveTab()">
+            <i class="fa-solid" [ngClass]="loading() ? 'fa-circle-notch fa-spin' : 'fa-magnifying-glass'"></i>
+            <span>{{ loading() ? 'Sorgulanıyor...' : 'Sorgula' }}</span>
+          </button>
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- NAVIGATION TABS -->
-  <nav class="tabs-bar" aria-label="Muhasebe izleme sekmeleri">
-    <div class="tabs">
-      <button type="button" [class.active]="activeTab() === 'overview'" (click)="selectTab('overview')">
-        <i class="fa-solid fa-gauge-high"></i>
-        <span>Günlük Kokpit</span>
-        <small *ngIf="overview() as ov">{{ ov.summary.warehouseCount }}</small>
-      </button>
-      <button type="button" [class.active]="activeTab() === 'pavo'" (click)="selectTab('pavo')">
-        <i class="fa-solid fa-credit-card"></i>
-        <span>Pavo - Mikro</span>
-        <small *ngIf="pavoReport() as pv">{{ pv.summary.sourceReceiptCount }}</small>
-      </button>
-      <button type="button" [class.active]="activeTab() === 'zreport'" (click)="selectTab('zreport')">
-        <i class="fa-solid fa-file-invoice"></i>
-        <span>Z Raporu - Yevmiye</span>
-        <small *ngIf="zReport() as zr">{{ zr.summary.reportCount }}</small>
-      </button>
-    </div>
-
-    <div class="tab-meta" *ngIf="lastQueriedLabel() && hasCurrentTabData()">
-      <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
-      <span>{{ lastQueriedLabel() }}</span>
-    </div>
-  </nav>
-
   <!-- STATUS MESSAGES -->
+  <div class="message warning" *ngIf="rangeValidationError()">
+    <i class="fa-solid fa-calendar-xmark" aria-hidden="true"></i>
+    <span>{{ rangeValidationError() }}</span>
+  </div>
+
   <div class="message error" *ngIf="errorMessage()">
     <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
     <span>{{ errorMessage() }}</span>
@@ -169,11 +238,13 @@
   <div class="message loading" *ngIf="loading()">
     <i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i>
     <span>
-      <strong>{{ selectedWarehouseLabel() }}</strong> ({{ selectedDate() }}) için canlı muhasebe kaynakları sorgulanıyor...
+      <strong>{{ selectedWarehouseLabel() }}</strong> ({{ activeDateLabel() }}) için salt-okunur muhasebe kaynakları sorgulanıyor...
     </span>
   </div>
 
-  <!-- TAB 1: GÜNLÜK KOKPİT -->
+  <!-- ========================================================= -->
+  <!-- TAB 1: GÜNLÜK KOKPİT                                      -->
+  <!-- ========================================================= -->
   <ng-container *ngIf="activeTab() === 'overview'">
     <ng-container *ngIf="overview() as report; else overviewEmpty">
       <div class="message warning" *ngFor="let warning of report.warnings">
@@ -182,78 +253,43 @@
       </div>
 
       <section class="summary-grid" aria-label="Günlük kokpit özeti">
-        <button
-          type="button"
-          class="summary-card is-clickable"
-          [class.is-active]="overviewStatusFilter() === ''"
-          (click)="overviewStatusFilter.set('')"
-        >
-          <span>Şube</span>
-          <strong>{{ report.summary.warehouseCount }}</strong>
+        <button type="button" class="summary-card is-clickable" [class.is-active]="overviewStatusFilter() === ''" (click)="overviewStatusFilter.set('')">
+          <span>Şube</span><strong>{{ report.summary.warehouseCount }}</strong>
         </button>
-        <button
-          type="button"
-          class="summary-card success is-clickable"
-          [class.is-active]="overviewStatusFilter() === 'Completed'"
-          (click)="toggleOverviewStatusFilter('Completed')"
-        >
-          <span>Tamam</span>
-          <strong>{{ report.summary.completedCount }}</strong>
+        <button type="button" class="summary-card success is-clickable" [class.is-active]="overviewStatusFilter() === 'Completed'" (click)="toggleOverviewStatusFilter('Completed')">
+          <span>Tamam</span><strong>{{ report.summary.completedCount }}</strong>
         </button>
-        <button
-          type="button"
-          class="summary-card waiting is-clickable"
-          [class.is-active]="overviewStatusFilter() === 'Waiting'"
-          (click)="toggleOverviewStatusFilter('Waiting')"
-        >
-          <span>Bekleyen</span>
-          <strong>{{ report.summary.waitingCount }}</strong>
+        <button type="button" class="summary-card waiting is-clickable" [class.is-active]="overviewStatusFilter() === 'Waiting'" (click)="toggleOverviewStatusFilter('Waiting')">
+          <span>Bekleyen</span><strong>{{ report.summary.waitingCount }}</strong>
         </button>
-        <button
-          type="button"
-          class="summary-card warning is-clickable"
-          [class.is-active]="overviewStatusFilter() === 'Warning'"
-          (click)="toggleOverviewStatusFilter('Warning')"
-        >
-          <span>Uyarı</span>
-          <strong>{{ report.summary.warningCount }}</strong>
+        <button type="button" class="summary-card warning is-clickable" [class.is-active]="overviewStatusFilter() === 'Warning'" (click)="toggleOverviewStatusFilter('Warning')">
+          <span>Uyarı</span><strong>{{ report.summary.warningCount }}</strong>
         </button>
-        <button
-          type="button"
-          class="summary-card danger is-clickable"
-          [class.is-active]="overviewStatusFilter() === 'Critical'"
-          (click)="toggleOverviewStatusFilter('Critical')"
-        >
-          <span>Kritik</span>
-          <strong>{{ report.summary.criticalCount }}</strong>
+        <button type="button" class="summary-card danger is-clickable" [class.is-active]="overviewStatusFilter() === 'Critical'" (click)="toggleOverviewStatusFilter('Critical')">
+          <span>Kritik</span><strong>{{ report.summary.criticalCount }}</strong>
         </button>
-        <div class="summary-card">
-          <span>Yanlış Aktarıldı</span>
-          <strong>{{ report.summary.falseTransferredCount }}</strong>
-        </div>
-        <div class="summary-card">
-          <span>Fiş Çakışması</span>
-          <strong>{{ report.summary.receiptCollisionCount }}</strong>
-        </div>
-        <div class="summary-card">
-          <span>Yevmiyesiz Z</span>
-          <strong>{{ report.summary.zReportWithoutJournalCount }}</strong>
-        </div>
+        <div class="summary-card"><span>Yanlış Aktarıldı</span><strong>{{ report.summary.falseTransferredCount }}</strong></div>
+        <div class="summary-card"><span>Fiş Çakışması</span><strong>{{ report.summary.receiptCollisionCount }}</strong></div>
+        <div class="summary-card"><span>Yevmiyesiz Z</span><strong>{{ report.summary.zReportWithoutJournalCount }}</strong></div>
       </section>
 
-      <div class="table-toolbar" *ngIf="report.rows.length > 1">
-        <div class="inline-search">
-          <i class="fa-solid fa-magnifying-glass"></i>
-          <input
-            type="search"
-            placeholder="Şube adı, depo no veya bulgu ara..."
-            [ngModel]="overviewSearch()"
-            (ngModelChange)="overviewSearch.set($event)"
-          />
+      <div class="table-toolbar" *ngIf="report.rows.length > 1 || overviewStatusFilter()">
+        <div class="toolbar-left">
+          <div class="inline-search" *ngIf="report.rows.length > 1">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="search" placeholder="Şube adı, depo no veya bulgu ara..." [ngModel]="overviewSearch()" (ngModelChange)="overviewSearch.set($event)" />
+          </div>
+          <button
+            type="button"
+            class="active-filter-chip"
+            *ngIf="overviewStatusFilter()"
+            (click)="overviewStatusFilter.set('')"
+          >
+            <span>Durum: {{ statusLabel(overviewStatusFilter()) }}</span>
+            <i class="fa-solid fa-xmark"></i>
+          </button>
         </div>
-        <span class="toolbar-count">
-          {{ filteredOverviewRows().length }} / {{ report.rows.length }} şube gösteriliyor
-        </span>
+        <span class="toolbar-count">{{ filteredOverviewRows().length }} / {{ report.rows.length }} şube gösteriliyor</span>
       </div>
 
       <div class="table-wrap" *ngIf="filteredOverviewRows().length; else noFilteredOverviewRows">
@@ -274,14 +310,8 @@
             </tr>
           </thead>
           <tbody>
-            <tr
-              *ngFor="let row of filteredOverviewRows(); trackBy: trackOverview"
-              [class.row-critical]="row.overallStatus === 'Critical'"
-              [class.row-warning]="row.overallStatus === 'Warning'"
-            >
-              <td>
-                <strong class="branch-title">{{ row.warehouseNo }} - {{ row.warehouseName }}</strong>
-              </td>
+            <tr *ngFor="let row of filteredOverviewRows(); trackBy: trackOverview" [class.row-critical]="row.overallStatus === 'Critical'" [class.row-warning]="row.overallStatus === 'Warning'">
+              <td><strong class="branch-title">{{ row.warehouseNo }} - {{ row.warehouseName }}</strong></td>
               <td><span class="status" [ngClass]="statusClass(row.overallStatus)">{{ statusLabel(row.overallStatus) }}</span></td>
               <td><span class="status" [ngClass]="statusClass(row.pavo.status)">{{ statusLabel(row.pavo.status) }}</span></td>
               <td class="num">
@@ -306,22 +336,8 @@
               <td class="issues" [title]="issuesText(row.issues)">{{ issuesText(row.issues) }}</td>
               <td class="actions-col">
                 <div class="row-links">
-                  <button
-                    type="button"
-                    class="mini-link-btn"
-                    title="Bu şubenin Pavo - Mikro detayını sorgula"
-                    (click)="inspectWarehouseInTab(row.warehouseNo, 'pavo')"
-                  >
-                    Pavo
-                  </button>
-                  <button
-                    type="button"
-                    class="mini-link-btn"
-                    title="Bu şubenin Z Raporu - Yevmiye detayını sorgula"
-                    (click)="inspectWarehouseInTab(row.warehouseNo, 'zreport')"
-                  >
-                    Z Rapor
-                  </button>
+                  <button type="button" class="mini-link-btn" (click)="inspectWarehouseInTab(row.warehouseNo, 'pavo')">Pavo</button>
+                  <button type="button" class="mini-link-btn" (click)="inspectWarehouseInTab(row.warehouseNo, 'zreport')">Z Rapor</button>
                 </div>
               </td>
             </tr>
@@ -329,10 +345,7 @@
         </table>
       </div>
       <ng-template #noFilteredOverviewRows>
-        <div class="empty-card">
-          <i class="fa-solid fa-filter-circle-xmark"></i>
-          <strong>Seçilen filtrede şube kaydı bulunamadı.</strong>
-        </div>
+        <div class="empty-card"><i class="fa-solid fa-filter-circle-xmark"></i><strong>Seçilen filtrede şube kaydı bulunamadı.</strong></div>
       </ng-template>
     </ng-container>
 
@@ -342,14 +355,161 @@
         <strong>Günlük Kokpit sorgulamaya hazır</strong>
         <p>Tarih ve depo seçimini kontrol edip <strong>Sorgula</strong> butonuna basın.</p>
         <button type="button" class="primary-action" [disabled]="!canQuery()" (click)="queryActiveTab()">
-          <i class="fa-solid fa-play"></i>
-          <span>{{ selectedWarehouseLabel() }} İçin Sorgula</span>
+          <i class="fa-solid fa-play"></i><span>{{ selectedWarehouseLabel() }} İçin Sorgula</span>
         </button>
       </div>
     </ng-template>
   </ng-container>
 
-  <!-- TAB 2: PAVO - MİKRO -->
+  <!-- ========================================================= -->
+  <!-- TAB 2: DÖNEM ANALİZİ, TREND & ISI HARİTASI                -->
+  <!-- ========================================================= -->
+  <ng-container *ngIf="activeTab() === 'period'">
+    <ng-container *ngIf="periodReport() as report; else periodEmpty">
+      <div class="message warning" *ngFor="let warning of report.warnings">
+        <i class="fa-solid fa-triangle-exclamation"></i><span>{{ warning }}</span>
+      </div>
+
+      <section class="summary-grid compact">
+        <div class="summary-card"><span>Dönem / Şube</span><strong>{{ report.summary.dayCount }}g / {{ report.summary.warehouseCount }}</strong></div>
+        <div class="summary-card success"><span>Ortalama Sağlık</span><strong>{{ report.summary.averageHealthScore }} / 100</strong></div>
+        <div class="summary-card"><span>Toplam Mikro Satış</span><strong>{{ formatCompactMoney(report.summary.totalSalesAmount) }}</strong></div>
+        <div class="summary-card"><span>Toplam Z Rapor</span><strong>{{ formatCompactMoney(report.summary.totalZReportAmount) }}</strong></div>
+        <div class="summary-card warning"><span>Uyarı / Kritik Hücre</span><strong>{{ report.summary.warningCellCount }} / {{ report.summary.criticalCellCount }}</strong></div>
+        <div class="summary-card" [class.success]="report.summary.checklistReadyCount === report.summary.checklistTotalCount" [class.danger]="report.summary.checklistReadyCount < report.summary.checklistTotalCount">
+          <span>Kapanış Kontrol</span><strong>{{ report.summary.checklistReadyCount }} / {{ report.summary.checklistTotalCount }}</strong>
+        </div>
+      </section>
+
+      <!-- DÖNEM KAPANIŞ KONTROL LİSTESİ -->
+      <section class="panel-card">
+        <header class="panel-header">
+          <div>
+            <h3><i class="fa-solid fa-clipboard-check"></i> Dönem Kapanış Kontrol Listesi</h3>
+            <p>Otomatik puanlanan mutabakat kapıları — herhangi bir satıra tıklayarak ilgili detay sekmesine geçebilirsiniz.</p>
+          </div>
+        </header>
+        <div class="checklist-grid">
+          <button
+            type="button"
+            class="checklist-card"
+            *ngFor="let item of report.closeChecklist"
+            [ngClass]="'border-' + item.status.toLocaleLowerCase('en-US')"
+            (click)="jumpFromChecklist(item)"
+          >
+            <div class="checklist-top">
+              <span class="checklist-cat">{{ item.category }}</span>
+              <span class="status" [ngClass]="statusClass(item.status)">{{ statusLabel(item.status) }}</span>
+            </div>
+            <strong>{{ item.title }}</strong>
+            <p>{{ item.summary }}</p>
+            <div class="checklist-foot">
+              <span>Sorunlu: <strong>{{ item.issueCount }}</strong></span>
+              <span *ngIf="item.impactAmount > 0">Etki: <strong>{{ formatCompactMoney(item.impactAmount) }}</strong></span>
+            </div>
+          </button>
+        </div>
+      </section>
+
+      <!-- GÜNLÜK TREND GRAFİĞİ -->
+      <section class="panel-card" *ngIf="report.dailyTrend.length">
+        <header class="panel-header">
+          <div>
+            <h3><i class="fa-solid fa-chart-column"></i> Günlük Satış, Z Raporu ve Yevmiye Trendi</h3>
+            <p>Her gün için Mikro Satış (yeşil), Z Raporu (mavi) ve Yevmiye Borç (amber) karşılaştırması</p>
+          </div>
+          <div class="chart-legend">
+            <span><i class="dot dot-sales"></i>Mikro Satış</span>
+            <span><i class="dot dot-z"></i>Z Raporu</span>
+            <span><i class="dot dot-journal"></i>Yevmiye</span>
+          </div>
+        </header>
+        <div class="trend-chart">
+          <button
+            type="button"
+            class="trend-col"
+            *ngFor="let day of report.dailyTrend; trackBy: trackByIndex"
+            [title]="formatDate(day.date) + ' · Satış: ' + formatMoney(day.salesAmount) + ' · Z: ' + formatMoney(day.zReportAmount) + ' · Yevmiye: ' + formatMoney(day.journalDebitAmount) + ' (Günlük Kokpit için tıklayın)'"
+            (click)="inspectDateInOverview(day.date)"
+          >
+            <div class="trend-bars">
+              <div class="bar bar-sales" [style.height.%]="barHeightPercent(day.salesAmount)"></div>
+              <div class="bar bar-z" [style.height.%]="barHeightPercent(day.zReportAmount)"></div>
+              <div class="bar bar-journal" [style.height.%]="barHeightPercent(day.journalDebitAmount)"></div>
+            </div>
+            <span class="trend-label">{{ formatShortDate(day.date) }}</span>
+            <small class="trend-sub" *ngIf="day.criticalWarehouseCount > 0">{{ day.criticalWarehouseCount }} kr.</small>
+          </button>
+        </div>
+      </section>
+
+      <!-- ŞUBE × GÜN ISI HARİTASI -->
+      <section class="panel-card" *ngIf="report.heatmap.length">
+        <header class="panel-header">
+          <div>
+            <h3><i class="fa-solid fa-fire"></i> Şube × Gün Sağlık Isı Haritası</h3>
+            <p>Hücreye tıklayarak o şube ve günün Z Raporu - Yevmiye detayına doğrudan gidebilirsiniz.</p>
+          </div>
+          <div class="heatmap-head-tools">
+            <div class="heatmap-legend" aria-label="Renk açıklaması">
+              <span><i class="swatch heat-completed"></i>Tamam</span>
+              <span><i class="swatch heat-waiting"></i>Bekliyor</span>
+              <span><i class="swatch heat-warning"></i>Uyarı</span>
+              <span><i class="swatch heat-critical"></i>Kritik</span>
+              <span><i class="swatch heat-notapplicable"></i>Yok</span>
+            </div>
+            <div class="inline-search compact-search">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input type="search" placeholder="Şube filtrele..." [ngModel]="periodSearch()" (ngModelChange)="periodSearch.set($event)" />
+            </div>
+          </div>
+        </header>
+        <div class="table-wrap heatmap-wrap">
+          <table class="heatmap-table">
+            <thead>
+              <tr>
+                <th class="sticky-col">Şube</th>
+                <th class="num">Skor</th>
+                <th *ngFor="let day of report.dailyTrend; trackBy: trackByIndex" class="heat-day-th">{{ formatShortDate(day.date) }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let row of filteredHeatmapRows(); trackBy: trackHeatmapRow">
+                <td class="sticky-col"><strong>{{ row.warehouseNo }} - {{ row.warehouseName }}</strong></td>
+                <td class="num"><span class="score-pill" [ngClass]="healthScoreClass(row.healthScore)">{{ row.healthScore }}</span></td>
+                <td *ngFor="let cell of row.cells" class="heat-td">
+                  <button
+                    type="button"
+                    class="heat-cell"
+                    [ngClass]="'heat-' + cell.status.toLocaleLowerCase('en-US')"
+                    [title]="heatmapCellTitle(row, cell)"
+                    (click)="inspectWarehouseInTab(row.warehouseNo, 'zreport', cell.date)"
+                  >
+                    {{ cell.zReportCount > 0 ? cell.journalCount + '/' + cell.zReportCount : '·' }}
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </ng-container>
+
+    <ng-template #periodEmpty>
+      <div class="empty-card is-ready" *ngIf="!loading()">
+        <i class="fa-solid fa-table-cells"></i>
+        <strong>Dönem Analizi & Isı Haritası sorgulamaya hazır</strong>
+        <p>Başlangıç/bitiş aralığını seçip (en fazla 31 gün) <strong>Sorgula</strong> butonuna basın.</p>
+        <button type="button" class="primary-action" [disabled]="!canQuery()" (click)="queryActiveTab()">
+          <i class="fa-solid fa-play"></i><span>Dönem Analizini Getir</span>
+        </button>
+      </div>
+    </ng-template>
+  </ng-container>
+
+  <!-- ========================================================= -->
+  <!-- TAB 3: PAVO - MİKRO                                       -->
+  <!-- ========================================================= -->
   <ng-container *ngIf="activeTab() === 'pavo'">
     <section class="detail-filters">
       <label class="field">
@@ -363,17 +523,10 @@
       </label>
       <label class="field grow-field">
         <span>Fiş / Belge / Kasa Ara</span>
-        <input
-          type="search"
-          placeholder="Fiş no, belge no, kasa veya şube ara..."
-          [ngModel]="pavoSearch()"
-          (ngModelChange)="pavoSearch.set($event)"
-          (keyup.enter)="loadPavo()"
-        />
+        <input type="search" placeholder="Fiş no, belge no, kasa veya şube ara..." [ngModel]="pavoSearch()" (ngModelChange)="pavoSearch.set($event)" (keyup.enter)="loadPavo()" />
       </label>
       <button type="button" class="primary-action" [disabled]="loading() || !canQuery()" (click)="loadPavo()">
-        <i class="fa-solid fa-magnifying-glass"></i>
-        <span>Getir</span>
+        <i class="fa-solid fa-magnifying-glass"></i><span>Getir</span>
       </button>
     </section>
 
@@ -391,39 +544,17 @@
         <table>
           <thead>
             <tr>
-              <th>Şube</th>
-              <th>Kasa / Fiş</th>
-              <th>Belge No</th>
-              <th class="num">Pavo Tutarı</th>
-              <th class="num">Mikro Cari</th>
-              <th>Stok</th>
-              <th>Kaynak İşareti</th>
-              <th>Durum</th>
-              <th>Bulgu</th>
+              <th>Şube</th><th>Kasa / Fiş</th><th>Belge No</th><th class="num">Pavo Tutarı</th><th class="num">Mikro Cari</th><th>Stok</th><th>Kaynak İşareti</th><th>Durum</th><th>Bulgu</th>
             </tr>
           </thead>
           <tbody>
-            <tr
-              *ngFor="let row of report.items; trackBy: trackPavo"
-              [class.row-critical]="row.status === 'Critical'"
-              [class.row-warning]="row.status === 'Warning'"
-            >
+            <tr *ngFor="let row of report.items; trackBy: trackPavo" [class.row-critical]="row.status === 'Critical'" [class.row-warning]="row.status === 'Warning'">
               <td><strong>{{ row.warehouseNo }} - {{ row.warehouseName }}</strong></td>
-              <td>
-                <strong>{{ row.cashRegisterNo }} / {{ row.receiptNumber }}</strong>
-                <small>{{ formatDateTime(row.receivedAt) }}</small>
-              </td>
+              <td><strong>{{ row.cashRegisterNo }} / {{ row.receiptNumber }}</strong><small>{{ formatDateTime(row.receivedAt) }}</small></td>
               <td><code>{{ row.invoiceNo || '-' }}</code></td>
               <td class="num"><strong>{{ formatMoney(row.sourceAmount) }}</strong></td>
-              <td class="num">
-                <strong>{{ formatMoney(row.mikroCurrentAmount) }}</strong>
-                <small>{{ row.mikroCurrentDocumentCount }} evrak</small>
-              </td>
-              <td>
-                <span class="flag-pill" [class.is-ok]="row.hasMikroStockMovement" [class.is-bad]="!row.hasMikroStockMovement">
-                  {{ row.hasMikroStockMovement ? 'Var' : 'Yok' }}
-                </span>
-              </td>
+              <td class="num"><strong>{{ formatMoney(row.mikroCurrentAmount) }}</strong><small>{{ row.mikroCurrentDocumentCount }} evrak</small></td>
+              <td><span class="flag-pill" [class.is-ok]="row.hasMikroStockMovement" [class.is-bad]="!row.hasMikroStockMovement">{{ row.hasMikroStockMovement ? 'Var' : 'Yok' }}</span></td>
               <td>{{ row.sourceMarkedTransferred ? 'Aktarıldı' : 'Bekliyor' }}</td>
               <td><span class="status" [ngClass]="statusClass(row.status)">{{ statusLabel(row.status) }}</span></td>
               <td class="issues" [title]="issuesText(row.issues)">{{ issuesText(row.issues) }}</td>
@@ -432,10 +563,7 @@
         </table>
       </div>
       <ng-template #noPavoRows>
-        <div class="empty-card">
-          <i class="fa-solid fa-check-circle"></i>
-          <strong>Seçilen kriterlerde Pavo fiş kaydı bulunamadı.</strong>
-        </div>
+        <div class="empty-card"><i class="fa-solid fa-check-circle"></i><strong>Seçilen kriterlerde Pavo fiş kaydı bulunamadı.</strong></div>
       </ng-template>
     </ng-container>
 
@@ -448,108 +576,76 @@
     </ng-template>
   </ng-container>
 
-  <!-- TAB 3: Z RAPORU - YEVMİYE -->
+  <!-- ========================================================= -->
+  <!-- TAB 4: Z RAPORU - YEVMİYE (+ FİŞ DETAY ÇEKMECESİ)         -->
+  <!-- ========================================================= -->
   <ng-container *ngIf="activeTab() === 'zreport'">
     <ng-container *ngIf="zReport() as report; else zReportEmpty">
       <section class="summary-grid compact">
-        <button
-          type="button"
-          class="summary-card is-clickable"
-          [class.is-active]="zReportStatusFilter() === ''"
-          (click)="zReportStatusFilter.set('')"
-        >
-          <span>Z Raporu</span>
-          <strong>{{ report.summary.reportCount }}</strong>
+        <button type="button" class="summary-card is-clickable" [class.is-active]="zReportStatusFilter() === ''" (click)="zReportStatusFilter.set('')">
+          <span>Z Raporu</span><strong>{{ report.summary.reportCount }}</strong>
         </button>
         <div class="summary-card"><span>Toplam Tutar</span><strong>{{ formatMoney(report.summary.reportAmount) }}</strong></div>
-        <button
-          type="button"
-          class="summary-card waiting is-clickable"
-          [class.is-active]="zReportStatusFilter() === 'Waiting'"
-          (click)="toggleZReportStatusFilter('Waiting')"
-        >
-          <span>Bekleyen</span>
-          <strong>{{ report.summary.waitingCount }}</strong>
+        <button type="button" class="summary-card waiting is-clickable" [class.is-active]="zReportStatusFilter() === 'Waiting'" (click)="toggleZReportStatusFilter('Waiting')">
+          <span>Bekleyen</span><strong>{{ report.summary.waitingCount }}</strong>
         </button>
-        <button
-          type="button"
-          class="summary-card warning is-clickable"
-          [class.is-active]="zReportStatusFilter() === 'Warning'"
-          (click)="toggleZReportStatusFilter('Warning')"
-        >
-          <span>Uyarı</span>
-          <strong>{{ report.summary.warningCount }}</strong>
+        <button type="button" class="summary-card warning is-clickable" [class.is-active]="zReportStatusFilter() === 'Warning'" (click)="toggleZReportStatusFilter('Warning')">
+          <span>Uyarı</span><strong>{{ report.summary.warningCount }}</strong>
         </button>
-        <button
-          type="button"
-          class="summary-card danger is-clickable"
-          [class.is-active]="zReportStatusFilter() === 'Critical'"
-          (click)="toggleZReportStatusFilter('Critical')"
-        >
-          <span>Kritik</span>
-          <strong>{{ report.summary.criticalCount }}</strong>
+        <button type="button" class="summary-card danger is-clickable" [class.is-active]="zReportStatusFilter() === 'Critical'" (click)="toggleZReportStatusFilter('Critical')">
+          <span>Kritik</span><strong>{{ report.summary.criticalCount }}</strong>
         </button>
         <div class="summary-card danger"><span>İşaretli, Fiş Yok</span><strong>{{ report.summary.sentWithoutJournalCount }}</strong></div>
       </section>
 
-      <div class="table-toolbar" *ngIf="report.items.length > 1">
-        <div class="inline-search">
-          <i class="fa-solid fa-magnifying-glass"></i>
-          <input
-            type="search"
-            placeholder="Şube, kasa, Z no veya bulgu ara..."
-            [ngModel]="zReportSearch()"
-            (ngModelChange)="zReportSearch.set($event)"
-          />
+      <div class="table-toolbar" *ngIf="report.items.length > 1 || zReportStatusFilter()">
+        <div class="toolbar-left">
+          <div class="inline-search" *ngIf="report.items.length > 1">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="search" placeholder="Şube, kasa, Z no veya bulgu ara..." [ngModel]="zReportSearch()" (ngModelChange)="zReportSearch.set($event)" />
+          </div>
+          <button
+            type="button"
+            class="active-filter-chip"
+            *ngIf="zReportStatusFilter()"
+            (click)="zReportStatusFilter.set('')"
+          >
+            <span>Durum: {{ statusLabel(zReportStatusFilter()) }}</span>
+            <i class="fa-solid fa-xmark"></i>
+          </button>
         </div>
-        <span class="toolbar-count">
-          {{ filteredZReportItems().length }} / {{ report.items.length }} kayıt gösteriliyor
-        </span>
+        <span class="toolbar-count">{{ filteredZReportItems().length }} / {{ report.items.length }} kayıt gösteriliyor</span>
       </div>
 
       <div class="table-wrap" *ngIf="filteredZReportItems().length; else noZReportRows">
         <table>
           <thead>
             <tr>
-              <th>Şube</th>
-              <th>Kasa</th>
-              <th>Z / Belge No</th>
-              <th class="num">Rapor Tutarı</th>
-              <th>Gönderim</th>
-              <th class="num">Yevmiye</th>
-              <th class="num">Borç / Alacak</th>
-              <th>Durum</th>
-              <th>Bulgu</th>
+              <th>Şube</th><th>Kasa</th><th>Z / Belge No</th><th class="num">Rapor Tutarı</th><th>Gönderim</th><th class="num">Yevmiye</th><th class="num">Borç / Alacak</th><th>Durum</th><th>Bulgu</th><th class="actions-col">Fiş</th>
             </tr>
           </thead>
           <tbody>
-            <tr
-              *ngFor="let row of filteredZReportItems(); trackBy: trackZReport"
-              [class.row-critical]="row.status === 'Critical'"
-              [class.row-warning]="row.status === 'Warning'"
-            >
+            <tr *ngFor="let row of filteredZReportItems(); trackBy: trackZReport" [class.row-critical]="row.status === 'Critical'" [class.row-warning]="row.status === 'Warning'">
               <td><strong>{{ row.warehouseNo }} - {{ row.warehouseName }}</strong></td>
               <td>{{ row.cashRegisterNo }}</td>
               <td><code>{{ row.zNo }} / {{ row.billNo || '-' }}</code></td>
               <td class="num"><strong>{{ formatMoney(row.reportAmount) }}</strong></td>
-              <td>
-                <span class="flag-pill" [class.is-ok]="row.isSent" [class.is-wait]="!row.isSent">
-                  {{ row.isSent ? 'Gönderildi' : 'Bekliyor' }}
-                </span>
-              </td>
+              <td><span class="flag-pill" [class.is-ok]="row.isSent" [class.is-wait]="!row.isSent">{{ row.isSent ? 'Gönderildi' : 'Bekliyor' }}</span></td>
               <td class="num"><strong>{{ row.journalDocumentCount }}</strong></td>
               <td class="num">{{ formatMoney(row.journalDebitTotal) }} / {{ formatMoney(row.journalCreditTotal) }}</td>
               <td><span class="status" [ngClass]="statusClass(row.status)">{{ statusLabel(row.status) }}</span></td>
               <td class="issues" [title]="issuesText(row.issues)">{{ issuesText(row.issues) }}</td>
+              <td class="actions-col">
+                <button type="button" class="mini-link-btn" [disabled]="row.journalDocumentCount === 0" (click)="openJournalDrawerForZReport(row)">
+                  <i class="fa-solid fa-list-ul"></i> Satırlar
+                </button>
+              </td>
             </tr>
           </tbody>
         </table>
       </div>
       <ng-template #noZReportRows>
-        <div class="empty-card">
-          <i class="fa-solid fa-file-invoice"></i>
-          <strong>Seçilen kriterlerde Z raporu kaydı bulunamadı.</strong>
-        </div>
+        <div class="empty-card"><i class="fa-solid fa-file-invoice"></i><strong>Seçilen kriterlerde Z raporu kaydı bulunamadı.</strong></div>
       </ng-template>
     </ng-container>
 
@@ -559,10 +655,648 @@
         <strong>Z Raporu - Yevmiye mutabakatı sorgulamaya hazır</strong>
         <p>Tarih ve depo seçimini kontrol edip <strong>Sorgula</strong> butonuna basın.</p>
         <button type="button" class="primary-action" [disabled]="!canQuery()" (click)="queryActiveTab()">
-          <i class="fa-solid fa-play"></i>
-          <span>{{ selectedWarehouseLabel() }} İçin Sorgula</span>
+          <i class="fa-solid fa-play"></i><span>{{ selectedWarehouseLabel() }} İçin Sorgula</span>
         </button>
       </div>
     </ng-template>
   </ng-container>
+
+  <!-- ========================================================= -->
+  <!-- TAB 5: TAHSİLAT & BANKA MUTABAKAT HAVUZLARI               -->
+  <!-- ========================================================= -->
+  <ng-container *ngIf="activeTab() === 'collections'">
+    <ng-container *ngIf="collectionsReport() as report; else collectionsEmpty">
+      <div class="message warning" *ngFor="let warning of report.warnings">
+        <i class="fa-solid fa-triangle-exclamation"></i><span>{{ warning }}</span>
+      </div>
+
+      <section class="summary-grid compact">
+        <div class="summary-card"><span>POS (Z Rapor / Kasa Özeti)</span><strong>{{ formatCompactMoney(report.summary.bankPosZReportTotal) }}</strong><small>Fark: {{ formatMoney(report.summary.bankPosDifference) }}</small></div>
+        <div class="summary-card"><span>108 / 102 / 780 Hareket</span><strong>{{ formatCompactMoney(report.summary.bankAccounting108Total) }}</strong><small>102: {{ formatCompactMoney(report.summary.bankAccounting102Total) }} · 780: {{ formatCompactMoney(report.summary.bankCommission780Total) }}</small></div>
+        <div class="summary-card"><span>Z Nakit / Çıkış</span><strong>{{ formatCompactMoney(report.summary.cashZReportTotal) }}</strong><small>Gider/Çıkış: {{ formatCompactMoney(report.summary.cashOutflowSummaryTotal) }}</small></div>
+        <div class="summary-card" [class.warning]="report.summary.cashDifference !== 0"><span>100 Kasa Net / Fark</span><strong>{{ formatCompactMoney(report.summary.cashAccounting100Net) }}</strong><small>Fark: {{ formatMoney(report.summary.cashDifference) }}</small></div>
+        <div class="summary-card"><span>Yemek Kartı / Pazaryeri</span><strong>{{ formatCompactMoney(report.summary.mealCardSummaryTotal + report.summary.marketplaceSummaryTotal) }}</strong><small>120/Cari: {{ formatCompactMoney(report.summary.mealAndMarketplaceAccounting120Total) }}</small></div>
+        <div class="summary-card" [class.danger]="report.summary.issueCount > 0" [class.success]="report.summary.issueCount === 0"><span>Uyumsuzluk Sayısı</span><strong>{{ report.summary.issueCount }}</strong></div>
+      </section>
+
+      <div class="subtabs">
+        <button type="button" [class.active]="collectionSubTab() === 'bankpos'" (click)="collectionSubTab.set('bankpos')">Banka POS & Valör ({{ report.bankPosRows.length }})</button>
+        <button type="button" [class.active]="collectionSubTab() === 'cash'" (click)="collectionSubTab.set('cash')">Nakit Kasa 100 ({{ report.cashRows.length }})</button>
+        <button type="button" [class.active]="collectionSubTab() === 'mealmarket'" (click)="collectionSubTab.set('mealmarket')">Yemek Kartı & Pazaryeri ({{ report.mealAndMarketplaceRows.length }})</button>
+      </div>
+
+      <div class="table-wrap" *ngIf="collectionSubTab() === 'bankpos'">
+        <table>
+          <thead>
+            <tr><th>Banka</th><th>Hesap Kodu</th><th class="num">Valör</th><th class="num">Z Rapor Banka</th><th class="num">Kasa Özeti</th><th class="num">Fark</th><th>Tahmini Valör Tarihi</th><th>Durum</th><th>Bulgu</th></tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of report.bankPosRows" [class.row-critical]="row.status === 'Critical'" [class.row-warning]="row.status === 'Warning'">
+              <td><strong>{{ row.bankName }}</strong></td>
+              <td><code>{{ row.accountCode || '-' }}</code></td>
+              <td class="num">{{ row.valorDays }} gün</td>
+              <td class="num"><strong>{{ formatMoney(row.zReportAmount) }}</strong></td>
+              <td class="num">{{ formatMoney(row.cashSummaryAmount) }}</td>
+              <td class="num" [class.text-danger]="row.differenceAmount !== 0"><strong>{{ formatMoney(row.differenceAmount) }}</strong></td>
+              <td>{{ formatDate(row.expectedSettlementDate) }}</td>
+              <td><span class="status" [ngClass]="statusClass(row.status)">{{ statusLabel(row.status) }}</span></td>
+              <td class="issues">{{ row.issue || '-' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-toolbar" *ngIf="collectionSubTab() === 'cash' && report.cashRows.length > 1">
+        <div class="inline-search">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="search" placeholder="Şube adı, depo no veya bulgu ara..." [ngModel]="cashSearch()" (ngModelChange)="cashSearch.set($event)" />
+        </div>
+        <span class="toolbar-count">{{ filteredCashRows().length }} / {{ report.cashRows.length }} şube</span>
+      </div>
+
+      <div class="table-wrap" *ngIf="collectionSubTab() === 'cash'">
+        <table>
+          <thead>
+            <tr><th>Şube</th><th class="num">Z Rapor Nakit</th><th class="num">Nakit Çıkış / Gider</th><th class="num">Beklenen Net</th><th class="num">100 Borç / Alacak</th><th class="num">Fark</th><th>Durum</th><th>Bulgu</th></tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of filteredCashRows()" [class.row-critical]="row.status === 'Critical'" [class.row-warning]="row.status === 'Warning'">
+              <td><strong>{{ row.warehouseNo }} - {{ row.warehouseName }}</strong></td>
+              <td class="num">{{ formatMoney(row.zReportCashTotal) }}</td>
+              <td class="num">{{ formatMoney(row.cashSummaryOutflowTotal) }}</td>
+              <td class="num"><strong>{{ formatMoney(row.expectedNetCash) }}</strong></td>
+              <td class="num">{{ formatMoney(row.accounting100Debit) }} / {{ formatMoney(row.accounting100Credit) }}</td>
+              <td class="num" [class.text-danger]="row.differenceAmount !== 0"><strong>{{ formatMoney(row.differenceAmount) }}</strong></td>
+              <td><span class="status" [ngClass]="statusClass(row.status)">{{ statusLabel(row.status) }}</span></td>
+              <td class="issues">{{ row.issue || '-' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-wrap" *ngIf="collectionSubTab() === 'mealmarket'">
+        <table>
+          <thead>
+            <tr><th>Havuz</th><th>Ödeme Tipi</th><th>Cari Kod</th><th class="num">Kayıt</th><th class="num">Kasa Özeti Tutarı</th><th class="num">Mikro Cari Tutarı</th><th class="num">Fark</th><th>Durum</th><th>Bulgu</th></tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of report.mealAndMarketplaceRows" [class.row-warning]="row.status === 'Warning'">
+              <td><span class="flag-pill is-wait">{{ row.poolType === 'YemekKarti' ? 'Yemek Kartı' : 'Pazaryeri' }}</span></td>
+              <td><strong>{{ row.paymentName }}</strong></td>
+              <td><code>{{ row.accountCode || '-' }}</code></td>
+              <td class="num">{{ row.summaryRowCount }}</td>
+              <td class="num"><strong>{{ formatMoney(row.summaryAmount) }}</strong></td>
+              <td class="num">{{ formatMoney(row.mikroCurrentAmount) }}</td>
+              <td class="num"><strong>{{ formatMoney(row.differenceAmount) }}</strong></td>
+              <td><span class="status" [ngClass]="statusClass(row.status)">{{ statusLabel(row.status) }}</span></td>
+              <td class="issues">{{ row.issue || '-' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </ng-container>
+
+    <ng-template #collectionsEmpty>
+      <div class="empty-card is-ready" *ngIf="!loading()">
+        <i class="fa-solid fa-building-columns"></i>
+        <strong>Tahsilat & Banka Havuzları sorgulamaya hazır</strong>
+        <p>Banka POS (valörlü), Nakit Kasa (100) ve Yemek Kartı/Pazaryeri mutabakatı için <strong>Sorgula</strong> butonuna basın.</p>
+        <button type="button" class="primary-action" [disabled]="!canQuery()" (click)="queryActiveTab()">
+          <i class="fa-solid fa-play"></i><span>Tahsilat Havuzlarını Getir</span>
+        </button>
+      </div>
+    </ng-template>
+  </ng-container>
+
+  <!-- ========================================================= -->
+  <!-- TAB 6: KDV & MATRAH 3'LÜ ÇAPRAZ DENETİMİ                  -->
+  <!-- ========================================================= -->
+  <ng-container *ngIf="activeTab() === 'vat'">
+    <ng-container *ngIf="vatReport() as report; else vatEmpty">
+      <div class="message warning" *ngFor="let warning of report.warnings">
+        <i class="fa-solid fa-triangle-exclamation"></i><span>{{ warning }}</span>
+      </div>
+
+      <section class="summary-grid compact">
+        <div class="summary-card"><span>Z Rapor KDV</span><strong>{{ formatMoney(report.summary.zReportTaxTotal) }}</strong><small>Matrah: {{ formatCompactMoney(report.summary.zReportNetTotal) }}</small></div>
+        <div class="summary-card"><span>Mikro Stok KDV</span><strong>{{ formatMoney(report.summary.mikroStockTaxTotal) }}</strong><small>Matrah: {{ formatCompactMoney(report.summary.mikroStockNetTotal) }}</small></div>
+        <div class="summary-card"><span>600 Matrah / 391 KDV</span><strong>{{ formatMoney(report.summary.journal391Total) }}</strong><small>600: {{ formatCompactMoney(report.summary.journal600Total) }}</small></div>
+        <div class="summary-card"><span>191 İndirilecek KDV</span><strong>{{ formatMoney(report.summary.journal191Total) }}</strong><small>Net Ödenecek: {{ formatMoney(report.summary.netKdvPayable) }}</small></div>
+        <div class="summary-card" [class.warning]="report.summary.fragmentedSubAccountCount > 0"><span>Standart Dışı Alt Hesap</span><strong>{{ report.summary.fragmentedSubAccountCount }}</strong></div>
+        <div class="summary-card" [class.danger]="report.summary.anomalyCount > 0" [class.success]="report.summary.anomalyCount === 0"><span>KDV Sapma / Uyarı</span><strong>{{ report.summary.anomalyCount }}</strong></div>
+      </section>
+
+      <section class="panel-card">
+        <header class="panel-header">
+          <div>
+            <h3><i class="fa-solid fa-percent"></i> KDV Oran Bazlı 3'lü Çapraz Karşılaştırma (%0 / %1 / %10 / %20)</h3>
+            <p>Z Raporu ↔ Mikro Stok Satışları ↔ Yevmiye 600 & 391 hesapları</p>
+          </div>
+        </header>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>KDV %</th><th class="num">Z Matrah / KDV</th><th class="num">Mikro Matrah / KDV</th><th class="num">600 Matrah</th><th class="num">391 KDV / Beklenen</th><th class="num">Matrah-391 Fark</th><th>Durum</th><th>Bulgu</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let row of report.rateComparisons" [class.row-critical]="row.status === 'Critical'" [class.row-warning]="row.status === 'Warning'">
+                <td><strong>%{{ row.taxRate }}</strong></td>
+                <td class="num"><strong>{{ formatMoney(row.zReportTaxAmount) }}</strong><small>{{ formatMoney(row.zReportNetAmount) }}</small></td>
+                <td class="num"><strong>{{ formatMoney(row.mikroStockTaxAmount) }}</strong><small>{{ formatMoney(row.mikroStockNetAmount) }}</small></td>
+                <td class="num">{{ formatMoney(row.journal600Amount) }}</td>
+                <td class="num"><strong>{{ formatMoney(row.journal391Amount) }}</strong><small>Beklenen: {{ formatMoney(row.expectedJournal391Amount) }}</small></td>
+                <td class="num" [class.text-danger]="row.matrahTo391Diff !== 0"><strong>{{ formatMoney(row.matrahTo391Diff) }}</strong></td>
+                <td><span class="status" [ngClass]="statusClass(row.status)">{{ statusLabel(row.status) }}</span></td>
+                <td class="issues">{{ row.issue || '-' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel-card" *ngIf="report.subAccounts.length">
+        <header class="panel-header">
+          <div>
+            <h3><i class="fa-solid fa-sitemap"></i> 600 / 391 / 191 Alt Hesap Kodları ve Parçalanma Denetimi</h3>
+          </div>
+        </header>
+        <div class="table-wrap">
+          <table class="table-medium">
+            <thead>
+              <tr><th>Hesap Kodu</th><th>Grup</th><th class="num">Satır</th><th class="num">Borç</th><th class="num">Alacak</th><th class="num">Net Tutar</th><th>Kod Standardı</th><th>Not</th></tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let acc of report.subAccounts; trackBy: trackByIndex" [class.row-warning]="acc.isNonStandardCode">
+                <td><code>{{ acc.accountCode }}</code></td>
+                <td><strong>{{ acc.groupType }}</strong></td>
+                <td class="num">{{ acc.lineCount }}</td>
+                <td class="num">{{ formatMoney(acc.debitTotal) }}</td>
+                <td class="num">{{ formatMoney(acc.creditTotal) }}</td>
+                <td class="num"><strong>{{ formatMoney(acc.netAmount) }}</strong></td>
+                <td>
+                  <span class="flag-pill" [class.is-ok]="!acc.isNonStandardCode" [class.is-bad]="acc.isNonStandardCode">
+                    {{ acc.isNonStandardCode ? 'Standart Dışı' : 'Standart' }}
+                  </span>
+                </td>
+                <td class="issues">{{ acc.note || '-' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </ng-container>
+
+    <ng-template #vatEmpty>
+      <div class="empty-card is-ready" *ngIf="!loading()">
+        <i class="fa-solid fa-percent"></i>
+        <strong>KDV & Matrah 3'lü Çapraz Denetimi sorgulamaya hazır</strong>
+        <p>Tarih aralığı ve depo seçimini yapıp <strong>Sorgula</strong> butonuna basın.</p>
+        <button type="button" class="primary-action" [disabled]="!canQuery()" (click)="queryActiveTab()">
+          <i class="fa-solid fa-play"></i><span>KDV Çaprazını Getir</span>
+        </button>
+      </div>
+    </ng-template>
+  </ng-container>
+
+  <!-- ========================================================= -->
+  <!-- TAB 7: E-BELGE & UYUMSOFT BÜTÜNLÜK DENETİMİ               -->
+  <!-- ========================================================= -->
+  <ng-container *ngIf="activeTab() === 'edocument'">
+    <ng-container *ngIf="eDocReport() as report; else eDocEmpty">
+      <div class="message warning" *ngFor="let warning of report.warnings">
+        <i class="fa-solid fa-triangle-exclamation"></i><span>{{ warning }}</span>
+      </div>
+
+      <section class="summary-grid compact">
+        <button type="button" class="summary-card is-clickable" [class.is-active]="eDocSubTab() === 'inbox' && inboxFilter() === ''" (click)="eDocSubTab.set('inbox'); inboxFilter.set('')">
+          <span>Gelen E-Fatura</span><strong>{{ report.summary.inboxTotalCount }}</strong><small>Tüm gelenler</small>
+        </button>
+        <button type="button" class="summary-card success is-clickable" [class.is-active]="eDocSubTab() === 'inbox' && inboxFilter() === 'Matched'" (click)="toggleInboxFilter('Matched')">
+          <span>İşlendi & Eşleşti</span><strong>{{ report.summary.inboxMatchedCount }}</strong><small>{{ formatCompactMoney(report.summary.inboxMatchedTotalAmount) }}</small>
+        </button>
+        <button type="button" class="summary-card warning is-clickable" [class.is-active]="eDocSubTab() === 'inbox' && inboxFilter() === 'Unprocessed'" (click)="toggleInboxFilter('Unprocessed')">
+          <span>Mikro'da Eksik</span><strong>{{ report.summary.inboxMissingInMikroCount }}</strong><small>{{ formatCompactMoney(report.summary.inboxMissingTotalAmount) }}</small>
+        </button>
+        <button type="button" class="summary-card warning is-clickable" [class.is-active]="eDocSubTab() === 'inbox' && inboxFilter() === 'AmountMismatch'" (click)="toggleInboxFilter('AmountMismatch')">
+          <span>Tutar Farklı</span><strong>{{ report.summary.inboxAmountMismatchCount }}</strong>
+        </button>
+        <div class="summary-card"><span>Giden E-Fatura / Eksik UUID</span><strong>{{ report.summary.outgoingEInvoiceCount }} / {{ report.summary.outgoingMissingUuidCount }}</strong></div>
+        <div class="summary-card danger"><span>E-İrsaliye Unknown / İncele / Boş</span><strong>{{ report.summary.eDespatchUnknownCount }} / {{ report.summary.eDespatchNeedsReviewCount }} / {{ report.summary.mikroEmptyDespatchNoCount }}</strong></div>
+      </section>
+
+      <div class="subtabs">
+        <button type="button" [class.active]="eDocSubTab() === 'inbox'" (click)="eDocSubTab.set('inbox')">Gelen E-Fatura — Tümü & İşlenenler ({{ report.summary.inboxTotalCount }})</button>
+        <button type="button" [class.active]="eDocSubTab() === 'outgoing'" (click)="eDocSubTab.set('outgoing')">Giden E-Fatura Sorunları ({{ report.outgoingIssues.length }})</button>
+        <button type="button" [class.active]="eDocSubTab() === 'edespatch'" (click)="eDocSubTab.set('edespatch')">E-İrsaliye Takılı / Eksik ({{ report.eDespatchIssues.length }})</button>
+      </div>
+
+      <ng-container *ngIf="eDocSubTab() === 'inbox'">
+        <div class="table-toolbar">
+          <div class="filter-pills">
+            <button type="button" class="filter-pill" [class.is-active]="inboxFilter() === ''" (click)="inboxFilter.set('')">Tümü ({{ inboxCategoryCounts().all }})</button>
+            <button type="button" class="filter-pill pill-ok" [class.is-active]="inboxFilter() === 'Matched'" (click)="inboxFilter.set('Matched')">İşlendi & Eşleşti ({{ inboxCategoryCounts().matched }})</button>
+            <button type="button" class="filter-pill pill-warn" [class.is-active]="inboxFilter() === 'Unprocessed'" (click)="inboxFilter.set('Unprocessed')">Mikro'da Eksik ({{ inboxCategoryCounts().unprocessed }})</button>
+            <button type="button" class="filter-pill pill-warn" [class.is-active]="inboxFilter() === 'AmountMismatch'" (click)="inboxFilter.set('AmountMismatch')">Tutar Farklı ({{ inboxCategoryCounts().mismatch }})</button>
+            <button type="button" class="filter-pill pill-bad" *ngIf="inboxCategoryCounts().processedMissing > 0" [class.is-active]="inboxFilter() === 'ProcessedMissingInMikro'" (click)="inboxFilter.set('ProcessedMissingInMikro')">İşlendi / Mikro Yok ({{ inboxCategoryCounts().processedMissing }})</button>
+          </div>
+          <div class="inline-search compact-search">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="search" placeholder="Fatura no, tedarikçi, VKN, Mikro evrak ara..." [ngModel]="inboxSearch()" (ngModelChange)="inboxSearch.set($event)" />
+          </div>
+          <span class="toolbar-count">
+            {{ filteredInboxItems().length }} kayıt listeleniyor
+            <ng-container *ngIf="report.summary.inboxTotalCount > report.inboxItems.length"> (toplam {{ report.summary.inboxTotalCount }} kayıttan öncelikli {{ report.inboxItems.length }})</ng-container>
+          </span>
+        </div>
+
+        <div class="table-wrap">
+          <table *ngIf="filteredInboxItems().length; else noEDocRows">
+            <thead>
+              <tr><th>Fatura No</th><th>Tarih</th><th>Tedarikçi / VKN</th><th>Mikro Evrak</th><th class="num">Uyumsoft Tutar</th><th class="num">Mikro Tutar</th><th class="num">Fark</th><th>Eşleşme</th><th>Açıklama</th></tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let row of filteredInboxItems()" [class.row-critical]="row.status === 'Critical'" [class.row-warning]="row.status === 'Warning'">
+                <td><code>{{ row.invoiceId || '-' }}</code><small>{{ row.uuid }}</small></td>
+                <td>{{ formatDate(row.invoiceDate) }}</td>
+                <td><strong>{{ row.customerTitle }}</strong><small>{{ row.customerVkn }}</small></td>
+                <td>
+                  <code *ngIf="row.mikroDocumentNo; else noMikroDoc">{{ row.mikroDocumentNo }}</code>
+                  <ng-template #noMikroDoc><span class="muted-dash">-</span></ng-template>
+                  <small *ngIf="row.mikroDocumentDate">{{ formatDate(row.mikroDocumentDate) }}</small>
+                </td>
+                <td class="num"><strong>{{ formatMoney(row.uyumsoftTotal) }}</strong></td>
+                <td class="num">{{ row.hasMikroRecord ? formatMoney(row.mikroTotal) : '-' }}</td>
+                <td class="num" [class.text-danger]="row.differenceAmount !== 0 && row.matchCategory !== 'Matched'">
+                  {{ row.matchCategory === 'Matched' ? '0,00 TL' : formatMoney(row.differenceAmount) }}
+                </td>
+                <td><span class="status" [ngClass]="statusClass(row.status)">{{ inboxCategoryLabel(row.matchCategory) }}</span></td>
+                <td class="issues">{{ row.issue }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </ng-container>
+
+      <div class="table-wrap" *ngIf="eDocSubTab() === 'outgoing'">
+        <table *ngIf="report.outgoingIssues.length; else noEDocRows">
+          <thead>
+            <tr><th>Tarih</th><th>Seri / Sıra</th><th>Belge No</th><th>Cari Kod</th><th class="num">Tutar</th><th>Durum</th><th>Bulgu</th></tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of report.outgoingIssues" [class.row-critical]="row.status === 'Critical'" [class.row-warning]="row.status === 'Warning'">
+              <td>{{ formatDate(row.invoiceDate) }}</td>
+              <td><code>{{ row.documentSerie }}/{{ row.documentOrderNo }}</code></td>
+              <td><code>{{ row.documentNo || '-' }}</code></td>
+              <td>{{ row.customerCode }}</td>
+              <td class="num"><strong>{{ formatMoney(row.amount) }}</strong></td>
+              <td><span class="status" [ngClass]="statusClass(row.status)">{{ statusLabel(row.status) }}</span></td>
+              <td class="issues">{{ row.issue }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-wrap" *ngIf="eDocSubTab() === 'edespatch'">
+        <table *ngIf="report.eDespatchIssues.length; else noEDocRows">
+          <thead>
+            <tr><th>Kaynak</th><th>Belge Anahtarı</th><th>E-İrsaliye No</th><th>Gönderim Durumu</th><th class="num">Deneme</th><th>Tarih</th><th>Durum</th><th>Hata / Not</th></tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of report.eDespatchIssues" [class.row-critical]="row.status === 'Critical'" [class.row-warning]="row.status === 'Warning'">
+              <td><span class="flag-pill is-wait">{{ row.source }}</span></td>
+              <td><code>{{ row.documentKey }}</code></td>
+              <td><code>{{ row.documentNo || '-' }}</code></td>
+              <td><strong>{{ row.submissionStatus }}</strong></td>
+              <td class="num">{{ row.attemptCount }}</td>
+              <td>{{ formatDateTime(row.createdAtUtc) }}</td>
+              <td><span class="status" [ngClass]="statusClass(row.status)">{{ statusLabel(row.status) }}</span></td>
+              <td class="issues">{{ row.lastError || '-' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <ng-template #noEDocRows>
+        <div class="empty-card"><i class="fa-solid fa-circle-check"></i><strong>Bu alt sekmede sorunlu e-belge kaydı bulunmadı.</strong></div>
+      </ng-template>
+    </ng-container>
+
+    <ng-template #eDocEmpty>
+      <div class="empty-card is-ready" *ngIf="!loading()">
+        <i class="fa-solid fa-file-shield"></i>
+        <strong>E-Belge & Uyumsoft Bütünlüğü sorgulamaya hazır</strong>
+        <p>Gelen/giden e-faturalar ve e-irsaliye bütünlük denetimi için <strong>Sorgula</strong> butonuna basın.</p>
+        <button type="button" class="primary-action" [disabled]="!canQuery()" (click)="queryActiveTab()">
+          <i class="fa-solid fa-play"></i><span>E-Belge Denetimini Getir</span>
+        </button>
+      </div>
+    </ng-template>
+  </ng-container>
+
+  <!-- ========================================================= -->
+  <!-- TAB 8: YEVMİYE SAĞLIK & MİZAN KONTROLÜ                    -->
+  <!-- ========================================================= -->
+  <ng-container *ngIf="activeTab() === 'journalhealth'">
+    <ng-container *ngIf="journalHealthReport() as report; else journalHealthEmpty">
+      <div class="message warning" *ngFor="let warning of report.warnings">
+        <i class="fa-solid fa-triangle-exclamation"></i><span>{{ warning }}</span>
+      </div>
+
+      <section class="summary-grid compact">
+        <div class="summary-card"><span>Toplam Fiş / Satır</span><strong>{{ report.summary.totalSlipCount }}</strong><small>{{ report.summary.totalLineCount }} satır</small></div>
+        <button type="button" class="summary-card danger is-clickable" [class.is-active]="journalAnomalyFilter() === 'Unbalanced'" (click)="journalAnomalyFilter.set(journalAnomalyFilter() === 'Unbalanced' ? '' : 'Unbalanced')">
+          <span>Borç ≠ Alacak</span><strong>{{ report.summary.unbalancedSlipCount }}</strong>
+        </button>
+        <button type="button" class="summary-card danger is-clickable" [class.is-active]="journalAnomalyFilter() === 'DuplicateRef'" (click)="journalAnomalyFilter.set(journalAnomalyFilter() === 'DuplicateRef' ? '' : 'DuplicateRef')">
+          <span>Mükerrer Referans</span><strong>{{ report.summary.duplicateReferenceCount }}</strong>
+        </button>
+        <button type="button" class="summary-card warning is-clickable" [class.is-active]="journalAnomalyFilter() === 'ZeroAmount'" (click)="journalAnomalyFilter.set(journalAnomalyFilter() === 'ZeroAmount' ? '' : 'ZeroAmount')">
+          <span>Sıfır Tutarlı</span><strong>{{ report.summary.zeroOrEmptySlipCount }}</strong>
+        </button>
+        <button type="button" class="summary-card warning is-clickable" [class.is-active]="journalAnomalyFilter() === 'LateModified'" (click)="journalAnomalyFilter.set(journalAnomalyFilter() === 'LateModified' ? '' : 'LateModified')">
+          <span>Geç Güncellenen</span><strong>{{ report.summary.lateModifiedSlipCount }}</strong>
+        </button>
+        <div class="summary-card danger"><span>Ters Bakiye (100/102/108)</span><strong>{{ report.summary.reverseBalanceAccountCount }}</strong></div>
+      </section>
+
+      <section class="panel-card">
+        <header class="panel-header">
+          <div>
+            <h3><i class="fa-solid fa-file-circle-exclamation"></i> Yevmiye Fişi Anomalileri ({{ filteredJournalAnomalies().length }})</h3>
+          </div>
+          <button type="button" class="mini-link-btn" *ngIf="journalAnomalyFilter()" (click)="journalAnomalyFilter.set('')">Filtreyi Temizle</button>
+        </header>
+        <div class="table-wrap" *ngIf="filteredJournalAnomalies().length; else noJournalAnomalies">
+          <table>
+            <thead>
+              <tr><th>Fiş Tarihi</th><th>Fiş No</th><th>Depo / Ref</th><th>Tip</th><th class="num">Satır</th><th class="num">Borç / Alacak</th><th class="num">Fark</th><th>Durum</th><th>Bulgu</th><th class="actions-col">İncele</th></tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let row of filteredJournalAnomalies()" [class.row-critical]="row.status === 'Critical'" [class.row-warning]="row.status === 'Warning'">
+                <td>{{ formatDate(row.slipDate) }}</td>
+                <td><code>#{{ row.slipNo }}</code></td>
+                <td>{{ row.warehouseNo || '-' }} <small>{{ row.referenceNo || '' }}</small></td>
+                <td><span class="flag-pill is-bad">{{ anomalyTypeLabel(row.anomalyType) }}</span></td>
+                <td class="num">{{ row.lineCount }}</td>
+                <td class="num">{{ formatMoney(row.debitTotal) }} / {{ formatMoney(row.creditTotal) }}</td>
+                <td class="num" [class.text-danger]="row.difference !== 0"><strong>{{ formatMoney(row.difference) }}</strong></td>
+                <td><span class="status" [ngClass]="statusClass(row.status)">{{ statusLabel(row.status) }}</span></td>
+                <td class="issues">{{ row.issue }}</td>
+                <td class="actions-col">
+                  <button type="button" class="mini-link-btn" (click)="openJournalDrawerForSlip(row)"><i class="fa-solid fa-list-ul"></i> Fişi Aç</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <ng-template #noJournalAnomalies>
+          <div class="empty-card"><i class="fa-solid fa-circle-check"></i><strong>Seçilen dönemde yevmiye fişi anomalisi bulunmadı.</strong></div>
+        </ng-template>
+      </section>
+
+      <section class="panel-card" *ngIf="report.reverseBalances.length">
+        <header class="panel-header">
+          <div>
+            <h3><i class="fa-solid fa-arrow-down-short-wide"></i> 100 / 102 / 108 Dönem Ters Bakiye Uyarıları</h3>
+          </div>
+        </header>
+        <div class="table-wrap">
+          <table class="table-medium">
+            <thead>
+              <tr><th>Hesap Kodu</th><th>Grup</th><th class="num">Dönem Borç</th><th class="num">Dönem Alacak</th><th class="num">Net Bakiye</th><th>Durum</th><th>Bulgu</th></tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let row of report.reverseBalances; trackBy: trackByIndex" [class.row-critical]="row.status === 'Critical'" [class.row-warning]="row.status === 'Warning'">
+                <td><code>{{ row.accountCode }}</code></td>
+                <td><strong>{{ row.accountGroup }}</strong></td>
+                <td class="num">{{ formatMoney(row.periodDebit) }}</td>
+                <td class="num">{{ formatMoney(row.periodCredit) }}</td>
+                <td class="num text-danger"><strong>{{ formatMoney(row.netBalance) }}</strong></td>
+                <td><span class="status" [ngClass]="statusClass(row.status)">{{ statusLabel(row.status) }}</span></td>
+                <td class="issues">{{ row.issue }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </ng-container>
+
+    <ng-template #journalHealthEmpty>
+      <div class="empty-card is-ready" *ngIf="!loading()">
+        <i class="fa-solid fa-scale-balanced"></i>
+        <strong>Yevmiye Sağlık & Mizan Kontrolü sorgulamaya hazır</strong>
+        <p>Dengesiz, mükerrer, geç güncellenen fişler ve ters bakiyeler için <strong>Sorgula</strong> butonuna basın.</p>
+        <button type="button" class="primary-action" [disabled]="!canQuery()" (click)="queryActiveTab()">
+          <i class="fa-solid fa-play"></i><span>Yevmiye Sağlığını Getir</span>
+        </button>
+      </div>
+    </ng-template>
+  </ng-container>
+
+  <!-- ========================================================= -->
+  <!-- TAB 9: STOK & LOJİSTİK FİNANSAL ETKİSİ (153)              -->
+  <!-- ========================================================= -->
+  <ng-container *ngIf="activeTab() === 'inventory'">
+    <ng-container *ngIf="inventoryReport() as report; else inventoryEmpty">
+      <div class="message warning" *ngFor="let warning of report.warnings">
+        <i class="fa-solid fa-triangle-exclamation"></i><span>{{ warning }}</span>
+      </div>
+
+      <section class="summary-grid cols-5">
+        <div class="summary-card warning"><span>Yoldaki Sevk (3+ Gün)</span><strong>{{ report.summary.inTransitDocumentCount }} ({{ report.summary.delayedInTransitCount }})</strong><small>{{ formatCompactMoney(report.summary.inTransitTotalAmount) }}</small></div>
+        <div class="summary-card"><span>Faturasız Mal Kabul</span><strong>{{ report.summary.uninvoicedReceivingCount }}</strong><small>{{ formatCompactMoney(report.summary.uninvoicedReceivingAmount) }}</small></div>
+        <div class="summary-card"><span>Açık Firma İadesi</span><strong>{{ report.summary.openCompanyReturnCount }}</strong><small>{{ formatCompactMoney(report.summary.openCompanyReturnAmount) }}</small></div>
+        <div class="summary-card" [class.danger]="report.summary.axataFailedCount > 0"><span>AXATA Hatalı Kayıt</span><strong>{{ report.summary.axataFailedCount }}</strong></div>
+        <div class="summary-card danger"><span>Toplam 153 Finansal Etki</span><strong>{{ formatCompactMoney(report.summary.totalFinancialExposure) }}</strong></div>
+      </section>
+
+      <div class="subtabs">
+        <button type="button" [class.active]="inventorySubTab() === 'transit'" (click)="inventorySubTab.set('transit')">Yoldaki Sevkler — Depo 60 ({{ report.inTransitItems.length }})</button>
+        <button type="button" [class.active]="inventorySubTab() === 'receiving'" (click)="inventorySubTab.set('receiving')">Faturasız Mal Kabul & Açık İade ({{ report.receivingAndReturnItems.length }})</button>
+        <button type="button" [class.active]="inventorySubTab() === 'axata'" (click)="inventorySubTab.set('axata')">AXATA Senkron Hataları ({{ report.axataIssues.length }})</button>
+      </div>
+
+      <div class="table-toolbar" *ngIf="inventorySubTab() !== 'axata'">
+        <div class="toolbar-left">
+          <div class="inline-search compact-search">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="search" placeholder="Seri/sıra, şube veya cari ara..." [ngModel]="inventorySearch()" (ngModelChange)="inventorySearch.set($event)" />
+          </div>
+          <button
+            type="button"
+            class="filter-pill pill-warn"
+            *ngIf="inventorySubTab() === 'transit'"
+            [class.is-active]="onlyDelayedTransit()"
+            (click)="onlyDelayedTransit.set(!onlyDelayedTransit())"
+          >
+            Sadece 3+ Gün Gecikenler
+          </button>
+        </div>
+        <span class="toolbar-count" *ngIf="inventorySubTab() === 'transit'">
+          {{ filteredTransitItems().length }} / {{ report.summary.inTransitDocumentCount }} sevk
+        </span>
+        <span class="toolbar-count" *ngIf="inventorySubTab() === 'receiving'">
+          {{ filteredReceivingItems().length }} / {{ report.summary.uninvoicedReceivingCount + report.summary.openCompanyReturnCount }} belge
+        </span>
+      </div>
+
+      <div class="table-wrap" *ngIf="inventorySubTab() === 'transit'">
+        <table class="table-medium" *ngIf="filteredTransitItems().length; else noInvRows">
+          <thead>
+            <tr><th>Sevk Tarihi</th><th>Seri / Sıra</th><th>Çıkış Şubesi</th><th class="num">Yoldaki Gün</th><th class="num">Kalem</th><th class="num">Tutar (153)</th><th>Durum</th><th>Bulgu</th></tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of filteredTransitItems(); trackBy: trackByIndex" [class.row-critical]="row.status === 'Critical'" [class.row-warning]="row.status === 'Warning'">
+              <td>{{ formatDate(row.documentDate) }}</td>
+              <td><code>{{ row.documentSerie }}/{{ row.documentOrderNo }}</code></td>
+              <td><strong>{{ row.sourceWarehouseNo }} - {{ row.sourceWarehouseName }}</strong></td>
+              <td class="num"><strong>{{ row.daysInTransit }} gün</strong></td>
+              <td class="num">{{ row.lineCount }}</td>
+              <td class="num"><strong>{{ formatMoney(row.totalAmount) }}</strong></td>
+              <td><span class="status" [ngClass]="statusClass(row.status)">{{ statusLabel(row.status) }}</span></td>
+              <td class="issues">{{ row.issue }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-wrap" *ngIf="inventorySubTab() === 'receiving'">
+        <table *ngIf="filteredReceivingItems().length; else noInvRows">
+          <thead>
+            <tr><th>Tip</th><th>Tarih</th><th>Seri / Sıra</th><th>Depo</th><th>Cari Kod</th><th class="num">Kalem</th><th class="num">Tutar</th><th>Durum</th><th>Bulgu</th></tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of filteredReceivingItems(); trackBy: trackByIndex" [class.row-critical]="row.status === 'Critical'" [class.row-warning]="row.status === 'Warning'">
+              <td><span class="flag-pill is-wait">{{ row.movementKind === 'MalKabulFaturasiz' ? 'Mal Kabul' : 'Firma İadesi' }}</span></td>
+              <td>{{ formatDate(row.documentDate) }}</td>
+              <td><code>{{ row.documentSerie }}/{{ row.documentOrderNo }}</code></td>
+              <td><strong>{{ row.warehouseNo }} - {{ row.warehouseName }}</strong></td>
+              <td><code>{{ row.customerCode || '-' }}</code></td>
+              <td class="num">{{ row.lineCount }}</td>
+              <td class="num"><strong>{{ formatMoney(row.totalAmount) }}</strong></td>
+              <td><span class="status" [ngClass]="statusClass(row.status)">{{ statusLabel(row.status) }}</span></td>
+              <td class="issues">{{ row.issue }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-wrap" *ngIf="inventorySubTab() === 'axata'">
+        <table class="table-medium" *ngIf="report.axataIssues.length; else noInvRows">
+          <thead>
+            <tr><th>Görev Kodu</th><th>Belge Anahtarı</th><th class="num">Hata Sayısı</th><th>İlk Hata</th><th>Son Hata</th><th>Durum</th><th>Son Hata Mesajı</th></tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of report.axataIssues; trackBy: trackByIndex" [class.row-critical]="row.status === 'Critical'" [class.row-warning]="row.status === 'Warning'">
+              <td><code>{{ row.taskCode }}</code></td>
+              <td><strong>{{ row.documentKey }}</strong></td>
+              <td class="num"><strong>{{ row.failureCount }}</strong></td>
+              <td>{{ formatDateTime(row.firstFailedAtUtc) }}</td>
+              <td>{{ formatDateTime(row.lastFailedAtUtc) }}</td>
+              <td><span class="status" [ngClass]="statusClass(row.status)">{{ statusLabel(row.status) }}</span></td>
+              <td class="issues">{{ row.lastError }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <ng-template #noInvRows>
+        <div class="empty-card"><i class="fa-solid fa-circle-check"></i><strong>Bu alt sekmede açık stok/lojistik uyarısı bulunmadı.</strong></div>
+      </ng-template>
+    </ng-container>
+
+    <ng-template #inventoryEmpty>
+      <div class="empty-card is-ready" *ngIf="!loading()">
+        <i class="fa-solid fa-truck-fast"></i>
+        <strong>Stok & Lojistik Finansal Etkisi (153) sorgulamaya hazır</strong>
+        <p>Yoldaki sevkler, faturasız mal kabuller, açık iadeler ve AXATA hataları için <strong>Sorgula</strong> butonuna basın.</p>
+        <button type="button" class="primary-action" [disabled]="!canQuery()" (click)="queryActiveTab()">
+          <i class="fa-solid fa-play"></i><span>Stok & Lojistik Analizini Getir</span>
+        </button>
+      </div>
+    </ng-template>
+  </ng-container>
+
+  <!-- ========================================================= -->
+  <!-- CENTERED MODAL DIALOG: YEVMİYE FİŞİ SATIRLARI             -->
+  <!-- ========================================================= -->
+  <div class="drawer-backdrop" *ngIf="drawerOpen()" (click)="closeDrawer()">
+    <section
+      class="journal-drawer"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Yevmiye fişi detayı"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="drawer-header">
+        <div>
+          <h3>{{ drawerTitle() }}</h3>
+          <span class="drawer-sub" *ngIf="drawerDetail() as d">
+            {{ d.lines.length }} satır · Borç: {{ formatMoney(d.totalDebit) }} · Alacak: {{ formatMoney(d.totalCredit) }}
+          </span>
+        </div>
+        <div class="drawer-actions">
+          <button type="button" class="mini-link-btn" *ngIf="drawerDetail()" (click)="exportDrawerDetail()">
+            <i class="fa-solid fa-file-excel"></i> Excel
+          </button>
+          <button type="button" class="drawer-close" (click)="closeDrawer()" aria-label="Kapat" title="Kapat (Esc)">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </header>
+
+      <div class="drawer-body">
+        <div class="message loading" *ngIf="drawerLoading()">
+          <i class="fa-solid fa-circle-notch fa-spin"></i>
+          <span>MUHASEBE_FISLERI satırları okunuyor...</span>
+        </div>
+
+        <div class="message error" *ngIf="drawerError()">
+          <i class="fa-solid fa-circle-exclamation"></i>
+          <span>{{ drawerError() }}</span>
+        </div>
+
+        <ng-container *ngIf="drawerDetail() as detail">
+          <div class="drawer-balance-strip" [class.is-balanced]="detail.isBalanced" [class.is-unbalanced]="!detail.isBalanced">
+            <i class="fa-solid" [ngClass]="detail.isBalanced ? 'fa-circle-check' : 'fa-triangle-exclamation'"></i>
+            <span>
+              {{ detail.isBalanced
+                ? 'Fiş borç/alacak dengeli.'
+                : 'DİKKAT: Fiş borç/alacak dengeli değil! Fark: ' + formatMoney(detail.totalDebit - detail.totalCredit) }}
+            </span>
+          </div>
+
+          <div class="table-wrap drawer-table-wrap" *ngIf="detail.lines.length; else noDrawerLines">
+            <table class="drawer-table">
+              <thead>
+                <tr><th>Fiş</th><th>Hesap Kodu</th><th>Srm.</th><th>Açıklama</th><th class="num">Borç</th><th class="num">Alacak</th></tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let line of detail.lines; trackBy: trackByIndex">
+                  <td><code>#{{ line.slipNo }}</code></td>
+                  <td><code>{{ line.accountCode }}</code></td>
+                  <td>{{ line.responsibilityCenter || '-' }}</td>
+                  <td class="issues">{{ line.description || '-' }}</td>
+                  <td class="num"><strong *ngIf="line.debit > 0">{{ formatMoney(line.debit) }}</strong><span *ngIf="line.debit === 0">-</span></td>
+                  <td class="num"><strong *ngIf="line.credit > 0">{{ formatMoney(line.credit) }}</strong><span *ngIf="line.credit === 0">-</span></td>
+                </tr>
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="4"><strong>Toplam ({{ detail.lines.length }} satır)</strong></td>
+                  <td class="num"><strong>{{ formatMoney(detail.totalDebit) }}</strong></td>
+                  <td class="num"><strong>{{ formatMoney(detail.totalCredit) }}</strong></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <ng-template #noDrawerLines>
+            <div class="empty-card"><i class="fa-solid fa-file-circle-xmark"></i><strong>Bu kriterlere ait MUHASEBE_FISLERI satırı bulunamadı.</strong></div>
+          </ng-template>
+        </ng-container>
+      </div>
+    </section>
+  </div>
 </section>
