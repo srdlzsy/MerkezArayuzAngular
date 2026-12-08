@@ -338,7 +338,7 @@
             </div>
             <div>
               <dt>Son Degistiren</dt>
-              <dd>{{ formatUser(detail.lastChangedByUserId) }}</dd>
+              <dd>{{ formatUser(detail.lastChangedByUserName, detail.lastChangedByUserId) }}</dd>
             </div>
           </dl>
 
@@ -369,7 +369,7 @@
                 </div>
                 <p>{{ event.message || '-' }}</p>
                 <small>
-                  {{ formatDate(event.occurredAtUtc) }} - {{ formatUser(event.changedByUserId) }}
+                  {{ formatDate(event.occurredAtUtc) }} - {{ formatUser(event.changedByUserName, event.changedByUserId) }}
                 </small>
                 <article class="event-error" *ngIf="event.error">
                   <span>{{ event.error }}</span>

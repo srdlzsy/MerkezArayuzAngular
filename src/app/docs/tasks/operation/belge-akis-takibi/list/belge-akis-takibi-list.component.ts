@@ -98,7 +98,8 @@ const CATEGORY_OPTIONS: readonly DocumentFlowFilterOption[] = [
   { value: 'Returns', label: 'Iade Islemleri' },
   { value: 'Orders', label: 'Siparis Islemleri' },
   { value: 'CashAndStore', label: 'Kasa ve Magaza Evraklari' },
-  { value: 'StockAndCounting', label: 'Stok, Sayim ve Kartlar' }
+  { value: 'StockAndCounting', label: 'Stok, Sayim ve Kartlar' },
+  { value: 'OperationFiles', label: 'Operasyon Dosyalari' }
 ];
 
 const STEP_OPTIONS: readonly DocumentFlowFilterOption[] = [
@@ -107,6 +108,8 @@ const STEP_OPTIONS: readonly DocumentFlowFilterOption[] = [
   { value: 'OrderCreated', label: 'Siparis Olustu' },
   { value: 'EDespatchSubmission', label: 'E-Irsaliye Gonderimi' },
   { value: 'WarehouseReceivingAccepted', label: 'Depo Kabul Edildi' },
+  { value: 'OperationFileGenerated', label: 'Operasyon Dosyasi Uretildi' },
+  { value: 'MasterDataUpdated', label: 'Tanim / Yetki Guncellendi' },
   { value: 'AxataOrderSent', label: 'AXATA Siparisi Gonderildi' },
   { value: 'AxataDocumentImported', label: "AXATA Belgesi Mikro'ya Aktarildi" },
   { value: 'DocumentUpdated', label: 'Belge Guncellendi' },
@@ -134,7 +137,13 @@ const DOCUMENT_TYPE_OPTIONS: readonly DocumentFlowFilterOption[] = [
   { value: 'OutageReceipt', label: 'Zayiat Fisi' },
   { value: 'ExpenseReceipt', label: 'Masraf Fisi' },
   { value: 'Virman', label: 'Stok Virmani' },
-  { value: 'InventoryCount', label: 'Stok Sayimi' }
+  { value: 'InventoryCount', label: 'Stok Sayimi' },
+  { value: 'ProductFileExport', label: 'Urun / Barkod / PLU Dosyasi (URUN.DAT)' },
+  { value: 'CustomerFileExport', label: 'Cari / E-Fatura VKN Dosyasi (EFATVNO.DAT)' },
+  { value: 'ScalesFileExport', label: 'Terazi Dosyasi (ART_STM.txt)' },
+  { value: 'CashierFileExport', label: 'Kasiyer & Yetki Dosyasi (KASIYER.DAT)' },
+  { value: 'PromoFileExport', label: 'Promosyon Dosyasi (PROMO.DAT)' },
+  { value: 'AuthorizationFileUpdate', label: 'Yetki Dosyasi Guncelleme' }
 ];
 
 const STATUS_OPTIONS: readonly DocumentFlowFilterOption[] = [
@@ -172,6 +181,11 @@ const LIST_COLUMNS: readonly ApiListTableColumn<DocumentFlowListItemDto>[] = [
     label: 'Durum',
     type: 'status',
     resolveValue: (row) => resolveStatusGridLabel(row.status)
+  },
+  {
+    key: 'lastChangedByUserName',
+    label: 'Islemi Yapan',
+    resolveValue: (row) => row.lastChangedByUserName?.trim() || '-'
   },
   {
     key: 'lastError',
@@ -227,6 +241,18 @@ function resolveDocumentTypeLabel(value: string | null | undefined): string {
       return 'Stok Virmani';
     case 'InventoryCount':
       return 'Stok Sayimi';
+    case 'ProductFileExport':
+      return 'Urun / Barkod / PLU Dosyasi';
+    case 'CustomerFileExport':
+      return 'Cari / E-Fatura VKN Dosyasi';
+    case 'ScalesFileExport':
+      return 'Terazi Dosyasi';
+    case 'CashierFileExport':
+      return 'Kasiyer & Yetki Dosyasi';
+    case 'PromoFileExport':
+      return 'Promosyon Dosyasi';
+    case 'AuthorizationFileUpdate':
+      return 'Yetki Dosyasi Guncelleme';
     default:
       return value?.trim() || '-';
   }
@@ -242,6 +268,10 @@ function resolveStepLabel(value: string | null | undefined): string {
       return 'E-Irsaliye Gonderimi';
     case 'WarehouseReceivingAccepted':
       return 'Depo Kabul Edildi';
+    case 'OperationFileGenerated':
+      return 'Operasyon Dosyasi Uretildi';
+    case 'MasterDataUpdated':
+      return 'Tanim / Yetki Guncellendi';
     case 'DocumentUpdated':
       return 'Belge Guncellendi';
     case 'DocumentDeleted':
@@ -749,8 +779,8 @@ export class BelgeAkisTakibiListComponent implements OnInit {
     }).format(date);
   }
 
-  protected formatUser(value: string | null | undefined): string {
-    return value?.trim() || 'Sistem';
+  protected formatUser(userName: string | null | undefined, userId?: string | null | undefined): string {
+    return userName?.trim() || userId?.trim() || 'Sistem';
   }
 
   protected currentWarehouseLabel(): string {

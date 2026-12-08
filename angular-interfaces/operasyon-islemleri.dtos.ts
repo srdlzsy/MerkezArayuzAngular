@@ -125,7 +125,13 @@ export type DocumentFlowType =
   | 'OutageReceipt'
   | 'ExpenseReceipt'
   | 'Virman'
-  | 'InventoryCount';
+  | 'InventoryCount'
+  | 'ScalesFileExport'
+  | 'ProductFileExport'
+  | 'CashierFileExport'
+  | 'PromoFileExport'
+  | 'CustomerFileExport'
+  | 'AuthorizationFileUpdate';
 
 export type DocumentFlowStatus = 'Succeeded' | 'Failed';
 
@@ -137,7 +143,11 @@ export type DocumentFlowStep =
   | 'DocumentUpdated'
   | 'DocumentDeleted'
   | 'AxataOrderSent'
-  | 'AxataDocumentImported';
+  | 'AxataDocumentImported'
+  | 'MasterDataUpdated'
+  | 'PriceUpdated'
+  | 'PriceDeleted'
+  | 'OperationFileGenerated';
 
 export type DocumentFlowDirection = 'All' | 'Incoming' | 'Outgoing';
 
@@ -147,7 +157,8 @@ export type DocumentFlowCategory =
   | 'Returns'
   | 'Orders'
   | 'CashAndStore'
-  | 'StockAndCounting';
+  | 'StockAndCounting'
+  | 'OperationFiles';
 
 export type DocumentFlowPreset =
   | 'all'
@@ -212,11 +223,14 @@ export interface DocumentFlowListItemDto {
   lastError: string | null;
   createdAtUtc: string;
   updatedAtUtc: string;
+  lastChangedByUserId?: string | null;
+  lastChangedByUserName?: string | null;
 }
 
 export interface DocumentFlowDetailDto extends DocumentFlowListItemDto {
   flowKey: string;
   lastChangedByUserId: string | null;
+  lastChangedByUserName?: string | null;
   events: DocumentFlowEventDto[];
 }
 
@@ -227,6 +241,7 @@ export interface DocumentFlowEventDto {
   message: string;
   error: string | null;
   changedByUserId: string | null;
+  changedByUserName?: string | null;
   occurredAtUtc: string;
 }
 
