@@ -433,6 +433,9 @@ export class FaturaIslemleriListComponent {
     }),
     includeStatuses: new FormControl<boolean>(false, {
       nonNullable: true
+    }),
+    checkMikroStatus: new FormControl<boolean>(false, {
+      nonNullable: true
     })
   });
   protected readonly sendingFilterForm = new FormGroup({
@@ -559,6 +562,10 @@ export class FaturaIslemleriListComponent {
           return item.isProcessed;
         case 'waiting':
           return !item.isProcessed;
+        case 'mikro-processed':
+          return !!item.isProcessedInMikro;
+        case 'mikro-diff':
+          return this.hasMikroAmountDifference(item);
         case 'printed':
           return item.isPrinted;
         case 'not-printed':
@@ -605,13 +612,15 @@ export class FaturaIslemleriListComponent {
       this.viewingVirtualItemSize()
   );
   protected readonly viewingTableStateOptions: ReadonlyArray<ViewingTableFilterOption> = [
-    { value: 'all', label: 'Tum durumlar' },
-    { value: 'processed', label: 'Islenenler' },
+    { value: 'all', label: 'Tüm durumlar' },
+    { value: 'processed', label: 'İşlenenler' },
     { value: 'waiting', label: 'Bekleyenler' },
-    { value: 'printed', label: 'Yazdirilanlar' },
-    { value: 'not-printed', label: 'Yazdirilmayanlar' },
+    { value: 'mikro-processed', label: 'Mikro İşlenenler' },
+    { value: 'mikro-diff', label: 'Mikro Tutar Farkı' },
+    { value: 'printed', label: 'Yazdırılanlar' },
+    { value: 'not-printed', label: 'Yazdırılmayanlar' },
     { value: 'standard', label: 'Standart' },
-    { value: 'custom', label: 'Ozel tasarim' }
+    { value: 'custom', label: 'Özel tasarım' }
   ];
   protected readonly viewingTypeOptions = computed(() => {
     const types = new Set(
@@ -701,6 +710,24 @@ export class FaturaIslemleriListComponent {
   protected readonly filteredViewingTaxAmount = computed(() =>
     sumViewingTaxTotal(this.filteredViewingItems())
   );
+  protected readonly filteredViewingMikroProcessedCount = computed(
+    () => this.filteredViewingItems().filter((item) => !!item.isProcessedInMikro).length
+  );
+  protected readonly filteredViewingMikroDiffCount = computed(
+    () => this.filteredViewingItems().filter((item) => this.hasMikroAmountDifference(item)).length
+  );
+
+  protected hasMikroAmountDifference(item: InvoiceViewingListItemDto | null | undefined): boolean {
+    const diff = item?.mikroAmountDifference;
+    return diff != null && Math.abs(diff) > 1;
+  }
+
+  protected toggleViewingMikroDiffFilter(): void {
+    this.viewingTableStateFilter.set(
+      this.viewingTableStateFilter() === 'mikro-diff' ? 'all' : 'mikro-diff'
+    );
+    this.resetViewingVirtualScroll();
+  }
   protected readonly selectedViewingTotalAmount = computed(() =>
     sumViewingInvoiceTotal(this.selectedViewingItems())
   );
@@ -913,6 +940,7 @@ export class FaturaIslemleriListComponent {
         isPrinted: rawValue.printedState,
         printedState: rawValue.printedState,
         applyDateFilterWithSearch: hasSearch && this.isViewingDateRangeDifferentFromToday(rawValue.startDate, rawValue.endDate),
+        checkMikroStatus: rawValue.checkMikroStatus,
         ...backendSearch
       })
       .pipe(
@@ -962,7 +990,8 @@ export class FaturaIslemleriListComponent {
       printedState: -1,
       searchField: '',
       searchText: '',
-      includeStatuses: false
+      includeStatuses: false,
+      checkMikroStatus: false
     });
     this.clearViewingTableFilters();
   }
@@ -1694,8 +1723,20 @@ export class FaturaIslemleriListComponent {
     return sort.direction === 'asc' ? ' ^' : ' v';
   }
 
+  private readonly sendingPreferredDatePreset = signal<'today' | 'yesterday' | 'thisWeek' | 'thisMonth' | null>(null);
+  private readonly viewingPreferredDatePreset = signal<'today' | 'yesterday' | 'thisWeek' | 'thisMonth' | null>(null);
+
+  protected clearSendingDatePresetPreference(): void {
+    this.sendingPreferredDatePreset.set(null);
+  }
+
+  protected clearViewingDatePresetPreference(): void {
+    this.viewingPreferredDatePreset.set(null);
+  }
+
   protected setSendingDatePreset(preset: 'today' | 'yesterday' | 'thisWeek' | 'thisMonth'): void {
     const range = resolveSendingDatePreset(preset);
+    this.sendingPreferredDatePreset.set(preset);
     this.sendingFilterForm.patchValue({
       startDate: range.startDate,
       endDate: range.endDate
@@ -1707,12 +1748,15 @@ export class FaturaIslemleriListComponent {
     return isSendingDatePresetMatch(
       preset,
       this.sendingFilterForm.controls.startDate.value,
-      this.sendingFilterForm.controls.endDate.value
+      this.sendingFilterForm.controls.endDate.value,
+      new Date(),
+      this.sendingPreferredDatePreset()
     );
   }
 
   protected setViewingDatePreset(preset: 'today' | 'yesterday' | 'thisWeek' | 'thisMonth'): void {
     const range = resolveSendingDatePreset(preset);
+    this.viewingPreferredDatePreset.set(preset);
     this.viewingFilterForm.patchValue({
       startDate: range.startDate,
       endDate: range.endDate
@@ -1724,7 +1768,9 @@ export class FaturaIslemleriListComponent {
     return isSendingDatePresetMatch(
       preset,
       this.viewingFilterForm.controls.startDate.value,
-      this.viewingFilterForm.controls.endDate.value
+      this.viewingFilterForm.controls.endDate.value,
+      new Date(),
+      this.viewingPreferredDatePreset()
     );
   }
 
@@ -3308,11 +3354,14 @@ export class FaturaIslemleriListComponent {
       item.envelopeStatusCode,
       item.message,
       item.orderDocumentId,
+      item.mikroDocumentNo,
       item.documentCurrencyCode,
       item.invoiceTipType,
       item.despatchId,
       item.isStandard ? 'standart' : 'ozel tasarim',
       item.isProcessed ? 'islendi' : 'bekliyor',
+      item.isProcessedInMikro ? 'mikro islendi' : '',
+      this.hasMikroAmountDifference(item) ? 'tutar farki' : '',
       item.isPrinted ? 'yazdirildi' : 'yazdirilmadi',
       item.isArchived ? 'arsiv' : '',
       item.isSeen === true ? 'goruldu' : item.isSeen === false ? 'gorulmedi' : '',

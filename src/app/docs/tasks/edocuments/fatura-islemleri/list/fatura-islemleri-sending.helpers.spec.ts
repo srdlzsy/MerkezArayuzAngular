@@ -104,10 +104,16 @@ describe('fatura-islemleri-sending.helpers', () => {
     expect(sumSendingTaxTotal([item])).toBe(18);
   });
 
-  it('checks date preset match accurately', () => {
-    const fixedNow = new Date(2026, 10, 17);
+  it('checks date preset match accurately without duplicate highlights on Mondays', () => {
+    const fixedNow = new Date(2026, 10, 17); // Tuesday
     expect(isSendingDatePresetMatch('today', '2026-11-17', '2026-11-17', fixedNow)).toBeTrue();
     expect(isSendingDatePresetMatch('today', '2026-11-16', '2026-11-17', fixedNow)).toBeFalse();
+
+    const mondayNow = new Date(2026, 11, 7); // Monday Dec 7, 2026 (today === thisWeek)
+    expect(isSendingDatePresetMatch('today', '2026-12-07', '2026-12-07', mondayNow)).toBeTrue();
+    expect(isSendingDatePresetMatch('thisWeek', '2026-12-07', '2026-12-07', mondayNow)).toBeFalse();
+    expect(isSendingDatePresetMatch('thisWeek', '2026-12-07', '2026-12-07', mondayNow, 'thisWeek')).toBeTrue();
+    expect(isSendingDatePresetMatch('today', '2026-12-07', '2026-12-07', mondayNow, 'thisWeek')).toBeFalse();
   });
 
   it('prints html via iframe and handles cleanup', async () => {

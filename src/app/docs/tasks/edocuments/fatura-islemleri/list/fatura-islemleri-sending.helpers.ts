@@ -217,14 +217,39 @@ export function resolveSendingScenario(value: unknown): InvoiceSendingScenarioDt
   return getInvoiceScenario(value) ?? 'EFatura';
 }
 
+export type SendingDatePreset = 'today' | 'yesterday' | 'thisWeek' | 'thisMonth';
+
+const SENDING_DATE_PRESET_PRIORITY: readonly SendingDatePreset[] = [
+  'today',
+  'yesterday',
+  'thisWeek',
+  'thisMonth'
+];
+
 export function isSendingDatePresetMatch(
-  preset: 'today' | 'yesterday' | 'thisWeek' | 'thisMonth',
+  preset: SendingDatePreset,
   startDate: string | null | undefined,
   endDate: string | null | undefined,
-  now = new Date()
+  now = new Date(),
+  preferredPreset: SendingDatePreset | null = null
 ): boolean {
-  const range = resolveSendingDatePreset(preset, now);
-  return (startDate ?? '').trim() === range.startDate && (endDate ?? '').trim() === range.endDate;
+  const normalizedStart = (startDate ?? '').trim();
+  const normalizedEnd = (endDate ?? '').trim();
+  const matchesRange = (candidate: SendingDatePreset): boolean => {
+    const range = resolveSendingDatePreset(candidate, now);
+    return normalizedStart === range.startDate && normalizedEnd === range.endDate;
+  };
+
+  if (!matchesRange(preset)) {
+    return false;
+  }
+
+  if (preferredPreset && matchesRange(preferredPreset)) {
+    return preset === preferredPreset;
+  }
+
+  const firstMatch = SENDING_DATE_PRESET_PRIORITY.find((candidate) => matchesRange(candidate));
+  return firstMatch === preset;
 }
 
 export function sumSendingPayableTotal(items: readonly InvoiceSendingListItemDto[]): number {

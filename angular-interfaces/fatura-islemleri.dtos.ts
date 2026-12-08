@@ -49,6 +49,7 @@ export interface IInvoiceViewingListQueryApiDto {
   searchText?: string | null;
   applyDateFilterWithSearch?: boolean | null;
   useDateFilterWithSearch?: boolean | null;
+  checkMikroStatus?: boolean | null;
   page?: number | null;
   pageNumber?: number | null;
   pageSize?: number | null;
@@ -81,6 +82,11 @@ export interface IInvoiceViewingListItemApiDto {
   invoiceTipType: string | null;
   invoiceTipTypeCode: number;
   isSeen: boolean | null;
+  isProcessedInMikro?: boolean | null;
+  mikroDocumentNo?: string | null;
+  mikroDocumentDate?: string | null;
+  mikroTotal?: number | null;
+  mikroAmountDifference?: number | null;
 }
 
 export interface IInvoiceViewingListResponseApiDto {

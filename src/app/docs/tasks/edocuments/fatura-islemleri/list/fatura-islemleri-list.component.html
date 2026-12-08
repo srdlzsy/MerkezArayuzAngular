@@ -55,6 +55,21 @@
                 <span class="head-metric-pill is-muted" *ngIf="selectableViewingItems().length > 0">
                   Yazdırılmayan: <strong>{{ selectableViewingItems().length }}</strong>
                 </span>
+                <span class="head-metric-pill is-mikro" *ngIf="filteredViewingMikroProcessedCount() > 0">
+                  <i class="fa-solid fa-check-double" aria-hidden="true"></i>
+                  Mikro: <strong>{{ filteredViewingMikroProcessedCount() }}</strong>
+                </span>
+                <button
+                  type="button"
+                  class="head-metric-pill is-warn-action"
+                  [class.is-active]="viewingTableStateFilter() === 'mikro-diff'"
+                  *ngIf="filteredViewingMikroDiffCount() > 0"
+                  (click)="toggleViewingMikroDiffFilter()"
+                  title="Mikro tutar farkı olan faturaları filtrele"
+                >
+                  <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                  Tutar Farkı: <strong>{{ filteredViewingMikroDiffCount() }}</strong>
+                </button>
               </div>
             </div>
 
@@ -104,11 +119,11 @@
             <form class="filter-grid viewing-filter-grid" [formGroup]="viewingFilterForm">
               <label class="field">
                 <span>Başlangıç</span>
-                <input type="date" formControlName="startDate" />
+                <input type="date" formControlName="startDate" (input)="clearViewingDatePresetPreference()" />
               </label>
               <label class="field">
                 <span>Bitiş</span>
-                <input type="date" formControlName="endDate" />
+                <input type="date" formControlName="endDate" (input)="clearViewingDatePresetPreference()" />
               </label>
               <label class="field">
                 <span>İşlendi</span>
@@ -149,6 +164,13 @@
                 <select formControlName="includeStatuses">
                   <option [ngValue]="false">Hızlı</option>
                   <option [ngValue]="true">Durum/Log</option>
+                </select>
+              </label>
+              <label class="field mikro-check-field" [class.is-mikro-active]="viewingFilterForm.controls.checkMikroStatus.value">
+                <span>Mikro Kontrol</span>
+                <select formControlName="checkMikroStatus" title="Mikro'da işlenen faturaları ve tutar farklarını kontrol et">
+                  <option [ngValue]="false">Kapalı (Hızlı)</option>
+                  <option [ngValue]="true">Aktif (Mikro)</option>
                 </select>
               </label>
 
@@ -445,6 +467,7 @@
                     *ngFor="let item of visibleVirtualViewingItems(); trackBy: trackByInvoice"
                     [class.is-selected]="isViewingItemSelected(item)"
                     [class.is-printed-row]="item.isPrinted"
+                    [class.is-mikro-diff-row]="hasMikroAmountDifference(item)"
                     [class.is-selection-disabled]="item.isPrinted || viewingBulkPrintLoading()"
                     tabindex="0"
                     (click)="toggleViewingRowSelection(item)"
@@ -476,13 +499,29 @@
                           [class.is-processed]="item.isProcessed"
                           [class.is-waiting]="!item.isProcessed"
                         >
-                          {{ item.isProcessed ? 'İşlendi' : 'Bekliyor' }}
+                          {{ item.isProcessed ? 'Uyumsoft İşlendi' : 'Uyumsoft Bekliyor' }}
+                        </span>
+                        <span
+                          class="mini-state-badge is-mikro-processed"
+                          *ngIf="item.isProcessedInMikro"
+                          [title]="item.mikroDocumentNo ? ('Mikro Evrak: ' + item.mikroDocumentNo + (item.mikroDocumentDate ? ' (' + (item.mikroDocumentDate | date: 'dd.MM.yyyy') + ')' : '')) : 'Mikro evrakı bulundu'"
+                        >
+                          <i class="fa-solid fa-check-double" aria-hidden="true"></i>
+                          Mikro'da Var
                         </span>
                         <span class="mini-state-badge is-printed" *ngIf="item.isPrinted">
                           <i class="fa-solid fa-check" aria-hidden="true"></i> Yazıldı
                         </span>
-                        <small *ngIf="item.orderDocumentId">Sip: {{ item.orderDocumentId }}</small>
                       </div>
+                      <small
+                        class="viewing-id-subline"
+                        *ngIf="item.mikroDocumentNo || item.orderDocumentId"
+                        [title]="(item.mikroDocumentNo ? 'Mikro: ' + item.mikroDocumentNo : '') + (item.mikroDocumentNo && item.orderDocumentId ? ' · ' : '') + (item.orderDocumentId ? 'Sip: ' + item.orderDocumentId : '')"
+                      >
+                        <span class="mikro-doc-note" *ngIf="item.mikroDocumentNo">Mikro: {{ item.mikroDocumentNo }}</span>
+                        <span *ngIf="item.mikroDocumentNo && item.orderDocumentId"> · </span>
+                        <span *ngIf="item.orderDocumentId">Sip: {{ item.orderDocumentId }}</span>
+                      </small>
                     </div>
                     <div class="viewing-table-cell despatch-cell" role="cell" [title]="item.despatchId || '-'">
                       <strong>{{ item.despatchId || '-' }}</strong>
@@ -503,7 +542,17 @@
                     </div>
                     <div class="viewing-table-cell amount-column" role="cell">
                       <strong>{{ item.invoiceTotal | number: '1.2-2' }} TL</strong>
-                      <small>KDV {{ item.taxTotal | number: '1.2-2' }}</small>
+                      <span
+                        class="mini-state-badge is-mikro-diff"
+                        *ngIf="hasMikroAmountDifference(item); else normalTaxSub"
+                        [title]="'Mikro tutarı: ' + (item.mikroTotal | number: '1.2-2') + ' TL (Fark: ' + (item.mikroAmountDifference | number: '1.2-2') + ' TL) · KDV: ' + (item.taxTotal | number: '1.2-2') + ' TL'"
+                      >
+                        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                        Fark: {{ item.mikroAmountDifference! > 0 ? '+' : '' }}{{ item.mikroAmountDifference | number: '1.2-2' }}
+                      </span>
+                      <ng-template #normalTaxSub>
+                        <small>KDV {{ item.taxTotal | number: '1.2-2' }}</small>
+                      </ng-template>
                     </div>
                     <div class="viewing-table-cell action-cell" role="cell">
                       <div class="table-actions">
@@ -711,6 +760,20 @@
                 <span>Zarf Kodu</span>
                 <strong>{{ summary.envelopeStatusCode || '-' }}</strong>
               </div>
+              <div class="ribbon-item" *ngIf="summary.mikroDocumentNo">
+                <span>Mikro Evrak</span>
+                <strong>
+                  {{ summary.mikroDocumentNo }}
+                  <ng-container *ngIf="summary.mikroDocumentDate"> ({{ summary.mikroDocumentDate | date: 'dd.MM.yyyy' }})</ng-container>
+                </strong>
+              </div>
+              <div class="ribbon-item is-mikro-warn" *ngIf="hasMikroAmountDifference(summary)">
+                <span>Mikro Tutar Farkı</span>
+                <strong>
+                  {{ summary.mikroTotal | number: '1.2-2' }} TL
+                  ({{ summary.mikroAmountDifference! > 0 ? '+' : '' }}{{ summary.mikroAmountDifference | number: '1.2-2' }})
+                </strong>
+              </div>
               <div class="ribbon-item" *ngIf="summary.orderDocumentId">
                 <span>Sipariş No</span>
                 <strong>{{ summary.orderDocumentId }}</strong>
@@ -847,11 +910,11 @@
               <form class="filter-grid sending-filter-grid" [formGroup]="sendingFilterForm">
                 <label class="field">
                   <span>Başlangıç</span>
-                  <input type="date" formControlName="startDate" />
+                  <input type="date" formControlName="startDate" (input)="clearSendingDatePresetPreference()" />
                 </label>
                 <label class="field">
                   <span>Bitiş</span>
-                  <input type="date" formControlName="endDate" />
+                  <input type="date" formControlName="endDate" (input)="clearSendingDatePresetPreference()" />
                 </label>
                 <label class="field">
                   <span>Senaryo</span>
