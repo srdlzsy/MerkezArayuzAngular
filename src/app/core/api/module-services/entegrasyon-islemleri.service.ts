@@ -90,6 +90,8 @@ import type {
   ITrendyolGoCategorySyncResultApiDto,
   ITrendyolGoCategoryMappingApiDto,
   ITrendyolGoCategoryMappingUpdateApiDto,
+  ITrendyolGoBrandMappingApiDto,
+  ITrendyolGoBrandMappingUpdateApiDto,
   ITrendyolGoProductCategoryOverrideApiDto,
   ITrendyolGoProductCategoryOverrideUpdateApiDto,
   ITrendyolGoPriceStockPreviewApiDto,
@@ -972,6 +974,19 @@ export class EntegrasyonIslemleriService extends BaseApiService {
   deleteTrendyolGoCategoryMapping(id: string) {
     return this.delete<void>(
       `entegrasyon-islemleri/trendyol-go/management/category-mappings/${encodeURIComponent(id)}`
+    );
+  }
+
+  upsertTrendyolGoBrandMapping(request: ITrendyolGoBrandMappingUpdateApiDto) {
+    return this.put<ITrendyolGoBrandMappingApiDto, ITrendyolGoBrandMappingUpdateApiDto>(
+      'entegrasyon-islemleri/trendyol-go/management/brand-mappings',
+      request
+    );
+  }
+
+  deleteTrendyolGoBrandMapping(id: string) {
+    return this.delete<void>(
+      `entegrasyon-islemleri/trendyol-go/management/brand-mappings/${encodeURIComponent(id)}`
     );
   }
 

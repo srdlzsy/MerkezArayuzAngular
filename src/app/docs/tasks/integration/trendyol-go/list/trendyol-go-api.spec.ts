@@ -168,4 +168,30 @@ describe('Trendyol Go price/stock API', () => {
     expect(request.request.params.get('take')).toBe('75');
     request.flush([]);
   });
+
+  it('saves and removes a Mikro to Trendyol brand mapping', () => {
+    const body = {
+      id: null,
+      mikroBrandCode: 'ARKO',
+      trendyolBrandId: 123,
+      trendyolBrandName: 'Arko'
+    };
+    service.upsertTrendyolGoBrandMapping(body).subscribe();
+
+    const putRequest = http.expectOne((candidate) =>
+      candidate.url.endsWith('/entegrasyon-islemleri/trendyol-go/management/brand-mappings')
+    );
+    expect(putRequest.request.method).toBe('PUT');
+    expect(putRequest.request.body).toEqual(body);
+    putRequest.flush({ ...body, id: '11111111-1111-1111-1111-111111111111' });
+
+    service.deleteTrendyolGoBrandMapping('11111111-1111-1111-1111-111111111111').subscribe();
+    const deleteRequest = http.expectOne((candidate) =>
+      candidate.url.endsWith(
+        '/entegrasyon-islemleri/trendyol-go/management/brand-mappings/11111111-1111-1111-1111-111111111111'
+      )
+    );
+    expect(deleteRequest.request.method).toBe('DELETE');
+    deleteRequest.flush(null);
+  });
 });

@@ -2523,9 +2523,20 @@ export interface ITrendyolGoWorkflowSummaryView {
 export function parseTrendyolGoWorkflowSummary(
   item: ITrendyolGoBatchWorkflowApiDto
 ): ITrendyolGoWorkflowSummaryView {
+  const structuredDetails = (item.issues ?? []).flatMap((issue) => [
+    `${issue.title}: ${issue.cause}`,
+    `Yapılacak işlem: ${issue.recommendedAction}`
+  ]);
   const raw = (item.resultSummary || item.lastError || '').trim();
   if (!raw) {
-    return { headline: '-', details: [], extraCount: 0, hasExpandableDetail: false };
+    return structuredDetails.length
+      ? {
+          headline: item.issues?.[0]?.title ?? 'İşlem açıklaması',
+          details: structuredDetails,
+          extraCount: Math.max(0, structuredDetails.length - 1),
+          hasExpandableDetail: true
+        }
+      : { headline: '-', details: [], extraCount: 0, hasExpandableDetail: false };
   }
 
   const parts = raw
@@ -2536,17 +2547,17 @@ export function parseTrendyolGoWorkflowSummary(
   if (parts.length > 1) {
     return {
       headline: parts[0],
-      details: parts,
-      extraCount: parts.length - 1,
+      details: structuredDetails.length ? structuredDetails : parts,
+      extraCount: Math.max(0, (structuredDetails.length || parts.length) - 1),
       hasExpandableDetail: true
     };
   }
 
   return {
     headline: raw,
-    details: [raw],
+    details: structuredDetails.length ? structuredDetails : [raw],
     extraCount: 0,
-    hasExpandableDetail: raw.length > 130
+    hasExpandableDetail: structuredDetails.length > 0 || raw.length > 130
   };
 }
 

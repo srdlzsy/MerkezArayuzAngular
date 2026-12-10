@@ -22,6 +22,7 @@ import type {
   ITrendyolGoStoreSettingApiDto,
   ITrendyolGoCategorySyncResultApiDto,
   ITrendyolGoCategoryMappingApiDto,
+  ITrendyolGoBrandMappingApiDto,
   ITrendyolGoProductCategoryOverrideApiDto
 } from '@interfaces';
 import { finalize, firstValueFrom, Observable } from 'rxjs';
@@ -165,6 +166,8 @@ export class TrendyolGoListComponent {
   private directPreviewRequestId = 0;
   private priceStockPollTimer: number | undefined;
   private workflowPollTimer: number | undefined;
+  private catalogPreviewPollTimer: number | undefined;
+  private catalogPreviewPollAttempt = 0;
   private workflowPollAttempt = 0;
   private directDispatchCompletionNotified = false;
   private directDispatchSessionSeq = 0;
@@ -803,6 +806,12 @@ export class TrendyolGoListComponent {
     stockCode: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(100)] }),
     categoryId: new FormControl<number | null>(null, [Validators.required, Validators.min(1)])
   });
+  protected readonly managementBrandMappingForm = new FormGroup({
+    id: new FormControl<string | null>(null),
+    mikroBrandCode: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(100)] }),
+    trendyolBrandId: new FormControl<number | null>(null, [Validators.required, Validators.min(1)]),
+    trendyolBrandName: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(300)] })
+  });
 
   constructor() {
     this.destroyRef.onDestroy(() => {
@@ -811,6 +820,9 @@ export class TrendyolGoListComponent {
       this.clearPriceStockPolling();
       if (this.workflowPollTimer !== undefined) {
         window.clearTimeout(this.workflowPollTimer);
+      }
+      if (this.catalogPreviewPollTimer !== undefined) {
+        window.clearTimeout(this.catalogPreviewPollTimer);
       }
     });
     if (this.canList()) {
@@ -1122,6 +1134,73 @@ export class TrendyolGoListComponent {
           this.loadManagement();
         },
         error: (error: unknown) => this.setFeedback('error', getErrorMessage(error, 'Esleme kaldirilamadi.'))
+      });
+  }
+
+  protected editBrandMapping(item: ITrendyolGoBrandMappingApiDto): void {
+    this.managementBrandMappingForm.reset({
+      id: item.id,
+      mikroBrandCode: item.mikroBrandCode,
+      trendyolBrandId: item.trendyolBrandId,
+      trendyolBrandName: item.trendyolBrandName ?? ''
+    });
+  }
+
+  protected resetBrandMappingForm(): void {
+    this.managementBrandMappingForm.reset({
+      id: null,
+      mikroBrandCode: '',
+      trendyolBrandId: null,
+      trendyolBrandName: ''
+    });
+  }
+
+  protected saveBrandMapping(): void {
+    if (!this.canUpdate() || this.managementBrandMappingForm.invalid || this.busyAction()) {
+      this.managementBrandMappingForm.markAllAsTouched();
+      return;
+    }
+    const value = this.managementBrandMappingForm.getRawValue();
+    if (!value.trendyolBrandId) return;
+
+    this.busyAction.set('management-brand-mapping');
+    this.service.upsertTrendyolGoBrandMapping({
+      id: value.id,
+      mikroBrandCode: value.mikroBrandCode.trim(),
+      trendyolBrandId: value.trendyolBrandId,
+      trendyolBrandName: value.trendyolBrandName.trim() || null
+    }).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.busyAction.set(null))
+    ).subscribe({
+      next: () => {
+        this.setFeedback('success', 'Mikro ve Trendyol marka eşlemesi kaydedildi. Sonraki katalog işlemleri bu eşlemeyi yerel veritabanından kullanacak.');
+        this.resetBrandMappingForm();
+        this.loadManagement();
+      },
+      error: (error: unknown) =>
+        this.setFeedback('error', getErrorMessage(error, 'Marka eşlemesi kaydedilemedi.'))
+    });
+  }
+
+  protected async deleteBrandMapping(item: ITrendyolGoBrandMappingApiDto): Promise<void> {
+    if (!this.canUpdate() || this.busyAction()) return;
+    if (!await this.confirmDialog.confirm({
+      title: 'Marka eşlemesi kaldırılsın mı?',
+      message: `${item.mikroBrandCode} markasındaki yeni ürünler tekrar marka eşlemesi bekleyebilir.`,
+      confirmText: 'Kaldır',
+      tone: 'danger'
+    })) return;
+
+    this.busyAction.set('management-brand-delete');
+    this.service.deleteTrendyolGoBrandMapping(item.id)
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.busyAction.set(null)))
+      .subscribe({
+        next: () => {
+          this.setFeedback('success', 'Marka eşlemesi kaldırıldı.');
+          this.loadManagement();
+        },
+        error: (error: unknown) => this.setFeedback('error', getErrorMessage(error, 'Marka eşlemesi kaldırılamadı.'))
       });
   }
 
@@ -3192,6 +3271,10 @@ export class TrendyolGoListComponent {
   }
 
   protected loadCatalogSyncPreview(): void {
+    if (this.catalogPreviewPollTimer !== undefined) {
+      window.clearTimeout(this.catalogPreviewPollTimer);
+      this.catalogPreviewPollTimer = undefined;
+    }
     const storeId = this.selectedStoreId();
     if (!storeId || !this.canList() || this.catalogSyncForm.invalid) {
       this.setFeedback('error', 'Katalog aktarim onizlemesi icin magaza secin.');
@@ -3211,9 +3294,24 @@ export class TrendyolGoListComponent {
           this.catalogSyncPreview.set(preview);
           this.catalogPreviewPage.set(0);
           this.keepSelectableCatalogBarcodes(preview);
+          if (preview.snapshotStatus === 'Preparing' && this.catalogPreviewPollAttempt < 20) {
+            this.catalogPreviewPollAttempt++;
+            this.setFeedback('info', 'Trendyol mağaza kataloğu hazırlanıyor. Ekran otomatik yenilenecek.');
+            this.catalogPreviewPollTimer = window.setTimeout(() => {
+              this.catalogPreviewPollTimer = undefined;
+              this.loadCatalogSyncPreview();
+            }, 2000);
+          } else {
+            this.catalogPreviewPollAttempt = 0;
+            if (preview.snapshotStatus === 'Failed') {
+              this.setFeedback('error', preview.refreshError || 'Trendyol mağaza kataloğu hazırlanamadı. Bağlantı kontrolünü çalıştırın.');
+            }
+          }
         },
-        error: (error: unknown) =>
-          this.setFeedback('error', getErrorMessage(error, 'Katalog aktarim onizlemesi alinamadi.'))
+        error: (error: unknown) => {
+          this.catalogPreviewPollAttempt = 0;
+          this.setFeedback('error', getErrorMessage(error, 'Katalog aktarim onizlemesi alinamadi.'));
+        }
       });
   }
 
@@ -3323,6 +3421,11 @@ export class TrendyolGoListComponent {
   }
 
   private invalidateCatalogSyncPreview(): void {
+    if (this.catalogPreviewPollTimer !== undefined) {
+      window.clearTimeout(this.catalogPreviewPollTimer);
+      this.catalogPreviewPollTimer = undefined;
+    }
+    this.catalogPreviewPollAttempt = 0;
     this.catalogSyncPreview.set(null);
     this.catalogPreviewPage.set(0);
     this.selectedCatalogBarcodes.set(new Set());

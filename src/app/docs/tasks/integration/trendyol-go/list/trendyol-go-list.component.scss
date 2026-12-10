@@ -1256,6 +1256,46 @@ tbody tr.is-selected { background: #f0f9ff; }
   font: 0.72rem/1.4 Consolas, 'Courier New', monospace;
 }
 
+.workflow-issue-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 0.55rem;
+  margin: 0.6rem 0;
+}
+
+.workflow-issue-card {
+  padding: 0.65rem;
+  border: 1px solid #f59e0b;
+  border-radius: 6px;
+  background: #fffbeb;
+}
+
+.workflow-issue-card header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: #92400e;
+}
+
+.workflow-issue-card header span {
+  white-space: nowrap;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.workflow-issue-card dl,
+.workflow-issue-card dd { margin: 0; }
+.workflow-issue-card dl { display: grid; gap: 0.4rem; margin-top: 0.55rem; }
+.workflow-issue-card dt { color: #64748b; font-size: 0.66rem; font-weight: 700; text-transform: uppercase; }
+.workflow-issue-card dd { color: #334155; font-size: 0.75rem; line-height: 1.4; }
+
+.management-help {
+  margin: 0 0 0.65rem;
+  color: #64748b;
+  font-size: 0.72rem;
+}
+
 @media (max-width: 1200px) {
   .overview-strip { grid-template-columns: repeat(3, minmax(120px, 1fr)); }
   .control-band-grid { grid-template-columns: repeat(4, minmax(120px, 1fr)); }

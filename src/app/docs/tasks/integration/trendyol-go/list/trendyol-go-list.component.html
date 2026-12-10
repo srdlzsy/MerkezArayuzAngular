@@ -1849,11 +1849,11 @@
         </table>
       </div>
       <div class="preview-table-pager" *ngIf="catalogPreviewPageCount() > 1">
-        <span>TÃ¼m {{ (preview.items || []).length }} Ã¼rÃ¼n yÃ¼klendi</span>
+        <span>Tüm {{ (preview.items || []).length }} ürün yüklendi</span>
         <div class="pager">
           <button
             type="button"
-            title="Ã–nceki sayfa"
+            title="Önceki sayfa"
             (click)="changeCatalogPreviewPage(-1)"
             [disabled]="catalogPreviewPage() === 0"
           >
@@ -2181,6 +2181,19 @@
                       Kapat
                     </button>
                   </div>
+                  <div class="workflow-issue-grid" *ngIf="item.issues?.length">
+                    <article class="workflow-issue-card" *ngFor="let issue of item.issues">
+                      <header>
+                        <strong>{{ issue.title }}</strong>
+                        <span>{{ issue.affectedItemCount }} ürün</span>
+                      </header>
+                      <dl>
+                        <div><dt>Sebep</dt><dd>{{ issue.cause }}</dd></div>
+                        <div><dt>Etki</dt><dd>{{ issue.impact }}</dd></div>
+                        <div><dt>Yapılacak işlem</dt><dd>{{ issue.recommendedAction }}</dd></div>
+                      </dl>
+                    </article>
+                  </div>
                   <ol class="workflow-error-list">
                     <li *ngFor="let entry of detailView.details">{{ entry }}</li>
                   </ol>
@@ -2229,6 +2242,7 @@
         <div><span>Aktif Kategori</span><strong>{{ management.activeCategoryCount }}</strong></div>
         <div><span>Seçilebilir Kategori</span><strong>{{ management.activeLeafCategoryCount }}</strong></div>
         <div><span>Kategori Kuralı</span><strong>{{ management.categoryMappings.length }}</strong></div>
+        <div><span>Marka Eşlemesi</span><strong>{{ management.brandMappings.length }}</strong></div>
         <div><span>Ürün İstisnası</span><strong>{{ management.productOverrides.length }}</strong></div>
       </div>
 
@@ -2328,6 +2342,27 @@
       </section>
 
       <div class="management-two-column">
+        <section class="management-band">
+          <div class="management-band-head">
+            <h4>Mikro Marka Eşlemeleri</h4>
+            <button type="button" class="icon-button" title="Yeni marka eşlemesi" (click)="resetBrandMappingForm()"><i class="fa-solid fa-plus"></i></button>
+          </div>
+          <p class="management-help">Bir kez kaydedilir; katalog gönderimlerinde Trendyol marka listesi tekrar tekrar okunmaz. Marka numarasını Diğer İşlemler &gt; Trendyol Markaları sorgusundan bulabilirsiniz.</p>
+          <form class="management-form mapping-form" [formGroup]="managementBrandMappingForm" (ngSubmit)="saveBrandMapping()">
+            <label><span>Mikro Marka Kodu</span><input type="text" formControlName="mikroBrandCode" placeholder="Örn. ARKO" /></label>
+            <label><span>Trendyol Marka No</span><input type="number" formControlName="trendyolBrandId" min="1" /></label>
+            <label class="wide-field"><span>Trendyol Marka Adı</span><input type="text" formControlName="trendyolBrandName" placeholder="Kontrol için açıklama" /></label>
+            <button type="submit" class="primary-button" [disabled]="!canUpdate() || managementBrandMappingForm.invalid || busyAction() !== null"><i class="fa-solid fa-floppy-disk"></i> Eşlemeyi Kaydet</button>
+          </form>
+          <div class="rule-list">
+            <div *ngFor="let item of management.brandMappings">
+              <div><strong>{{ item.mikroBrandCode }}</strong><span>{{ item.trendyolBrandId }} - {{ item.trendyolBrandName || 'Trendyol markası' }}</span></div>
+              <div class="row-actions"><button type="button" class="icon-button" title="Düzenle" (click)="editBrandMapping(item)"><i class="fa-solid fa-pen"></i></button><button type="button" class="icon-button danger-icon" title="Kaldır" (click)="deleteBrandMapping(item)"><i class="fa-solid fa-trash"></i></button></div>
+            </div>
+            <p class="empty-state" *ngIf="!management.brandMappings.length">Marka eşlemesi yok. Katalog sorunlarında önce burada eşleme yapın.</p>
+          </div>
+        </section>
+
         <section class="management-band">
           <div class="management-band-head">
             <h4>Mikro Kategori Kuralları</h4>

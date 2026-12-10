@@ -1434,6 +1434,23 @@ export interface ITrendyolGoCategoryMappingUpdateApiDto {
   categoryId: number;
 }
 
+export interface ITrendyolGoBrandMappingApiDto {
+  id: string;
+  mikroBrandCode: string;
+  trendyolBrandId: number;
+  trendyolBrandName: string;
+  isActive: boolean;
+  updatedBy: string;
+  updatedAtUtc: string;
+}
+
+export interface ITrendyolGoBrandMappingUpdateApiDto {
+  id?: string | null;
+  mikroBrandCode: string;
+  trendyolBrandId: number;
+  trendyolBrandName?: string | null;
+}
+
 export interface ITrendyolGoProductCategoryOverrideApiDto {
   id: string;
   stockCode: string;
@@ -1471,6 +1488,7 @@ export interface ITrendyolGoAdministrationOverviewApiDto {
   stores: ITrendyolGoStoreSettingApiDto[];
   categories: ITrendyolGoCategoryApiDto[];
   categoryMappings: ITrendyolGoCategoryMappingApiDto[];
+  brandMappings: ITrendyolGoBrandMappingApiDto[];
   productOverrides: ITrendyolGoProductCategoryOverrideApiDto[];
   branchPosSyncTasks: ITrendyolGoBranchPosSyncTaskApiDto[];
   activeCategoryCount: number;
@@ -1683,6 +1701,8 @@ export interface ITrendyolGoCatalogPreviewApiDto {
   view: 'actionable' | 'issues' | 'all' | string | null;
   visibleCount: number;
   items: ITrendyolGoCatalogPreviewItemApiDto[] | null;
+  snapshotStatus?: 'Preparing' | 'Ready' | 'Failed' | string;
+  refreshError?: string | null;
 }
 
 export interface ITrendyolGoCatalogDispatchHttpRequestApiDto {
@@ -1735,6 +1755,16 @@ export interface ITrendyolGoBatchWorkflowApiDto {
   failedItemCount?: number | null;
   alternateBarcodeRecoveredCount?: number | null;
   catalogCreatedCount?: number | null;
+  issues?: ITrendyolGoWorkflowIssueApiDto[] | null;
+}
+
+export interface ITrendyolGoWorkflowIssueApiDto {
+  code: string;
+  title: string;
+  cause: string;
+  impact: string;
+  recommendedAction: string;
+  affectedItemCount: number;
 }
 
 export interface ITrendyolGoWorkflowStatusApiDto {
