@@ -522,8 +522,8 @@
         </select>
       </label>
       <label class="field grow-field">
-        <span>Fiş / Belge / Kasa Ara</span>
-        <input type="search" placeholder="Fiş no, belge no, kasa veya şube ara..." [ngModel]="pavoSearch()" (ngModelChange)="pavoSearch.set($event)" (keyup.enter)="loadPavo()" />
+        <span>Fiş / Belge / UUID / Kasa Ara</span>
+        <input type="search" placeholder="Fiş, belge, UUID, seri, kasa veya şube ara..." [ngModel]="pavoSearch()" (ngModelChange)="pavoSearch.set($event)" (keyup.enter)="loadPavo()" />
       </label>
       <button type="button" class="primary-action" [disabled]="loading() || !canQuery()" (click)="loadPavo()">
         <i class="fa-solid fa-magnifying-glass"></i><span>Getir</span>
@@ -533,10 +533,13 @@
     <ng-container *ngIf="pavoReport() as report; else pavoEmpty">
       <section class="summary-grid compact">
         <div class="summary-card"><span>Kaynak Fiş</span><strong>{{ report.summary.sourceReceiptCount }}</strong></div>
+        <div class="summary-card"><span>Satış / Açık / İade</span><strong>{{ report.summary.saleCount }} / {{ report.summary.openAccountCount }} / {{ report.summary.refundCount }}</strong></div>
         <div class="summary-card success"><span>Tamam</span><strong>{{ report.summary.completeCount }}</strong></div>
-        <div class="summary-card danger"><span>Cari Yok</span><strong>{{ report.summary.missingCurrentCount }}</strong></div>
-        <div class="summary-card danger"><span>Stok Yok</span><strong>{{ report.summary.missingStockCount }}</strong></div>
-        <div class="summary-card warning"><span>Yanlış Aktarıldı</span><strong>{{ report.summary.falseTransferredCount }}</strong></div>
+        <div class="summary-card success"><span>UUID Eşleşti</span><strong>{{ report.summary.uuidMatchedCount }}</strong></div>
+        <div class="summary-card danger"><span>Cari / Stok Eksik</span><strong>{{ report.summary.missingCurrentCount }} / {{ report.summary.missingStockCount }}</strong></div>
+        <div class="summary-card danger"><span>Kısmi / Seri Hatalı</span><strong>{{ report.summary.partialTargetCount }} / {{ report.summary.seriesMismatchCount }}</strong></div>
+        <div class="summary-card warning"><span>Belge No Adayı</span><strong>{{ report.summary.invoiceCandidateCount }}</strong></div>
+        <div class="summary-card warning"><span>Kaynak ACK Eksik</span><strong>{{ report.summary.ackMissingCount }}</strong></div>
         <div class="summary-card"><span>Toplam Tutar</span><strong>{{ formatMoney(report.summary.sourceAmount) }}</strong></div>
       </section>
 
@@ -544,17 +547,19 @@
         <table>
           <thead>
             <tr>
-              <th>Şube</th><th>Kasa / Fiş</th><th>Belge No</th><th class="num">Pavo Tutarı</th><th class="num">Mikro Cari</th><th>Stok</th><th>Kaynak İşareti</th><th>Durum</th><th>Bulgu</th>
+              <th>Kaynak</th><th>Şube</th><th>Kasa / Fiş</th><th>Belge / UUID</th><th>Seri / Eşleşme</th><th class="num">Kaynak Tutar</th><th class="num">Mikro Cari</th><th>Stok Satırı</th><th>Kaynak ACK</th><th>Durum</th><th>Bulgu</th>
             </tr>
           </thead>
           <tbody>
             <tr *ngFor="let row of report.items; trackBy: trackPavo" [class.row-critical]="row.status === 'Critical'" [class.row-warning]="row.status === 'Warning'">
+              <td><strong>{{ pavoSourceKindLabel(row.sourceKind) }}</strong><small>{{ row.sourceKind === 'Refund' ? 'GPS' : (row.sourceKind === 'OpenAccount' ? 'ONL' : 'PSF') }}</small></td>
               <td><strong>{{ row.warehouseNo }} - {{ row.warehouseName }}</strong></td>
-              <td><strong>{{ row.cashRegisterNo }} / {{ row.receiptNumber }}</strong><small>{{ formatDateTime(row.receivedAt) }}</small></td>
-              <td><code>{{ row.invoiceNo || '-' }}</code></td>
+              <td><strong>{{ row.cashRegisterNo || '-' }} / {{ row.receiptNumber || '-' }}</strong><small>{{ formatDateTime(row.sourceCreatedAt || row.receivedAt) }}</small></td>
+              <td><code>{{ row.invoiceNo || '-' }}</code><small [title]="row.sourceUuid">{{ row.sourceUuid || 'UUID yok' }}</small></td>
+              <td><strong>{{ row.expectedSeries }}</strong><small>{{ row.actualSeries || '-' }} · {{ pavoMatchLabel(row.matchMethod) }}</small></td>
               <td class="num"><strong>{{ formatMoney(row.sourceAmount) }}</strong></td>
               <td class="num"><strong>{{ formatMoney(row.mikroCurrentAmount) }}</strong><small>{{ row.mikroCurrentDocumentCount }} evrak</small></td>
-              <td><span class="flag-pill" [class.is-ok]="row.hasMikroStockMovement" [class.is-bad]="!row.hasMikroStockMovement">{{ row.hasMikroStockMovement ? 'Var' : 'Yok' }}</span></td>
+              <td><span class="flag-pill" [class.is-ok]="row.sourceLineCount === row.mikroStockMovementCount && row.sourceLineCount > 0" [class.is-bad]="row.sourceLineCount !== row.mikroStockMovementCount || row.sourceLineCount === 0">{{ row.sourceLineCount }} / {{ row.mikroStockMovementCount }}</span><small>Kaynak / Mikro</small></td>
               <td>{{ row.sourceMarkedTransferred ? 'Aktarıldı' : 'Bekliyor' }}</td>
               <td><span class="status" [ngClass]="statusClass(row.status)">{{ statusLabel(row.status) }}</span></td>
               <td class="issues" [title]="issuesText(row.issues)">{{ issuesText(row.issues) }}</td>
@@ -563,15 +568,15 @@
         </table>
       </div>
       <ng-template #noPavoRows>
-        <div class="empty-card"><i class="fa-solid fa-check-circle"></i><strong>Seçilen kriterlerde Pavo fiş kaydı bulunamadı.</strong></div>
+        <div class="empty-card"><i class="fa-solid fa-check-circle"></i><strong>Seçilen kriterlerde satış, açık hesap veya iade kaydı bulunamadı.</strong></div>
       </ng-template>
     </ng-container>
 
     <ng-template #pavoEmpty>
       <div class="empty-card is-ready" *ngIf="!loading()">
         <i class="fa-solid fa-credit-card"></i>
-        <strong>Pavo - Mikro mutabakatı sorgulamaya hazır</strong>
-        <p>Seçili depo ve tarih için fiş detaylarını görmek üzere <strong>Getir</strong> butonuna basın.</p>
+        <strong>Perakende satış aktarım mutabakatı sorgulamaya hazır</strong>
+        <p>PSF satış, ONL açık hesap ve GPS iade evrakları UUID ile Mikro cari ve stok hareketlerinde doğrulanır.</p>
       </div>
     </ng-template>
   </ng-container>

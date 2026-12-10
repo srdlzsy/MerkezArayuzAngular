@@ -105,19 +105,26 @@ export async function exportPavoExcel(
 ): Promise<void> {
   await exportRowsToExcel({
     fileName: `muhasebe-pavo-mikro-${date}`,
-    sheetName: 'Pavo Mikro',
+    sheetName: 'Satış Aktarımı',
     rows,
     columns: [
       { label: 'Depo No', value: 'warehouseNo', type: 'number' },
       { label: 'Şube', value: 'warehouseName', type: 'text' },
       { label: 'Kasa', value: 'cashRegisterNo', type: 'text' },
       { label: 'Fiş No', value: 'receiptNumber', type: 'text' },
+      { label: 'Kaynak Türü', value: 'sourceKind', type: 'text' },
+      { label: 'Kaynak UUID', value: 'sourceUuid', type: 'text' },
+      { label: 'Asıl Satış UUID', value: 'originalSaleUuid', type: 'text' },
       { label: 'Belge No', value: 'invoiceNo', type: 'text' },
-      { label: 'Pavo Tutarı', value: 'sourceAmount', type: 'currency' },
+      { label: 'Beklenen Seri', value: 'expectedSeries', type: 'text' },
+      { label: 'Gerçek Seri', value: 'actualSeries', type: 'text' },
+      { label: 'Eşleşme Yöntemi', value: 'matchMethod', type: 'text' },
+      { label: 'Kaynak Tutar', value: 'sourceAmount', type: 'currency' },
       { label: 'Mikro Cari', value: 'mikroCurrentAmount', type: 'currency' },
       { label: 'Cari Evrak', value: 'mikroCurrentDocumentCount', type: 'number' },
-      { label: 'Stok Var', value: 'hasMikroStockMovement', type: 'boolean' },
-      { label: 'Aktarıldı İşaretli', value: 'sourceMarkedTransferred', type: 'boolean' },
+      { label: 'Kaynak Satır', value: 'sourceLineCount', type: 'number' },
+      { label: 'Mikro Stok Satırı', value: 'mikroStockMovementCount', type: 'number' },
+      { label: 'Kaynak ACK', value: 'sourceMarkedTransferred', type: 'boolean' },
       { label: 'Durum', value: 'status', type: 'text' },
       { label: 'Bulgu', value: (r) => (r.issues ?? []).join(' | '), type: 'text' }
     ]

@@ -6,11 +6,12 @@ export const MUHASEBE_ISLEMLERI_TASK_SOURCE = {
     {
       id: 'muhasebe-izleme-merkezi',
       title: 'Muhasebe Izleme Merkezi',
-      subtitle: 'Pavo, eski POS ve Z raporu kayitlarini Mikro kanitlariyla gunluk karsilastirir.',
+      subtitle: 'Shopigo satis, acik hesap ve iade kayitlarini Mikro cari/stok kanitlariyla gunluk karsilastirir.',
       baseRouteOrFile: '/api/muhasebe-islemleri/izleme',
       highlights: [
         'Kaynaklar canli sorgulanir; Auth DB snapshot veya worker kullanilmaz',
-        'Pavo belge numarasi Mikro cari ve stok hareketlerinde ayri ayri dogrulanir',
+        'Shopigo UUID once kesin kimlik olarak kullanilir; belge numarasi yalniz yardimci aday kanitidir',
+        'PSF satis, ONL acik hesap ve GPS iade evraklari seri ve satir butunlugu ile dogrulanir',
         'Kaynak aktarildi isareti tek basina basari kabul edilmez',
         'Z raporu yeni ve eski Mikro yevmiye kimlikleriyle kontrol edilir',
         'Bir kaynak erisilemezse diger mutabakat sonuclari ekranda kalir'

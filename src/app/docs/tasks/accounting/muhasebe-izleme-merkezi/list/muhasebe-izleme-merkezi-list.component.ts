@@ -854,7 +854,23 @@ export class MuhasebeIzlemeMerkeziListComponent implements OnInit {
 
   protected trackWarehouse(_: number, item: WarehouseLookupItemDto): number { return item.warehouseNo; }
   protected trackOverview(_: number, row: MuhasebeGunlukKokpitRowDto): number { return row.warehouseNo; }
-  protected trackPavo(_: number, row: PosMikroMutabakatItemDto): number { return row.sourceId; }
+  protected trackPavo(_: number, row: PosMikroMutabakatItemDto): string { return row.sourceKey; }
+
+  protected pavoSourceKindLabel(kind: PosMikroMutabakatItemDto['sourceKind']): string {
+    switch (kind) {
+      case 'OpenAccount': return 'Açık Hesap';
+      case 'Refund': return 'İade';
+      default: return 'Satış';
+    }
+  }
+
+  protected pavoMatchLabel(method: PosMikroMutabakatItemDto['matchMethod']): string {
+    switch (method) {
+      case 'Uuid': return 'UUID kesin';
+      case 'InvoiceCandidate': return 'Belge no adayı';
+      default: return 'Eşleşme yok';
+    }
+  }
   protected trackZReport(_: number, row: ZRaporYevmiyeMutabakatItemDto): number { return row.totalId; }
   protected trackHeatmapRow(_: number, row: DonemIsiHaritasiRowDto): number { return row.warehouseNo; }
   protected trackByIndex(index: number): number { return index; }

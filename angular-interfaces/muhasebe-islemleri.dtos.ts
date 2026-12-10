@@ -94,6 +94,14 @@ export interface PosMikroMutabakatSummaryDto {
   nullInvoiceNoCount: number;
   duplicateInvoiceNoCount: number;
   receiptCollisionCount: number;
+  saleCount: number;
+  openAccountCount: number;
+  refundCount: number;
+  uuidMatchedCount: number;
+  invoiceCandidateCount: number;
+  ackMissingCount: number;
+  partialTargetCount: number;
+  seriesMismatchCount: number;
 }
 
 export interface PosMikroMutabakatItemDto {
@@ -114,6 +122,16 @@ export interface PosMikroMutabakatItemDto {
   status: string;
   issues: string[];
   receivedAt: string | null;
+  sourceKey: string;
+  sourceKind: 'Sale' | 'OpenAccount' | 'Refund';
+  originalSaleUuid: string;
+  expectedSeries: string;
+  actualSeries: string;
+  matchMethod: 'Uuid' | 'InvoiceCandidate' | 'None';
+  sourceLineCount: number;
+  mikroStockMovementCount: number;
+  sourceCreatedAt: string | null;
+  warehouseCodeConflict: boolean;
 }
 
 export interface ZRaporYevmiyeMutabakatDto {
