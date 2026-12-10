@@ -241,10 +241,31 @@ describe('ApiListTableComponent', () => {
     fixture.detectChanges();
 
     const table = fixture.nativeElement.querySelector('.data-table') as HTMLTableElement;
-    // 38 (selection) + 92 + 96 + 118 + 155 (Cari) + 155 (Depo) + 116 + 98 + 88 + 104 (actions) = 1060px
-    expect(table.style.minWidth).toBe('1060px');
+    // 38 (selection) + 88 + 94 + 156 + 155 (Cari) + 155 (Depo) + 132 + 118 + 108 + 104 (actions) = 1148px
+    expect(table.style.minWidth).toBe('1148px');
 
     const wrapCells = fixture.nativeElement.querySelectorAll('td.cell-wrap');
     expect(wrapCells.length).toBe(2);
+  });
+
+  it('uses compact transport and quantity formatting with full-width Belge No in warehouse movements', () => {
+    const columns = buildWarehouseMovementListColumns('source');
+    const docNoCol = columns.find((col) => col.key === 'documentNo');
+    const metaCol = columns.find((col) => col.key === 'shippingMeta');
+    const qtyCol = columns.find((col) => col.key === 'quantitySummary');
+
+    expect(docNoCol?.tableWidth).toBe('156px');
+    expect(metaCol?.tableWidth).toBe('185px');
+    expect(qtyCol?.tableWidth).toBe('132px');
+
+    const sampleRow = {
+      plaque: '16BVU305',
+      driverNameSurname: 'AHMET YILMAZ',
+      lineCount: 76,
+      totalQuantity: 1245
+    } as never;
+
+    expect(metaCol?.resolveValue?.(sampleRow)).toBe('16BVU305 / AHMET YILMAZ');
+    expect(qtyCol?.resolveValue?.(sampleRow)).toBe('76 / 1.245');
   });
 });

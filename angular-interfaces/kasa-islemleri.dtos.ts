@@ -956,6 +956,8 @@ export interface KasaHareketCashSummaryComparisonRowDto {
   differenceAmount: number;
   status: KasaHareketCashSummaryComparisonStatus;
   statusName: string;
+  posSource?: 'legacy' | 'shopigo' | 'mixed' | 'none' | string;
+  posSourceName?: string;
 }
 
 export interface KasaHareketCashSummaryComparisonDto {
@@ -965,6 +967,8 @@ export interface KasaHareketCashSummaryComparisonDto {
   tolerance: number;
   summary: KasaHareketCashSummaryComparisonSummaryDto;
   rows: KasaHareketCashSummaryComparisonRowDto[];
+  shopigoIncluded?: boolean;
+  shopigoWarning?: string | null;
 }
 
 export interface KasaHareketDetailComparisonDto {

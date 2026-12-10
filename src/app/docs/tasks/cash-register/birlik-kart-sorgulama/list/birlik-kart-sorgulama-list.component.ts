@@ -28,6 +28,42 @@ interface PageFeedback {
   message: string;
 }
 
+interface CardUsabilityStatus {
+  tone: 'ok' | 'warn' | 'danger' | 'muted';
+  label: string;
+  description: string;
+  isFutureStart: boolean;
+  isExpired: boolean;
+}
+
+interface CardTypeOption {
+  value: string;
+  label: string;
+  shortLabel: string;
+  hint: string;
+}
+
+const KNOWN_CARD_TYPES: readonly CardTypeOption[] = [
+  {
+    value: '0',
+    label: '0 — Standart Birlik Kart (Tek Kullanımlık)',
+    shortLabel: 'Standart Birlik Kart',
+    hint: 'Tek kullanımlık (kullanılınca pasife düşer)'
+  },
+  {
+    value: '1',
+    label: '1 — İndirim Çeki (Tek Kullanımlık)',
+    shortLabel: 'İndirim Çeki',
+    hint: 'Tek kullanımlık çek (kullanılınca pasife düşer)'
+  },
+  {
+    value: '2',
+    label: '2 — Birlik Premium Kart (Çok Kullanımlık)',
+    shortLabel: 'Birlik Premium Kart',
+    hint: 'Bakiyeli kart (kullanım sonrası aktif kalır)'
+  }
+];
+
 const TASK_ID = 'birlik-kart-sorgulama';
 const PERMISSION_PREFIX = 'kasa-islemleri.birlik-kart-sorgulama';
 
@@ -42,7 +78,8 @@ function toDateTimeInputValue(value: string | null | undefined): string {
     return '';
   }
 
-  return normalizedValue.length >= 16 ? normalizedValue.slice(0, 16) : normalizedValue;
+  const sliced = normalizedValue.length >= 16 ? normalizedValue.slice(0, 16) : normalizedValue;
+  return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(sliced) ? sliced.replace(' ', 'T') : sliced;
 }
 
 function toNullableNumber(value: string | number | null | undefined): number | null {
@@ -93,6 +130,95 @@ export class BirlikKartSorgulamaListComponent {
     const currentResult = this.result();
     return !!currentResult?.isFound && !!trimValue(currentResult.cekNo);
   });
+  protected readonly cardTypeOptions = computed<readonly CardTypeOption[]>(() => {
+    const currentType = this.result()?.kartTipi;
+    if (currentType === null || currentType === undefined) {
+      return KNOWN_CARD_TYPES;
+    }
+    const asText = String(currentType);
+    if (KNOWN_CARD_TYPES.some((item) => item.value === asText)) {
+      return KNOWN_CARD_TYPES;
+    }
+    return [
+      ...KNOWN_CARD_TYPES,
+      {
+        value: asText,
+        label: `${asText} — Diğer Kart Tipi`,
+        shortLabel: `Diğer (${asText})`,
+        hint: `Kod: ${asText}`
+      }
+    ];
+  });
+  protected readonly cardUsability = computed<CardUsabilityStatus | null>(() => {
+    const card = this.result();
+    if (!card || !card.isFound) {
+      return null;
+    }
+
+    const now = Date.now();
+    const startMs = card.baslangic ? Date.parse(card.baslangic) : NaN;
+    const endMs = card.bitis ? Date.parse(card.bitis) : NaN;
+    const isFutureStart = Number.isFinite(startMs) && startMs > now;
+    const isExpired = Number.isFinite(endMs) && endMs < now;
+
+    if (card.flag === true) {
+      return {
+        tone: 'danger',
+        label: 'Kullanılmış / Pasif',
+        description: 'Bu kart veya çek daha önce kullanılmış ya da pasife alınmış; kasada geçmez.',
+        isFutureStart,
+        isExpired
+      };
+    }
+
+    if (isExpired) {
+      return {
+        tone: 'danger',
+        label: 'Süresi Dolmuş',
+        description: `Geçerlilik bitiş tarihi (${this.formatDateTime(card.bitis)}) geçmiş; kasada geçebilmesi için tarih uzatılmalıdır.`,
+        isFutureStart,
+        isExpired
+      };
+    }
+
+    if (isFutureStart) {
+      return {
+        tone: 'warn',
+        label: 'Başlangıç Tarihi Gelmemiş',
+        description: `Kart aktif görünüyor ancak geçerlilik başlangıcı (${this.formatDateTime(card.baslangic)}) ileri tarihli olduğu için kasada şimdilik geçmez.`,
+        isFutureStart,
+        isExpired
+      };
+    }
+
+    if (typeof card.tutar === 'number' && card.tutar <= 0) {
+      return {
+        tone: 'warn',
+        label: 'Bakiye Yok (0,00 TL)',
+        description: 'Kart aktif durumda ancak kullanılabilir tutar 0 TL görünüyor.',
+        isFutureStart,
+        isExpired
+      };
+    }
+
+    if (card.flag === false) {
+      return {
+        tone: 'ok',
+        label: 'Kullanılabilir (Aktif)',
+        description: 'Kart aktif, geçerlilik tarihleri uygun ve kasada kullanılabilir durumda.',
+        isFutureStart,
+        isExpired
+      };
+    }
+
+    return {
+      tone: 'muted',
+      label: 'Durum Belirsiz',
+      description: 'Kullanım durumu (Flag) boş görünüyor; kontrol ederek güncelleyebilirsiniz.',
+      isFutureStart,
+      isExpired
+    };
+  });
 
   protected readonly searchForm = new FormGroup({
     kartNo: new FormControl('', {
@@ -118,17 +244,24 @@ export class BirlikKartSorgulamaListComponent {
 
   protected sorgula(): void {
     if (!this.canList()) {
-      this.setFeedback('error', 'Yetki Yok', 'Kart sorgulamak icin list yetkisi gerekiyor.');
+      this.setFeedback('error', 'Yetki Yok', 'Kart sorgulamak için sorgulama (list) yetkisi gerekiyor.');
       return;
     }
 
     if (this.searchForm.invalid) {
       this.searchForm.markAllAsTouched();
-      this.setFeedback('error', 'Kart No Gerekli', 'Kart veya cek numarasini girip tekrar deneyin.');
+      this.setFeedback('error', 'Kart / Çek No Gerekli', 'Kart veya çek numarasını okutup tekrar deneyin.');
       return;
     }
 
     const kartNo = trimValue(this.searchForm.controls.kartNo.value);
+
+    if (!kartNo) {
+      this.searchForm.controls.kartNo.setValue('');
+      this.searchForm.markAllAsTouched();
+      this.setFeedback('error', 'Kart / Çek No Gerekli', 'Kart veya çek numarasını okutup tekrar deneyin.');
+      return;
+    }
 
     this.searched.set(true);
     this.result.set(null);
@@ -146,7 +279,7 @@ export class BirlikKartSorgulamaListComponent {
         next: (response: BirlikKartSorgulamaResponse) => this.handleSorguResult(response),
         error: (error: unknown) => {
           this.patchUpdateForm(null);
-          this.setFeedback('error', 'Sorgu Yapilamadi', this.resolveErrorMessage(error));
+          this.setFeedback('error', 'Sorgu Yapılamadı', this.resolveErrorMessage(error));
         }
       });
   }
@@ -155,7 +288,7 @@ export class BirlikKartSorgulamaListComponent {
     const cekNo = trimValue(this.result()?.cekNo);
 
     if (!cekNo) {
-      this.setFeedback('error', 'Cek No Yok', 'Detay icin once kayitli cek no okunmali.');
+      this.setFeedback('error', 'Çek No Yok', 'Detay yenilemek için önce kayıtlı kart/çek okutulmalıdır.');
       return;
     }
 
@@ -167,18 +300,25 @@ export class BirlikKartSorgulamaListComponent {
     const cekNo = trimValue(currentResult?.cekNo);
 
     if (!this.canUpdate()) {
-      this.setFeedback('error', 'Yetki Yok', 'Bu kart veya ceki guncelleme yetkiniz yok.');
+      this.setFeedback('error', 'Yetki Yok', 'Bu kart veya çeki güncelleme yetkiniz yok.');
       return;
     }
 
     if (!currentResult?.isFound || !cekNo) {
-      this.setFeedback('error', 'Kayit Secili Degil', 'Guncellemek icin once kart veya cek kaydini sorgulayin.');
+      this.setFeedback('error', 'Kayıt Seçili Değil', 'Güncellemek için önce kart veya çek kaydını sorgulayın.');
       return;
     }
 
     if (this.updateForm.invalid) {
       this.updateForm.markAllAsTouched();
-      this.setFeedback('error', 'Cari Kod Gerekli', 'Cari kod mevcut kayitla eslesmek zorunda.');
+      this.setFeedback('error', 'Cari Kodu Gerekli', 'Cari kodu mevcut kayıtla eşleşmek zorundadır.');
+      return;
+    }
+
+    const startVal = trimValue(this.updateForm.controls.baslangic.value);
+    const endVal = trimValue(this.updateForm.controls.bitis.value);
+    if (startVal && endVal && Date.parse(endVal) < Date.parse(startVal)) {
+      this.setFeedback('error', 'Geçersiz Tarih Aralığı', 'Geçerlilik bitiş tarihi başlangıç tarihinden önce olamaz.');
       return;
     }
 
@@ -200,19 +340,20 @@ export class BirlikKartSorgulamaListComponent {
       .subscribe({
         next: (response: BirlikKartGuncelleResponse) => this.handleUpdateResult(response, cekNo),
         error: (error: unknown) =>
-          this.setFeedback('error', 'Guncelleme Yapilamadi', this.resolveErrorMessage(error))
+          this.setFeedback('error', 'Güncelleme Yapılamadı', this.resolveErrorMessage(error))
       });
   }
 
-  protected formatAmount(value: number | null | undefined): string {
+  protected formatAmount(value: number | null | undefined, withCurrency = false): string {
     if (typeof value !== 'number' || !Number.isFinite(value)) {
       return '-';
     }
 
-    return new Intl.NumberFormat('tr-TR', {
+    const formatted = new Intl.NumberFormat('tr-TR', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2
     }).format(value);
+    return withCurrency ? `${formatted} TL` : formatted;
   }
 
   protected formatDateTime(value: string | null | undefined): string {
@@ -235,15 +376,49 @@ export class BirlikKartSorgulamaListComponent {
   }
 
   protected formatFlag(value: boolean | null | undefined): string {
-    if (value === true) {
-      return 'Evet';
-    }
-
     if (value === false) {
-      return 'Hayir';
+      return 'Aktif (Kullanılmamış)';
     }
 
-    return '-';
+    if (value === true) {
+      return 'Pasif (Kullanılmış)';
+    }
+
+    return 'Belirtilmemiş';
+  }
+
+  protected formatCardType(value: number | null | undefined): string {
+    if (value === null || value === undefined) {
+      return '-';
+    }
+    const found = KNOWN_CARD_TYPES.find((item) => item.value === String(value));
+    return found ? found.shortLabel : `Diğer (Kod: ${value})`;
+  }
+
+  protected formatCardTypeHint(value: number | null | undefined): string {
+    if (value === null || value === undefined) {
+      return '';
+    }
+    const found = KNOWN_CARD_TYPES.find((item) => item.value === String(value));
+    return found ? found.hint : `Kart Tipi Kodu: ${value}`;
+  }
+
+  protected get formDateWarning(): string | null {
+    const startVal = trimValue(this.updateForm.controls.baslangic.value);
+    const endVal = trimValue(this.updateForm.controls.bitis.value);
+    const startMs = startVal ? Date.parse(startVal) : NaN;
+    const endMs = endVal ? Date.parse(endVal) : NaN;
+
+    if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs < startMs) {
+      return 'Bitiş tarihi başlangıç tarihinden önce olamaz.';
+    }
+    if (Number.isFinite(startMs) && startMs > Date.now()) {
+      return 'Dikkat: Seçtiğiniz başlangıç tarihi ileri bir tarihtir; o tarihe kadar kart kasada geçmez.';
+    }
+    if (Number.isFinite(endMs) && endMs < Date.now()) {
+      return 'Dikkat: Seçtiğiniz bitiş tarihi geçmiş bir tarihtir; kart süresi dolmuş görünür.';
+    }
+    return null;
   }
 
   private handleSorguResult(response: BirlikKartSorgulamaResponse): void {
@@ -253,8 +428,8 @@ export class BirlikKartSorgulamaListComponent {
     if (!response.isFound) {
       this.setFeedback(
         'info',
-        'Kayit Bulunamadi',
-        response.message || 'Kart veya cek kaydi bulunamadi.'
+        'Kayıt Bulunamadı',
+        response.message || 'Kart veya çek kaydı bulunamadı.'
       );
       return;
     }
@@ -266,12 +441,12 @@ export class BirlikKartSorgulamaListComponent {
       return;
     }
 
-    this.setFeedback('success', 'Kayit Bulundu', 'Sorgu sonucu ekrana getirildi.');
+    this.setFeedback('success', 'Kayıt Bulundu', 'Kart bilgileri ekrana getirildi.');
   }
 
   private loadDetail(cekNo: string, showSuccess: boolean): void {
     if (!this.canDetail()) {
-      this.setFeedback('error', 'Yetki Yok', 'Detay goruntulemek icin detail yetkisi gerekiyor.');
+      this.setFeedback('error', 'Yetki Yok', 'Detay görüntülemek için detail yetkisi gerekiyor.');
       return;
     }
 
@@ -289,20 +464,20 @@ export class BirlikKartSorgulamaListComponent {
           this.patchUpdateForm(response);
           this.setFeedback(
             response.isFound ? 'success' : 'info',
-            response.isFound ? (showSuccess ? 'Detay Yenilendi' : 'Kayit Bulundu') : 'Kayit Bulunamadi',
-            response.message || (response.isFound ? 'Detay bilgileri guncel.' : 'Kart veya cek kaydi bulunamadi.')
+            response.isFound ? (showSuccess ? 'Bilgiler Yenilendi' : 'Kayıt Bulundu') : 'Kayıt Bulunamadı',
+            response.message || (response.isFound ? 'Kart bilgileri güncel.' : 'Kart veya çek kaydı bulunamadı.')
           );
         },
         error: (error: unknown) =>
-          this.setFeedback('error', 'Detay Alinamadi', this.resolveErrorMessage(error))
+          this.setFeedback('error', 'Detay Alınamadı', this.resolveErrorMessage(error))
       });
   }
 
   private handleUpdateResult(response: BirlikKartGuncelleResponse, cekNo: string): void {
     this.setFeedback(
       response.isUpdated ? 'success' : 'error',
-      response.isUpdated ? 'Kayit Guncellendi' : 'Kayit Guncellenemedi',
-      response.message || (response.isUpdated ? 'Birlik kart kaydi guncellendi.' : 'Backend kaydi guncellemedi.')
+      response.isUpdated ? 'Kayıt Güncellendi' : 'Kayıt Güncellenemedi',
+      response.message || (response.isUpdated ? 'Birlik Kart kaydı güncellendi.' : 'Sunucu kaydı güncellemedi.')
     );
 
     if (response.isUpdated && this.canDetail()) {
@@ -390,9 +565,9 @@ export class BirlikKartSorgulamaListComponent {
           ? error.error
           : error.error?.message || error.error?.title || error.message;
 
-      return backendMessage || 'Beklenmeyen API hatasi olustu.';
+      return backendMessage || 'Beklenmeyen API hatası oluştu.';
     }
 
-    return error instanceof Error ? error.message : 'Beklenmeyen hata olustu.';
+    return error instanceof Error ? error.message : 'Beklenmeyen hata oluştu.';
   }
 }

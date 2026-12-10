@@ -8,12 +8,19 @@ import {
   buildTrendyolGoDirectConfirmScopeDetail,
   buildTrendyolGoDirectDispatchButtonLabel,
   buildTrendyolGoDirectDispatchSummary,
+  buildTrendyolGoFailedExcelRows,
   buildTrendyolGoModalSessionSummary,
   buildTrendyolGoModalStoreRows,
+  buildTrendyolGoOrderCardView,
   canDispatchTrendyolGoDirectPriceStock,
   classifyTrendyolGoBranchConnectionError,
+  extractTrendyolGoOrderLines,
   filterTrendyolGoWorkflows,
+  formatTrendyolGoBatchWorkflowKindLabel,
   formatTrendyolGoBatchWorkflowLabel,
+  formatTrendyolGoBranchErrorSummary,
+  getTrendyolGoOrderStatus,
+  getTrendyolGoPackageId,
   type ITrendyolGoDirectDispatchSession,
   parseTrendyolGoWorkflowSummary,
   resolveTrendyolGoBatchChipTone,
@@ -506,5 +513,391 @@ describe('trendyol-go-batch.helpers', () => {
     expect(summary.totalSucceededItems).toBe(1972);
     expect(summary.totalFailedItems).toBe(28);
     expect(summary.totalAlternateRecoveredItems).toBe(10);
+  });
+
+  it('parses naive UTC POS timestamps, handles grace window, and builds failed Excel rows cleanly', () => {
+    const startedAtMs = Date.parse('2026-12-08T07:25:00Z');
+    const session: ITrendyolGoDirectDispatchSession = {
+      id: 10,
+      startedAtMs,
+      modeLabel: 'Sadece Değişenler',
+      scopeDetail: '13 ürün',
+      autoCreateMissingCatalog: true,
+      isSending: false,
+      cancelRequested: false,
+      currentStoreIndex: 0,
+      stores: [
+        {
+          storeId: 1486964,
+          warehouseNo: 50,
+          storeName: 'Merkez Test Subesi',
+          stage: 'dispatched',
+          result: {
+            storeId: 1486964,
+            warehouseNo: 50,
+            storeName: 'Merkez Test Subesi',
+            itemCount: 13,
+            batchCount: 1,
+            success: true,
+            batchRequestIds: ['batch-pos-1'],
+            catalogBatchRequestIds: [],
+            workflowStatus: 'PriceStockQueued'
+          },
+          clientError: null,
+          startedAtMs,
+          dispatchedAtMs: startedAtMs + 1000
+        }
+      ]
+    };
+
+    const workflows: ITrendyolGoBatchWorkflowApiDto[] = [
+      {
+        id: 'wf-pos-1',
+        kind: 'PriceStock',
+        batchRequestId: 'batch-pos-1',
+        storeId: 1486964,
+        warehouseNo: 50,
+        status: 'Succeeded',
+        attemptCount: 1,
+        nextAttemptAtUtc: '2026-12-08T07:25:10',
+        resultSummary: 'TGO fiyat/stok batch tamamlandi. Basarili=13, Hatali=0.',
+        createdAtUtc: '2026-12-08T07:25:02',
+        completedAtUtc: '2026-12-08T07:25:10'
+      }
+    ];
+
+    // 1. Within 20s grace window with no POS task yet => keeps polling (isPending: true)
+    const graceRows = buildTrendyolGoModalStoreRows(
+      session,
+      workflows,
+      [],
+      true,
+      Date.parse('2026-12-08T07:25:18Z')
+    );
+    expect(graceRows[0].branchPos.label).toBe('Kasa görevi bekleniyor...');
+    expect(graceRows[0].branchPos.isPending).toBeTrue();
+
+    // 2. After 20s grace window with still no POS task => clear "Şubeye yazılmadı"
+    const settledRows = buildTrendyolGoModalStoreRows(
+      session,
+      workflows,
+      [],
+      true,
+      Date.parse('2026-12-08T07:25:35Z')
+    );
+    expect(settledRows[0].branchPos.label).toBe('Şubeye yazılmadı');
+    expect(settledRows[0].branchPos.isPending).toBeFalse();
+
+    // 3. Naive UTC POS task (no trailing 'Z') must still match sessionFloorMs and report "Şubeye yazıldı"
+    const posTasks: ITrendyolGoBranchPosSyncTaskApiDto[] = [
+      {
+        id: 'pos-naive-1',
+        storeId: 1486964,
+        warehouseNo: 50,
+        storeName: 'Merkez Test Subesi',
+        status: 'Succeeded',
+        attemptCount: 1,
+        nextAttemptAtUtc: '2026-12-08T07:25:15',
+        itemCount: 13,
+        blockedItemCount: 0,
+        createdAtUtc: '2026-12-08T07:25:12',
+        completedAtUtc: '2026-12-08T07:25:15'
+      }
+    ];
+    const writtenRows = buildTrendyolGoModalStoreRows(
+      session,
+      workflows,
+      posTasks,
+      true,
+      Date.parse('2026-12-08T07:25:20Z')
+    );
+    expect(writtenRows[0].branchPos.label).toBe('Şubeye yazıldı');
+    expect(writtenRows[0].branchPos.tone).toBe('success');
+    expect(writtenRows[0].branchPos.detail).toContain('13 ürün şube kasasına yazıldı');
+
+    // 4. Failed Excel rows builder enriches barcodes from preview lookup
+    const excelRows = buildTrendyolGoFailedExcelRows(
+      writtenRows,
+      {
+        'batch-pos-1': {
+          items: [
+            {
+              status: 'FAILED',
+              barcode: '8690000000011',
+              failureReasons: ['Fiyat limiti aşıldı']
+            }
+          ]
+        }
+      },
+      new Map([['8690000000011', { stockCode: 'FURPA001', productName: 'Örnek Ürün' }]])
+    );
+    expect(excelRows.length).toBe(1);
+    expect(excelRows[0].barcode).toBe('8690000000011');
+    expect(excelRows[0].stockCode).toBe('FURPA001');
+    expect(excelRows[0].productName).toBe('Örnek Ürün');
+    expect(excelRows[0].reason).toBe('Fiyat limiti aşıldı');
+  });
+
+  it('parses Trendyol Go grocery order packageId, packageStatus, real item quantity and line totals accurately', () => {
+    const pagedOrderResponse = {
+      content: [
+        {
+          id: '1000286121643',
+          orderId: '1011918814042',
+          orderNumber: '11918814042',
+          storeId: 426716,
+          packageStatus: 'Picking',
+          prevStatus: 'Created',
+          deliveryModel: 'GO',
+          scheduleType: 'INSTANT',
+          eta: '35 - 45 dk',
+          similarProduct: 'CALL_ME',
+          isCourierNearby: true,
+          customer: { firstName: 'seçil', lastName: 't.', note: 'Zile basmayın' },
+          grossAmount: 558.6,
+          totalDiscount: 0,
+          totalPrice: 558.6,
+          orderDate: 1796714710542,
+          lines: [
+            {
+              amount: 71.45,
+              price: 71.45,
+              barcode: '8690526037028',
+              vatBaseAmount: 1,
+              product: {
+                name: 'Etimek Tuzsuz Kızarmış Ekmek 148 Gr',
+                brandName: 'Eti',
+                imageUrls: ['https://cdn.tgoapps.com/etimek.jpg']
+              },
+              items: [
+                { id: '1', isCancelled: false, price: 71.45, discount: 0, isAlternative: false, isCollected: true },
+                { id: '2', isCancelled: false, price: 71.45, discount: 0, isAlternative: false, isCollected: true }
+              ]
+            },
+            {
+              amount: 108.95,
+              price: 108.95,
+              barcode: '8690508600646',
+              vatBaseAmount: 1,
+              product: {
+                name: 'Patlıcan Közlenmiş 650 Gr',
+                brandName: 'Tukaş',
+                imageUrls: ['https://cdn.tgoapps.com/patlican.jpg']
+              },
+              items: [
+                { id: '3', isCancelled: false, price: 108.95, discount: 0, isAlternative: true, isCollected: false }
+              ]
+            }
+          ]
+        }
+      ]
+    };
+
+    expect(getTrendyolGoPackageId(pagedOrderResponse)).toBe('1000286121643');
+    expect(getTrendyolGoOrderStatus(pagedOrderResponse)).toBe('Picking');
+
+    const lines = extractTrendyolGoOrderLines(pagedOrderResponse);
+    expect(lines.length).toBe(2);
+    expect(lines[0].quantity).toBe('2');
+    expect(lines[0].quantityNumber).toBe(2);
+    expect(lines[0].unitPriceNumber).toBeCloseTo(71.45, 2);
+    expect(lines[0].totalPriceNumber).toBeCloseTo(142.9, 2);
+    expect(lines[0].brandName).toBe('Eti');
+    expect(lines[0].status).toBe('Toplandı');
+    expect(lines[1].quantity).toBe('1');
+    expect(lines[1].totalPriceNumber).toBeCloseTo(108.95, 2);
+    expect(lines[1].status).toBe('Alternatif Ürün');
+
+    const card = buildTrendyolGoOrderCardView(pagedOrderResponse);
+    expect(card.orderNumber).toBe('11918814042');
+    expect(card.packageId).toBe('1000286121643');
+    expect(card.statusLabel).toBe('Hazırlanıyor');
+    expect(card.similarProductNote).toBe('Alternatif veya iptal ürün için müşteriyi ara');
+    expect(card.customerNote).toBe('Zile basmayın');
+    expect(card.isCourierNearby).toBeTrue();
+    expect(card.hasAlternativeItems).toBeTrue();
+    expect(card.totalItemUnits).toBe(3);
+  });
+
+  it('handles StockOnly workflow labels and allows single-store dispatch when syncWebProductStocks is enabled', () => {
+    const stockWf: ITrendyolGoBatchWorkflowApiDto = {
+      id: 'task-stock-1',
+      kind: 'StockOnly',
+      batchRequestId: 'batch-stock-1',
+      storeId: 426716,
+      warehouseNo: 116,
+      status: 'Pending',
+      attemptCount: 0,
+      nextAttemptAtUtc: '2026-12-09T09:00:00Z',
+      lastError: null,
+      resultSummary: null,
+      createdAtUtc: '2026-12-09T09:00:00Z',
+      completedAtUtc: null
+    };
+
+    expect(formatTrendyolGoBatchWorkflowKindLabel(stockWf)).toBe('Sadece Stok');
+    expect(formatTrendyolGoBatchWorkflowLabel(stockWf)).toBe('Stok Senkronu İşleniyor');
+
+    expect(canDispatchTrendyolGoDirectPriceStock({
+      canUpdate: true,
+      scope: 'single',
+      hasPreview: true,
+      previewCount: 0,
+      selectedStoreId: 426716,
+      selectedMultiStoreCount: 0,
+      totalStoreCount: 60,
+      syncWebProductStocks: true
+    })).toBeTrue();
+
+    expect(canDispatchTrendyolGoDirectPriceStock({
+      canUpdate: true,
+      scope: 'single',
+      hasPreview: true,
+      previewCount: 0,
+      selectedStoreId: 426716,
+      selectedMultiStoreCount: 0,
+      totalStoreCount: 60,
+      syncWebProductStocks: false
+    })).toBeFalse();
+
+    const stockOnlySession: ITrendyolGoDirectDispatchSession = {
+      id: 11,
+      startedAtMs: Date.parse('2026-12-09T09:00:00Z'),
+      modeLabel: 'Değişen Fiyatlar ve Stoklar',
+      scopeDetail: '0 ürün',
+      autoCreateMissingCatalog: true,
+      isSending: false,
+      cancelRequested: false,
+      currentStoreIndex: 0,
+      stores: [
+        {
+          storeId: 426716,
+          warehouseNo: 116,
+          storeName: 'Ozluce Premium',
+          stage: 'dispatched',
+          result: {
+            storeId: 426716,
+            warehouseNo: 116,
+            storeName: 'Ozluce Premium',
+            itemCount: 0,
+            batchCount: 0,
+            stockSyncItemCount: 420,
+            stockSyncBatchCount: 1,
+            success: true,
+            batchRequestIds: ['batch-stock-1'],
+            catalogBatchRequestIds: [],
+            workflowStatus: 'StockOnlyQueued'
+          },
+          clientError: null,
+          startedAtMs: Date.parse('2026-12-09T09:00:00Z'),
+          dispatchedAtMs: Date.parse('2026-12-09T09:00:02Z')
+        }
+      ]
+    };
+
+    const stockOnlyRows = buildTrendyolGoModalStoreRows(
+      stockOnlySession,
+      [{ ...stockWf, status: 'Succeeded', resultSummary: 'Basarili=420, Hatali=0.' }],
+      [],
+      true,
+      Date.parse('2026-12-09T09:00:10Z')
+    );
+    expect(stockOnlyRows[0].itemCount).toBe(420);
+    expect(stockOnlyRows[0].overallTone).toBe('success');
+    expect(stockOnlyRows[0].branchPos.label).toBe('Gerekli değil');
+    expect(stockOnlyRows[0].branchPos.detail).toContain('şube kasasına fiyat yazılmaz');
+
+    const stockOnlySummary = buildTrendyolGoModalSessionSummary(stockOnlySession, stockOnlyRows);
+    expect(stockOnlySummary.totalItemsDispatched).toBe(420);
+    expect(stockOnlySummary.subtitle).toContain('420 ürün');
+
+    expect(formatTrendyolGoBranchErrorSummary('Failed to connect to 192.168.16.2:5432')).toBe(
+      'Şube kasasına bağlantı yok (192.168.16.2:5432)'
+    );
+    expect(resolveTrendyolGoConnectionLabel({ message: 'Yapılandırma hazır.' })).toBe('Yapılandırma hazır');
+
+    // Backend itemCount already includes stockSyncItemCount -> must NOT double count (4929, not 9728)
+    // and partial errors with succeeded items must report warning tone + group FURPA alphanumeric barcodes.
+    const combinedSession: ITrendyolGoDirectDispatchSession = {
+      id: 12,
+      startedAtMs: Date.parse('2026-12-09T10:50:00Z'),
+      modeLabel: 'Değişen Fiyatlar ve Stoklar',
+      scopeDetail: '130 ürün',
+      autoCreateMissingCatalog: true,
+      isSending: false,
+      cancelRequested: false,
+      currentStoreIndex: 0,
+      stores: [
+        {
+          storeId: 426716,
+          warehouseNo: 116,
+          storeName: 'Ozluce Premium',
+          stage: 'dispatched',
+          result: {
+            storeId: 426716,
+            warehouseNo: 116,
+            storeName: 'Ozluce Premium',
+            itemCount: 4929,
+            batchCount: 6,
+            stockSyncItemCount: 4799,
+            stockSyncBatchCount: 5,
+            success: true,
+            batchRequestIds: ['batch-comb-1'],
+            catalogBatchRequestIds: [],
+            workflowStatus: 'PriceStockAndStockSyncQueued'
+          },
+          clientError: null,
+          startedAtMs: Date.parse('2026-12-09T10:50:00Z'),
+          dispatchedAtMs: Date.parse('2026-12-09T10:50:05Z')
+        }
+      ]
+    };
+
+    const combinedRows = buildTrendyolGoModalStoreRows(
+      combinedSession,
+      [
+        {
+          id: 'wf-comb-1',
+          kind: 'PriceStock',
+          batchRequestId: 'batch-comb-1',
+          storeId: 426716,
+          warehouseNo: 116,
+          status: 'PartiallySucceeded',
+          attemptCount: 1,
+          nextAttemptAtUtc: '2026-12-09T10:52:00Z',
+          lastError: 'FURPA2900751 barkodlu Ürün bulunamadı.; FURPA2700182 barkodlu Ürün bulunamadı.; 8690000000011 barkodlu Ürün bulunamadı.',
+          resultSummary: 'Basarili=4704, Hatali=225.',
+          createdAtUtc: '2026-12-09T10:50:05Z',
+          completedAtUtc: '2026-12-09T10:52:00Z'
+        }
+      ],
+      [
+        {
+          id: 'pos-comb-1',
+          storeId: 426716,
+          warehouseNo: 116,
+          storeName: 'Ozluce Premium',
+          status: 'Succeeded',
+          attemptCount: 1,
+          nextAttemptAtUtc: '2026-12-09T10:53:00Z',
+          itemCount: 119,
+          blockedItemCount: 0,
+          createdAtUtc: '2026-12-09T10:52:05Z',
+          completedAtUtc: '2026-12-09T10:53:00Z'
+        }
+      ],
+      true,
+      Date.parse('2026-12-09T10:53:10Z')
+    );
+
+    expect(combinedRows[0].itemCount).toBe(4929);
+    expect(combinedRows[0].metrics.errorGroups.length).toBe(1);
+    expect(combinedRows[0].metrics.errorGroups[0].reason).toBe('Barkodlu Ürün bulunamadı');
+    expect(combinedRows[0].metrics.errorGroups[0].count).toBe(3);
+
+    const combinedSummary = buildTrendyolGoModalSessionSummary(combinedSession, combinedRows);
+    expect(combinedSummary.totalItemsDispatched).toBe(4929);
+    expect(combinedSummary.tone).toBe('warning');
+    expect(combinedSummary.headline).toBe('Gönderim kısmi hata ile tamamlandı');
   });
 });

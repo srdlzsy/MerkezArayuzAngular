@@ -5,6 +5,7 @@
 
 .table-controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: end;
   gap: 0.48rem;
   padding: 0.56rem 0.66rem;
@@ -892,6 +893,7 @@ th[style*='text-align:center'] .sort-button {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0;
     margin-bottom: 0.5rem;
+    overflow: hidden;
     border: 1px solid #e2e8f0;
     border-radius: 8px;
     background: #fff;
@@ -925,12 +927,36 @@ th[style*='text-align:center'] .sort-button {
     text-transform: uppercase;
   }
 
-  .fit-to-width .action-cell {
-    align-content: end;
+  .fit-to-width .data-table td.selection-cell {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: auto;
+    min-width: 0;
+    padding: 0.4rem 0.65rem;
+    border-right: 0;
+    border-bottom: 1px solid #e2e8f0;
+    background: #f8fafc;
+    text-align: left !important;
+  }
+
+  .fit-to-width .data-table td.action-cell {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: auto;
+    min-width: 0;
+    padding: 0.4rem 0.65rem;
+    border-right: 0;
+    border-bottom: 0;
+    background: #f8fafc;
   }
 
   .fit-to-width .row-actions {
     flex-wrap: wrap;
+    justify-content: flex-end;
   }
 }
 

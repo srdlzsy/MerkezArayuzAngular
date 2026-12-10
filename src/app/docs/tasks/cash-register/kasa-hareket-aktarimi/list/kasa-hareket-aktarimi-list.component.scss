@@ -912,11 +912,17 @@
 
 .summary-strip {
   display: grid;
-  gap: 0.55rem;
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+  gap: 0.5rem;
 }
 
 .sales-comparison-summary {
-  grid-template-columns: repeat(4, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+.comparison-summary,
+.detail-summary {
+  grid-template-columns: repeat(4, minmax(140px, 1fr));
 }
 
 .category-comparison-summary {
@@ -926,8 +932,8 @@
 .summary-item {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
-  padding: 0.55rem 0.75rem;
+  gap: 0.12rem;
+  padding: 0.44rem 0.65rem;
   border: 1px solid var(--transfer-border);
   border-radius: 8px;
   background: #fff;
@@ -935,7 +941,7 @@
 
   span {
     color: var(--transfer-muted);
-    font-size: 0.66rem;
+    font-size: 0.64rem;
     font-weight: 800;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -943,7 +949,7 @@
 
   strong {
     color: var(--transfer-ink);
-    font-size: 1.15rem;
+    font-size: 0.96rem;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
   }
@@ -951,38 +957,25 @@
   &.metric-negative strong { color: #dc2626 !important; }
 }
 
-.report-subsection-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 30px;
-  padding: 0.25rem 0.1rem;
-  border-bottom: 2px solid var(--transfer-accent);
-
-  h3 {
-    margin: 0;
-    color: var(--transfer-ink);
-    font-size: 0.86rem;
-    font-weight: 800;
-  }
-
-  span {
-    color: var(--transfer-muted);
-    font-size: 0.72rem;
-    font-weight: 700;
-  }
-}
-
-.sales-audit-table-wrap {
-  max-height: min(340px, calc(100vh - 380px));
+.sales-audit-table-wrap,
+.sales-comparison-table-wrap {
+  overflow-x: auto;
+  overflow-y: visible;
 }
 
 .sales-audit-table {
-  min-width: 1700px;
+  min-width: 1120px;
+
+  thead th,
+  tbody td,
+  tfoot td {
+    padding: 0.42rem 0.5rem;
+    font-size: 0.75rem;
+  }
 
   th:nth-child(n + 3),
   td:nth-child(n + 3) {
-    min-width: 126px;
+    min-width: 84px;
   }
 }
 
@@ -992,8 +985,8 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin-top: 0.65rem;
-  margin-bottom: 0.45rem;
+  margin-top: 0.5rem;
+  margin-bottom: 0.4rem;
   padding-bottom: 0.35rem;
   border-bottom: 1px solid var(--transfer-border);
 
@@ -1004,7 +997,7 @@
 
     h3 {
       margin: 0;
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       font-weight: 800;
       color: var(--transfer-ink);
     }
@@ -1014,7 +1007,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    padding: 0.35rem 0.75rem;
+    padding: 0.32rem 0.7rem;
     font-size: 0.74rem;
     font-weight: 800;
     color: var(--transfer-accent-dark);
@@ -1052,12 +1045,59 @@
   }
 }
 
-.sales-comparison-table-wrap {
-  max-height: calc(100vh - 350px);
+.sales-comparison-table {
+  min-width: 1160px;
 }
 
-.sales-comparison-table {
-  min-width: 1300px;
+.table-meta {
+  color: var(--transfer-muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.loading-spinner-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+
+  h3 {
+    margin: 0;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--transfer-ink);
+  }
+}
+
+.comparison-table tbody tr {
+  cursor: pointer;
+
+  &.is-selected td {
+    background: var(--transfer-accent-light);
+  }
+}
+
+.mini-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 1.75rem;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--transfer-border-strong);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--transfer-ink);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  &:hover {
+    border-color: var(--transfer-accent);
+    background: var(--transfer-accent-light);
+    color: var(--transfer-accent-dark);
+  }
 }
 
 .comparison-row-difference { background: #fff5f5 !important; }
@@ -1364,7 +1404,8 @@
 /* =========================================================
    DETAIL MODAL DIALOG
    ========================================================= */
-.detail-modal-overlay {
+.detail-modal-overlay,
+.detail-dialog-backdrop {
   position: fixed;
   inset: 0;
   z-index: 9999;
@@ -1375,16 +1416,94 @@
   padding: 1rem;
 }
 
-.detail-modal {
-  width: 100%;
-  max-width: 860px;
-  max-height: 85vh;
+.detail-modal,
+.detail-dialog {
+  width: min(1080px, 96vw);
+  max-height: 88vh;
   display: flex;
   flex-direction: column;
   border-radius: 12px;
   background: #fff;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 20px 35px -5px rgba(15, 23, 42, 0.22);
   overflow: hidden;
+}
+
+.detail-modal { max-width: 860px; }
+
+.detail-dialog {
+  gap: 0.65rem;
+  padding: 0.9rem 1.05rem;
+}
+
+.detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--transfer-border);
+
+  h3 {
+    margin: 0.1rem 0 0;
+    font-size: 1rem;
+    font-weight: 800;
+    color: var(--transfer-ink);
+  }
+}
+
+.detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.detail-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--transfer-border);
+  border-radius: 8px;
+  background: #f1f5f9;
+}
+
+.mode-tab {
+  min-height: 1.9rem;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #475569;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+
+  &:hover:not(.is-active) {
+    background: #e2e8f0;
+    color: var(--transfer-ink);
+  }
+
+  &.is-active {
+    border-color: var(--transfer-border);
+    background: #fff;
+    color: var(--transfer-accent);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+  }
+}
+
+.detail-table-wrap {
+  flex: 1 1 auto;
+  min-height: 180px;
+  overflow: auto;
+}
+
+.missing-receipts {
+  overflow-y: auto;
 }
 
 .detail-modal-header {
@@ -1421,7 +1540,9 @@
 @media (max-width: 1180px) {
   .aktarim-layout { grid-template-columns: 1fr; }
   .info-grid { grid-template-columns: 1fr; }
-  .sales-comparison-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sales-comparison-summary,
+  .comparison-summary,
+  .detail-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .category-comparison-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .result-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -1433,5 +1554,7 @@
   .action-buttons-list { grid-template-columns: 1fr; }
   .transfer-status-metrics { grid-template-columns: 1fr; }
   .date-row { grid-template-columns: 1fr; }
-  .category-comparison-summary { grid-template-columns: 1fr; }
+  .category-comparison-summary,
+  .comparison-summary,
+  .detail-summary { grid-template-columns: 1fr; }
 }

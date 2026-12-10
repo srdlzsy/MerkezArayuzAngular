@@ -1011,6 +1011,10 @@
           </div>
         </form>
 
+        <article class="state-card" *ngIf="comparisonResult()?.shopigoWarning as shopigoWarning">
+          <p class="color-danger"><strong>Uyari:</strong> {{ shopigoWarning }}</p>
+        </article>
+
         <section class="summary-strip comparison-summary" *ngIf="comparisonResult() as comparison">
           <article class="summary-item">
             <span>Toplam Kasa</span>
@@ -1066,7 +1070,12 @@
                   <strong>{{ row.branchName || ('Sube ' + row.branchNo) }}</strong>
                   <div class="table-meta">No: {{ row.branchNo }}</div>
                 </td>
-                <td><strong class="badge-kasa">Kasa {{ row.cashRegisterNo }}</strong></td>
+                <td>
+                  <strong class="badge-kasa">Kasa {{ row.cashRegisterNo }}</strong>
+                  <div class="table-meta" *ngIf="row.posSource && row.posSource !== 'none'">
+                    {{ row.posSourceName || row.posSource }}
+                  </div>
+                </td>
                 <td class="align-right font-mono">{{ formatCurrency(row.movementZReportAmount) }}</td>
                 <td class="align-right font-mono">{{ formatCurrency(row.cashSummaryAmount) }}</td>
                 <td class="align-right">{{ row.cashSummaryDocumentCount }}</td>
@@ -1099,8 +1108,9 @@
           role="dialog"
           aria-modal="true"
           aria-labelledby="comparison-detail-title"
+          (click)="closeComparisonDetail()"
         >
-          <article class="detail-dialog">
+          <article class="detail-dialog" (click)="$event.stopPropagation()">
             <header class="detail-head">
               <div class="title-block">
                 <span class="section-kicker">Kasa Icmal Detayi</span>

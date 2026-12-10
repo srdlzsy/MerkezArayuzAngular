@@ -1364,6 +1364,7 @@ export interface ITrendyolGoRuntimeSettingsApiDto {
   paymentPlanNo: number;
   stockReserveQuantity: number;
   branchPosPriceSyncEnabled: boolean;
+  useStockSummaryTable?: boolean;
   defaultBrandId: number;
   defaultCategoryId: number;
   source: string;
@@ -1376,6 +1377,7 @@ export interface ITrendyolGoRuntimeSettingsUpdateApiDto {
   paymentPlanNo: number;
   stockReserveQuantity: number;
   branchPosPriceSyncEnabled: boolean;
+  useStockSummaryTable: boolean;
 }
 
 export interface ITrendyolGoStoreSettingApiDto {
@@ -1476,7 +1478,7 @@ export interface ITrendyolGoAdministrationOverviewApiDto {
 }
 
 export interface ITrendyolGoOrdersQueryApiDto {
-  storeId: number;
+  storeId?: number | null;
   startDate?: number | null;
   endDate?: number | null;
   page?: number | null;
@@ -1612,6 +1614,7 @@ export interface ITrendyolGoDirectPriceStockPreviewApiDto {
   sinceDate?: string | null;
   totalCount: number;
   items: ITrendyolGoDirectPriceStockItemApiDto[];
+  useStockSummaryTable?: boolean;
 }
 
 export interface ITrendyolGoDirectPriceStockDispatchHttpRequestApiDto {
@@ -1623,6 +1626,7 @@ export interface ITrendyolGoDirectPriceStockDispatchHttpRequestApiDto {
   search?: string | null;
   barcodes?: string[];
   autoCreateMissingCatalog?: boolean;
+  syncWebProductStocks?: boolean;
 }
 
 export interface ITrendyolGoDirectStoreDispatchResultApiDto {
@@ -1637,13 +1641,16 @@ export interface ITrendyolGoDirectStoreDispatchResultApiDto {
   catalogCreatedCount?: number;
   catalogBatchRequestIds?: string[];
   followUpTaskIds?: string[];
-  workflowStatus?: 'PriceStockQueued' | 'CatalogAndPriceStockQueued' | 'Failed' | string;
+  workflowStatus?: 'PriceStockQueued' | 'CatalogAndPriceStockQueued' | 'StockOnlyQueued' | 'PriceStockAndStockSyncQueued' | 'Failed' | string;
+  stockSyncItemCount?: number;
+  stockSyncBatchCount?: number;
 }
 
 export interface ITrendyolGoDirectPriceStockDispatchResultApiDto {
   targetStoresCount: number;
   totalItemsDispatched: number;
   totalCatalogCreated?: number;
+  totalStockSyncItems?: number;
   storeResults: ITrendyolGoDirectStoreDispatchResultApiDto[];
 }
 

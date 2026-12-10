@@ -493,14 +493,7 @@
                       >
                         {{ item.invoiceId }}
                       </button>
-                      <div class="viewing-id-badges">
-                        <span
-                          class="mini-state-badge"
-                          [class.is-processed]="item.isProcessed"
-                          [class.is-waiting]="!item.isProcessed"
-                        >
-                          {{ item.isProcessed ? 'Uyumsoft İşlendi' : 'Uyumsoft Bekliyor' }}
-                        </span>
+                      <div class="viewing-id-badges" *ngIf="item.isProcessedInMikro || item.isPrinted">
                         <span
                           class="mini-state-badge is-mikro-processed"
                           *ngIf="item.isProcessedInMikro"

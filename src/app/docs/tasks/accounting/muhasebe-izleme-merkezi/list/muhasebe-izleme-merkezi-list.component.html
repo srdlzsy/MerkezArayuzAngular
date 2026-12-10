@@ -895,10 +895,41 @@
       <ng-container *ngIf="eDocSubTab() === 'inbox'">
         <div class="table-toolbar">
           <div class="filter-pills">
-            <button type="button" class="filter-pill" [class.is-active]="inboxFilter() === ''" (click)="inboxFilter.set('')">Tümü ({{ inboxCategoryCounts().all }})</button>
-            <button type="button" class="filter-pill pill-ok" [class.is-active]="inboxFilter() === 'Matched'" (click)="inboxFilter.set('Matched')">İşlendi & Eşleşti ({{ inboxCategoryCounts().matched }})</button>
-            <button type="button" class="filter-pill pill-warn" [class.is-active]="inboxFilter() === 'Unprocessed'" (click)="inboxFilter.set('Unprocessed')">Mikro'da Eksik ({{ inboxCategoryCounts().unprocessed }})</button>
-            <button type="button" class="filter-pill pill-warn" [class.is-active]="inboxFilter() === 'AmountMismatch'" (click)="inboxFilter.set('AmountMismatch')">Tutar Farklı ({{ inboxCategoryCounts().mismatch }})</button>
+            <button
+              type="button"
+              class="filter-pill"
+              [class.is-active]="inboxFilter() === ''"
+              (click)="inboxFilter.set('')"
+              [title]="report.summary.inboxTotalCount > inboxCategoryCounts().all ? 'Toplam ' + report.summary.inboxTotalCount + ' kayıttan öncelikli ' + inboxCategoryCounts().all + ' kayıt listeleniyor' : ''"
+            >
+              Tümü ({{ inboxCategoryCounts().all }}<ng-container *ngIf="report.summary.inboxTotalCount > inboxCategoryCounts().all"> / {{ report.summary.inboxTotalCount }}</ng-container>)
+            </button>
+            <button
+              type="button"
+              class="filter-pill pill-ok"
+              [class.is-active]="inboxFilter() === 'Matched'"
+              (click)="inboxFilter.set('Matched')"
+              [title]="report.summary.inboxMatchedCount > inboxCategoryCounts().matched ? 'Toplam ' + report.summary.inboxMatchedCount + ' eşleşen kayıttan ' + inboxCategoryCounts().matched + ' kayıt listeleniyor' : ''"
+            >
+              İşlendi & Eşleşti ({{ inboxCategoryCounts().matched }}<ng-container *ngIf="report.summary.inboxMatchedCount > inboxCategoryCounts().matched"> / {{ report.summary.inboxMatchedCount }}</ng-container>)
+            </button>
+            <button
+              type="button"
+              class="filter-pill pill-warn"
+              [class.is-active]="inboxFilter() === 'Unprocessed'"
+              (click)="inboxFilter.set('Unprocessed')"
+              [title]="report.summary.inboxMissingInMikroCount > inboxCategoryCounts().unprocessed ? 'Toplam ' + report.summary.inboxMissingInMikroCount + ' eksik kayıttan öncelikli ' + inboxCategoryCounts().unprocessed + ' kayıt listeleniyor' : ''"
+            >
+              Mikro'da Eksik ({{ inboxCategoryCounts().unprocessed }}<ng-container *ngIf="report.summary.inboxMissingInMikroCount > inboxCategoryCounts().unprocessed"> / {{ report.summary.inboxMissingInMikroCount }}</ng-container>)
+            </button>
+            <button
+              type="button"
+              class="filter-pill pill-warn"
+              [class.is-active]="inboxFilter() === 'AmountMismatch'"
+              (click)="inboxFilter.set('AmountMismatch')"
+            >
+              Tutar Farklı ({{ inboxCategoryCounts().mismatch }}<ng-container *ngIf="report.summary.inboxAmountMismatchCount > inboxCategoryCounts().mismatch"> / {{ report.summary.inboxAmountMismatchCount }}</ng-container>)
+            </button>
             <button type="button" class="filter-pill pill-bad" *ngIf="inboxCategoryCounts().processedMissing > 0" [class.is-active]="inboxFilter() === 'ProcessedMissingInMikro'" (click)="inboxFilter.set('ProcessedMissingInMikro')">İşlendi / Mikro Yok ({{ inboxCategoryCounts().processedMissing }})</button>
           </div>
           <div class="inline-search compact-search">

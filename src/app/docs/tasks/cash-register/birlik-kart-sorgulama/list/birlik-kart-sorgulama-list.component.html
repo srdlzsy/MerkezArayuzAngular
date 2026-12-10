@@ -1,23 +1,23 @@
 <section class="task-page birlik-card-page" *ngIf="page as current">
   <header class="hero birlik-hero">
     <div class="welcome-box">
-      <span class="section-kicker">Kasa Islemleri</span>
+      <span class="section-kicker">Kasa İşlemleri</span>
       <h2>{{ current.title }}</h2>
-      <p>Kart veya cek numarasini okut, sonucu kontrol et, yetkin varsa kaydi guncelle.</p>
+      <p>Birlik Kart veya indirim çeki numarasını okutun; bakiye, geçerlilik ve kullanım durumunu anında görün, yetkiniz varsa güncelleyin.</p>
     </div>
 
     <div class="hero-status">
       <span [class.status-ok]="canList()" [class.status-warn]="!canList()">
-        <b>Sorgu</b>
-        {{ canList() ? 'Yetkili' : 'Yetki yok' }}
+        <b>Sorgulama</b>
+        {{ canList() ? 'Yetkili' : 'Yetki Yok' }}
       </span>
       <span [class.status-ok]="canDetail()" [class.status-muted]="!canDetail()">
-        <b>Detay</b>
-        {{ canDetail() ? 'Acik' : 'Kapali' }}
+        <b>Detay Görme</b>
+        {{ canDetail() ? 'Açık' : 'Kapalı' }}
       </span>
       <span [class.status-ok]="canUpdate()" [class.status-muted]="!canUpdate()">
-        <b>Guncelle</b>
-        {{ canUpdate() ? 'Acik' : 'Kapali' }}
+        <b>Düzenleme</b>
+        {{ canUpdate() ? 'Açık' : 'Kapalı' }}
       </span>
     </div>
   </header>
@@ -25,22 +25,22 @@
   <section class="task-block birlik-layout">
     <form class="query-card search-card" [formGroup]="searchForm" (ngSubmit)="sorgula()" novalidate>
       <label class="field search-field">
-        <span>Kart / Cek No</span>
+        <span>Kart veya Çek Numarası</span>
         <input
           type="text"
           formControlName="kartNo"
           autocomplete="off"
           inputmode="numeric"
-          placeholder="Okut veya numara gir"
+          placeholder="Barkod okutun veya 16 haneli kart/çek numarasını girin"
           [readonly]="isSearching()"
         />
         <small *ngIf="searchForm.controls.kartNo.touched && searchForm.controls.kartNo.invalid">
-          Kart veya cek no zorunlu.
+          Kart veya çek numarası zorunludur.
         </small>
       </label>
 
       <button type="submit" class="task-action task-action-primary" [disabled]="isSearching() || !canList()">
-        {{ isSearching() ? 'Sorgulaniyor...' : 'Sorgula' }}
+        {{ isSearching() ? 'Sorgulanıyor...' : 'Kartı Sorgula' }}
       </button>
 
       <button
@@ -49,7 +49,7 @@
         [disabled]="isDetailLoading() || !canDetail() || !hasEditableResult()"
         (click)="detayYenile()"
       >
-        {{ isDetailLoading() ? 'Yenileniyor...' : 'Detay Yenile' }}
+        {{ isDetailLoading() ? 'Yenileniyor...' : 'Bilgileri Yenile' }}
       </button>
     </form>
 
@@ -66,60 +66,101 @@
 
     <article class="state-card" *ngIf="!searched() && !isSearching()">
       <h3>Sorgu Bekleniyor</h3>
-      <p>Kart veya cek numarasini okutunca sonuc burada acilir.</p>
+      <p>Birlik Kart veya indirim çeki numarasını okutup <strong>Kartı Sorgula</strong> butonuna basın.</p>
     </article>
 
     <article class="result-card" *ngIf="result() as card">
       <div class="result-head">
         <div>
-          <span class="section-kicker">Sonuc</span>
-          <h3>{{ card.isFound ? 'Kart / Cek Kaydi' : 'Kayit Bulunamadi' }}</h3>
+          <span class="section-kicker">Kart Özeti</span>
+          <h3>
+            {{ card.isFound ? (formatCardType(card.kartTipi) + ' — ' + (card.cekNo || card.kartNo)) : 'Kayıt Bulunamadı' }}
+          </h3>
         </div>
-        <span class="result-pill" [class.result-pill-ok]="card.isFound">
-          {{ card.isFound ? 'Bulundu' : 'Yok' }}
+        <span
+          class="result-pill"
+          *ngIf="cardUsability() as usability; else notFoundPill"
+          [class.result-pill-ok]="usability.tone === 'ok'"
+          [class.result-pill-warn]="usability.tone === 'warn'"
+          [class.result-pill-muted]="usability.tone === 'muted'"
+        >
+          {{ usability.label }}
         </span>
+        <ng-template #notFoundPill>
+          <span class="result-pill">Kayıt Yok</span>
+        </ng-template>
       </div>
 
-      <div class="summary-grid">
-        <span>
-          <b>Kart No</b>
-          <strong>{{ card.kartNo || '-' }}</strong>
+      <div
+        class="usability-banner"
+        *ngIf="cardUsability() as usability"
+        [attr.data-tone]="usability.tone"
+      >
+        <strong>{{ usability.label }}:</strong>
+        <span>{{ usability.description }}</span>
+      </div>
+
+      <div class="summary-grid" *ngIf="card.isFound">
+        <span class="is-highlight">
+          <b>Bakiye / Tutar</b>
+          <strong>{{ formatAmount(card.tutar, true) }}</strong>
+          <small class="summary-sub">Kasada kullanılabilir tutar</small>
+        </span>
+        <span
+          [class.status-ok]="card.flag === false"
+          [class.status-warn]="card.flag === true"
+        >
+          <b>Kullanım Durumu</b>
+          <strong [title]="formatFlag(card.flag)">{{ formatFlag(card.flag) }}</strong>
+          <small class="summary-sub">
+            {{ card.flag === false ? 'Flag: 0 (Aktif)' : card.flag === true ? 'Flag: 1 (Kullanılmış)' : 'Flag boş' }}
+          </small>
         </span>
         <span>
-          <b>Cek No</b>
-          <strong>{{ card.cekNo || '-' }}</strong>
+          <b>Kart Türü</b>
+          <strong [title]="formatCardType(card.kartTipi)">{{ formatCardType(card.kartTipi) }}</strong>
+          <small class="summary-sub">{{ formatCardTypeHint(card.kartTipi) }}</small>
         </span>
         <span>
-          <b>Cari Kod</b>
-          <strong>{{ card.cariKod || '-' }}</strong>
+          <b>Kart / Çek No</b>
+          <strong [title]="card.cekNo || card.kartNo || '-'">{{ card.cekNo || card.kartNo || '-' }}</strong>
+          <small class="summary-sub">
+            {{ card.kartNo && card.cekNo && card.kartNo !== card.cekNo ? 'Kart No: ' + card.kartNo : 'Sorgulanan kart / çek numarası' }}
+          </small>
         </span>
         <span>
-          <b>Tutar</b>
-          <strong>{{ formatAmount(card.tutar) }}</strong>
+          <b>Puan Bakiyesi</b>
+          <strong>{{ card.puan !== null && card.puan !== undefined ? formatAmount(card.puan) : 'Yok' }}</strong>
+          <small class="summary-sub">Tanımlı puan tutarı</small>
         </span>
-        <span>
-          <b>Puan</b>
-          <strong>{{ formatAmount(card.puan) }}</strong>
-        </span>
-        <span>
-          <b>Baslangic</b>
+        <span [class.status-caution]="cardUsability()?.isFutureStart">
+          <b>Geçerlilik Başlangıcı</b>
           <strong>{{ formatDateTime(card.baslangic) }}</strong>
+          <small class="summary-sub">
+            {{ cardUsability()?.isFutureStart ? 'İleri tarih — henüz başlamadı' : 'Başlangıç tarih ve saati' }}
+          </small>
         </span>
-        <span>
-          <b>Bitis</b>
+        <span [class.status-warn]="cardUsability()?.isExpired">
+          <b>Geçerlilik Bitişi</b>
           <strong>{{ formatDateTime(card.bitis) }}</strong>
+          <small class="summary-sub">
+            {{ cardUsability()?.isExpired ? 'Süresi dolmuş' : 'Son kullanma tarih ve saati' }}
+          </small>
         </span>
         <span>
-          <b>Durum</b>
-          <strong>{{ formatFlag(card.flag) }}</strong>
+          <b>Son İşlem Şubesi</b>
+          <strong>{{ card.subeKodu ? 'Şube ' + card.subeKodu : '-' }}</strong>
+          <small class="summary-sub">Kartın işlem gördüğü şube</small>
         </span>
         <span>
-          <b>Sube / Kasa</b>
-          <strong>{{ card.subeKodu || '-' }} / {{ card.kasaNo ?? '-' }}</strong>
+          <b>Son İşlem Kasası</b>
+          <strong>{{ card.kasaNo !== null && card.kasaNo !== undefined ? 'Kasa ' + card.kasaNo : '-' }}</strong>
+          <small class="summary-sub">Kartın işlem gördüğü kasa</small>
         </span>
         <span>
-          <b>Kart Tipi</b>
-          <strong>{{ card.kartTipi ?? '-' }}</strong>
+          <b>Bağlı Cari Kodu</b>
+          <strong [title]="card.cariKod || '-'">{{ card.cariKod || '-' }}</strong>
+          <small class="summary-sub">Firma / müşteri cari kodu</small>
         </span>
       </div>
     </article>
@@ -133,72 +174,88 @@
     >
       <div class="panel-head">
         <div>
-          <span class="section-kicker">Guncelleme</span>
-          <h3>Kayit Bilgileri</h3>
-          <p>Cari kod mevcut kayit kontrolu icin sabit gonderilir.</p>
+          <span class="section-kicker">Kart Düzenleme</span>
+          <h3>Kart ve Geçerlilik Bilgilerini Güncelle</h3>
+          <p>Gerekli alanları düzenleyip <strong>Değişiklikleri Kaydet</strong> butonuna basın. Cari kodu güvenlik kontrolü için sabit tutulur.</p>
         </div>
         <button
           type="submit"
           class="task-action task-action-primary"
           [disabled]="isUpdating() || !canUpdate() || !hasEditableResult() || updateForm.invalid"
         >
-          {{ isUpdating() ? 'Kaydediliyor...' : 'Guncelle' }}
+          {{ isUpdating() ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet' }}
         </button>
+      </div>
+
+      <div class="form-date-warning" *ngIf="formDateWarning as warning">
+        {{ warning }}
       </div>
 
       <div class="edit-grid">
         <label class="field">
-          <span>Cari Kod</span>
+          <span>Cari Kodu (Sabit)</span>
           <input type="text" formControlName="cariKod" readonly />
+          <em class="field-hint">Mevcut kayıtla eşleşme kontrolü için değiştirilemez.</em>
         </label>
 
         <label class="field">
-          <span>Tutar</span>
-          <input type="text" formControlName="tutar" inputmode="decimal" placeholder="0,00" />
+          <span>Bakiye / Tutar (TL)</span>
+          <input type="text" formControlName="tutar" inputmode="decimal" placeholder="Örn: 1000,00" />
+          <em class="field-hint">Kartta kullanılabilir TL tutarı.</em>
         </label>
 
         <label class="field">
-          <span>Puan</span>
-          <input type="text" formControlName="puan" inputmode="decimal" placeholder="0,00" />
+          <span>Puan Bakiyesi</span>
+          <input type="text" formControlName="puan" inputmode="decimal" placeholder="Boş bırakılabilir" />
+          <em class="field-hint">Varsa puan tutarı, yoksa boş bırakın.</em>
         </label>
 
         <label class="field">
-          <span>Baslangic</span>
-          <input type="datetime-local" formControlName="baslangic" />
-        </label>
-
-        <label class="field">
-          <span>Bitis</span>
-          <input type="datetime-local" formControlName="bitis" />
-        </label>
-
-        <label class="field">
-          <span>Flag</span>
+          <span>Kullanım Durumu</span>
           <select formControlName="flag">
-            <option value="">Bos</option>
-            <option value="false">Hayir</option>
-            <option value="true">Evet</option>
+            <option value="false">Aktif — Kullanılabilir (Flag: 0)</option>
+            <option value="true">Pasif — Kullanılmış / Kapalı (Flag: 1)</option>
+            <option value="">Belirtilmemiş (Boş)</option>
           </select>
+          <em class="field-hint">Kasada geçmesi için Aktif seçili olmalıdır.</em>
         </label>
 
         <label class="field">
-          <span>Sube Kodu</span>
-          <input type="text" formControlName="subeKodu" />
+          <span>Kart Türü</span>
+          <select formControlName="kartTipi">
+            <option value="">Seçilmedi</option>
+            <option *ngFor="let opt of cardTypeOptions()" [value]="opt.value">{{ opt.label }}</option>
+          </select>
+          <em class="field-hint">0 ve 1 tek kullanımlık; 2 çok kullanımlık Premium karttır.</em>
         </label>
 
         <label class="field">
-          <span>Kasa No</span>
-          <input type="text" formControlName="kasaNo" inputmode="numeric" />
+          <span>Geçerlilik Başlangıç Tarihi</span>
+          <input type="datetime-local" formControlName="baslangic" />
+          <em class="field-hint">Kartın geçerli olmaya başlayacağı tarih/saat.</em>
         </label>
 
         <label class="field">
-          <span>Kart Tipi</span>
-          <input type="text" formControlName="kartTipi" inputmode="numeric" />
+          <span>Geçerlilik Bitiş Tarihi</span>
+          <input type="datetime-local" formControlName="bitis" />
+          <em class="field-hint">Kartın son geçerlilik tarih/saati.</em>
+        </label>
+
+        <label class="field">
+          <span>Son İşlem Şube Kodu</span>
+          <input type="text" formControlName="subeKodu" placeholder="Örn: 133" />
+          <em class="field-hint">İlişkili veya son işlem gören şube kodu.</em>
+        </label>
+
+        <label class="field">
+          <span>Son İşlem Kasa No</span>
+          <input type="text" formControlName="kasaNo" inputmode="numeric" placeholder="Örn: 44" />
+          <em class="field-hint">İlişkili veya son işlem gören kasa numarası.</em>
         </label>
       </div>
 
       <p class="permission-note" *ngIf="!canUpdate()">
-        Guncelleme yetkiniz olmadigi icin form sadece okunur.
+        Düzenleme yetkiniz olmadığı için bu alanlar yalnızca görüntüleme amaçlıdır.
       </p>
     </form>
   </section>
