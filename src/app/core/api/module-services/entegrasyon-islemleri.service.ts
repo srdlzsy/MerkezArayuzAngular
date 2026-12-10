@@ -94,6 +94,7 @@ import type {
   ITrendyolGoBrandMappingUpdateApiDto,
   ITrendyolGoProductCategoryOverrideApiDto,
   ITrendyolGoProductCategoryOverrideUpdateApiDto,
+  ITrendyolGoProductCategoryOverridesUpdateApiDto,
   ITrendyolGoPriceStockPreviewApiDto,
   ITrendyolGoPriceStockRefreshStatusApiDto,
   ITrendyolGoPriceStockDispatchApiDto,
@@ -998,6 +999,18 @@ export class EntegrasyonIslemleriService extends BaseApiService {
       ITrendyolGoProductCategoryOverrideUpdateApiDto
     >(
       'entegrasyon-islemleri/trendyol-go/management/product-overrides',
+      request
+    );
+  }
+
+  upsertTrendyolGoProductCategoryOverrides(
+    request: ITrendyolGoProductCategoryOverridesUpdateApiDto
+  ) {
+    return this.put<
+      ITrendyolGoProductCategoryOverrideApiDto[],
+      ITrendyolGoProductCategoryOverridesUpdateApiDto
+    >(
+      'entegrasyon-islemleri/trendyol-go/management/product-overrides/bulk',
       request
     );
   }

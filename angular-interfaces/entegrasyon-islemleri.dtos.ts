@@ -1468,6 +1468,11 @@ export interface ITrendyolGoProductCategoryOverrideUpdateApiDto {
   categoryId: number;
 }
 
+export interface ITrendyolGoProductCategoryOverridesUpdateApiDto {
+  stockCodes: string[];
+  categoryId: number;
+}
+
 export interface ITrendyolGoBranchPosSyncTaskApiDto {
   id: string;
   storeId: number;
@@ -1677,8 +1682,10 @@ export interface ITrendyolGoCatalogPreviewItemApiDto {
   productName: string | null;
   barcode: string | null;
   mikroBrandCode: string | null;
+  mikroBrandName?: string | null;
   trendyolBrandId: number | null;
   mikroCategoryCode: string | null;
+  mikroCategoryName?: string | null;
   mikroMainGroupCode?: string | null;
   trendyolCategoryId: number | null;
   categoryMappingSource?: string | null;

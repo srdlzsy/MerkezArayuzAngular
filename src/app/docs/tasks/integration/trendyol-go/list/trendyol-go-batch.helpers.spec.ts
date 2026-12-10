@@ -22,7 +22,11 @@ import {
   getTrendyolGoOrderStatus,
   getTrendyolGoPackageId,
   type ITrendyolGoDirectDispatchSession,
+  parseTrendyolGoClaimsResponse,
+  parseTrendyolGoStoreProductsResponse,
   parseTrendyolGoWorkflowSummary,
+  rankTrendyolGoBrandMatches,
+  rankTrendyolGoCategorySuggestions,
   resolveTrendyolGoBatchChipTone,
   resolveTrendyolGoConnectionLabel,
   resolveTrendyolGoDirectPreviewStoreId,
@@ -737,6 +741,12 @@ describe('trendyol-go-batch.helpers', () => {
 
     expect(formatTrendyolGoBatchWorkflowKindLabel(stockWf)).toBe('Sadece Stok');
     expect(formatTrendyolGoBatchWorkflowLabel(stockWf)).toBe('Stok Senkronu İşleniyor');
+    expect(formatTrendyolGoBatchWorkflowKindLabel({ ...stockWf, kind: 'CatalogThenStockOnly' })).toBe(
+      'Katalog → Sadece Stok'
+    );
+    expect(formatTrendyolGoBatchWorkflowLabel({ ...stockWf, kind: 'CatalogThenStockOnly' })).toBe(
+      'Trendyol Kataloğu İşliyor'
+    );
 
     expect(canDispatchTrendyolGoDirectPriceStock({
       canUpdate: true,
@@ -899,5 +909,109 @@ describe('trendyol-go-batch.helpers', () => {
     expect(combinedSummary.totalItemsDispatched).toBe(4929);
     expect(combinedSummary.tone).toBe('warning');
     expect(combinedSummary.headline).toBe('Gönderim kısmi hata ile tamamlandı');
+  });
+
+  it('parseTrendyolGoClaimsResponse iade kayitlarini ve kalemlerini temizce ayristirmali', () => {
+    const page = parseTrendyolGoClaimsResponse({
+      totalElements: 1,
+      totalPages: 1,
+      content: [
+        {
+          id: 'claim-101',
+          orderNumber: '11918827230',
+          customerFirstName: 'Ali',
+          customerLastName: 'Yilmaz',
+          claimDate: 1796800000000,
+          items: [
+            {
+              orderLine: { productName: 'Sut 1L', barcode: '8690001', price: 49.9 },
+              claimItems: [
+                {
+                  id: 'ci-1',
+                  claimItemStatus: { name: 'WaitingInAction' },
+                  customerClaimItemReason: { name: 'Eksik urun' },
+                  customerNote: 'Paket acikti'
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    });
+
+    expect(page.totalElements).toBe(1);
+    expect(page.items.length).toBe(1);
+    expect(page.items[0].claimId).toBe('claim-101');
+    expect(page.items[0].statusTone).toBe('warning');
+    expect(page.items[0].items.length).toBe(1);
+    expect(page.items[0].items[0].claimLineItemId).toBe('ci-1');
+    expect(page.items[0].items[0].reasonName).toBe('Eksik urun');
+  });
+
+  it('parseTrendyolGoStoreProductsResponse magaza urunlerini durumlariyla ayristirmali', () => {
+    const page = parseTrendyolGoStoreProductsResponse({
+      totalElements: 2,
+      totalPages: 1,
+      content: [
+        {
+          barcode: '8690001',
+          stockCode: '001',
+          title: 'Sut 1L',
+          brand: 'Teksut',
+          brandId: 12,
+          categoryName: 'Sut',
+          categoryId: 34,
+          sellingPrice: 49.9,
+          originalPrice: 54.9,
+          stock: 15,
+          vatRate: 1,
+          onSale: true,
+          approved: true
+        },
+        {
+          barcode: '8690002',
+          stockCode: '002',
+          title: 'Kilitli Urun',
+          onSale: false,
+          rejected: true,
+          rejectReasonDetails: [{ rejectReasonDetail: 'Gorsel eksik' }]
+        }
+      ]
+    });
+
+    expect(page.totalElements).toBe(2);
+    expect(page.items[0].statusLabel).toBe('Satışta');
+    expect(page.items[0].statusTone).toBe('success');
+    expect(page.items[1].statusLabel).toBe('Reddedildi');
+    expect(page.items[1].statusTone).toBe('danger');
+    expect(page.items[1].rejectReason).toBe('Gorsel eksik');
+  });
+
+  it('rankTrendyolGoBrandMatches tam eslesen markayi en uste onerilen olarak cikarmali', () => {
+    const ranked = rankTrendyolGoBrandMatches('ÜLKER', [
+      { id: 1246378, name: 'Ülker Pazarlama' },
+      { id: 20780, name: 'Ülker' },
+      { id: 1507009, name: 'Ülker Alpella' }
+    ]);
+
+    expect(ranked[0].id).toBe(20780);
+    expect(ranked[0].isRecommended).toBeTrue();
+    expect(ranked[0].matchLabel).toBe('Tam Eşleşme');
+  });
+
+  it('rankTrendyolGoCategorySuggestions cogul ekleri ve ornek urun adlariyla en uygun kategoriyi onermeli', () => {
+    const suggestions = rankTrendyolGoCategorySuggestions(
+      'YUMURTALAR',
+      ['GEZEN TAVUK YUMURTA 15Lİ'],
+      [
+        { categoryId: 101, name: 'Yumurta', path: 'Süt & Kahvaltılık > Yumurta' },
+        { categoryId: 102, name: 'Sebze', path: 'Meyve & Sebze > Sebze' },
+        { categoryId: 103, name: 'Sürülebilir Peynir', path: 'Süt & Kahvaltılık > Sürülebilir Peynir' }
+      ]
+    );
+
+    expect(suggestions.length).toBeGreaterThan(0);
+    expect(suggestions[0].categoryId).toBe(101);
+    expect(suggestions[0].isTopRecommendation).toBeTrue();
   });
 });

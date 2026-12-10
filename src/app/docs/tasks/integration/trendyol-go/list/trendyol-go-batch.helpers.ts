@@ -142,6 +142,8 @@ export interface ITrendyolGoBatchSummary {
 }
 
 export interface ITrendyolGoOrderLineView {
+  lineId: string | null;
+  activeItemIds: readonly string[];
   barcode: string;
   stockCode: string;
   name: string;
@@ -485,6 +487,8 @@ export function extractTrendyolGoOrderLines(record: JsonRecord): ITrendyolGoOrde
       let itemsPriceSum = 0;
       let itemsDiscountSum = 0;
       let itemsWithPriceCount = 0;
+      const activeItemIds: string[] = [];
+      const lineId = getTrendyolGoTextValue(line, 'id', 'lineId', 'orderLineId') || null;
 
       for (const item of itemsArray) {
         const isCancelled = item['isCancelled'] === true;
@@ -497,6 +501,8 @@ export function extractTrendyolGoOrderLines(record: JsonRecord): ITrendyolGoOrde
           cancelledItemCount++;
         } else {
           activeItemCount++;
+          const itemId = getTrendyolGoTextValue(item, 'id', 'packageItemId', 'itemId');
+          if (itemId) activeItemIds.push(itemId);
           if (itemPrice !== null) {
             itemsPriceSum += itemPrice;
             itemsWithPriceCount++;
@@ -578,6 +584,8 @@ export function extractTrendyolGoOrderLines(record: JsonRecord): ITrendyolGoOrde
           : quantityNumber.toLocaleString('tr-TR', { maximumFractionDigits: 3 });
 
       return {
+        lineId,
+        activeItemIds,
         barcode,
         stockCode,
         name,
@@ -800,7 +808,7 @@ export function formatTrendyolGoBatchRequestTypeLabel(type: string | null | unde
   const raw = (type || '').trim();
   if (!raw) return '';
   const lower = raw.toLowerCase();
-  if (lower.includes('price') || lower.includes('inventory')) return 'Fiyat ve Stok';
+  if (lower.includes('price') || lower.includes('inventory') || lower.includes('listingupsert')) return 'Fiyat ve Stok';
   if (lower.includes('onboard') || lower.includes('create')) return 'Ürün Oluşturma';
   if (lower.includes('update')) return 'Ürün Güncelleme';
   if (lower.includes('sale') || lower.includes('status')) return 'Satış Durumu';
@@ -1201,7 +1209,7 @@ export function formatTrendyolGoBatchWorkflowLabel(item: ITrendyolGoBatchWorkflo
   if (item.status === 'Succeeded') return 'Tamamlandı';
   if (item.status === 'PartiallySucceeded') return 'Kısmi Hata';
   if (item.status === 'Failed') return 'Hata';
-  if (item.kind === 'CatalogThenPriceStock') {
+  if (item.kind === 'CatalogThenPriceStock' || item.kind === 'CatalogThenStockOnly') {
     return item.status === 'Processing' ? 'Katalog Kontrol Ediliyor' : 'Trendyol Kataloğu İşliyor';
   }
   if (item.kind === 'SaleStatus') {
@@ -1215,6 +1223,7 @@ export function formatTrendyolGoBatchWorkflowLabel(item: ITrendyolGoBatchWorkflo
 
 export function formatTrendyolGoBatchWorkflowKindLabel(item: ITrendyolGoBatchWorkflowApiDto): string {
   if (item.kind === 'CatalogThenPriceStock') return 'Katalog → Fiyat/Stok';
+  if (item.kind === 'CatalogThenStockOnly') return 'Katalog → Sadece Stok';
   if (item.kind === 'SaleStatus') return 'Satış Kapatma';
   if (item.kind === 'StockOnly') return 'Sadece Stok';
   return 'Fiyat ve Stok';
@@ -2016,10 +2025,13 @@ function resolveModalTrendyolBadge(
   );
 
   if (pendingWorkflows.length > 0) {
-    if (pendingWorkflows.some((wf) => wf.kind === 'CatalogThenPriceStock')) {
+    if (pendingWorkflows.some((wf) => wf.kind === 'CatalogThenPriceStock' || wf.kind === 'CatalogThenStockOnly')) {
+      const stockOnlyCatalog = pendingWorkflows.every((wf) => wf.kind === 'CatalogThenStockOnly');
       return {
         label: 'Eksik katalog açılıyor...',
-        detail: 'Katalog onayından sonra fiyat ve stok gönderilecek',
+        detail: stockOnlyCatalog
+          ? 'Katalog onayından sonra stok gönderilecek'
+          : 'Katalog onayından sonra fiyat ve stok gönderilecek',
         tone: 'info',
         isPending: true,
         isConnectionIssue: false
@@ -2756,4 +2768,498 @@ export function buildTrendyolGoDirectConfirmScopeDetail(
   }
 
   return 'Filtreye uyan şube bazlı tüm ürünler';
+}
+
+export interface ITrendyolGoClaimItemView {
+  claimLineItemId: string;
+  productName: string;
+  barcode: string;
+  price: string;
+  priceNumber: number | null;
+  status: string;
+  statusLabel: string;
+  statusTone: TrendyolGoLiveTone | 'neutral';
+  reasonName: string;
+  customerNote: string | null;
+  raw: JsonRecord;
+}
+
+export interface ITrendyolGoClaimCardView {
+  claimId: string;
+  orderNumber: string;
+  customerName: string;
+  storeName: string;
+  claimDate: string;
+  statusLabel: string;
+  statusTone: TrendyolGoLiveTone | 'neutral';
+  items: readonly ITrendyolGoClaimItemView[];
+  totalAmount: string;
+  raw: JsonRecord;
+}
+
+export interface ITrendyolGoClaimsPage {
+  items: readonly ITrendyolGoClaimCardView[];
+  totalElements: number;
+  totalPages: number;
+}
+
+export interface ITrendyolGoStoreProductView {
+  barcode: string;
+  stockCode: string;
+  title: string;
+  brandName: string;
+  brandId: number | null;
+  categoryName: string;
+  categoryId: number | null;
+  imageUrl: string | null;
+  sellingPrice: number | null;
+  originalPrice: number | null;
+  stock: number | null;
+  vatRate: number | null;
+  onSale: boolean;
+  approved: boolean;
+  locked: boolean;
+  rejected: boolean;
+  rejectReason: string | null;
+  statusLabel: string;
+  statusTone: TrendyolGoLiveTone | 'neutral';
+  raw: JsonRecord;
+}
+
+export interface ITrendyolGoStoreProductsPage {
+  items: readonly ITrendyolGoStoreProductView[];
+  totalElements: number;
+  totalPages: number;
+}
+
+export function getTrendyolGoClaimStatusMeta(rawStatus: string): { label: string; tone: TrendyolGoLiveTone | 'neutral' } {
+  const normalized = rawStatus.trim().toLowerCase();
+  if (!normalized) return { label: 'Bilinmiyor', tone: 'neutral' };
+  if (normalized.includes('waiting') || normalized.includes('created') || normalized.includes('pending') || normalized.includes('action')) {
+    return { label: 'Onay Bekliyor', tone: 'warning' };
+  }
+  if (normalized.includes('accept') || normalized.includes('approv') || normalized.includes('refund')) {
+    return { label: 'Kabul Edildi', tone: 'success' };
+  }
+  if (normalized.includes('reject')) {
+    return { label: 'Reddedildi', tone: 'danger' };
+  }
+  if (normalized.includes('cancel')) {
+    return { label: 'İptal', tone: 'neutral' };
+  }
+  if (normalized.includes('unresolve') || normalized.includes('objection') || normalized.includes('dispute')) {
+    return { label: 'İtirazda', tone: 'info' };
+  }
+  return { label: rawStatus, tone: 'neutral' };
+}
+
+export function parseTrendyolGoClaimsResponse(response: unknown): ITrendyolGoClaimsPage {
+  const content: unknown[] = Array.isArray(response)
+    ? response
+    : isTrendyolGoRecord(response) && Array.isArray(response['content'])
+      ? response['content']
+      : isTrendyolGoRecord(response) && Array.isArray(response['claims'])
+        ? response['claims']
+        : [];
+  const totalElements = isTrendyolGoRecord(response)
+    ? (getTrendyolGoNumericValue(response, 'totalElements', 'totalCount') ?? content.length)
+    : content.length;
+  const totalPages = isTrendyolGoRecord(response)
+    ? (getTrendyolGoNumericValue(response, 'totalPages') ?? 1)
+    : 1;
+
+  const claims: ITrendyolGoClaimCardView[] = [];
+  for (const entry of content) {
+    if (!isTrendyolGoRecord(entry)) continue;
+    const claimId = getTrendyolGoTextValue(entry, 'id', 'claimId');
+    if (!claimId) continue;
+
+    const orderNumber = getTrendyolGoTextValue(entry, 'orderNumber', 'orderNo') || '-';
+    const firstName = getTrendyolGoTextValue(entry, 'customerFirstName', 'customer.firstName');
+    const lastName = getTrendyolGoTextValue(entry, 'customerLastName', 'customer.lastName');
+    const customerName = `${firstName} ${lastName}`.trim()
+      || getTrendyolGoTextValue(entry, 'customerName', 'customer.fullName')
+      || 'Müşteri';
+    const storeName = getTrendyolGoTextValue(entry, 'storeName', 'store.name') || '';
+    const rawDate = entry['claimDate'] ?? entry['createdDate'] ?? entry['lastModifiedDate'];
+    const claimDate = formatTrendyolGoEpochOrIsoDate(rawDate);
+
+    const rawGroups = Array.isArray(entry['items']) ? entry['items'] : [];
+    const parsedItems: ITrendyolGoClaimItemView[] = [];
+    let amountSum = 0;
+
+    for (const group of rawGroups) {
+      if (!isTrendyolGoRecord(group)) continue;
+      const orderLine = isTrendyolGoRecord(group['orderLine']) ? group['orderLine'] : group;
+      const claimItems = Array.isArray(group['claimItems']) ? group['claimItems'] : [group];
+      const productName = getTrendyolGoTextValue(orderLine, 'productName', 'name', 'title') || 'Ürün';
+      const barcode = getTrendyolGoTextValue(orderLine, 'barcode', 'merchantSku', 'sku') || '-';
+      const priceNumber = getTrendyolGoNumericValue(orderLine, 'price', 'amount', 'unitPrice');
+
+      for (const ci of claimItems) {
+        if (!isTrendyolGoRecord(ci)) continue;
+        const itemId = getTrendyolGoTextValue(ci, 'id', 'claimLineItemId', 'claimItemId');
+        const rawStatus = getTrendyolGoTextValue(ci, 'claimItemStatus.name', 'claimItemStatus', 'status');
+        const statusMeta = getTrendyolGoClaimStatusMeta(rawStatus);
+        const reasonName = getTrendyolGoTextValue(
+          ci,
+          'customerClaimItemReason.name',
+          'trendyolClaimItemReason.name',
+          'reasonName',
+          'reason'
+        ) || '-';
+        const customerNote = getTrendyolGoTextValue(ci, 'customerNote', 'note', 'description') || null;
+        const itemPrice = getTrendyolGoNumericValue(ci, 'price', 'amount') ?? priceNumber;
+        if (itemPrice !== null) amountSum += itemPrice;
+
+        parsedItems.push({
+          claimLineItemId: itemId,
+          productName,
+          barcode,
+          price: formatTryCurrency(itemPrice),
+          priceNumber: itemPrice,
+          status: rawStatus || '-',
+          statusLabel: statusMeta.label,
+          statusTone: statusMeta.tone,
+          reasonName,
+          customerNote,
+          raw: ci
+        });
+      }
+    }
+
+    const primaryStatus = parsedItems.find((i) => i.statusTone === 'warning')
+      ?? parsedItems[0];
+    const cardStatus = primaryStatus
+      ? { label: primaryStatus.statusLabel, tone: primaryStatus.statusTone }
+      : getTrendyolGoClaimStatusMeta(getTrendyolGoTextValue(entry, 'status', 'claimStatus'));
+
+    claims.push({
+      claimId,
+      orderNumber,
+      customerName,
+      storeName,
+      claimDate,
+      statusLabel: cardStatus.label,
+      statusTone: cardStatus.tone,
+      items: parsedItems,
+      totalAmount: formatTryCurrency(amountSum > 0 ? amountSum : null),
+      raw: entry
+    });
+  }
+
+  return { items: claims, totalElements, totalPages: Math.max(1, totalPages) };
+}
+
+export function parseTrendyolGoStoreProductsResponse(response: unknown): ITrendyolGoStoreProductsPage {
+  const content: unknown[] = Array.isArray(response)
+    ? response
+    : isTrendyolGoRecord(response) && Array.isArray(response['content'])
+      ? response['content']
+      : isTrendyolGoRecord(response) && Array.isArray(response['products'])
+        ? response['products']
+        : [];
+  const totalElements = isTrendyolGoRecord(response)
+    ? (getTrendyolGoNumericValue(response, 'totalElements', 'totalCount') ?? content.length)
+    : content.length;
+  const totalPages = isTrendyolGoRecord(response)
+    ? (getTrendyolGoNumericValue(response, 'totalPages') ?? 1)
+    : 1;
+
+  const items: ITrendyolGoStoreProductView[] = [];
+  for (const entry of content) {
+    if (!isTrendyolGoRecord(entry)) continue;
+    const barcode = getTrendyolGoTextValue(entry, 'barcode');
+    if (!barcode) continue;
+
+    const stockCode = getTrendyolGoTextValue(entry, 'stockCode', 'sku', 'productMainId') || '-';
+    const title = getTrendyolGoTextValue(entry, 'title', 'name', 'productName') || barcode;
+    const brandName = getTrendyolGoTextValue(entry, 'brand', 'brandName', 'brand.name') || '-';
+    const brandId = getTrendyolGoNumericValue(entry, 'brandId', 'brand.id');
+    const categoryName = getTrendyolGoTextValue(entry, 'categoryName', 'category.name') || '-';
+    const categoryId = getTrendyolGoNumericValue(entry, 'categoryId', 'pimCategoryId', 'category.id');
+
+    let imageUrl: string | null = getTrendyolGoTextValue(entry, 'imageUrl') || null;
+    if (!imageUrl && Array.isArray(entry['images']) && entry['images'].length > 0) {
+      const first = entry['images'][0];
+      imageUrl = typeof first === 'string'
+        ? first
+        : isTrendyolGoRecord(first)
+          ? (getTrendyolGoTextValue(first, 'url', 'imageUrl') || null)
+          : null;
+    }
+
+    const sellingPrice = getTrendyolGoNumericValue(entry, 'sellingPrice', 'salePrice', 'price');
+    const originalPrice = getTrendyolGoNumericValue(entry, 'originalPrice', 'listPrice');
+    const stock = getTrendyolGoNumericValue(entry, 'stock', 'quantity');
+    const vatRate = getTrendyolGoNumericValue(entry, 'vatRate');
+    const onSale = entry['onSale'] === true || entry['isActive'] === true;
+    const approved = entry['approved'] === true;
+    const locked = entry['locked'] === true;
+    const rejected = entry['rejected'] === true;
+
+    let rejectReason: string | null = null;
+    if (Array.isArray(entry['rejectReasonDetails']) && entry['rejectReasonDetails'].length > 0) {
+      rejectReason = entry['rejectReasonDetails']
+        .map((r) => (isTrendyolGoRecord(r) ? getTrendyolGoTextValue(r, 'rejectReasonDetail', 'rejectReason') : String(r)))
+        .filter(Boolean)
+        .join(' • ') || null;
+    } else {
+      rejectReason = getTrendyolGoTextValue(entry, 'rejectReason', 'lockedReason') || null;
+    }
+
+    let statusLabel = 'Satışta';
+    let statusTone: TrendyolGoLiveTone | 'neutral' = 'success';
+    if (rejected) {
+      statusLabel = 'Reddedildi';
+      statusTone = 'danger';
+    } else if (locked) {
+      statusLabel = 'Kilitli';
+      statusTone = 'danger';
+    } else if (!onSale) {
+      statusLabel = 'Satışa Kapalı';
+      statusTone = 'warning';
+    } else if ((stock ?? 0) <= 0) {
+      statusLabel = 'Stok Yok';
+      statusTone = 'warning';
+    }
+
+    items.push({
+      barcode,
+      stockCode,
+      title,
+      brandName,
+      brandId,
+      categoryName,
+      categoryId,
+      imageUrl,
+      sellingPrice,
+      originalPrice,
+      stock,
+      vatRate,
+      onSale,
+      approved,
+      locked,
+      rejected,
+      rejectReason,
+      statusLabel,
+      statusTone,
+      raw: entry
+    });
+  }
+
+  return { items, totalElements, totalPages: Math.max(1, totalPages) };
+}
+
+function formatTrendyolGoEpochOrIsoDate(value: unknown): string {
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+    const ms = value < 1e12 ? value * 1000 : value;
+    return new Date(ms).toLocaleString('tr-TR', {
+      day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
+    });
+  }
+  if (typeof value === 'string' && value.trim()) {
+    const parsed = Date.parse(value);
+    if (!Number.isNaN(parsed)) {
+      return new Date(parsed).toLocaleString('tr-TR', {
+        day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
+      });
+    }
+    return value.trim();
+  }
+  return '-';
+}
+
+export interface ITrendyolGoRankedBrandOption {
+  readonly id: number;
+  readonly name: string;
+  readonly score: number;
+  readonly isRecommended: boolean;
+  readonly matchLabel: string | null;
+}
+
+export interface ITrendyolGoRankedCategorySuggestion {
+  readonly categoryId: number;
+  readonly name: string;
+  readonly path: string;
+  readonly score: number;
+  readonly isTopRecommendation: boolean;
+}
+
+export function foldTurkishToAscii(value: string): string {
+  return value
+    .replace(/Ç/g, 'C').replace(/ç/g, 'c')
+    .replace(/Ğ/g, 'G').replace(/ğ/g, 'g')
+    .replace(/İ/g, 'I').replace(/ı/g, 'i')
+    .replace(/Ö/g, 'O').replace(/ö/g, 'o')
+    .replace(/Ş/g, 'S').replace(/ş/g, 's')
+    .replace(/Ü/g, 'U').replace(/ü/g, 'u');
+}
+
+function normalizeForMatching(value: string): string {
+  return foldTurkishToAscii(value)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function stemTurkishMatchToken(token: string): string {
+  if (token.length < 5) {
+    return token;
+  }
+  return token
+    .replace(/(lari|leri)$/i, '')
+    .replace(/(lar|ler)$/i, '')
+    .replace(/(si|su|i|u)$/i, (suffix) => (token.length - suffix.length >= 4 ? '' : suffix));
+}
+
+const MATCH_STOP_WORDS = new Set([
+  've', 'ile', 'icin', 'gr', 'kg', 'ml', 'lt', 'adet', 'paket', 'koli', 'mnv', 'srf', 'li', 'lu', 'no', 'urun', 'urunler'
+]);
+
+function extractMatchTokens(value: string): string[] {
+  const normalized = normalizeForMatching(value);
+  if (!normalized) return [];
+  const tokens: string[] = [];
+  for (const raw of normalized.split(/\s+/)) {
+    if (raw.length < 2 || /^\d+$/.test(raw) || /^\d+(gr|kg|ml|lt|li|lu|cc)$/.test(raw)) continue;
+    if (MATCH_STOP_WORDS.has(raw)) continue;
+    tokens.push(raw);
+    const stemmed = stemTurkishMatchToken(raw);
+    if (stemmed.length >= 3 && stemmed !== raw) {
+      tokens.push(stemmed);
+    }
+  }
+  return Array.from(new Set(tokens));
+}
+
+export function rankTrendyolGoBrandMatches(
+  mikroBrandName: string,
+  brands: readonly { id: number; name: string }[]
+): ITrendyolGoRankedBrandOption[] {
+  const targetNorm = normalizeForMatching(mikroBrandName);
+  const targetCompact = targetNorm.replace(/\s+/g, '');
+  const targetTokens = extractMatchTokens(mikroBrandName);
+
+  const scored = brands.map((brand) => {
+    const nameNorm = normalizeForMatching(brand.name);
+    const nameCompact = nameNorm.replace(/\s+/g, '');
+    const nameTokens = extractMatchTokens(brand.name);
+
+    let score = 0;
+    let matchLabel: string | null = null;
+
+    if (targetNorm && (nameNorm === targetNorm || (targetCompact.length >= 3 && nameCompact === targetCompact))) {
+      score = 100;
+      matchLabel = 'Tam Eşleşme';
+    } else if (targetNorm && (nameNorm.startsWith(`${targetNorm} `) || nameCompact.startsWith(targetCompact))) {
+      score = 80 - Math.min(20, Math.abs(nameCompact.length - targetCompact.length));
+      matchLabel = 'Önerilen';
+    } else if (targetNorm && (targetNorm.startsWith(`${nameNorm} `) || targetCompact.startsWith(nameCompact))) {
+      score = 72 - Math.min(18, Math.abs(nameCompact.length - targetCompact.length));
+      matchLabel = 'Önerilen';
+    } else if (targetTokens.length > 0) {
+      const overlap = targetTokens.filter((token) => nameTokens.includes(token) || nameNorm.includes(token)).length;
+      if (overlap > 0) {
+        score = 35 + overlap * 15 - Math.min(15, nameNorm.length / 4);
+      }
+    }
+
+    return {
+      id: brand.id,
+      name: brand.name,
+      score,
+      isRecommended: false,
+      matchLabel
+    };
+  });
+
+  scored.sort((a, b) => b.score - a.score || a.name.length - b.name.length || a.name.localeCompare(b.name, 'tr-TR'));
+
+  if (scored.length > 0 && scored[0].score >= 70) {
+    scored[0] = {
+      ...scored[0],
+      isRecommended: true,
+      matchLabel: scored[0].matchLabel ?? 'En İyi Öneri'
+    };
+  }
+
+  return scored;
+}
+
+export function rankTrendyolGoCategorySuggestions(
+  mikroCategoryName: string,
+  sampleProducts: readonly string[],
+  leafCategories: readonly { categoryId: number; name: string; path: string }[],
+  limit = 6
+): ITrendyolGoRankedCategorySuggestion[] {
+  const catNorm = normalizeForMatching(mikroCategoryName);
+  const catTokens = extractMatchTokens(mikroCategoryName);
+  const productTokens = Array.from(
+    new Set(sampleProducts.flatMap((name) => extractMatchTokens(name)))
+  ).filter((token) => !catTokens.includes(token));
+
+  if (!catNorm && catTokens.length === 0 && productTokens.length === 0) {
+    return [];
+  }
+
+  const scored: ITrendyolGoRankedCategorySuggestion[] = [];
+
+  for (const leaf of leafCategories) {
+    const leafNameNorm = normalizeForMatching(leaf.name);
+    const leafPathNorm = normalizeForMatching(leaf.path);
+    const leafNameTokens = extractMatchTokens(leaf.name);
+    const leafPathTokens = extractMatchTokens(leaf.path);
+
+    let score = 0;
+
+    if (catNorm && leafNameNorm === catNorm) {
+      score += 130;
+    } else if (catNorm && (leafNameNorm.includes(catNorm) || catNorm.includes(leafNameNorm))) {
+      score += 65;
+    }
+
+    for (const token of catTokens) {
+      if (leafNameTokens.includes(token)) {
+        score += 46;
+      } else if (leafNameNorm.includes(token)) {
+        score += 28;
+      } else if (leafPathTokens.includes(token)) {
+        score += 22;
+      } else if (leafPathNorm.includes(token)) {
+        score += 12;
+      }
+    }
+
+    for (const token of productTokens) {
+      if (leafNameTokens.includes(token)) {
+        score += 26;
+      } else if (leafNameNorm.includes(token)) {
+        score += 14;
+      } else if (leafPathTokens.includes(token)) {
+        score += 9;
+      }
+    }
+
+    if (score > 0) {
+      // Slightly prefer concise, direct leaf names over overly long sub-variants on tie
+      score -= Math.min(8, Math.floor(leaf.name.length / 10));
+      scored.push({
+        categoryId: leaf.categoryId,
+        name: leaf.name,
+        path: leaf.path,
+        score,
+        isTopRecommendation: false
+      });
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score || a.name.length - b.name.length || a.path.localeCompare(b.path, 'tr-TR'));
+
+  const top = scored.slice(0, Math.max(1, limit));
+  if (top.length > 0 && top[0].score >= 45) {
+    top[0] = { ...top[0], isTopRecommendation: true };
+  }
+
+  return top;
 }
