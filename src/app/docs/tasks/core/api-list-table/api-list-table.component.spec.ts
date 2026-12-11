@@ -241,11 +241,41 @@ describe('ApiListTableComponent', () => {
     fixture.detectChanges();
 
     const table = fixture.nativeElement.querySelector('.data-table') as HTMLTableElement;
-    // 38 (selection) + 88 + 94 + 156 + 155 (Cari) + 155 (Depo) + 132 + 118 + 108 + 104 (actions) = 1148px
-    expect(table.style.minWidth).toBe('1148px');
+    // 38 (selection) + 88 + 94 + 156 + 155 (Cari) + 155 (Depo) + 132 + 118 + 108 + 84 (2 actions) = 1128px
+    expect(table.style.minWidth).toBe('1128px');
+    expect(
+      (fixture.nativeElement.querySelector('.table-wrap') as HTMLElement).style.getPropertyValue(
+        '--action-column-width'
+      )
+    ).toBe('84px');
 
     const wrapCells = fixture.nativeElement.querySelectorAll('td.cell-wrap');
     expect(wrapCells.length).toBe(2);
+  });
+
+  it('grows the action column with the number of icon actions', () => {
+    TestBed.configureTestingModule({
+      imports: [ApiListTableComponent],
+      providers: [
+        {
+          provide: InPlacePrintService,
+          useValue: { print: jasmine.createSpy('print').and.resolveTo(true) }
+        }
+      ]
+    });
+
+    const fixture = TestBed.createComponent<ApiListTableComponent<TestRow>>(ApiListTableComponent);
+    fixture.componentRef.setInput('rows', rows);
+    fixture.componentRef.setInput('columns', columns);
+    fixture.componentRef.setInput('additionalActions', [
+      { key: 'pdf', label: 'PDF' },
+      { key: 'send', label: 'Gonder' },
+      { key: 'delete', label: 'Sil' }
+    ]);
+    fixture.detectChanges();
+
+    const wrapper = fixture.nativeElement.querySelector('.table-wrap') as HTMLElement;
+    expect(wrapper.style.getPropertyValue('--action-column-width')).toBe('152px');
   });
 
   it('uses compact transport and quantity formatting with full-width Belge No in warehouse movements', () => {

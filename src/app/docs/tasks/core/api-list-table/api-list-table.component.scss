@@ -246,6 +246,8 @@
 
 .table-wrap {
   overflow-x: auto;
+  scrollbar-color: #94a3b8 #f1f5f9;
+  scrollbar-width: thin;
   border-radius: 6px;
   background: #fff;
   border: 1px solid #e2e8f0;
@@ -257,6 +259,7 @@
   min-width: 720px;
   border-collapse: collapse;
   background: #fff;
+  font-variant-numeric: tabular-nums;
 }
 
 .fit-to-width {
@@ -284,12 +287,7 @@
 
 .fit-to-width .action-header,
 .fit-to-width .action-cell {
-  width: 72px;
-}
-
-.fit-to-width.has-additional-actions .action-header,
-.fit-to-width.has-additional-actions .action-cell {
-  width: 112px;
+  width: var(--action-column-width, 64px);
 }
 
 .fit-to-width .sort-button {
@@ -542,7 +540,8 @@ th[style*='text-align:center'] .sort-button {
 }
 
 .action-cell {
-  min-width: 206px;
+  width: var(--action-column-width, 64px);
+  min-width: var(--action-column-width, 64px);
   text-align: center !important;
 }
 
@@ -817,22 +816,22 @@ th[style*='text-align:center'] .sort-button {
 
   .fit-to-width .data-table th,
   .fit-to-width .data-table td {
-    padding: 0.34rem 0.4rem;
+    padding: 0.4rem 0.44rem;
   }
 
   .fit-to-width .data-table th {
-    font-size: 0.72rem;
+    font-size: 0.75rem;
   }
 
   .fit-to-width .data-table td {
-    font-size: 0.8rem;
-    line-height: 1.28;
+    font-size: 0.84rem;
+    line-height: 1.32;
   }
 
   .fit-to-width .status-pill {
     min-width: 66px;
-    padding: 0.16rem 0.38rem;
-    font-size: 0.72rem;
+    padding: 0.18rem 0.4rem;
+    font-size: 0.74rem;
   }
 
   .fit-to-width.has-selection .selection-cell {
@@ -840,22 +839,12 @@ th[style*='text-align:center'] .sort-button {
     min-width: 36px;
   }
 
-  .fit-to-width .action-header,
-  .fit-to-width .action-cell {
-    width: 64px;
-  }
-
-  .fit-to-width.has-additional-actions .action-header,
-  .fit-to-width.has-additional-actions .action-cell {
-    width: 102px;
-  }
-
   .fit-to-width .row-action {
-    flex: 0 0 28px;
-    width: 28px;
-    min-width: 28px;
-    min-height: 28px;
-    font-size: 0.76rem;
+    flex: 0 0 30px;
+    width: 30px;
+    min-width: 30px;
+    min-height: 30px;
+    font-size: 0.78rem;
   }
 
   .fit-to-width .row-actions {
@@ -1080,6 +1069,19 @@ th[style*='text-align:center'] .sort-button {
     border-bottom: 1px solid #e2e8f0;
     background: #f8fafc;
     border-radius: 10px 10px 0 0;
+  }
+
+  .table-wrap .row-action {
+    flex-basis: 38px;
+    width: 38px;
+    min-width: 38px;
+    min-height: 38px;
+    font-size: 0.88rem;
+  }
+
+  .table-wrap .selection-cell input {
+    width: 18px;
+    height: 18px;
   }
 }
 

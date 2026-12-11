@@ -90,6 +90,15 @@ export class ApiListTableComponent<Row extends object = object> {
   protected readonly hiddenColumnCount = computed(
     () => this.columns().length - this.visibleColumns().length
   );
+  protected readonly actionColumnWidth = computed(() => {
+    const actionCount = Number(this.showRowAction()) + this.additionalActions().length;
+
+    if (!actionCount) {
+      return '0px';
+    }
+
+    return `${Math.max(64, actionCount * 34 + 16)}px`;
+  });
   protected readonly fitTableMinWidth = computed<string | null>(() => {
     if (!this.fitToWidth()) {
       return null;
@@ -117,7 +126,7 @@ export class ApiListTableComponent<Row extends object = object> {
     }
 
     if (this.showRowAction() || this.additionalActions().length > 0) {
-      totalWidth += this.additionalActions().length > 0 ? 104 : 68;
+      totalWidth += Number.parseFloat(this.actionColumnWidth());
     }
 
     return totalWidth > 0 ? `${Math.round(totalWidth)}px` : null;
@@ -295,6 +304,9 @@ export class ApiListTableComponent<Row extends object = object> {
   });
   protected readonly resolvedPrintTitle = computed(
     () => this.printTitle().trim() || this.exportSheetName().trim() || 'Liste Dokumu'
+  );
+  protected readonly tableAriaLabel = computed(
+    () => this.printTitle().trim() || this.exportSheetName().trim() || 'Kayit listesi'
   );
   protected readonly resolvedPrintNotes = computed(() => {
     const notes = this.printNotes().map((note) => note.trim()).filter(Boolean);
