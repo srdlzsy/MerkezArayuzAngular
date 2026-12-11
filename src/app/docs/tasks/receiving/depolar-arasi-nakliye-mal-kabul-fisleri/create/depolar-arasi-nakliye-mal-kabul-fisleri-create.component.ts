@@ -32,6 +32,12 @@ import {
   toPositiveWarehouseNo
 } from '../../../core/admin-warehouse.helpers';
 import { CreateWorkflowBarComponent } from '../../../core/create-form/create-workflow-bar.component';
+import {
+  QuantityInputMode,
+  QuantityInputStep,
+  resolveQuantityInputMode,
+  resolveQuantityInputStep
+} from '../../../core/quantity-step.helpers';
 
 interface MalKabulDialogData {
   seri?: string;
@@ -362,6 +368,20 @@ export class DepolarArasiNakliyeMalKabulFisleriCreateComponent extends DocsTaskD
     const receivedQuantity = this.normalizeNumber(control.controls.receivedQuantity.value);
 
     return this.roundQuantity(receivedQuantity - shippedQuantity);
+  }
+
+  protected getQuantityStep(control: KabulKalemFormGroup): QuantityInputStep {
+    return resolveQuantityInputStep(
+      control.controls.unitName.value,
+      control.controls.shippedQuantity.value
+    );
+  }
+
+  protected getQuantityInputMode(control: KabulKalemFormGroup): QuantityInputMode {
+    return resolveQuantityInputMode(
+      control.controls.unitName.value,
+      control.controls.shippedQuantity.value
+    );
   }
 
   protected readonly trackByLine = (index: number, control: KabulKalemFormGroup): string =>

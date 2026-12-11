@@ -26,6 +26,14 @@ import {
   currentUserCanUseAllWarehouses,
   toPositiveWarehouseNo
 } from '../admin-warehouse.helpers';
+import {
+  QuantityInputMin,
+  QuantityInputMode,
+  QuantityInputStep,
+  resolveQuantityInputMin,
+  resolveQuantityInputMode,
+  resolveQuantityInputStep
+} from '../quantity-step.helpers';
 import { KalemliTaskDetailBase } from './kalemli-task-detail.base';
 
 type EditableWarehouseMovementDetail = IFurpaWarehouseShippingDetailApiDto;
@@ -246,6 +254,28 @@ export abstract class EditableWarehouseMovementDetailBase
     control.controls.movementGuid.value.trim() ||
     control.controls.stockCode.value.trim() ||
     `${index}`;
+
+  protected getEditableQuantityStep(control: EditableWarehouseLineFormGroup): QuantityInputStep {
+    return resolveQuantityInputStep(
+      control.controls.unitName.value,
+      control.controls.quantity.value
+    );
+  }
+
+  protected getEditableQuantityMin(control: EditableWarehouseLineFormGroup): QuantityInputMin {
+    return resolveQuantityInputMin(
+      control.controls.unitName.value,
+      false,
+      control.controls.quantity.value
+    );
+  }
+
+  protected getEditableQuantityInputMode(control: EditableWarehouseLineFormGroup): QuantityInputMode {
+    return resolveQuantityInputMode(
+      control.controls.unitName.value,
+      control.controls.quantity.value
+    );
+  }
 
   protected addEditableLine(): void {
     this.editableLines.push(
