@@ -118,6 +118,36 @@ describe('ApiListTableComponent', () => {
     expect(pageSizeSelect.value).toBe('25');
   });
 
+  it('wraps full column labels instead of shortening them with ellipses', () => {
+    TestBed.configureTestingModule({
+      imports: [ApiListTableComponent],
+      providers: [
+        {
+          provide: InPlacePrintService,
+          useValue: { print: jasmine.createSpy('print').and.resolveTo(true) }
+        }
+      ]
+    });
+    const fixture = TestBed.createComponent(ApiListTableComponent<TestRow>);
+    fixture.componentRef.setInput('rows', rows);
+    fixture.componentRef.setInput('columns', [
+      { key: 'name', label: 'Belge Tarihi', tableWidth: '72px' }
+    ] satisfies ApiListTableColumn<TestRow>[]);
+    fixture.componentRef.setInput('fitToWidth', true);
+    fixture.detectChanges();
+
+    const header = fixture.nativeElement.querySelector(
+      'th[data-key="name"]'
+    ) as HTMLElement;
+    const label = header.querySelector('.sort-label') as HTMLElement;
+    const labelStyle = getComputedStyle(label);
+
+    expect(label.textContent?.trim()).toBe('Belge Tarihi');
+    expect(header.title).toBe('Belge Tarihi');
+    expect(labelStyle.whiteSpace).toBe('normal');
+    expect(labelStyle.textOverflow).toBe('clip');
+  });
+
   it('keeps document references and official document numbers in separate columns', () => {
     const columnSets = [
       FIRMA_SIPARISI_LIST_COLUMNS,
