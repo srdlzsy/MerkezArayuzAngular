@@ -17,6 +17,10 @@ import {
   currentUserHasPermission,
   normalizePermissionCode
 } from '../../../core/admin-warehouse.helpers';
+import {
+  CASH_SUMMARY_MIN_DATE,
+  cashSummaryDateValidator
+} from './icmal-date.validation';
 
 interface ActionFeedback {
   tone: 'error' | 'info';
@@ -46,10 +50,12 @@ const ICMAL_CREATE_PERMISSION = 'kasa-islemleri.icmal-kaydi-girisi.create';
 })
 export class IcmalDokumuListComponent {
   protected readonly page: DocsContentPage = DOCS_PAGES['kasa-sayimlari'];
+  protected readonly minTargetDate = CASH_SUMMARY_MIN_DATE;
+  protected readonly maxTargetDate = this.getDefaultTargetDate();
   protected readonly filtersForm = new FormGroup({
     targetDate: new FormControl<string>(this.getDefaultTargetDate(), {
       nonNullable: true,
-      validators: [Validators.required]
+      validators: [Validators.required, cashSummaryDateValidator(this.maxTargetDate)]
     }),
     search: new FormControl<string>('', {
       nonNullable: true
@@ -70,7 +76,6 @@ export class IcmalDokumuListComponent {
   protected readonly feedback = signal<ActionFeedback | null>(null);
   protected readonly isLoading = signal(false);
   protected readonly lastLoadedDate = signal(this.getDefaultTargetDate());
-  protected readonly maxTargetDate = this.getDefaultTargetDate();
   protected readonly sortKey = signal<SummarySortKey>('summaryDate');
   protected readonly sortDirection = signal<SummarySortDirection>('desc');
 
@@ -163,11 +168,11 @@ export class IcmalDokumuListComponent {
   protected loadSummaries(): void {
     const targetDate = this.filtersForm.controls.targetDate.value.trim();
 
-    if (!targetDate) {
+    if (!targetDate || this.filtersForm.controls.targetDate.invalid) {
       this.feedback.set({
         tone: 'error',
-        title: 'Tarih gerekli',
-        message: 'Icmal listesini getirmek icin once gecerli bir gun secin.'
+        title: 'Gecersiz tarih',
+        message: `Tarih ${this.minTargetDate} ile ${this.maxTargetDate} arasinda olmalidir.`
       });
       return;
     }

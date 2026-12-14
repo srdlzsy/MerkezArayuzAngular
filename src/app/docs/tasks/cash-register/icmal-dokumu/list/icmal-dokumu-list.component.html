@@ -37,7 +37,12 @@
       <div class="lookup-grid">
         <label class="field compact-field date-field">
           <span>Icmal gunu</span>
-          <input type="date" formControlName="targetDate" [max]="maxTargetDate" />
+          <input
+            type="date"
+            formControlName="targetDate"
+            [min]="minTargetDate"
+            [max]="maxTargetDate"
+          />
         </label>
 
         <label class="field field-grow">
