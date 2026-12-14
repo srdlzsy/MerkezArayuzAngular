@@ -1473,6 +1473,28 @@ export interface ITrendyolGoProductCategoryOverridesUpdateApiDto {
   categoryId: number;
 }
 
+export interface ITrendyolGoProductBrandOverrideApiDto {
+  id: string;
+  stockCode: string;
+  trendyolBrandId: number;
+  trendyolBrandName: string;
+  isActive: boolean;
+  updatedBy: string;
+  updatedAtUtc: string;
+}
+
+export interface ITrendyolGoProductBrandOverridesUpdateApiDto {
+  stockCodes: string[];
+  trendyolBrandId: number;
+  trendyolBrandName?: string | null;
+}
+
+export interface ITrendyolGoBarcodeProductInfoApiDto {
+  barcode: string;
+  stockCode: string;
+  productName: string;
+}
+
 export interface ITrendyolGoBranchPosSyncTaskApiDto {
   id: string;
   storeId: number;
@@ -1498,6 +1520,7 @@ export interface ITrendyolGoAdministrationOverviewApiDto {
   branchPosSyncTasks: ITrendyolGoBranchPosSyncTaskApiDto[];
   activeCategoryCount: number;
   activeLeafCategoryCount: number;
+  productBrandOverrides?: ITrendyolGoProductBrandOverrideApiDto[] | null;
 }
 
 export interface ITrendyolGoOrdersQueryApiDto {
@@ -1778,4 +1801,26 @@ export interface ITrendyolGoWorkflowStatusApiDto {
   batchWorkflows: ITrendyolGoBatchWorkflowApiDto[];
   branchPosSyncTasks: ITrendyolGoBranchPosSyncTaskApiDto[];
   branchPosPriceSyncEnabled?: boolean | null;
+}
+
+export interface ITrendyolGoMikroLookupItemApiDto {
+  code: string;
+  name: string;
+  productCount: number;
+}
+
+export interface ITrendyolGoMikroCatalogLookupsApiDto {
+  brands: ITrendyolGoMikroLookupItemApiDto[];
+  categories: ITrendyolGoMikroLookupItemApiDto[];
+  mainGroups: ITrendyolGoMikroLookupItemApiDto[];
+}
+
+export interface ITrendyolGoMikroProductInfoApiDto {
+  stockCode: string;
+  productName: string;
+  barcode?: string | null;
+  mikroBrandCode?: string | null;
+  mikroBrandName?: string | null;
+  mikroCategoryCode?: string | null;
+  mikroCategoryName?: string | null;
 }

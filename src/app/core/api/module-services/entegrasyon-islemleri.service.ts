@@ -95,6 +95,11 @@ import type {
   ITrendyolGoProductCategoryOverrideApiDto,
   ITrendyolGoProductCategoryOverrideUpdateApiDto,
   ITrendyolGoProductCategoryOverridesUpdateApiDto,
+  ITrendyolGoProductBrandOverrideApiDto,
+  ITrendyolGoProductBrandOverridesUpdateApiDto,
+  ITrendyolGoBarcodeProductInfoApiDto,
+  ITrendyolGoMikroCatalogLookupsApiDto,
+  ITrendyolGoMikroProductInfoApiDto,
   ITrendyolGoPriceStockPreviewApiDto,
   ITrendyolGoPriceStockRefreshStatusApiDto,
   ITrendyolGoPriceStockDispatchApiDto,
@@ -1018,6 +1023,60 @@ export class EntegrasyonIslemleriService extends BaseApiService {
   deleteTrendyolGoProductCategoryOverride(id: string) {
     return this.delete<void>(
       `entegrasyon-islemleri/trendyol-go/management/product-overrides/${encodeURIComponent(id)}`
+    );
+  }
+
+  upsertTrendyolGoProductBrandOverrides(
+    request: ITrendyolGoProductBrandOverridesUpdateApiDto
+  ) {
+    return this.put<
+      ITrendyolGoProductBrandOverrideApiDto[],
+      ITrendyolGoProductBrandOverridesUpdateApiDto
+    >(
+      'entegrasyon-islemleri/trendyol-go/management/product-brand-overrides/bulk',
+      request
+    );
+  }
+
+  deleteTrendyolGoProductBrandOverride(id: string) {
+    return this.delete<void>(
+      `entegrasyon-islemleri/trendyol-go/management/product-brand-overrides/${encodeURIComponent(id)}`
+    );
+  }
+
+  lookupTrendyolGoProductsByBarcodes(barcodes: readonly string[]) {
+    return this.post<
+      ITrendyolGoBarcodeProductInfoApiDto[],
+      { barcodes: readonly string[] }
+    >(
+      'entegrasyon-islemleri/trendyol-go/management/products/lookup-by-barcodes',
+      { barcodes }
+    );
+  }
+
+  getTrendyolGoMikroCatalogLookups() {
+    return this.get<ITrendyolGoMikroCatalogLookupsApiDto>(
+      'entegrasyon-islemleri/trendyol-go/management/mikro-catalog-lookups'
+    );
+  }
+
+  searchTrendyolGoMikroProducts(search?: string | null, take = 30) {
+    return this.getWithQuery<ITrendyolGoMikroProductInfoApiDto[]>(
+      'entegrasyon-islemleri/trendyol-go/management/mikro-products',
+      {
+        search: search?.trim() || undefined,
+        take
+      }
+    );
+  }
+
+  lookupTrendyolGoProductsByStockCodes(stockCodes: readonly string[]) {
+    return this.post<
+      ITrendyolGoMikroProductInfoApiDto[],
+      { stockCodes: readonly string[] }
+    >(
+      'entegrasyon-islemleri/trendyol-go/management/products/lookup-by-stock-codes',
+      { stockCodes }
     );
   }
 

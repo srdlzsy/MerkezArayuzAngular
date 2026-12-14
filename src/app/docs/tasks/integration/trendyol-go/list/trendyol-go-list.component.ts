@@ -23,7 +23,11 @@ import type {
   ITrendyolGoCategorySyncResultApiDto,
   ITrendyolGoCategoryMappingApiDto,
   ITrendyolGoBrandMappingApiDto,
-  ITrendyolGoProductCategoryOverrideApiDto
+  ITrendyolGoProductCategoryOverrideApiDto,
+  ITrendyolGoProductBrandOverrideApiDto,
+  ITrendyolGoMikroCatalogLookupsApiDto,
+  ITrendyolGoMikroLookupItemApiDto,
+  ITrendyolGoMikroProductInfoApiDto
 } from '@interfaces';
 import { finalize, firstValueFrom, Observable } from 'rxjs';
 
@@ -68,8 +72,10 @@ import {
   type DirectTargetScope,
   extractTrendyolGoBatchIds,
   extractTrendyolGoOrderLines,
+  extractTrendyolGoProductBrandPrefix,
   extractTrendyolGoRows,
   filterTrendyolGoWorkflows,
+  foldTurkishToAscii,
   formatTrendyolGoBatchRequestTypeLabel,
   formatTrendyolGoBatchWorkflowKindLabel,
   formatTrendyolGoBatchWorkflowLabel,
@@ -181,6 +187,8 @@ export class TrendyolGoListComponent {
   private directDispatchSessionSeq = 0;
   private directDispatchAbortFlag = false;
   private componentDestroyed = false;
+  private managementMutationSeq = 0;
+  private managementReloadQueued = false;
 
   protected readonly page: DocsContentPage = DOCS_PAGES[TASK_ID];
   protected readonly statuses = [
@@ -246,15 +254,25 @@ export class TrendyolGoListComponent {
   protected readonly selectedCatalogBarcodes = signal<ReadonlySet<string>>(new Set());
   protected readonly selectedCatalogMappingStockCodes = signal<ReadonlySet<string>>(new Set());
   protected readonly quickMappingModalOpen = signal(false);
+  protected readonly quickMappingLoadingTargets = signal(false);
   protected readonly quickMappingTargets = signal<readonly ITrendyolGoCatalogPreviewItemApiDto[]>([]);
-  protected readonly quickMappingActiveTab = signal<'brands' | 'categories' | 'missing-mikro'>('brands');
-  protected readonly quickMappingActiveBrandCode = signal<string | null>(null);
+  protected readonly quickMappingActiveTab = signal<'brands' | 'categories' | 'done'>('brands');
+  protected readonly quickMappingActiveBrandKey = signal<string | null>(null);
   protected readonly quickMappingActiveCategoryKey = signal<string | null>(null);
   protected readonly quickMappingSavedBrands = signal<Readonly<Record<string, { id: number; name: string }>>>({});
   protected readonly quickMappingSavedCategories = signal<
     Readonly<Record<string, { categoryId: number; path: string; scopeLabel: string }>>
   >({});
   protected readonly quickMappingDirty = signal(false);
+  protected readonly quickMappingAutoScanning = signal(false);
+  protected readonly quickMappingAutoBrandMatches = signal<
+    readonly { groupKey: string; groupName: string; productCount: number; brand: { id: number; name: string } }[]
+  >([]);
+  protected readonly quickMappingUnbrandedOption = signal<{ id: number; name: string } | null>(null);
+  protected readonly quickMappingShowAdvancedCategoryMode = signal(false);
+  protected readonly quickMappingDispatchingReady = signal(false);
+  protected readonly quickMappingError = signal<string | null>(null);
+  protected readonly quickMappingSidebarFilter = signal<'all' | 'pending'>('all');
   protected readonly quickMappingBrandSearch = signal('');
   protected readonly quickMappingBrandResults = signal<readonly { id: number; name: string }[]>([]);
   protected readonly quickMappingBrandSearching = signal(false);
@@ -266,6 +284,47 @@ export class TrendyolGoListComponent {
   protected readonly managementBrandSearchQuery = signal('');
   protected readonly managementBrandSearchResults = signal<readonly { id: number; name: string }[]>([]);
   protected readonly managementBrandSearching = signal(false);
+  protected readonly mikroCatalogLookups = signal<ITrendyolGoMikroCatalogLookupsApiDto | null>(null);
+  protected readonly loadingMikroCatalogLookups = signal(false);
+  protected readonly managementMikroBrandSearch = signal('');
+  protected readonly managementMikroCategorySearch = signal('');
+  protected readonly managementTrendyolCategorySearch = signal('');
+  protected readonly managementProductTrendyolCategorySearch = signal('');
+  protected readonly selectedManagementMikroBrand = signal<ITrendyolGoMikroLookupItemApiDto | null>(null);
+  protected readonly selectedManagementMikroCategory = signal<ITrendyolGoMikroLookupItemApiDto | null>(null);
+  protected readonly managementCategoryFormSelectedId = signal<number | null>(null);
+  protected readonly managementProductOverrideSelectedId = signal<number | null>(null);
+  protected readonly activeManagementTab = signal<'stores' | 'brands' | 'categories' | 'overrides' | 'brand-catalog' | 'tree' | 'pos-queue'>('stores');
+  protected readonly managementStoreFormOpen = signal(false);
+  protected readonly managementStoreSearch = signal('');
+  protected readonly managementStoreStatusFilter = signal<'all' | 'active' | 'inactive'>('all');
+  protected readonly managementSavedBrandSearch = signal('');
+  protected readonly managementSavedCategorySearch = signal('');
+  protected readonly managementSavedOverrideSearch = signal('');
+  protected readonly managementPosQueueFilter = signal<'all' | 'issues' | 'succeeded'>('all');
+  protected readonly managementMikroBrandFilter = signal<'all' | 'unmapped' | 'mapped'>('all');
+  protected readonly managementMikroCategoryFilter = signal<'all' | 'unmapped' | 'mapped'>('all');
+  protected readonly brandCatalogItems = signal<readonly { id: number; name: string }[]>([]);
+  protected readonly brandCatalogPage = signal(0);
+  protected readonly brandCatalogSearch = signal('');
+  protected readonly brandCatalogLoading = signal(false);
+  protected readonly brandCatalogHasMore = signal(true);
+  protected readonly brandCatalogLoadedOnce = signal(false);
+  protected readonly overrideProductsByCode = signal<Readonly<Record<string, ITrendyolGoMikroProductInfoApiDto>>>({});
+  protected readonly loadingOverrideProducts = signal(false);
+  protected readonly managementCatOverrideProductSearch = signal('');
+  protected readonly managementCatOverrideProductResults = signal<readonly ITrendyolGoMikroProductInfoApiDto[]>([]);
+  protected readonly managementCatOverrideProductSearching = signal(false);
+  protected readonly managementBrandOverrideProductSearch = signal('');
+  protected readonly managementBrandOverrideProductResults = signal<readonly ITrendyolGoMikroProductInfoApiDto[]>([]);
+  protected readonly managementBrandOverrideProductSearching = signal(false);
+  protected readonly managementBrandOverrideStockCodes = signal<readonly string[]>([]);
+  protected readonly managementBrandOverrideBulkLabel = signal<string | null>(null);
+  protected readonly managementBrandOverrideTrendyolSearch = signal('');
+  protected readonly managementBrandOverrideTrendyolResults = signal<readonly { id: number; name: string }[]>([]);
+  protected readonly managementBrandOverrideTrendyolSearching = signal(false);
+  protected readonly managementBrandOverridePickedBrand = signal<{ id: number; name: string } | null>(null);
+  protected readonly deletingManagementIds = signal<ReadonlySet<string>>(new Set());
 
   // Order card inline package actions (unsupplied / alternative / invoice-link)
   protected readonly unsuppliedReasonOptions = [
@@ -702,9 +761,12 @@ export class TrendyolGoListComponent {
     const groups = new Map<
       string,
       {
+        key: string;
+        kind: 'mikroBrandCode' | 'productBrandOverride';
         code: string;
         name: string;
         productCount: number;
+        stockCodes: string[];
         sampleProducts: string[];
         alreadyMappedBrandId: number | null;
         alreadyMappedBrandName: string | null;
@@ -717,25 +779,44 @@ export class TrendyolGoListComponent {
         existingBrandNames.set(mapping.mikroBrandCode.trim().toLocaleUpperCase('tr-TR'), mapping.trendyolBrandName);
       }
     }
+    const existingProductBrandNames = new Map<string, string>();
+    for (const ov of this.managementOverview()?.productBrandOverrides ?? []) {
+      if (ov.stockCode && ov.trendyolBrandName) {
+        existingProductBrandNames.set(ov.stockCode.trim().toLocaleUpperCase('tr-TR'), ov.trendyolBrandName);
+      }
+    }
 
     for (const item of targets) {
-      const code = item.mikroBrandCode?.trim();
-      if (!code) continue;
       if (!isSingle && item.trendyolBrandId) continue;
-      const existing = groups.get(code);
+      const stockCode = item.stockCode?.trim() || '';
+      if (!stockCode) continue;
+      const code = item.mikroBrandCode?.trim() || '';
+      const isOverride = !code;
+      const prefix = isOverride ? extractTrendyolGoProductBrandPrefix(item.productName || stockCode) : '';
+      const key = isOverride ? `empty:${prefix}` : `mikro:${code}`;
+
+      const existing = groups.get(key);
       if (existing) {
         existing.productCount++;
+        if (!existing.stockCodes.includes(stockCode)) {
+          existing.stockCodes.push(stockCode);
+        }
         if (existing.sampleProducts.length < 3 && item.productName) {
           existing.sampleProducts.push(item.productName);
         }
       } else {
-        groups.set(code, {
+        groups.set(key, {
+          key,
+          kind: isOverride ? 'productBrandOverride' : 'mikroBrandCode',
           code,
-          name: item.mikroBrandName?.trim() || '',
+          name: isOverride ? prefix : item.mikroBrandName?.trim() || code,
           productCount: 1,
+          stockCodes: [stockCode],
           sampleProducts: item.productName ? [item.productName] : [],
           alreadyMappedBrandId: item.trendyolBrandId ?? null,
-          alreadyMappedBrandName: existingBrandNames.get(code.toLocaleUpperCase('tr-TR')) ?? null
+          alreadyMappedBrandName: isOverride
+            ? existingProductBrandNames.get(stockCode.toLocaleUpperCase('tr-TR')) ?? null
+            : existingBrandNames.get(code.toLocaleUpperCase('tr-TR')) ?? null
         });
       }
     }
@@ -743,7 +824,7 @@ export class TrendyolGoListComponent {
     return Array.from(groups.values())
       .map((group) => ({
         ...group,
-        saved: savedMap[group.code] ?? null
+        saved: savedMap[group.key] ?? null
       }))
       .sort((a, b) => b.productCount - a.productCount || (a.name || a.code).localeCompare(b.name || b.code, 'tr-TR'));
   });
@@ -803,35 +884,59 @@ export class TrendyolGoListComponent {
       .sort((a, b) => b.productCount - a.productCount || (a.name || a.key).localeCompare(b.name || b.key, 'tr-TR'));
   });
 
-  protected readonly quickMappingEmptyBrandTargets = computed(() => {
-    const seen = new Set<string>();
-    const result: { stockCode: string; productName: string; barcode: string }[] = [];
-    for (const item of this.quickMappingTargets()) {
-      if (item.mikroBrandCode?.trim() || item.trendyolBrandId) continue;
-      const stockCode = item.stockCode?.trim() || '';
-      if (!stockCode || seen.has(stockCode)) continue;
-      seen.add(stockCode);
-      result.push({
-        stockCode,
-        productName: item.productName || '-',
-        barcode: item.barcode || '-'
-      });
-    }
-    return result;
-  });
-
   protected readonly quickMappingPendingBrandCount = computed(
     () => this.quickMappingBrandGroups().filter((group) => !group.saved && !group.alreadyMappedBrandId).length
   );
   protected readonly quickMappingPendingCategoryCount = computed(
     () => this.quickMappingCategoryGroups().filter((group) => !group.saved && !group.alreadyMappedCategoryId).length
   );
+  protected readonly quickMappingAllDone = computed(
+    () => this.quickMappingPendingBrandCount() === 0 && this.quickMappingPendingCategoryCount() === 0
+  );
+  protected readonly quickMappingTotalGroupsCount = computed(
+    () => this.quickMappingBrandGroups().length + this.quickMappingCategoryGroups().length
+  );
+  protected readonly quickMappingCompletedGroupsCount = computed(() =>
+    Math.max(
+      0,
+      this.quickMappingTotalGroupsCount()
+        - this.quickMappingPendingBrandCount()
+        - this.quickMappingPendingCategoryCount()
+    )
+  );
+  protected readonly quickMappingProgressPercent = computed(() => {
+    const total = this.quickMappingTotalGroupsCount();
+    if (!total) return 100;
+    return Math.round((this.quickMappingCompletedGroupsCount() / total) * 100);
+  });
+  protected readonly quickMappingVisibleBrandGroups = computed(() => {
+    const groups = this.quickMappingBrandGroups();
+    if (this.quickMappingSidebarFilter() !== 'pending') return groups;
+    const activeKey = this.quickMappingActiveBrandKey();
+    const pending = groups.filter(
+      (group) => (!group.saved && !group.alreadyMappedBrandId) || group.key === activeKey
+    );
+    return pending.length ? pending : groups;
+  });
+  protected readonly quickMappingVisibleCategoryGroups = computed(() => {
+    const groups = this.quickMappingCategoryGroups();
+    if (this.quickMappingSidebarFilter() !== 'pending') return groups;
+    const activeKey = this.quickMappingActiveCategoryKey();
+    const pending = groups.filter(
+      (group) => (!group.saved && !group.alreadyMappedCategoryId) || group.key === activeKey
+    );
+    return pending.length ? pending : groups;
+  });
+  protected readonly quickMappingPendingAutoBrandMatches = computed(() => {
+    const saved = this.quickMappingSavedBrands();
+    return this.quickMappingAutoBrandMatches().filter((match) => !saved[match.groupKey]);
+  });
   protected readonly quickMappingActiveBrandGroup = computed(() => {
     const groups = this.quickMappingBrandGroups();
     if (!groups.length) return null;
-    const activeCode = this.quickMappingActiveBrandCode();
-    return groups.find((group) => group.code === activeCode)
-      ?? groups.find((group) => !group.saved)
+    const activeKey = this.quickMappingActiveBrandKey();
+    return groups.find((group) => group.key === activeKey)
+      ?? groups.find((group) => !group.saved && !group.alreadyMappedBrandId)
       ?? groups[0];
   });
   protected readonly quickMappingActiveCategoryGroup = computed(() => {
@@ -839,7 +944,7 @@ export class TrendyolGoListComponent {
     if (!groups.length) return null;
     const activeKey = this.quickMappingActiveCategoryKey();
     return groups.find((group) => group.key === activeKey)
-      ?? groups.find((group) => !group.saved)
+      ?? groups.find((group) => !group.saved && !group.alreadyMappedCategoryId)
       ?? groups[0];
   });
   protected readonly quickMappingSavedCounts = computed(() => ({
@@ -879,6 +984,260 @@ export class TrendyolGoListComponent {
   });
   protected readonly quickMappingSelectedCategory = computed(() => {
     const id = this.quickMappingSelectedCategoryId();
+    if (!id) return null;
+    return this.managementLeafCategories().find((item) => item.categoryId === id) ?? null;
+  });
+  protected readonly mappedMikroBrandCodes = computed(() => {
+    const set = new Set<string>();
+    for (const item of this.managementOverview()?.brandMappings ?? []) {
+      if (item.mikroBrandCode) {
+        set.add(item.mikroBrandCode.trim().toLocaleUpperCase('tr-TR'));
+      }
+    }
+    return set;
+  });
+  protected readonly mappedMikroCategoryCodes = computed(() => {
+    const set = new Set<string>();
+    for (const item of this.managementOverview()?.categoryMappings ?? []) {
+      if (item.mikroCategoryCode) {
+        set.add(item.mikroCategoryCode.trim().toLocaleUpperCase('tr-TR'));
+      }
+    }
+    return set;
+  });
+  protected readonly mikroBrandNameByCode = computed(() => {
+    const map = new Map<string, string>();
+    for (const item of this.mikroCatalogLookups()?.brands ?? []) {
+      map.set(item.code.trim().toLocaleUpperCase('tr-TR'), item.name);
+    }
+    return map;
+  });
+  protected readonly mikroCategoryNameByCode = computed(() => {
+    const map = new Map<string, string>();
+    for (const item of this.mikroCatalogLookups()?.categories ?? []) {
+      map.set(item.code.trim().toLocaleUpperCase('tr-TR'), item.name);
+    }
+    return map;
+  });
+  protected readonly managementActiveStoresCount = computed(
+    () => (this.managementOverview()?.stores ?? []).filter((store) => store.isActive).length
+  );
+  protected readonly managementTotalOverridesCount = computed(() => {
+    const mgmt = this.managementOverview();
+    if (!mgmt) return 0;
+    return mgmt.productOverrides.length + (mgmt.productBrandOverrides?.length ?? 0);
+  });
+  protected readonly filteredManagementStores = computed(() => {
+    const stores = this.managementOverview()?.stores ?? [];
+    const status = this.managementStoreStatusFilter();
+    const query = foldTurkishToAscii(this.managementStoreSearch().trim()).toLowerCase();
+    return stores.filter((store) => {
+      if (status === 'active' && !store.isActive) return false;
+      if (status === 'inactive' && store.isActive) return false;
+      if (!query) return true;
+      const hay = foldTurkishToAscii(`${store.storeName} ${store.storeId} ${store.warehouseNo} ${store.source}`).toLowerCase();
+      return hay.includes(query);
+    });
+  });
+  protected readonly filteredManagementBrandMappings = computed(() => {
+    const items = this.managementOverview()?.brandMappings ?? [];
+    const query = foldTurkishToAscii(this.managementSavedBrandSearch().trim()).toLowerCase();
+    if (!query) return items;
+    const names = this.mikroBrandNameByCode();
+    return items.filter((item) => {
+      const mikroName = names.get(item.mikroBrandCode.trim().toLocaleUpperCase('tr-TR')) ?? '';
+      const hay = foldTurkishToAscii(`${item.mikroBrandCode} ${mikroName} ${item.trendyolBrandId} ${item.trendyolBrandName}`).toLowerCase();
+      return hay.includes(query);
+    });
+  });
+  protected readonly filteredManagementCategoryMappings = computed(() => {
+    const items = this.managementOverview()?.categoryMappings ?? [];
+    const query = foldTurkishToAscii(this.managementSavedCategorySearch().trim()).toLowerCase();
+    if (!query) return items;
+    const names = this.mikroCategoryNameByCode();
+    return items.filter((item) => {
+      const mikroName = names.get(item.mikroCategoryCode.trim().toLocaleUpperCase('tr-TR')) ?? '';
+      const hay = foldTurkishToAscii(
+        `${item.mikroCategoryCode} ${mikroName} ${item.mikroMainGroupCode ?? ''} ${item.categoryId} ${item.categoryPath ?? ''} ${item.categoryName ?? ''}`
+      ).toLowerCase();
+      return hay.includes(query);
+    });
+  });
+  protected readonly filteredManagementProductOverrides = computed(() => {
+    const items = this.managementOverview()?.productOverrides ?? [];
+    const query = foldTurkishToAscii(this.managementSavedOverrideSearch().trim()).toLowerCase();
+    if (!query) return items;
+    const products = this.overrideProductsByCode();
+    return items.filter((item) => {
+      const info = products[item.stockCode.trim().toLocaleUpperCase('tr-TR')];
+      const hay = foldTurkishToAscii(
+        `${item.stockCode} ${info?.productName ?? ''} ${info?.barcode ?? ''} ${info?.mikroCategoryName ?? ''} ${item.categoryId} ${item.categoryPath ?? ''} ${item.categoryName ?? ''}`
+      ).toLowerCase();
+      return hay.includes(query);
+    });
+  });
+  protected readonly filteredManagementProductBrandOverrides = computed(() => {
+    const items = this.managementOverview()?.productBrandOverrides ?? [];
+    const query = foldTurkishToAscii(this.managementSavedOverrideSearch().trim()).toLowerCase();
+    if (!query) return items;
+    const products = this.overrideProductsByCode();
+    return items.filter((item) => {
+      const info = products[item.stockCode.trim().toLocaleUpperCase('tr-TR')];
+      const hay = foldTurkishToAscii(
+        `${item.stockCode} ${info?.productName ?? ''} ${info?.barcode ?? ''} ${info?.mikroCategoryName ?? ''} ${item.trendyolBrandId} ${item.trendyolBrandName ?? ''}`
+      ).toLowerCase();
+      return hay.includes(query);
+    });
+  });
+  protected readonly productBrandOverrideGroups = computed(() => {
+    const groups = new Map<number, { brandId: number; brandName: string; stockCodes: string[] }>();
+    for (const item of this.managementOverview()?.productBrandOverrides ?? []) {
+      const existing = groups.get(item.trendyolBrandId);
+      if (existing) {
+        existing.stockCodes.push(item.stockCode);
+      } else {
+        groups.set(item.trendyolBrandId, {
+          brandId: item.trendyolBrandId,
+          brandName: item.trendyolBrandName || `Marka #${item.trendyolBrandId}`,
+          stockCodes: [item.stockCode]
+        });
+      }
+    }
+    return Array.from(groups.values())
+      .filter((group) => group.stockCodes.length >= 2)
+      .sort((a, b) => (a.brandId === 7542 ? -1 : b.brandId === 7542 ? 1 : b.stockCodes.length - a.stockCodes.length));
+  });
+  protected readonly brandCatalogMikroUsageMap = computed(() => {
+    const map = new Map<number, string[]>();
+    const names = this.mikroBrandNameByCode();
+    for (const item of this.managementOverview()?.brandMappings ?? []) {
+      const label = names.get(item.mikroBrandCode.trim().toLocaleUpperCase('tr-TR'))
+        ? `${item.mikroBrandCode} (${names.get(item.mikroBrandCode.trim().toLocaleUpperCase('tr-TR'))})`
+        : item.mikroBrandCode;
+      const list = map.get(item.trendyolBrandId) ?? [];
+      list.push(label);
+      map.set(item.trendyolBrandId, list);
+    }
+    return map;
+  });
+  protected readonly brandCatalogMappedCount = computed(() => {
+    const usage = this.brandCatalogMikroUsageMap();
+    return this.brandCatalogItems().filter((brand) => (usage.get(brand.id)?.length ?? 0) > 0).length;
+  });
+  protected readonly selectedExistingBrandOverrides = computed(() => {
+    const selected = new Set(
+      this.managementBrandOverrideStockCodes().map((code) => code.trim().toLocaleUpperCase('tr-TR'))
+    );
+    if (!selected.size) return [];
+    return (this.managementOverview()?.productBrandOverrides ?? []).filter((item) =>
+      selected.has(item.stockCode.trim().toLocaleUpperCase('tr-TR'))
+    );
+  });
+  protected readonly mikroBrandProductCountByCode = computed(() => {
+    const map = new Map<string, number>();
+    for (const item of this.mikroCatalogLookups()?.brands ?? []) {
+      map.set(item.code.trim().toLocaleUpperCase('tr-TR'), item.productCount);
+    }
+    return map;
+  });
+  protected readonly mikroCategoryProductCountByCode = computed(() => {
+    const map = new Map<string, number>();
+    for (const item of this.mikroCatalogLookups()?.categories ?? []) {
+      map.set(item.code.trim().toLocaleUpperCase('tr-TR'), item.productCount);
+    }
+    return map;
+  });
+  protected readonly filteredManagementPosTasks = computed(() => {
+    const tasks = this.branchPosSyncTasks();
+    const filter = this.managementPosQueueFilter();
+    if (filter === 'issues') {
+      return tasks.filter((task) => task.status !== 'Succeeded');
+    }
+    if (filter === 'succeeded') {
+      return tasks.filter((task) => task.status === 'Succeeded');
+    }
+    return tasks;
+  });
+  protected readonly managementMikroMainGroups = computed<readonly ITrendyolGoMikroLookupItemApiDto[]>(() =>
+    this.mikroCatalogLookups()?.mainGroups ?? []
+  );
+  protected readonly filteredManagementMikroBrands = computed<readonly ITrendyolGoMikroLookupItemApiDto[]>(() => {
+    const items = this.mikroCatalogLookups()?.brands ?? [];
+    const filter = this.managementMikroBrandFilter();
+    const mapped = this.mappedMikroBrandCodes();
+    const query = foldTurkishToAscii(this.managementMikroBrandSearch().trim()).toLowerCase();
+    const tokens = query ? query.split(/\s+/).filter(Boolean) : [];
+    const filtered = items.filter((item) => {
+      const isMapped = mapped.has(item.code.trim().toLocaleUpperCase('tr-TR'));
+      if (filter === 'unmapped' && isMapped) return false;
+      if (filter === 'mapped' && !isMapped) return false;
+      if (!tokens.length) return true;
+      const hay = foldTurkishToAscii(`${item.code} ${item.name}`).toLowerCase();
+      return tokens.every((token) => hay.includes(token));
+    });
+    return filtered.slice(0, query ? 50 : 25);
+  });
+  protected readonly filteredManagementMikroCategories = computed<readonly ITrendyolGoMikroLookupItemApiDto[]>(() => {
+    const items = this.mikroCatalogLookups()?.categories ?? [];
+    const filter = this.managementMikroCategoryFilter();
+    const mapped = this.mappedMikroCategoryCodes();
+    const query = foldTurkishToAscii(this.managementMikroCategorySearch().trim()).toLowerCase();
+    const tokens = query ? query.split(/\s+/).filter(Boolean) : [];
+    const filtered = items.filter((item) => {
+      const isMapped = mapped.has(item.code.trim().toLocaleUpperCase('tr-TR'));
+      if (filter === 'unmapped' && isMapped) return false;
+      if (filter === 'mapped' && !isMapped) return false;
+      if (!tokens.length) return true;
+      const hay = foldTurkishToAscii(`${item.code} ${item.name}`).toLowerCase();
+      return tokens.every((token) => hay.includes(token));
+    });
+    return filtered.slice(0, query ? 50 : 25);
+  });
+  protected readonly managementSuggestedTrendyolCategories = computed<readonly ITrendyolGoRankedCategorySuggestion[]>(() => {
+    const selectedMikroCat = this.selectedManagementMikroCategory();
+    if (!selectedMikroCat) return [];
+    return rankTrendyolGoCategorySuggestions(
+      selectedMikroCat.name || selectedMikroCat.code,
+      [],
+      this.managementLeafCategories(),
+      5
+    );
+  });
+  protected readonly filteredManagementTrendyolCategories = computed(() => {
+    const leafCategories = this.managementLeafCategories();
+    const query = foldTurkishToAscii(this.managementTrendyolCategorySearch().trim()).toLowerCase();
+    if (!query) {
+      return leafCategories.slice(0, 40);
+    }
+    const tokens = query.split(/\s+/).filter(Boolean);
+    return leafCategories
+      .filter((category) => {
+        const hay = foldTurkishToAscii(`${category.categoryId} ${category.name} ${category.path}`).toLowerCase();
+        return tokens.every((token) => hay.includes(token));
+      })
+      .slice(0, 50);
+  });
+  protected readonly filteredManagementProductTrendyolCategories = computed(() => {
+    const leafCategories = this.managementLeafCategories();
+    const query = foldTurkishToAscii(this.managementProductTrendyolCategorySearch().trim()).toLowerCase();
+    if (!query) {
+      return leafCategories.slice(0, 30);
+    }
+    const tokens = query.split(/\s+/).filter(Boolean);
+    return leafCategories
+      .filter((category) => {
+        const hay = foldTurkishToAscii(`${category.categoryId} ${category.name} ${category.path}`).toLowerCase();
+        return tokens.every((token) => hay.includes(token));
+      })
+      .slice(0, 50);
+  });
+  protected readonly selectedManagementTrendyolCategory = computed(() => {
+    const id = this.managementCategoryFormSelectedId();
+    if (!id) return null;
+    return this.managementLeafCategories().find((item) => item.categoryId === id) ?? null;
+  });
+  protected readonly selectedManagementProductTrendyolCategory = computed(() => {
+    const id = this.managementProductOverrideSelectedId();
     if (!id) return null;
     return this.managementLeafCategories().find((item) => item.categoryId === id) ?? null;
   });
@@ -1219,38 +1578,421 @@ export class TrendyolGoListComponent {
       });
   }
 
-  protected openManagement(): void {
+  protected openManagement(tab?: 'stores' | 'brands' | 'categories' | 'overrides' | 'brand-catalog' | 'tree' | 'pos-queue'): void {
     this.activeView.set('management');
+    if (tab) {
+      this.activeManagementTab.set(tab);
+    }
     if (!this.managementOverview()) {
       this.loadManagement();
     }
+    if (!this.mikroCatalogLookups()) {
+      this.loadMikroCatalogLookups();
+    }
+    if (tab === 'brand-catalog' && !this.brandCatalogLoadedOnce()) {
+      void this.loadBrandCatalog(0);
+    }
   }
 
-  protected loadManagement(): void {
-    if (!this.canDetail() || this.loadingManagement()) return;
+  protected setManagementTab(tab: 'stores' | 'brands' | 'categories' | 'overrides' | 'brand-catalog' | 'tree' | 'pos-queue'): void {
+    this.activeManagementTab.set(tab);
+    if ((tab === 'brands' || tab === 'categories' || tab === 'overrides' || tab === 'brand-catalog') && !this.mikroCatalogLookups()) {
+      this.loadMikroCatalogLookups();
+    }
+    if (tab === 'brand-catalog' && !this.brandCatalogLoadedOnce()) {
+      void this.loadBrandCatalog(0);
+    }
+  }
 
+  protected loadMikroCatalogLookups(force = false): void {
+    if (!this.canDetail() || this.loadingMikroCatalogLookups()) return;
+    if (!force && this.mikroCatalogLookups()) return;
+
+    this.loadingMikroCatalogLookups.set(true);
+    this.service
+      .getTrendyolGoMikroCatalogLookups()
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.loadingMikroCatalogLookups.set(false))
+      )
+      .subscribe({
+        next: (lookups: ITrendyolGoMikroCatalogLookupsApiDto) => this.mikroCatalogLookups.set(lookups),
+        error: () => undefined
+      });
+  }
+
+  protected isDeletingManagementItem(id: string | null | undefined): boolean {
+    if (!id) return false;
+    return this.deletingManagementIds().has(id);
+  }
+
+  private setManagementDeleting(id: string, deleting: boolean): void {
+    this.deletingManagementIds.update((current) => {
+      const next = new Set(current);
+      if (deleting) {
+        next.add(id);
+      } else {
+        next.delete(id);
+      }
+      return next;
+    });
+  }
+
+  protected loadManagement(force = false): void {
+    if (!this.canDetail()) return;
+    if (this.loadingManagement()) {
+      if (force) {
+        this.managementReloadQueued = true;
+      }
+      return;
+    }
+    if (!this.mikroCatalogLookups()) {
+      this.loadMikroCatalogLookups();
+    }
+
+    const requestSeq = this.managementMutationSeq;
+    this.managementReloadQueued = false;
     this.loadingManagement.set(true);
     this.service
       .getTrendyolGoManagement(this.managementCategorySearch.value)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.loadingManagement.set(false))
+        finalize(() => {
+          this.loadingManagement.set(false);
+          if (this.managementReloadQueued && !this.componentDestroyed) {
+            this.managementReloadQueued = false;
+            this.loadManagement();
+          }
+        })
       )
       .subscribe({
         next: (overview: ITrendyolGoAdministrationOverviewApiDto) => {
-          this.managementOverview.set(overview);
-          this.branchPosSyncTasks.set(overview.branchPosSyncTasks ?? []);
+          if (requestSeq !== this.managementMutationSeq) {
+            this.managementReloadQueued = true;
+            return;
+          }
+          const normalizedOverview: ITrendyolGoAdministrationOverviewApiDto = {
+            ...overview,
+            brandMappings: (overview.brandMappings ?? []).filter((item) => item.isActive !== false),
+            categoryMappings: (overview.categoryMappings ?? []).filter((item) => item.isActive !== false),
+            productOverrides: (overview.productOverrides ?? []).filter((item) => item.isActive !== false),
+            productBrandOverrides: (overview.productBrandOverrides ?? []).filter((item) => item.isActive !== false)
+          };
+          this.managementOverview.set(normalizedOverview);
+          this.branchPosSyncTasks.set(normalizedOverview.branchPosSyncTasks ?? []);
           this.managementSettingsForm.patchValue({
-            priceListNo: overview.runtimeSettings.priceListNo,
-            paymentPlanNo: overview.runtimeSettings.paymentPlanNo,
-            stockReserveQuantity: overview.runtimeSettings.stockReserveQuantity,
-            branchPosPriceSyncEnabled: overview.runtimeSettings.branchPosPriceSyncEnabled,
-            useStockSummaryTable: overview.runtimeSettings.useStockSummaryTable ?? true
+            priceListNo: normalizedOverview.runtimeSettings.priceListNo,
+            paymentPlanNo: normalizedOverview.runtimeSettings.paymentPlanNo,
+            stockReserveQuantity: normalizedOverview.runtimeSettings.stockReserveQuantity,
+            branchPosPriceSyncEnabled: normalizedOverview.runtimeSettings.branchPosPriceSyncEnabled,
+            useStockSummaryTable: normalizedOverview.runtimeSettings.useStockSummaryTable ?? true
           }, { emitEvent: false });
+          void this.loadOverrideProductsMetadata(normalizedOverview);
         },
         error: (error: unknown) =>
           this.setFeedback('error', getErrorMessage(error, 'Trendyol Go yonetim bilgileri alinamadi.'))
       });
+  }
+
+  private async loadOverrideProductsMetadata(overview: ITrendyolGoAdministrationOverviewApiDto): Promise<void> {
+    const codes = Array.from(new Set([
+      ...(overview.productOverrides ?? []).map((item) => item.stockCode?.trim() || ''),
+      ...(overview.productBrandOverrides ?? []).map((item) => item.stockCode?.trim() || '')
+    ].filter(Boolean)));
+    if (!codes.length) return;
+
+    this.loadingOverrideProducts.set(true);
+    try {
+      const products = await firstValueFrom(this.service.lookupTrendyolGoProductsByStockCodes(codes));
+      const map: Record<string, ITrendyolGoMikroProductInfoApiDto> = { ...this.overrideProductsByCode() };
+      for (const product of products ?? []) {
+        if (product.stockCode) {
+          map[product.stockCode.trim().toLocaleUpperCase('tr-TR')] = product;
+        }
+      }
+      this.overrideProductsByCode.set(map);
+    } catch {
+      // ignore metadata enrichment failure
+    } finally {
+      this.loadingOverrideProducts.set(false);
+    }
+  }
+
+  protected getOverrideProductInfo(stockCode: string): ITrendyolGoMikroProductInfoApiDto | null {
+    return this.overrideProductsByCode()[stockCode.trim().toLocaleUpperCase('tr-TR')] ?? null;
+  }
+
+  protected getMikroBrandProductCount(code: string): number {
+    return this.mikroBrandProductCountByCode().get(code.trim().toLocaleUpperCase('tr-TR')) ?? 0;
+  }
+
+  protected getMikroCategoryProductCount(code: string): number {
+    return this.mikroCategoryProductCountByCode().get(code.trim().toLocaleUpperCase('tr-TR')) ?? 0;
+  }
+
+  protected getBrandCatalogMikroUsage(trendyolBrandId: number): readonly string[] {
+    return this.brandCatalogMikroUsageMap().get(trendyolBrandId) ?? [];
+  }
+
+  protected isPotentiallyInactiveBrand(brandId?: number | null): boolean {
+    return brandId === 7542;
+  }
+
+  protected async loadBrandCatalog(page = 0): Promise<void> {
+    if (!this.canList() || this.brandCatalogLoading()) return;
+    const safePage = Math.max(0, page);
+    const search = this.brandCatalogSearch().trim();
+
+    this.brandCatalogLoading.set(true);
+    this.brandCatalogPage.set(safePage);
+    try {
+      const response = await firstValueFrom(
+        this.service.getTrendyolGoBrands({
+          page: search ? 0 : safePage,
+          size: 100,
+          name: search || undefined
+        })
+      );
+      const found = this.parseTrendyolBrandOptions(response);
+      this.brandCatalogItems.set(found);
+      this.brandCatalogHasMore.set(!search && found.length >= 100);
+      this.brandCatalogLoadedOnce.set(true);
+    } catch (error: unknown) {
+      this.brandCatalogItems.set([]);
+      this.setFeedback('error', getErrorMessage(error, 'Trendyol marka listesi alınamadı.'));
+    } finally {
+      this.brandCatalogLoading.set(false);
+    }
+  }
+
+  protected searchBrandCatalog(): void {
+    void this.loadBrandCatalog(0);
+  }
+
+  protected clearBrandCatalogSearch(): void {
+    this.brandCatalogSearch.set('');
+    void this.loadBrandCatalog(0);
+  }
+
+  protected useBrandFromCatalog(brand: { id: number; name: string }): void {
+    this.pickManagementBrand(brand);
+    this.setManagementTab('brands');
+    this.setFeedback('info', `#${brand.id} ${brand.name} seçildi. Şimdi sol taraftan eşlenecek Mikro markasını seçip kaydedin.`);
+  }
+
+  protected async searchManagementCatOverrideProducts(): Promise<void> {
+    const term = this.managementCatOverrideProductSearch().trim();
+    if (!term || this.managementCatOverrideProductSearching()) return;
+    this.managementCatOverrideProductSearching.set(true);
+    try {
+      const found = await firstValueFrom(this.service.searchTrendyolGoMikroProducts(term, 25));
+      this.managementCatOverrideProductResults.set(found ?? []);
+    } catch {
+      this.managementCatOverrideProductResults.set([]);
+    } finally {
+      this.managementCatOverrideProductSearching.set(false);
+    }
+  }
+
+  protected pickManagementCatOverrideProduct(product: ITrendyolGoMikroProductInfoApiDto): void {
+    this.managementProductOverrideForm.patchValue({ stockCode: product.stockCode });
+    this.overrideProductsByCode.update((current) => ({
+      ...current,
+      [product.stockCode.trim().toLocaleUpperCase('tr-TR')]: product
+    }));
+    this.managementCatOverrideProductResults.set([]);
+    this.managementCatOverrideProductSearch.set(`${product.stockCode} — ${product.productName}`);
+  }
+
+  protected async searchManagementBrandOverrideProducts(): Promise<void> {
+    const term = this.managementBrandOverrideProductSearch().trim();
+    if (!term || this.managementBrandOverrideProductSearching()) return;
+    this.managementBrandOverrideProductSearching.set(true);
+    try {
+      const found = await firstValueFrom(this.service.searchTrendyolGoMikroProducts(term, 25));
+      this.managementBrandOverrideProductResults.set(found ?? []);
+    } catch {
+      this.managementBrandOverrideProductResults.set([]);
+    } finally {
+      this.managementBrandOverrideProductSearching.set(false);
+    }
+  }
+
+  protected pickManagementBrandOverrideProduct(product: ITrendyolGoMikroProductInfoApiDto): void {
+    this.managementBrandOverrideStockCodes.set([product.stockCode]);
+    this.managementBrandOverrideBulkLabel.set(`${product.stockCode} — ${product.productName}`);
+    this.overrideProductsByCode.update((current) => ({
+      ...current,
+      [product.stockCode.trim().toLocaleUpperCase('tr-TR')]: product
+    }));
+    this.managementBrandOverrideProductResults.set([]);
+    this.managementBrandOverrideProductSearch.set('');
+    const prefix = extractTrendyolGoProductBrandPrefix(product.productName);
+    if (prefix && !this.managementBrandOverrideTrendyolSearch().trim()) {
+      this.managementBrandOverrideTrendyolSearch.set(prefix);
+      void this.searchManagementBrandOverrideTrendyolBrands();
+    }
+  }
+
+  protected editProductBrandOverride(item: ITrendyolGoProductBrandOverrideApiDto): void {
+    const info = this.getOverrideProductInfo(item.stockCode);
+    this.managementBrandOverrideStockCodes.set([item.stockCode]);
+    this.managementBrandOverrideBulkLabel.set(
+      info ? `${item.stockCode} — ${info.productName}` : item.stockCode
+    );
+    this.managementBrandOverridePickedBrand.set({
+      id: item.trendyolBrandId,
+      name: item.trendyolBrandName || `Marka #${item.trendyolBrandId}`
+    });
+    const hint = info ? extractTrendyolGoProductBrandPrefix(info.productName) : (item.trendyolBrandName || '');
+    if (hint) {
+      this.managementBrandOverrideTrendyolSearch.set(hint);
+      void this.searchManagementBrandOverrideTrendyolBrands();
+    }
+  }
+
+  protected startBulkReplaceProductBrandOverrides(group: { brandId: number; brandName: string; stockCodes: string[] }): void {
+    this.managementBrandOverrideStockCodes.set([...group.stockCodes]);
+    this.managementBrandOverrideBulkLabel.set(
+      `Toplu Değişim: #${group.brandId} ${group.brandName} (${group.stockCodes.length} ürün)`
+    );
+    this.managementBrandOverridePickedBrand.set(null);
+    this.managementBrandOverrideTrendyolSearch.set('');
+    this.managementBrandOverrideTrendyolResults.set([]);
+  }
+
+  protected resetManagementProductBrandOverrideForm(): void {
+    this.managementBrandOverrideStockCodes.set([]);
+    this.managementBrandOverrideBulkLabel.set(null);
+    this.managementBrandOverridePickedBrand.set(null);
+    this.managementBrandOverrideProductSearch.set('');
+    this.managementBrandOverrideProductResults.set([]);
+    this.managementBrandOverrideTrendyolSearch.set('');
+    this.managementBrandOverrideTrendyolResults.set([]);
+  }
+
+  protected async searchManagementBrandOverrideTrendyolBrands(): Promise<void> {
+    const term = this.managementBrandOverrideTrendyolSearch().trim();
+    if (!term || this.managementBrandOverrideTrendyolSearching()) return;
+    this.managementBrandOverrideTrendyolSearching.set(true);
+    try {
+      const response = await firstValueFrom(
+        this.service.getTrendyolGoBrands({ page: 0, size: 30, name: term })
+      );
+      this.managementBrandOverrideTrendyolResults.set(this.parseTrendyolBrandOptions(response));
+    } catch {
+      this.managementBrandOverrideTrendyolResults.set([]);
+    } finally {
+      this.managementBrandOverrideTrendyolSearching.set(false);
+    }
+  }
+
+  protected async saveManagementProductBrandOverride(): Promise<void> {
+    const codes = this.managementBrandOverrideStockCodes();
+    const brand = this.managementBrandOverridePickedBrand();
+    if (!this.canUpdate() || !codes.length || !brand || this.busyAction()) return;
+
+    this.busyAction.set('management-brand-override-save');
+    try {
+      const saved = await firstValueFrom(this.service.upsertTrendyolGoProductBrandOverrides({
+        stockCodes: [...codes],
+        trendyolBrandId: brand.id,
+        trendyolBrandName: brand.name
+      }));
+      this.managementMutationSeq++;
+      const savedList: readonly ITrendyolGoProductBrandOverrideApiDto[] = saved ?? [];
+      if (savedList.length) {
+        const byCode = new Map<string, ITrendyolGoProductBrandOverrideApiDto>(
+          savedList.map((row) => [row.stockCode.trim().toLocaleUpperCase('tr-TR'), row])
+        );
+        this.managementOverview.update((current) => {
+          if (!current) return current;
+          const remaining = (current.productBrandOverrides ?? []).filter(
+            (row) => !byCode.has(row.stockCode.trim().toLocaleUpperCase('tr-TR'))
+          );
+          return {
+            ...current,
+            productBrandOverrides: [...savedList, ...remaining]
+          };
+        });
+      }
+      this.setFeedback('success', `${codes.length} ürün için marka istisnası (#${brand.id} ${brand.name}) kaydedildi.`);
+      this.resetManagementProductBrandOverrideForm();
+      this.loadManagement(true);
+    } catch (error: unknown) {
+      this.setFeedback('error', getErrorMessage(error, 'Ürün marka istisnası kaydedilemedi.'));
+    } finally {
+      this.busyAction.set(null);
+    }
+  }
+
+  protected async deleteSelectedProductBrandOverrides(): Promise<void> {
+    const targets = this.selectedExistingBrandOverrides();
+    if (!this.canUpdate() || !targets.length || this.busyAction()) return;
+
+    const confirmed = await this.confirmDialog.confirm({
+      title: `${targets.length} ürün marka istisnası kaldırılsın mı?`,
+      message: `Seçili ${targets.length} ürünün özel marka istisnası silinecek ve bu ürünler genel marka kurallarıyla değerlendirilecek.`,
+      confirmText: `${targets.length} İstisnayı Kaldır`,
+      tone: 'danger'
+    });
+    if (!confirmed) return;
+
+    this.busyAction.set('management-brand-override-bulk-delete');
+    for (const item of targets) {
+      this.setManagementDeleting(item.id, true);
+    }
+
+    const removedIds = new Set<string>();
+    const removedCodes = new Set<string>();
+    let firstError: unknown = null;
+
+    try {
+      for (const item of targets) {
+        try {
+          await firstValueFrom(this.service.deleteTrendyolGoProductBrandOverride(item.id));
+          removedIds.add(item.id);
+          removedCodes.add(item.stockCode.trim().toLocaleUpperCase('tr-TR'));
+        } catch (error: unknown) {
+          if (!firstError) firstError = error;
+        } finally {
+          this.setManagementDeleting(item.id, false);
+        }
+      }
+
+      if (removedIds.size > 0) {
+        this.managementMutationSeq++;
+        this.managementOverview.update((current) => {
+          if (!current) return current;
+          return {
+            ...current,
+            productBrandOverrides: (current.productBrandOverrides ?? []).filter(
+              (row) =>
+                !removedIds.has(row.id) &&
+                !removedCodes.has(row.stockCode.trim().toLocaleUpperCase('tr-TR'))
+            )
+          };
+        });
+        const remainingCodes = this.managementBrandOverrideStockCodes().filter(
+          (code) => !removedCodes.has(code.trim().toLocaleUpperCase('tr-TR'))
+        );
+        if (!remainingCodes.length) {
+          this.resetManagementProductBrandOverrideForm();
+        } else {
+          this.managementBrandOverrideStockCodes.set(remainingCodes);
+        }
+        this.loadManagement(true);
+      }
+
+      if (firstError) {
+        const prefix = removedIds.size > 0 ? `${removedIds.size} istisna kaldırıldı; kalanlarda hata: ` : '';
+        this.setFeedback('error', `${prefix}${getErrorMessage(firstError, 'Bazı ürün marka istisnaları kaldırılamadı.')}`);
+      } else {
+        this.setFeedback('success', `${removedIds.size} ürün marka istisnası kaldırıldı.`);
+      }
+    } finally {
+      this.busyAction.set(null);
+    }
   }
 
   protected saveManagementSettings(): void {
@@ -1283,6 +2025,17 @@ export class TrendyolGoListComponent {
       stockReserveQuantity: store.stockReserveQuantity ?? null,
       isActive: store.isActive
     });
+    this.managementStoreFormOpen.set(true);
+  }
+
+  protected openNewManagementStoreForm(): void {
+    this.resetManagementStoreForm();
+    this.managementStoreFormOpen.set(true);
+  }
+
+  protected closeManagementStoreForm(): void {
+    this.resetManagementStoreForm();
+    this.managementStoreFormOpen.set(false);
   }
 
   protected resetManagementStoreForm(): void {
@@ -1317,7 +2070,7 @@ export class TrendyolGoListComponent {
     ).subscribe({
       next: () => {
         this.setFeedback('success', 'Magaza ve Mikro depo eslesmesi kaydedildi.');
-        this.resetManagementStoreForm();
+        this.closeManagementStoreForm();
         this.loadManagement();
         this.loadStores();
       },
@@ -1371,6 +2124,55 @@ export class TrendyolGoListComponent {
       });
   }
 
+  protected getMikroBrandDisplayName(code: string): string {
+    return this.mikroBrandNameByCode().get(code.trim().toLocaleUpperCase('tr-TR')) ?? '';
+  }
+
+  protected getMikroCategoryDisplayName(code: string): string {
+    return this.mikroCategoryNameByCode().get(code.trim().toLocaleUpperCase('tr-TR')) ?? '';
+  }
+
+  protected isMikroBrandMapped(code: string): boolean {
+    return this.mappedMikroBrandCodes().has(code.trim().toLocaleUpperCase('tr-TR'));
+  }
+
+  protected isMikroCategoryMapped(code: string): boolean {
+    return this.mappedMikroCategoryCodes().has(code.trim().toLocaleUpperCase('tr-TR'));
+  }
+
+  protected pickManagementMikroBrand(item: ITrendyolGoMikroLookupItemApiDto): void {
+    this.selectedManagementMikroBrand.set(item);
+    this.managementBrandMappingForm.patchValue({ mikroBrandCode: item.code });
+    this.managementBrandSearchQuery.set(item.name || item.code);
+    void this.searchManagementBrands();
+  }
+
+  protected async pickManagementBrandAsUnbranded(): Promise<void> {
+    const unbranded = await this.ensureUnbrandedOptionLoaded();
+    if (unbranded) {
+      this.pickManagementBrand(unbranded);
+    } else {
+      this.managementBrandSearchQuery.set('Markasiz');
+      void this.searchManagementBrands();
+    }
+  }
+
+  protected pickManagementMikroCategory(item: ITrendyolGoMikroLookupItemApiDto): void {
+    this.selectedManagementMikroCategory.set(item);
+    this.managementCategoryMappingForm.patchValue({ mikroCategoryCode: item.code });
+    this.managementTrendyolCategorySearch.set('');
+  }
+
+  protected pickManagementTrendyolCategory(categoryId: number): void {
+    this.managementCategoryMappingForm.patchValue({ categoryId });
+    this.managementCategoryFormSelectedId.set(categoryId);
+  }
+
+  protected pickManagementProductTrendyolCategory(categoryId: number): void {
+    this.managementProductOverrideForm.patchValue({ categoryId });
+    this.managementProductOverrideSelectedId.set(categoryId);
+  }
+
   protected editCategoryMapping(item: ITrendyolGoCategoryMappingApiDto): void {
     this.managementCategoryMappingForm.reset({
       id: item.id,
@@ -1378,6 +2180,11 @@ export class TrendyolGoListComponent {
       mikroMainGroupCode: item.mikroMainGroupCode ?? '',
       categoryId: item.categoryId
     });
+    this.managementCategoryFormSelectedId.set(item.categoryId);
+    const lookup = this.mikroCatalogLookups()?.categories.find(
+      (cat) => cat.code.trim().toLocaleUpperCase('tr-TR') === item.mikroCategoryCode.trim().toLocaleUpperCase('tr-TR')
+    ) ?? null;
+    this.selectedManagementMikroCategory.set(lookup);
   }
 
   protected resetCategoryMappingForm(): void {
@@ -1387,6 +2194,10 @@ export class TrendyolGoListComponent {
       mikroMainGroupCode: '',
       categoryId: null
     });
+    this.managementCategoryFormSelectedId.set(null);
+    this.selectedManagementMikroCategory.set(null);
+    this.managementMikroCategorySearch.set('');
+    this.managementTrendyolCategorySearch.set('');
   }
 
   protected saveCategoryMapping(): void {
@@ -1407,35 +2218,56 @@ export class TrendyolGoListComponent {
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.busyAction.set(null))
     ).subscribe({
-      next: () => {
-        this.setFeedback('success', 'Mikro kategori eslemesi kaydedildi.');
+      next: (saved: ITrendyolGoCategoryMappingApiDto) => {
+        this.managementMutationSeq++;
+        if (saved) {
+          this.managementOverview.update((current) => {
+            if (!current) return current;
+            const remaining = current.categoryMappings.filter(
+              (row) => row.id !== saved.id && row.id !== value.id
+            );
+            return { ...current, categoryMappings: [saved, ...remaining] };
+          });
+        }
+        this.setFeedback('success', 'Mikro kategori eşlemesi kaydedildi.');
         this.resetCategoryMappingForm();
-        this.loadManagement();
+        this.loadManagement(true);
       },
       error: (error: unknown) =>
-        this.setFeedback('error', getErrorMessage(error, 'Kategori eslemesi kaydedilemedi.'))
+        this.setFeedback('error', getErrorMessage(error, 'Kategori eşlemesi kaydedilemedi.'))
     });
   }
 
   protected async deleteCategoryMapping(item: ITrendyolGoCategoryMappingApiDto): Promise<void> {
-    if (!this.canUpdate() || this.busyAction()) return;
+    if (!this.canUpdate() || this.isDeletingManagementItem(item.id)) return;
     if (!await this.confirmDialog.confirm({
-      title: 'Kategori eslemesi kaldirilsin mi?',
-      message: `${item.mikroCategoryCode} eslemesi kaldirilinca ilgili yeni urunler tekrar esleme bekler.`,
-      confirmText: 'Kaldir',
+      title: 'Kategori eşlemesi kaldırılsın mı?',
+      message: `${item.mikroCategoryCode} eşlemesi kaldırılınca ilgili yeni ürünler tekrar eşleme bekler.`,
+      confirmText: 'Kaldır',
       tone: 'danger'
     })) return;
 
-    this.busyAction.set('management-category-delete');
-    this.service.deleteTrendyolGoCategoryMapping(item.id)
-      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.busyAction.set(null)))
-      .subscribe({
-        next: () => {
-          this.setFeedback('success', 'Kategori eslemesi kaldirildi.');
-          this.loadManagement();
-        },
-        error: (error: unknown) => this.setFeedback('error', getErrorMessage(error, 'Esleme kaldirilamadi.'))
+    this.setManagementDeleting(item.id, true);
+    try {
+      await firstValueFrom(this.service.deleteTrendyolGoCategoryMapping(item.id));
+      this.managementMutationSeq++;
+      this.managementOverview.update((current) => {
+        if (!current) return current;
+        return {
+          ...current,
+          categoryMappings: current.categoryMappings.filter((row) => row.id !== item.id)
+        };
       });
+      if (this.managementCategoryMappingForm.controls.id.value === item.id) {
+        this.resetCategoryMappingForm();
+      }
+      this.setFeedback('success', 'Kategori eşlemesi kaldırıldı.');
+      this.loadManagement(true);
+    } catch (error: unknown) {
+      this.setFeedback('error', getErrorMessage(error, 'Kategori eşlemesi kaldırılamadı.'));
+    } finally {
+      this.setManagementDeleting(item.id, false);
+    }
   }
 
   protected editBrandMapping(item: ITrendyolGoBrandMappingApiDto): void {
@@ -1445,6 +2277,10 @@ export class TrendyolGoListComponent {
       trendyolBrandId: item.trendyolBrandId,
       trendyolBrandName: item.trendyolBrandName ?? ''
     });
+    const lookup = this.mikroCatalogLookups()?.brands.find(
+      (brand) => brand.code.trim().toLocaleUpperCase('tr-TR') === item.mikroBrandCode.trim().toLocaleUpperCase('tr-TR')
+    ) ?? null;
+    this.selectedManagementMikroBrand.set(lookup);
   }
 
   protected resetBrandMappingForm(): void {
@@ -1454,6 +2290,10 @@ export class TrendyolGoListComponent {
       trendyolBrandId: null,
       trendyolBrandName: ''
     });
+    this.selectedManagementMikroBrand.set(null);
+    this.managementMikroBrandSearch.set('');
+    this.managementBrandSearchQuery.set('');
+    this.managementBrandSearchResults.set([]);
   }
 
   protected saveBrandMapping(): void {
@@ -1474,10 +2314,20 @@ export class TrendyolGoListComponent {
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.busyAction.set(null))
     ).subscribe({
-      next: () => {
+      next: (saved: ITrendyolGoBrandMappingApiDto) => {
+        this.managementMutationSeq++;
+        if (saved) {
+          this.managementOverview.update((current) => {
+            if (!current) return current;
+            const remaining = current.brandMappings.filter(
+              (row) => row.id !== saved.id && row.id !== value.id
+            );
+            return { ...current, brandMappings: [saved, ...remaining] };
+          });
+        }
         this.setFeedback('success', 'Mikro ve Trendyol marka eşlemesi kaydedildi. Sonraki katalog işlemleri bu eşlemeyi yerel veritabanından kullanacak.');
         this.resetBrandMappingForm();
-        this.loadManagement();
+        this.loadManagement(true);
       },
       error: (error: unknown) =>
         this.setFeedback('error', getErrorMessage(error, 'Marka eşlemesi kaydedilemedi.'))
@@ -1485,7 +2335,7 @@ export class TrendyolGoListComponent {
   }
 
   protected async deleteBrandMapping(item: ITrendyolGoBrandMappingApiDto): Promise<void> {
-    if (!this.canUpdate() || this.busyAction()) return;
+    if (!this.canUpdate() || this.isDeletingManagementItem(item.id)) return;
     if (!await this.confirmDialog.confirm({
       title: 'Marka eşlemesi kaldırılsın mı?',
       message: `${item.mikroBrandCode} markasındaki yeni ürünler tekrar marka eşlemesi bekleyebilir.`,
@@ -1493,16 +2343,27 @@ export class TrendyolGoListComponent {
       tone: 'danger'
     })) return;
 
-    this.busyAction.set('management-brand-delete');
-    this.service.deleteTrendyolGoBrandMapping(item.id)
-      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.busyAction.set(null)))
-      .subscribe({
-        next: () => {
-          this.setFeedback('success', 'Marka eşlemesi kaldırıldı.');
-          this.loadManagement();
-        },
-        error: (error: unknown) => this.setFeedback('error', getErrorMessage(error, 'Marka eşlemesi kaldırılamadı.'))
+    this.setManagementDeleting(item.id, true);
+    try {
+      await firstValueFrom(this.service.deleteTrendyolGoBrandMapping(item.id));
+      this.managementMutationSeq++;
+      this.managementOverview.update((current) => {
+        if (!current) return current;
+        return {
+          ...current,
+          brandMappings: current.brandMappings.filter((row) => row.id !== item.id)
+        };
       });
+      if (this.managementBrandMappingForm.controls.id.value === item.id) {
+        this.resetBrandMappingForm();
+      }
+      this.setFeedback('success', 'Marka eşlemesi kaldırıldı.');
+      this.loadManagement(true);
+    } catch (error: unknown) {
+      this.setFeedback('error', getErrorMessage(error, 'Marka eşlemesi kaldırılamadı.'));
+    } finally {
+      this.setManagementDeleting(item.id, false);
+    }
   }
 
   protected editProductOverride(item: ITrendyolGoProductCategoryOverrideApiDto): void {
@@ -1511,10 +2372,54 @@ export class TrendyolGoListComponent {
       stockCode: item.stockCode,
       categoryId: item.categoryId
     });
+    this.managementProductOverrideSelectedId.set(item.categoryId);
   }
 
   protected resetProductOverrideForm(): void {
     this.managementProductOverrideForm.reset({ id: null, stockCode: '', categoryId: null });
+    this.managementProductOverrideSelectedId.set(null);
+    this.managementProductTrendyolCategorySearch.set('');
+  }
+
+  protected async deleteProductBrandOverride(item: ITrendyolGoProductBrandOverrideApiDto): Promise<void> {
+    if (!this.canUpdate() || this.isDeletingManagementItem(item.id)) return;
+    if (!await this.confirmDialog.confirm({
+      title: 'Ürün marka istisnası kaldırılsın mı?',
+      message: `${item.stockCode} stok kodu bundan sonra genel marka kurallarıyla değerlendirilecek.`,
+      confirmText: 'Kaldır',
+      tone: 'danger'
+    })) return;
+
+    this.setManagementDeleting(item.id, true);
+    try {
+      await firstValueFrom(this.service.deleteTrendyolGoProductBrandOverride(item.id));
+      this.managementMutationSeq++;
+      const normalizedCode = item.stockCode.trim().toLocaleUpperCase('tr-TR');
+      this.managementOverview.update((current) => {
+        if (!current) return current;
+        return {
+          ...current,
+          productBrandOverrides: (current.productBrandOverrides ?? []).filter(
+            (row) => row.id !== item.id && row.stockCode.trim().toLocaleUpperCase('tr-TR') !== normalizedCode
+          )
+        };
+      });
+      const activeCodes = this.managementBrandOverrideStockCodes();
+      if (activeCodes.some((code) => code.trim().toLocaleUpperCase('tr-TR') === normalizedCode)) {
+        const remaining = activeCodes.filter((code) => code.trim().toLocaleUpperCase('tr-TR') !== normalizedCode);
+        if (!remaining.length) {
+          this.resetManagementProductBrandOverrideForm();
+        } else {
+          this.managementBrandOverrideStockCodes.set(remaining);
+        }
+      }
+      this.setFeedback('success', `${item.stockCode} ürün marka istisnası kaldırıldı.`);
+      this.loadManagement(true);
+    } catch (error: unknown) {
+      this.setFeedback('error', getErrorMessage(error, 'Ürün marka istisnası kaldırılamadı.'));
+    } finally {
+      this.setManagementDeleting(item.id, false);
+    }
   }
 
   protected saveProductOverride(): void {
@@ -1534,35 +2439,59 @@ export class TrendyolGoListComponent {
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.busyAction.set(null))
     ).subscribe({
-      next: () => {
-        this.setFeedback('success', 'Urun kategori istisnasi kaydedildi.');
+      next: (saved: ITrendyolGoProductCategoryOverrideApiDto) => {
+        this.managementMutationSeq++;
+        if (saved) {
+          this.managementOverview.update((current) => {
+            if (!current) return current;
+            const remaining = current.productOverrides.filter(
+              (row) => row.id !== saved.id && row.id !== value.id
+            );
+            return { ...current, productOverrides: [saved, ...remaining] };
+          });
+        }
+        this.setFeedback('success', 'Ürün kategori istisnası kaydedildi.');
         this.resetProductOverrideForm();
-        this.loadManagement();
+        this.loadManagement(true);
       },
       error: (error: unknown) =>
-        this.setFeedback('error', getErrorMessage(error, 'Urun istisnasi kaydedilemedi.'))
+        this.setFeedback('error', getErrorMessage(error, 'Ürün istisnası kaydedilemedi.'))
     });
   }
 
   protected async deleteProductOverride(item: ITrendyolGoProductCategoryOverrideApiDto): Promise<void> {
-    if (!this.canUpdate() || this.busyAction()) return;
+    if (!this.canUpdate() || this.isDeletingManagementItem(item.id)) return;
     if (!await this.confirmDialog.confirm({
-      title: 'Urun istisnasi kaldirilsin mi?',
-      message: `${item.stockCode} bundan sonra kategori kurallariyla degerlendirilecek.`,
-      confirmText: 'Kaldir',
+      title: 'Ürün istisnası kaldırılsın mı?',
+      message: `${item.stockCode} bundan sonra kategori kurallarıyla değerlendirilecek.`,
+      confirmText: 'Kaldır',
       tone: 'danger'
     })) return;
 
-    this.busyAction.set('management-override-delete');
-    this.service.deleteTrendyolGoProductCategoryOverride(item.id)
-      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.busyAction.set(null)))
-      .subscribe({
-        next: () => {
-          this.setFeedback('success', 'Urun istisnasi kaldirildi.');
-          this.loadManagement();
-        },
-        error: (error: unknown) => this.setFeedback('error', getErrorMessage(error, 'Urun istisnasi kaldirilamadi.'))
+    this.setManagementDeleting(item.id, true);
+    try {
+      await firstValueFrom(this.service.deleteTrendyolGoProductCategoryOverride(item.id));
+      this.managementMutationSeq++;
+      const normalizedCode = item.stockCode.trim().toLocaleUpperCase('tr-TR');
+      this.managementOverview.update((current) => {
+        if (!current) return current;
+        return {
+          ...current,
+          productOverrides: current.productOverrides.filter(
+            (row) => row.id !== item.id && row.stockCode.trim().toLocaleUpperCase('tr-TR') !== normalizedCode
+          )
+        };
       });
+      if (this.managementProductOverrideForm.controls.id.value === item.id) {
+        this.resetProductOverrideForm();
+      }
+      this.setFeedback('success', `${item.stockCode} ürün kategori istisnası kaldırıldı.`);
+      this.loadManagement(true);
+    } catch (error: unknown) {
+      this.setFeedback('error', getErrorMessage(error, 'Ürün istisnası kaldırılamadı.'));
+    } finally {
+      this.setManagementDeleting(item.id, false);
+    }
   }
 
   protected testConnection(): void {
@@ -3349,11 +4278,53 @@ export class TrendyolGoListComponent {
           });
         }
       }
+      for (const item of this.catalogSyncPreview()?.items ?? []) {
+        if (item.barcode && !productLookup.has(item.barcode)) {
+          productLookup.set(item.barcode, {
+            stockCode: item.stockCode || '',
+            productName: item.productName || ''
+          });
+        }
+      }
+      for (const item of this.storeProducts()) {
+        if (item.barcode && !productLookup.has(item.barcode)) {
+          productLookup.set(item.barcode, {
+            stockCode: item.stockCode === '-' ? '' : item.stockCode,
+            productName: item.title || ''
+          });
+        }
+      }
 
-      const excelRows = buildTrendyolGoFailedExcelRows(targetRows, batchResults, productLookup);
+      let excelRows = buildTrendyolGoFailedExcelRows(targetRows, batchResults, productLookup);
       if (excelRows.length === 0) {
         this.setFeedback('info', 'Excel aktarımı için hatalı satır bulunamadı.');
         return;
+      }
+
+      const missingInfoBarcodes = Array.from(
+        new Set(
+          excelRows
+            .filter((row) => !!row.barcode && row.barcode !== '-' && (!row.stockCode || !row.productName))
+            .map((row) => row.barcode)
+        )
+      );
+      if (missingInfoBarcodes.length > 0 && this.canDetail()) {
+        try {
+          const lookedUp = await firstValueFrom(
+            this.service.lookupTrendyolGoProductsByBarcodes(missingInfoBarcodes)
+          );
+          for (const found of lookedUp ?? []) {
+            if (found.barcode) {
+              productLookup.set(found.barcode, {
+                stockCode: found.stockCode || '',
+                productName: found.productName || ''
+              });
+            }
+          }
+          excelRows = buildTrendyolGoFailedExcelRows(targetRows, batchResults, productLookup);
+        } catch {
+          // Lookup hatasi Excel ihracini engellememeli; mevcut verilerle devam et.
+        }
       }
 
       const now = new Date();
@@ -3698,25 +4669,103 @@ export class TrendyolGoListComponent {
     );
   }
 
-  protected openCatalogIssuesForStore(storeId?: number | null): void {
+  private quickMappingAutoScanSeq = 0;
+
+  protected async openCatalogIssuesForStore(storeId?: number | null): Promise<void> {
     this.closeDirectDispatchModal();
-    if (storeId && this.selectedStoreId() !== storeId) {
-      this.selectedStoreId.set(storeId);
-      this.filterForm.controls.storeId.setValue(storeId, { emitEvent: false });
+    const targetStoreId = storeId || this.selectedStoreId();
+    if (!targetStoreId) {
+      this.setFeedback('error', 'Eşleştirme sihirbazı için önce bir mağaza seçin.');
+      return;
+    }
+
+    if (this.selectedStoreId() !== targetStoreId) {
+      this.selectedStoreId.set(targetStoreId);
+      this.filterForm.controls.storeId.setValue(targetStoreId, { emitEvent: false });
       this.invalidateCatalogSyncPreview();
     }
+
     this.activeView.set('catalog-sync');
-    this.catalogSyncForm.patchValue({ view: 'issues' }, { emitEvent: false });
-    this.loadCatalogSyncPreview();
+    this.catalogSyncForm.patchValue({ view: 'issues', search: '' }, { emitEvent: false });
+
+    // Sihirbazı anında yükleme durumunda aç — kullanıcı 150 satırlık tabloda kaybolmaz
+    this.quickMappingTargets.set([]);
+    this.quickMappingLoadingTargets.set(true);
+    this.quickMappingModalOpen.set(true);
+
+    const overviewPromise = this.managementOverview()
+      ? Promise.resolve()
+      : firstValueFrom(this.service.getTrendyolGoManagement())
+          .then((overview) => {
+            this.managementOverview.set(overview);
+          })
+          .catch(() => undefined);
+
+    try {
+      const [preview] = await Promise.all([
+        firstValueFrom(this.service.getTrendyolGoCatalogPreview(targetStoreId, 'issues', 0, '')),
+        overviewPromise
+      ]);
+
+      if (!this.quickMappingModalOpen() || this.selectedStoreId() !== targetStoreId) {
+        return;
+      }
+
+      this.catalogSyncPreview.set(preview);
+      this.catalogPreviewPage.set(0);
+      this.keepSelectableCatalogBarcodes(preview);
+
+      const mappingItems = (preview.items ?? []).filter(
+        (item: ITrendyolGoCatalogPreviewItemApiDto) => item.status === 'MappingRequired' && !!item.stockCode
+      );
+
+      if (mappingItems.length > 0) {
+        this.quickMappingLoadingTargets.set(false);
+        this.openQuickMappingModal(mappingItems);
+        return;
+      }
+
+      this.quickMappingLoadingTargets.set(false);
+      this.quickMappingModalOpen.set(false);
+      if (preview.snapshotStatus === 'Preparing') {
+        this.setFeedback('info', 'Trendyol mağaza kataloğu hazırlanıyor. Birkaç saniye sonra tekrar açın.');
+        this.loadCatalogSyncPreview();
+      } else if (preview.readyCount > 0) {
+        this.setFeedback('success', `Eşleme bekleyen ürün kalmadı. ${preview.readyCount} ürün Trendyol'a gönderilmeye hazır.`);
+      } else {
+        this.setFeedback('info', 'Bu mağazada marka veya kategori eşlemesi bekleyen ürün bulunamadı.');
+      }
+    } catch (error: unknown) {
+      this.quickMappingLoadingTargets.set(false);
+      this.quickMappingModalOpen.set(false);
+      this.setFeedback('error', getErrorMessage(error, 'Eşleme bekleyen ürünler yüklenemedi.'));
+    }
+  }
+
+  protected openAllCatalogMappingWizard(): void {
+    const items = this.catalogMappingRequiredItems();
+    if (!items.length) {
+      this.setFeedback('info', 'Eşleme bekleyen ürün bulunamadı.');
+      return;
+    }
+    this.openQuickMappingModal(items);
   }
 
   protected openQuickMappingModal(items: readonly ITrendyolGoCatalogPreviewItemApiDto[]): void {
     const targets = items.filter((item) => !!item.stockCode);
     if (!targets.length) return;
 
+    this.quickMappingAutoScanSeq++;
+    this.quickMappingLoadingTargets.set(false);
     this.quickMappingTargets.set(targets);
     this.quickMappingSavedBrands.set({});
     this.quickMappingSavedCategories.set({});
+    this.quickMappingAutoBrandMatches.set([]);
+    this.quickMappingAutoScanning.set(false);
+    this.quickMappingShowAdvancedCategoryMode.set(false);
+    this.quickMappingDispatchingReady.set(false);
+    this.quickMappingError.set(null);
+    this.quickMappingSidebarFilter.set('all');
     this.quickMappingDirty.set(false);
     this.quickMappingBrandResults.set([]);
     this.quickMappingSelectedBrand.set(null);
@@ -3727,7 +4776,7 @@ export class TrendyolGoListComponent {
     const firstBrand = brandGroups.find((group) => !group.alreadyMappedBrandId) ?? brandGroups[0] ?? null;
     const firstCategory = categoryGroups.find((group) => !group.alreadyMappedCategoryId) ?? categoryGroups[0] ?? null;
 
-    this.quickMappingActiveBrandCode.set(firstBrand?.code ?? null);
+    this.quickMappingActiveBrandKey.set(firstBrand?.key ?? null);
     this.quickMappingActiveCategoryKey.set(firstCategory?.key ?? null);
 
     if (firstBrand) {
@@ -3748,12 +4797,8 @@ export class TrendyolGoListComponent {
       this.quickMappingActiveTab.set('brands');
     } else if (this.quickMappingPendingCategoryCount() > 0) {
       this.quickMappingActiveTab.set('categories');
-    } else if (brandGroups.length > 0) {
-      this.quickMappingActiveTab.set('brands');
-    } else if (categoryGroups.length > 0) {
-      this.quickMappingActiveTab.set('categories');
     } else {
-      this.quickMappingActiveTab.set('missing-mikro');
+      this.quickMappingActiveTab.set('done');
     }
 
     this.quickMappingModalOpen.set(true);
@@ -3762,8 +4807,15 @@ export class TrendyolGoListComponent {
       this.loadManagement();
     }
 
+    if (this.quickMappingPendingBrandCount() > 0) {
+      void this.ensureUnbrandedOptionLoaded();
+    }
+
     if (this.quickMappingActiveTab() === 'brands' && firstBrand) {
-      this.searchQuickMappingBrands();
+      void this.searchQuickMappingBrands();
+      if (this.quickMappingPendingBrandCount() > 1) {
+        void this.scanAutoBrandMatches();
+      }
     }
   }
 
@@ -3776,19 +4828,26 @@ export class TrendyolGoListComponent {
   }
 
   protected closeQuickMappingModal(): void {
-    if (this.quickMappingSaving()) return;
+    if (this.quickMappingSaving() || this.quickMappingDispatchingReady()) return;
     const hadChanges = this.quickMappingDirty();
     const savedCounts = this.quickMappingSavedCounts();
 
     this.quickMappingBrandSearchSeq++;
+    this.quickMappingAutoScanSeq++;
     this.quickMappingBrandSearching.set(false);
+    this.quickMappingAutoScanning.set(false);
+    this.quickMappingLoadingTargets.set(false);
 
     this.quickMappingModalOpen.set(false);
     this.quickMappingTargets.set([]);
-    this.quickMappingActiveBrandCode.set(null);
+    this.quickMappingActiveBrandKey.set(null);
     this.quickMappingActiveCategoryKey.set(null);
     this.quickMappingSavedBrands.set({});
     this.quickMappingSavedCategories.set({});
+    this.quickMappingAutoBrandMatches.set([]);
+    this.quickMappingShowAdvancedCategoryMode.set(false);
+    this.quickMappingError.set(null);
+    this.quickMappingSidebarFilter.set('all');
     this.quickMappingDirty.set(false);
     this.quickMappingBrandResults.set([]);
     this.quickMappingSelectedBrand.set(null);
@@ -3807,7 +4866,8 @@ export class TrendyolGoListComponent {
     }
   }
 
-  protected setQuickMappingTab(tab: 'brands' | 'categories' | 'missing-mikro'): void {
+  protected setQuickMappingTab(tab: 'brands' | 'categories' | 'done'): void {
+    this.quickMappingError.set(null);
     this.quickMappingActiveTab.set(tab);
     if (tab === 'brands') {
       const active = this.quickMappingActiveBrandGroup();
@@ -3817,13 +4877,39 @@ export class TrendyolGoListComponent {
       }
     } else if (tab === 'categories') {
       this.quickMappingCategorySearch.set('');
+      this.quickMappingShowAdvancedCategoryMode.set(false);
     }
   }
 
-  protected selectQuickMappingBrandGroup(code: string): void {
-    const group = this.quickMappingBrandGroups().find((item) => item.code === code);
+  protected returnToPendingMappings(): void {
+    this.quickMappingError.set(null);
+    if (this.quickMappingPendingBrandCount() > 0) {
+      const nextBrand = this.quickMappingBrandGroups().find(
+        (group) => !group.saved && !group.alreadyMappedBrandId
+      );
+      this.quickMappingActiveTab.set('brands');
+      if (nextBrand) {
+        this.selectQuickMappingBrandGroup(nextBrand.key);
+      }
+      return;
+    }
+
+    if (this.quickMappingPendingCategoryCount() > 0) {
+      const nextCat = this.quickMappingCategoryGroups().find(
+        (group) => !group.saved && !group.alreadyMappedCategoryId
+      );
+      this.quickMappingActiveTab.set('categories');
+      if (nextCat) {
+        this.selectQuickMappingCategoryGroup(nextCat.key);
+      }
+    }
+  }
+
+  protected selectQuickMappingBrandGroup(key: string): void {
+    const group = this.quickMappingBrandGroups().find((item) => item.key === key);
     if (!group) return;
-    this.quickMappingActiveBrandCode.set(code);
+    this.quickMappingError.set(null);
+    this.quickMappingActiveBrandKey.set(key);
     this.quickMappingSelectedBrand.set(group.saved);
     this.quickMappingBrandResults.set([]);
     this.quickMappingBrandSearch.set(group.name || group.code);
@@ -3833,15 +4919,199 @@ export class TrendyolGoListComponent {
   protected selectQuickMappingCategoryGroup(key: string): void {
     const group = this.quickMappingCategoryGroups().find((item) => item.key === key);
     if (!group) return;
+    this.quickMappingError.set(null);
     this.quickMappingActiveCategoryKey.set(key);
     this.quickMappingSelectedCategoryId.set(group.saved?.categoryId ?? null);
     this.quickMappingCategoryMode.set(group.mikroCategoryCode ? 'categoryRule' : 'productOverride');
+    this.quickMappingShowAdvancedCategoryMode.set(false);
     this.quickMappingCategorySearch.set('');
   }
 
   protected quickSearchFallbackBrand(term: string): void {
     this.quickMappingBrandSearch.set(term);
     void this.searchQuickMappingBrands();
+  }
+
+  private async ensureUnbrandedOptionLoaded(): Promise<{ id: number; name: string } | null> {
+    const cached = this.quickMappingUnbrandedOption();
+    if (cached) return cached;
+
+    try {
+      const response = await firstValueFrom(
+        this.service.getTrendyolGoBrands({ page: 0, size: 10, name: 'Markasiz' })
+      );
+      const found = this.parseTrendyolBrandOptions(response);
+      const ranked = rankTrendyolGoBrandMatches('Markasiz', found);
+      const picked = ranked[0] ?? found[0] ?? null;
+      if (picked) {
+        const option = { id: picked.id, name: picked.name };
+        this.quickMappingUnbrandedOption.set(option);
+        return option;
+      }
+    } catch {
+      // ignore — fallback to manual search if Trendyol API is unreachable
+    }
+    return null;
+  }
+
+  private async scanAutoBrandMatches(): Promise<void> {
+    const seq = ++this.quickMappingAutoScanSeq;
+    const pending = this.quickMappingBrandGroups()
+      .filter((group) => !group.saved && !group.alreadyMappedBrandId)
+      .slice(0, 25);
+
+    if (!pending.length) {
+      this.quickMappingAutoBrandMatches.set([]);
+      return;
+    }
+
+    this.quickMappingAutoScanning.set(true);
+    const matches: { groupKey: string; groupName: string; productCount: number; brand: { id: number; name: string } }[] = [];
+    const chunkSize = 4;
+
+    try {
+      for (let i = 0; i < pending.length; i += chunkSize) {
+        if (seq !== this.quickMappingAutoScanSeq) return;
+        const slice = pending.slice(i, i + chunkSize);
+        const results = await Promise.all(
+          slice.map(async (group) => {
+            const term = (group.name || group.code || '').trim();
+            if (term.length < 2) return null;
+            try {
+              const response = await firstValueFrom(
+                this.service.getTrendyolGoBrands({ page: 0, size: 15, name: term })
+              );
+              const options = this.parseTrendyolBrandOptions(response);
+              const ranked = rankTrendyolGoBrandMatches(term, options);
+              if (ranked.length > 0 && ranked[0].score >= 100) {
+                return {
+                  groupKey: group.key,
+                  groupName: group.name || group.code,
+                  productCount: group.productCount,
+                  brand: { id: ranked[0].id, name: ranked[0].name }
+                };
+              }
+            } catch {
+              // ignore individual scan failure
+            }
+            return null;
+          })
+        );
+        if (seq !== this.quickMappingAutoScanSeq) return;
+        for (const item of results) {
+          if (item) matches.push(item);
+        }
+        this.quickMappingAutoBrandMatches.set([...matches]);
+      }
+    } finally {
+      if (seq === this.quickMappingAutoScanSeq) {
+        this.quickMappingAutoScanning.set(false);
+      }
+    }
+  }
+
+  private async saveBrandGroupToApi(
+    group: { kind: 'mikroBrandCode' | 'productBrandOverride'; code: string; stockCodes: readonly string[] },
+    brand: { id: number; name: string }
+  ): Promise<void> {
+    if (group.kind === 'mikroBrandCode' && group.code) {
+      await firstValueFrom(this.service.upsertTrendyolGoBrandMapping({
+        mikroBrandCode: group.code,
+        trendyolBrandId: brand.id,
+        trendyolBrandName: brand.name
+      }));
+    } else {
+      await firstValueFrom(this.service.upsertTrendyolGoProductBrandOverrides({
+        stockCodes: [...group.stockCodes],
+        trendyolBrandId: brand.id,
+        trendyolBrandName: brand.name
+      }));
+    }
+  }
+
+  private advanceAfterBrandSaved(savedKey: string): void {
+    const nextPending = this.quickMappingBrandGroups().find(
+      (group) => group.key !== savedKey && !group.saved && !group.alreadyMappedBrandId
+    );
+    if (nextPending) {
+      this.selectQuickMappingBrandGroup(nextPending.key);
+      return;
+    }
+
+    if (this.quickMappingPendingCategoryCount() > 0) {
+      const nextCat = this.quickMappingCategoryGroups().find(
+        (group) => !group.saved && !group.alreadyMappedCategoryId
+      );
+      this.quickMappingActiveTab.set('categories');
+      if (nextCat) {
+        this.selectQuickMappingCategoryGroup(nextCat.key);
+      }
+      return;
+    }
+
+    this.quickMappingActiveTab.set('done');
+  }
+
+  protected async applyAllAutoBrandMatches(): Promise<void> {
+    if (!this.canUpdate() || this.quickMappingSaving()) return;
+    const matches = this.quickMappingPendingAutoBrandMatches();
+    if (!matches.length) return;
+
+    const groupsByKey = new Map(this.quickMappingBrandGroups().map((group) => [group.key, group]));
+    this.quickMappingError.set(null);
+    this.quickMappingSaving.set(true);
+    let savedAny = false;
+    let lastSavedKey = '';
+    try {
+      for (const match of matches) {
+        const group = groupsByKey.get(match.groupKey);
+        if (!group || group.saved || group.alreadyMappedBrandId) continue;
+        await this.saveBrandGroupToApi(group, match.brand);
+        this.quickMappingSavedBrands.update((current) => ({
+          ...current,
+          [group.key]: match.brand
+        }));
+        savedAny = true;
+        lastSavedKey = group.key;
+      }
+
+      if (savedAny) {
+        this.quickMappingDirty.set(true);
+        this.advanceAfterBrandSaved(lastSavedKey);
+      }
+    } catch (error: unknown) {
+      this.quickMappingError.set(getErrorMessage(error, 'Otomatik marka eşlemesi sırasında hata oluştu.'));
+    } finally {
+      this.quickMappingSaving.set(false);
+    }
+  }
+
+  protected async assignActiveBrandAsUnbranded(): Promise<void> {
+    if (!this.canUpdate() || this.quickMappingSaving()) return;
+    const activeGroup = this.quickMappingActiveBrandGroup();
+    if (!activeGroup) return;
+
+    this.quickMappingError.set(null);
+    this.quickMappingSaving.set(true);
+    try {
+      const unbranded = await this.ensureUnbrandedOptionLoaded();
+      if (!unbranded) {
+        this.quickMappingError.set('Trendyol "Markasız" markası sorgulanamadı. Lütfen arama kutusundan "Markasiz" arayın.');
+        return;
+      }
+
+      await this.saveBrandGroupToApi(activeGroup, unbranded);
+      this.quickMappingSavedBrands.update((current) => ({
+        ...current,
+        [activeGroup.key]: unbranded
+      }));
+      this.quickMappingDirty.set(true);
+      this.advanceAfterBrandSaved(activeGroup.key);
+    } catch (error: unknown) {
+      this.quickMappingError.set(getErrorMessage(error, 'Markasız eşlemesi kaydedilemedi.'));
+    } finally {
+      this.quickMappingSaving.set(false);
+    }
   }
 
   private quickMappingBrandSearchSeq = 0;
@@ -3851,6 +5121,7 @@ export class TrendyolGoListComponent {
     if (!term) return;
 
     const seq = ++this.quickMappingBrandSearchSeq;
+    this.quickMappingError.set(null);
     this.quickMappingBrandSearching.set(true);
     try {
       // Turkce/ASCII ve parcali marka yedekleri API'de tek merkezden uygulanir.
@@ -3872,7 +5143,7 @@ export class TrendyolGoListComponent {
     } catch (error: unknown) {
       if (seq !== this.quickMappingBrandSearchSeq) return;
       this.quickMappingBrandResults.set([]);
-      this.setFeedback('error', getErrorMessage(error, 'Trendyol markaları sorgulanamadı.'));
+      this.quickMappingError.set(getErrorMessage(error, 'Trendyol markaları sorgulanamadı.'));
     } finally {
       if (seq === this.quickMappingBrandSearchSeq) {
         this.quickMappingBrandSearching.set(false);
@@ -3924,36 +5195,19 @@ export class TrendyolGoListComponent {
     const selectedBrand = this.quickMappingSelectedBrand();
     if (!activeGroup || !selectedBrand) return;
 
+    this.quickMappingError.set(null);
     this.quickMappingSaving.set(true);
     try {
-      await firstValueFrom(this.service.upsertTrendyolGoBrandMapping({
-        mikroBrandCode: activeGroup.code,
-        trendyolBrandId: selectedBrand.id,
-        trendyolBrandName: selectedBrand.name
-      }));
+      await this.saveBrandGroupToApi(activeGroup, selectedBrand);
 
       this.quickMappingSavedBrands.update((current) => ({
         ...current,
-        [activeGroup.code]: selectedBrand
+        [activeGroup.key]: selectedBrand
       }));
       this.quickMappingDirty.set(true);
-
-      const nextPending = this.quickMappingBrandGroups().find(
-        (group) => group.code !== activeGroup.code && !group.saved && !group.alreadyMappedBrandId
-      );
-      if (nextPending) {
-        this.selectQuickMappingBrandGroup(nextPending.code);
-      } else if (this.quickMappingPendingCategoryCount() > 0) {
-        const nextCat = this.quickMappingCategoryGroups().find(
-          (group) => !group.saved && !group.alreadyMappedCategoryId
-        );
-        this.quickMappingActiveTab.set('categories');
-        if (nextCat) {
-          this.selectQuickMappingCategoryGroup(nextCat.key);
-        }
-      }
+      this.advanceAfterBrandSaved(activeGroup.key);
     } catch (error: unknown) {
-      this.setFeedback('error', getErrorMessage(error, 'Marka eşlemesi kaydedilemedi.'));
+      this.quickMappingError.set(getErrorMessage(error, 'Marka eşlemesi kaydedilemedi.'));
     } finally {
       this.quickMappingSaving.set(false);
     }
@@ -3966,6 +5220,7 @@ export class TrendyolGoListComponent {
     const mode = this.quickMappingCategoryMode();
     if (!activeGroup || !selectedCategory) return;
 
+    this.quickMappingError.set(null);
     this.quickMappingSaving.set(true);
     try {
       let scopeLabel = 'Kategori Kuralı';
@@ -3998,11 +5253,76 @@ export class TrendyolGoListComponent {
       );
       if (nextPending) {
         this.selectQuickMappingCategoryGroup(nextPending.key);
+      } else if (this.quickMappingPendingBrandCount() > 0) {
+        const nextBrand = this.quickMappingBrandGroups().find(
+          (group) => !group.saved && !group.alreadyMappedBrandId
+        );
+        this.quickMappingActiveTab.set('brands');
+        if (nextBrand) {
+          this.selectQuickMappingBrandGroup(nextBrand.key);
+        }
+      } else {
+        this.quickMappingActiveTab.set('done');
       }
     } catch (error: unknown) {
-      this.setFeedback('error', getErrorMessage(error, 'Kategori eşlemesi kaydedilemedi.'));
+      this.quickMappingError.set(getErrorMessage(error, 'Kategori eşlemesi kaydedilemedi.'));
     } finally {
       this.quickMappingSaving.set(false);
+    }
+  }
+
+  protected async finishQuickMappingAndDispatch(): Promise<void> {
+    const storeId = this.selectedStoreId();
+    if (!storeId || !this.canUpdate() || this.quickMappingDispatchingReady()) return;
+
+    this.quickMappingError.set(null);
+    this.quickMappingDispatchingReady.set(true);
+    try {
+      const readyPreview = await firstValueFrom(
+        this.service.getTrendyolGoCatalogPreview(storeId, 'actionable', 0, '')
+      );
+      const previewHash = readyPreview.previewHash?.trim();
+
+      if (readyPreview.readyCount > 0 && previewHash) {
+        const result = await firstValueFrom(
+          this.service.dispatchTrendyolGoCatalog({
+            storeId: readyPreview.storeId,
+            previewHash,
+            sendAll: true,
+            barcodes: []
+          })
+        );
+        const batchIds = this.extractBatchIds(result.upstreamResponses);
+        this.catalogBatchIds.set(batchIds);
+        this.catalogBatchResults.set({});
+        const sentCount = result.sentCount ?? readyPreview.readyCount;
+        this.quickMappingDirty.set(false);
+        this.quickMappingDispatchingReady.set(false);
+        this.closeQuickMappingModal();
+        this.loadManagement();
+        this.loadCatalogSyncPreview();
+        this.loadBatchWorkflows();
+        this.setFeedback(
+          'success',
+          `${sentCount} ürün Trendyol Go kataloğuna gönderildi. Onaylandığında fiyat ve stokları otomatik güncellenecek.`
+        );
+        return;
+      }
+
+      this.quickMappingDirty.set(false);
+      this.quickMappingDispatchingReady.set(false);
+      this.closeQuickMappingModal();
+      this.loadManagement();
+      this.loadCatalogSyncPreview();
+      this.setFeedback(
+        'info',
+        readyPreview.mappingRequiredCount > 0
+          ? `Eşlemeler kaydedildi. Hâlâ ${readyPreview.mappingRequiredCount} ürün için eksik eşleme görünüyor.`
+          : 'Eşlemeler kaydedildi. Gönderilmeyi bekleyen yeni ürün kalmadı.'
+      );
+    } catch (error: unknown) {
+      this.quickMappingDispatchingReady.set(false);
+      this.quickMappingError.set(getErrorMessage(error, 'Eşlenen ürünler Trendyol\'a gönderilemedi.'));
     }
   }
 

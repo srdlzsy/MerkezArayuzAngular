@@ -3263,3 +3263,14 @@ export function rankTrendyolGoCategorySuggestions(
 
   return top;
 }
+
+export function extractTrendyolGoProductBrandPrefix(productName: string): string {
+  const cleaned = productName.trim();
+  if (!cleaned) return 'MARKASIZ';
+  const tokens = cleaned
+    .split(/[\s\-/.,_*]+/)
+    .map((part) => part.trim())
+    .filter((part) => part.length >= 2 && !/^\d+$/.test(part));
+  const meaningful = tokens.filter((part) => !MATCH_STOP_WORDS.has(normalizeForMatching(part)));
+  return (meaningful[0] || tokens[0] || cleaned).toLocaleUpperCase('tr-TR');
+}

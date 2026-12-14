@@ -2159,6 +2159,16 @@
         <div class="summary-actions">
           <button
             type="button"
+            class="primary-button qm-wizard-launch-btn"
+            *ngIf="catalogMappingRequiredItems().length > 0"
+            (click)="openAllCatalogMappingWizard()"
+            [disabled]="!canUpdate() || busyAction() !== null"
+          >
+            <i class="fa-solid fa-wand-magic-sparkles"></i>
+            <span>Eşleştirme Sihirbazı ({{ catalogMappingRequiredItems().length }} ürün)</span>
+          </button>
+          <button
+            type="button"
             class="secondary-button"
             *ngIf="catalogMappingRequiredItems().length > 0"
             (click)="toggleAllCatalogMappingItems()"
@@ -2167,10 +2177,10 @@
           </button>
           <button
             type="button"
-            class="primary-button"
-            *ngIf="catalogMappingRequiredItems().length > 0"
+            class="secondary-button"
+            *ngIf="selectedCatalogMappingCount() > 0"
             (click)="openSelectedQuickMappingModal()"
-            [disabled]="!canUpdate() || !selectedCatalogMappingCount() || busyAction() !== null"
+            [disabled]="!canUpdate() || busyAction() !== null"
           >
             <i class="fa-solid fa-link"></i>
             <span>Seçilenleri Eşleştir ({{ selectedCatalogMappingCount() }})</span>
@@ -2460,7 +2470,7 @@
         <button
           type="button"
           class="secondary-button compact-btn"
-          (click)="openManagement()"
+          (click)="openManagement('pos-queue')"
         >
           Tüm Kasa Kuyruğu
         </button>
@@ -2658,257 +2668,1181 @@
     <div class="section-head management-head is-compact-head">
       <div class="inline-head-meta">
         <h3>Yönetim</h3>
+        <span *ngIf="managementOverview() as mgmt">
+          {{ managementActiveStoresCount() }}/{{ mgmt.stores.length }} aktif mağaza &bull; {{ mgmt.brandMappings.length }} marka &bull; {{ mgmt.categoryMappings.length }} kategori &bull; {{ managementTotalOverridesCount() }} istisna &bull; {{ mgmt.activeLeafCategoryCount }} reyon
+        </span>
       </div>
-      <button type="button" class="secondary-button compact-btn" (click)="loadManagement()" [disabled]="loadingManagement()">
-        <i class="fa-solid fa-arrows-rotate" [class.is-spinning]="loadingManagement()"></i>
-        <span>Yenile</span>
-      </button>
+      <div class="mgmt-head-actions">
+        <button
+          type="button"
+          class="secondary-button compact-btn"
+          *ngIf="activeManagementTab() === 'brands' || activeManagementTab() === 'categories'"
+          (click)="loadMikroCatalogLookups(true)"
+          [disabled]="loadingMikroCatalogLookups()"
+          title="Mikro marka ve kategori listesini tazele"
+        >
+          <i class="fa-solid fa-database" [class.fa-spin]="loadingMikroCatalogLookups()"></i>
+          <span>Mikro Listesini Yenile</span>
+        </button>
+        <button type="button" class="secondary-button compact-btn" (click)="loadManagement()" [disabled]="loadingManagement()">
+          <i class="fa-solid fa-arrows-rotate" [class.is-spinning]="loadingManagement()"></i>
+          <span>Yenile</span>
+        </button>
+      </div>
     </div>
 
     <ng-container *ngIf="managementOverview() as management; else managementLoading">
-      <div class="management-metrics">
-        <div><span>Mağaza</span><strong>{{ management.stores.length }}</strong></div>
-        <div><span>Aktif Kategori</span><strong>{{ management.activeCategoryCount }}</strong></div>
-        <div><span>Seçilebilir Kategori</span><strong>{{ management.activeLeafCategoryCount }}</strong></div>
-        <div><span>Kategori Kuralı</span><strong>{{ management.categoryMappings.length }}</strong></div>
-        <div><span>Marka Eşlemesi</span><strong>{{ management.brandMappings.length }}</strong></div>
-        <div><span>Ürün İstisnası</span><strong>{{ management.productOverrides.length }}</strong></div>
+      <!-- Yönetim Alt Sekmeleri -->
+      <nav class="mgmt-subtabs" role="tablist" aria-label="Yönetim bölümleri">
+        <button
+          type="button"
+          role="tab"
+          [class.is-active]="activeManagementTab() === 'stores'"
+          (click)="setManagementTab('stores')"
+        >
+          <i class="fa-solid fa-sliders"></i>
+          <span>Ayarlar &amp; Mağazalar</span>
+          <span class="mgmt-subtab-pill">{{ management.stores.length }}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [class.is-active]="activeManagementTab() === 'brands'"
+          (click)="setManagementTab('brands')"
+        >
+          <i class="fa-solid fa-tag"></i>
+          <span>Marka Eşlemeleri</span>
+          <span class="mgmt-subtab-pill">{{ management.brandMappings.length }}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [class.is-active]="activeManagementTab() === 'categories'"
+          (click)="setManagementTab('categories')"
+        >
+          <i class="fa-solid fa-sitemap"></i>
+          <span>Kategori Kuralları</span>
+          <span class="mgmt-subtab-pill">{{ management.categoryMappings.length }}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [class.is-active]="activeManagementTab() === 'overrides'"
+          (click)="setManagementTab('overrides')"
+        >
+          <i class="fa-solid fa-wand-magic-sparkles"></i>
+          <span>Ürün İstisnaları</span>
+          <span class="mgmt-subtab-pill">{{ managementTotalOverridesCount() }}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [class.is-active]="activeManagementTab() === 'brand-catalog'"
+          (click)="setManagementTab('brand-catalog')"
+        >
+          <i class="fa-solid fa-tags"></i>
+          <span>Trendyol Markaları</span>
+          <span class="mgmt-subtab-pill" *ngIf="brandCatalogItems().length">{{ brandCatalogItems().length }}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [class.is-active]="activeManagementTab() === 'tree'"
+          (click)="setManagementTab('tree')"
+        >
+          <i class="fa-solid fa-folder-tree"></i>
+          <span>Kategori Ağacı</span>
+          <span class="mgmt-subtab-pill">{{ management.activeLeafCategoryCount }}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [class.is-active]="activeManagementTab() === 'pos-queue'"
+          (click)="setManagementTab('pos-queue')"
+        >
+          <i class="fa-solid fa-cash-register"></i>
+          <span>Kasa Kuyruğu</span>
+          <span
+            class="mgmt-subtab-pill"
+            [class.is-danger]="branchPosAttentionTasks().length > 0"
+            *ngIf="branchPosAttentionTasks().length > 0 || branchPosSyncTasks().length > 0"
+          >
+            {{ branchPosAttentionTasks().length > 0 ? branchPosAttentionTasks().length + ' sorun' : branchPosSyncTasks().length }}
+          </span>
+        </button>
+      </nav>
+
+      <!-- =================================================================== -->
+      <!-- ALT SEKME 1: GENEL AYARLAR & MAĞAZA TANIMLARI                       -->
+      <!-- =================================================================== -->
+      <div class="mgmt-tab-panel" *ngIf="activeManagementTab() === 'stores'">
+        <section class="management-band mgmt-card">
+          <div class="management-band-head">
+            <div class="mgmt-band-title">
+              <h4><i class="fa-solid fa-sliders"></i> Genel Gönderim Ayarları</h4>
+              <span class="source-badge">Kaynak: {{ getSettingSourceLabel(management.runtimeSettings.source) }}</span>
+            </div>
+          </div>
+          <form class="management-form settings-form" [formGroup]="managementSettingsForm" (ngSubmit)="saveManagementSettings()">
+            <div class="settings-fields-row">
+              <label>
+                <span>Fiyat Listesi No</span>
+                <input type="number" formControlName="priceListNo" min="1" max="1000" />
+              </label>
+              <label>
+                <span>Ödeme Planı No</span>
+                <input type="number" formControlName="paymentPlanNo" min="0" max="100000" />
+              </label>
+              <label title="Eşik kuralı: Depo stoğu rezervden büyükse aynen Trendyol'a gönderilir; küçük veya eşitse 0 gönderilir.">
+                <span>Genel Stok Rezervi (Eşik)</span>
+                <input type="number" formControlName="stockReserveQuantity" min="0" max="100000" />
+              </label>
+            </div>
+            <div class="settings-toggles-row">
+              <div class="settings-toggles-group">
+                <label class="toggle-field is-pill-toggle">
+                  <input type="checkbox" formControlName="branchPosPriceSyncEnabled" />
+                  <span>Başarılı fiyatları şube kasasına aktar</span>
+                </label>
+                <label
+                  class="toggle-field is-pill-toggle"
+                  title="Açıkken tüm Trendyol Go stok sorguları hızlı STOK_HAREKETLERI_OZET tablosunu, kapalıyken klasik Mikro fn_DepodakiMiktar fonksiyonunu kullanır."
+                >
+                  <input type="checkbox" formControlName="useStockSummaryTable" />
+                  <span>Stok okuma için STOK_HAREKETLERI_OZET kullan (Hızlı)</span>
+                </label>
+              </div>
+              <button type="submit" class="primary-button" [disabled]="!canUpdate() || managementSettingsForm.invalid || busyAction() !== null">
+                <i class="fa-solid fa-floppy-disk"></i>
+                <span>Ayarları Kaydet</span>
+              </button>
+            </div>
+          </form>
+          <p class="management-warning" *ngIf="management.runtimeSettings.defaultCategoryId > 0 || management.runtimeSettings.defaultBrandId > 0">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            Eski ayarlarda varsayılan kategori veya marka tanımlı; katalog oluşturmada dikkate alınmaz. Açık eşleme yapın.
+          </p>
+        </section>
+
+        <section class="management-band mgmt-card">
+          <div class="management-band-head mgmt-stores-head">
+            <div class="mgmt-band-title">
+              <h4><i class="fa-solid fa-store"></i> Mağaza ve Depo Tanımları</h4>
+              <span class="mgmt-count-pill">{{ filteredManagementStores().length }} / {{ management.stores.length }} mağaza</span>
+            </div>
+            <div class="mgmt-toolbar-right">
+              <div class="mgmt-search-box">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input
+                  type="search"
+                  [value]="managementStoreSearch()"
+                  (input)="managementStoreSearch.set($any($event.target).value)"
+                  placeholder="Mağaza adı, no veya depo ara..."
+                />
+              </div>
+              <div class="mgmt-filter-chips" role="group" aria-label="Mağaza durumu filtresi">
+                <button type="button" [class.is-active]="managementStoreStatusFilter() === 'all'" (click)="managementStoreStatusFilter.set('all')">Tümü</button>
+                <button type="button" [class.is-active]="managementStoreStatusFilter() === 'active'" (click)="managementStoreStatusFilter.set('active')">Aktif</button>
+                <button type="button" [class.is-active]="managementStoreStatusFilter() === 'inactive'" (click)="managementStoreStatusFilter.set('inactive')">Pasif</button>
+              </div>
+              <button
+                type="button"
+                class="primary-button compact-btn"
+                (click)="managementStoreFormOpen() ? closeManagementStoreForm() : openNewManagementStoreForm()"
+              >
+                <i class="fa-solid" [class.fa-xmark]="managementStoreFormOpen()" [class.fa-plus]="!managementStoreFormOpen()"></i>
+                <span>{{ managementStoreFormOpen() ? 'Formu Kapat' : 'Yeni Tanım' }}</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="mgmt-store-drawer" *ngIf="managementStoreFormOpen()">
+            <div class="mgmt-store-drawer-head">
+              <strong>
+                <i class="fa-solid" [class.fa-pen]="!!managementStoreForm.controls.storeId.value" [class.fa-plus]="!managementStoreForm.controls.storeId.value"></i>
+                {{ managementStoreForm.controls.storeId.value ? 'Mağaza Tanımını Düzenle (#' + managementStoreForm.controls.storeId.value + ')' : 'Yeni Mağaza & Depo Eşlemesi' }}
+              </strong>
+              <button type="button" class="link-btn" (click)="closeManagementStoreForm()">Vazgeç</button>
+            </div>
+            <form class="management-form store-form" [formGroup]="managementStoreForm" (ngSubmit)="saveManagementStore()">
+              <label><span>Mağaza No</span><input type="number" formControlName="storeId" min="1" placeholder="Örn. 426716" /></label>
+              <label><span>Mikro Depo No</span><input type="number" formControlName="warehouseNo" min="1" placeholder="Örn. 116" /></label>
+              <label class="store-name-field"><span>Mağaza Adı</span><input type="text" formControlName="storeName" maxlength="300" placeholder="Örn. Özlüce Premium" /></label>
+              <label title="Depo stoğu bu değerden büyükse aynen gönderilir; küçük veya eşitse 0 gönderilir."><span>Özel Stok Rezervi</span><input type="number" formControlName="stockReserveQuantity" min="0" placeholder="Genel ayar" /></label>
+              <label class="toggle-field is-pill-toggle"><input type="checkbox" formControlName="isActive" /><span>Aktif</span></label>
+              <button type="submit" class="primary-button" [disabled]="!canUpdate() || managementStoreForm.invalid || busyAction() !== null">
+                <i class="fa-solid fa-floppy-disk"></i> Kaydet
+              </button>
+            </form>
+          </div>
+
+          <div class="management-table-wrap is-scrollable-table">
+            <table class="management-table">
+              <thead>
+                <tr>
+                  <th>Mağaza</th>
+                  <th>Mikro Depo</th>
+                  <th>Stok Rezervi</th>
+                  <th>Kaynak</th>
+                  <th>Durum</th>
+                  <th class="actions-col">İşlem</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  *ngFor="let store of filteredManagementStores(); trackBy: trackByStore"
+                  [class.is-editing-row]="managementStoreFormOpen() && managementStoreForm.controls.storeId.value === store.storeId"
+                >
+                  <td><strong>{{ store.storeName }}</strong><small>#{{ store.storeId }}</small></td>
+                  <td><span class="mgmt-depo-chip">Depo {{ store.warehouseNo }}</span></td>
+                  <td>
+                    <span class="mgmt-reserve-val">{{ store.stockReserveQuantity ?? management.runtimeSettings.stockReserveQuantity }}</span>
+                    <small *ngIf="store.stockReserveQuantity == null">Genel</small>
+                    <small *ngIf="store.stockReserveQuantity != null" class="is-custom-reserve">Özel</small>
+                  </td>
+                  <td>{{ getSettingSourceLabel(store.source) }}</td>
+                  <td><span class="state-pill" [class.is-off]="!store.isActive">{{ store.isActive ? 'Aktif' : 'Pasif' }}</span></td>
+                  <td class="row-actions">
+                    <button type="button" class="icon-button" title="Düzenle" (click)="editManagementStore(store)"><i class="fa-solid fa-pen"></i></button>
+                    <button *ngIf="store.isActive" type="button" class="icon-button danger-icon" title="Devre dışı bırak" (click)="deactivateManagementStore(store)"><i class="fa-solid fa-power-off"></i></button>
+                  </td>
+                </tr>
+                <tr *ngIf="!filteredManagementStores().length">
+                  <td colspan="6" class="empty-state">Aramanızla eşleşen mağaza bulunamadı.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
       </div>
 
-      <section class="management-band">
-        <div class="management-band-head">
-          <h4>Genel Gönderim Ayarları</h4>
-          <span class="source-badge">Kaynak: {{ getSettingSourceLabel(management.runtimeSettings.source) }}</span>
-        </div>
-        <form class="management-form settings-form" [formGroup]="managementSettingsForm" (ngSubmit)="saveManagementSettings()">
-          <label>
-            <span>Fiyat Listesi No</span>
-            <input type="number" formControlName="priceListNo" min="1" max="1000" />
-          </label>
-          <label>
-            <span>Ödeme Planı No</span>
-            <input type="number" formControlName="paymentPlanNo" min="0" max="100000" />
-          </label>
-          <label title="Eşik kuralı: Depo stoğu rezervden büyükse aynen Trendyol'a gönderilir; küçük veya eşitse 0 gönderilir.">
-            <span>Genel Stok Rezervi (Eşik)</span>
-            <input type="number" formControlName="stockReserveQuantity" min="0" max="100000" />
-          </label>
-          <label class="toggle-field">
-            <input type="checkbox" formControlName="branchPosPriceSyncEnabled" />
-            <span>Başarılı fiyatları şube kasasına aktar</span>
-          </label>
-          <label
-            class="toggle-field"
-            title="Açıkken tüm Trendyol Go stok sorguları hızlı STOK_HAREKETLERI_OZET tablosunu, kapalıyken klasik Mikro fn_DepodakiMiktar fonksiyonunu kullanır."
-          >
-            <input type="checkbox" formControlName="useStockSummaryTable" />
-            <span>Stok okuma için STOK_HAREKETLERI_OZET kullan (Hızlı)</span>
-          </label>
-          <button type="submit" class="primary-button" [disabled]="!canUpdate() || managementSettingsForm.invalid || busyAction() !== null">
-            <i class="fa-solid fa-floppy-disk"></i>
-            <span>Kaydet</span>
-          </button>
-        </form>
-        <p class="management-warning" *ngIf="management.runtimeSettings.defaultCategoryId > 0 || management.runtimeSettings.defaultBrandId > 0">
-          <i class="fa-solid fa-triangle-exclamation"></i>
-          Eski ayarlarda varsayılan kategori veya marka tanımlı; katalog oluşturmada dikkate alınmaz. Açık eşleme yapın.
-        </p>
-      </section>
+      <!-- =================================================================== -->
+      <!-- ALT SEKME 2: MİKRO MARKA EŞLEMELERİ                                 -->
+      <!-- =================================================================== -->
+      <div class="mgmt-tab-panel" *ngIf="activeManagementTab() === 'brands'">
+        <div class="mgmt-split-workspace">
+          <section class="management-band mgmt-card">
+            <div class="management-band-head">
+              <div class="mgmt-band-title">
+                <h4><i class="fa-solid fa-tag"></i> Marka Eşlemesi Ekle / Düzenle</h4>
+              </div>
+              <button type="button" class="secondary-button compact-btn" title="Formu temizle" (click)="resetBrandMappingForm()">
+                <i class="fa-solid fa-rotate-left"></i> Temizle
+              </button>
+            </div>
+            <p class="management-help">1) Mikro markasını arayıp seçin, 2) Trendyol markasını tıklayın, 3) Kaydedin.</p>
 
-      <section class="management-band">
-        <div class="management-band-head">
-          <h4>Mağaza ve Depo Tanımları</h4>
-          <button type="button" class="secondary-button compact-btn" (click)="resetManagementStoreForm()">
-            <i class="fa-solid fa-plus"></i> Yeni Tanım
-          </button>
-        </div>
-        <form class="management-form store-form" [formGroup]="managementStoreForm" (ngSubmit)="saveManagementStore()">
-          <label><span>Mağaza No</span><input type="number" formControlName="storeId" min="1" /></label>
-          <label><span>Mikro Depo No</span><input type="number" formControlName="warehouseNo" min="1" /></label>
-          <label class="wide-field"><span>Mağaza Adı</span><input type="text" formControlName="storeName" maxlength="300" /></label>
-          <label title="Depo stoğu bu değerden büyükse aynen gönderilir; küçük veya eşitse 0 gönderilir."><span>Özel Stok Rezervi (Eşik)</span><input type="number" formControlName="stockReserveQuantity" min="0" placeholder="Genel ayar" /></label>
-          <label class="toggle-field"><input type="checkbox" formControlName="isActive" /><span>Aktif</span></label>
-          <button type="submit" class="primary-button" [disabled]="!canUpdate() || managementStoreForm.invalid || busyAction() !== null">
-            <i class="fa-solid fa-floppy-disk"></i> Kaydet
-          </button>
-        </form>
-        <div class="management-table-wrap">
-          <table class="management-table">
-            <thead><tr><th>Mağaza</th><th>Depo</th><th>Rezerv</th><th>Kaynak</th><th>Durum</th><th></th></tr></thead>
-            <tbody>
-              <tr *ngFor="let store of management.stores; trackBy: trackByStore">
-                <td><strong>{{ store.storeName }}</strong><small>#{{ store.storeId }}</small></td>
-                <td>{{ store.warehouseNo }}</td>
-                <td>{{ store.stockReserveQuantity ?? management.runtimeSettings.stockReserveQuantity }}</td>
-                <td>{{ getSettingSourceLabel(store.source) }}</td>
-                <td><span class="state-pill" [class.is-off]="!store.isActive">{{ store.isActive ? 'Aktif' : 'Pasif' }}</span></td>
-                <td class="row-actions">
-                  <button type="button" class="icon-button" title="Düzenle" (click)="editManagementStore(store)"><i class="fa-solid fa-pen"></i></button>
-                  <button *ngIf="store.isActive" type="button" class="icon-button danger-icon" title="Devre dışı bırak" (click)="deactivateManagementStore(store)"><i class="fa-solid fa-power-off"></i></button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+            <div class="mgmt-picker-block">
+              <div class="mgmt-picker-head-row">
+                <label class="mgmt-picker-label">
+                  <span class="mgmt-step-title"><span class="mgmt-step-dot">1</span> Mikro Markası Ara &amp; Seç</span>
+                  <small *ngIf="mikroCatalogLookups() as lk">{{ lk.brands.length }} marka</small>
+                </label>
+                <div class="mgmt-filter-chips is-mini" role="group" aria-label="Mikro marka filtresi">
+                  <button type="button" [class.is-active]="managementMikroBrandFilter() === 'all'" (click)="managementMikroBrandFilter.set('all')">Tümü</button>
+                  <button type="button" [class.is-active]="managementMikroBrandFilter() === 'unmapped'" (click)="managementMikroBrandFilter.set('unmapped')">Eşleşmeyen</button>
+                  <button type="button" [class.is-active]="managementMikroBrandFilter() === 'mapped'" (click)="managementMikroBrandFilter.set('mapped')">Eşli</button>
+                </div>
+              </div>
+              <div class="inline-brand-search">
+                <input
+                  type="search"
+                  [value]="managementMikroBrandSearch()"
+                  (input)="managementMikroBrandSearch.set($any($event.target).value)"
+                  placeholder="Mikro marka adı veya kodu ara (örn. Ülker, 0887, Arko, Wörf)"
+                />
+              </div>
+              <div class="qm-loading-inline" *ngIf="loadingMikroCatalogLookups()">
+                <i class="fa-solid fa-spinner fa-spin"></i>
+                <span>Mikro markaları yükleniyor...</span>
+              </div>
+              <div class="quick-pick-list is-mgmt-pick" *ngIf="!loadingMikroCatalogLookups() && filteredManagementMikroBrands().length > 0">
+                <button
+                  type="button"
+                  class="quick-pick-item"
+                  *ngFor="let mb of filteredManagementMikroBrands()"
+                  [class.is-picked]="managementBrandMappingForm.controls.mikroBrandCode.value === mb.code"
+                  (click)="pickManagementMikroBrand(mb)"
+                >
+                  <strong>{{ mb.code }}</strong>
+                  <span class="mgmt-pick-name">{{ mb.name }}</span>
+                  <span class="mgmt-pick-meta">
+                    <span class="qm-count-badge" *ngIf="mb.productCount > 0">{{ mb.productCount }} ürün</span>
+                    <i class="fa-solid fa-circle-check mgmt-mapped-icon" *ngIf="isMikroBrandMapped(mb.code)" title="Eşli"></i>
+                  </span>
+                </button>
+              </div>
+              <p class="management-help" *ngIf="!loadingMikroCatalogLookups() && mikroCatalogLookups() && filteredManagementMikroBrands().length === 0">
+                Aramanızla eşleşen Mikro markası bulunamadı.
+              </p>
+            </div>
 
-      <section class="management-band">
-        <div class="management-band-head">
-          <h4>Resmi Kategori Ağacı</h4>
-          <button type="button" class="secondary-button compact-btn" (click)="refreshManagementCategories()" [disabled]="!canUpdate() || busyAction() !== null">
-            <i class="fa-solid fa-cloud-arrow-down"></i> Trendyol'dan Yenile
-          </button>
-        </div>
-        <div class="management-search">
-          <input type="search" [formControl]="managementCategorySearch" placeholder="Kategori adı, yol veya numara ara" (keyup.enter)="loadManagement()" />
-          <button type="button" class="secondary-button" (click)="loadManagement()"><i class="fa-solid fa-magnifying-glass"></i> Ara</button>
-        </div>
-        <div class="category-results">
-          <span *ngFor="let category of management.categories | slice:0:120">
-            <strong>{{ category.categoryId }}</strong> {{ category.path }}
-          </span>
-        </div>
-      </section>
+            <div class="mgmt-picker-block">
+              <div class="mgmt-picker-head-row">
+                <label class="mgmt-picker-label">
+                  <span class="mgmt-step-title"><span class="mgmt-step-dot">2</span> Trendyol Markası Ara &amp; Seç</span>
+                </label>
+                <button type="button" class="link-btn mgmt-browse-link" (click)="setManagementTab('brand-catalog')">
+                  <i class="fa-solid fa-list"></i> Tüm Trendyol Markalarına Gözat &rarr;
+                </button>
+              </div>
+              <div class="inline-brand-search">
+                <input
+                  type="search"
+                  [value]="managementBrandSearchQuery()"
+                  (input)="managementBrandSearchQuery.set($any($event.target).value)"
+                  (keydown.enter)="$event.preventDefault(); searchManagementBrands()"
+                  placeholder="Trendyol markası ara (örn. Arko, Ülker, Züber)"
+                />
+                <button
+                  type="button"
+                  class="secondary-button compact-btn"
+                  (click)="searchManagementBrands()"
+                  [disabled]="managementBrandSearching() || !managementBrandSearchQuery().trim()"
+                >
+                  <i class="fa-solid" [class.fa-spinner]="managementBrandSearching()" [class.fa-spin]="managementBrandSearching()" [class.fa-magnifying-glass]="!managementBrandSearching()"></i>
+                  <span>Ara</span>
+                </button>
+              </div>
+              <div class="inline-brand-results" *ngIf="managementBrandSearchResults().length > 0">
+                <button
+                  type="button"
+                  class="brand-pick-chip"
+                  *ngFor="let brand of managementBrandSearchResults()"
+                  [class.is-picked]="managementBrandMappingForm.controls.trendyolBrandId.value === brand.id"
+                  (click)="pickManagementBrand(brand)"
+                >
+                  <strong>#{{ brand.id }}</strong> {{ brand.name }}
+                </button>
+              </div>
+            </div>
 
-      <div class="management-two-column">
-        <section class="management-band">
-          <div class="management-band-head">
-            <h4>Mikro Marka Eşlemeleri</h4>
-            <button type="button" class="icon-button" title="Yeni marka eşlemesi" (click)="resetBrandMappingForm()"><i class="fa-solid fa-plus"></i></button>
-          </div>
-          <p class="management-help">Bir kez kaydedilir; katalog gönderimlerinde Trendyol marka listesi tekrar tekrar okunmaz. Aşağıdan Trendyol markası arayıp tek tıkla seçebilirsiniz.</p>
-          <div class="inline-brand-search">
+            <div
+              class="mgmt-live-preview"
+              *ngIf="managementBrandMappingForm.controls.mikroBrandCode.value || managementBrandMappingForm.controls.trendyolBrandId.value"
+            >
+              <div class="mgmt-preview-side is-mikro" [class.is-empty-side]="!managementBrandMappingForm.controls.mikroBrandCode.value">
+                <span class="mgmt-side-tag">MİKRO</span>
+                <strong>
+                  {{ managementBrandMappingForm.controls.mikroBrandCode.value || 'Henüz seçilmedi' }}
+                  <ng-container *ngIf="selectedManagementMikroBrand() as selMb"> &mdash; {{ selMb.name }}</ng-container>
+                  <ng-container *ngIf="!selectedManagementMikroBrand() && managementBrandMappingForm.controls.mikroBrandCode.value && getMikroBrandDisplayName(managementBrandMappingForm.controls.mikroBrandCode.value) as mbLbl">
+                    &mdash; {{ mbLbl }}
+                  </ng-container>
+                </strong>
+              </div>
+              <i class="fa-solid fa-arrow-right mgmt-preview-arrow"></i>
+              <div class="mgmt-preview-side is-trendyol" [class.is-empty-side]="!managementBrandMappingForm.controls.trendyolBrandId.value">
+                <span class="mgmt-side-tag">TRENDYOL</span>
+                <strong>
+                  <ng-container *ngIf="managementBrandMappingForm.controls.trendyolBrandId.value as tid; else noTBrandPicked">
+                    #{{ tid }} &mdash; {{ managementBrandMappingForm.controls.trendyolBrandName.value || 'Trendyol Markası' }}
+                  </ng-container>
+                  <ng-template #noTBrandPicked>Henüz seçilmedi</ng-template>
+                </strong>
+              </div>
+            </div>
+
+            <div class="quick-mapping-alert" *ngIf="isPotentiallyInactiveBrand(managementBrandMappingForm.controls.trendyolBrandId.value)">
+              <i class="fa-solid fa-triangle-exclamation"></i>
+              <span><strong>Dikkat:</strong> <code>#7542 Markasız</code> markası Trendyol Go'da yeni ürün açımında <strong>"Marka statüsü aktif olmalı"</strong> hatası verebilir. Mümkünse aktif bir Trendyol markası seçin.</span>
+            </div>
+
+            <form class="management-form mapping-form" [formGroup]="managementBrandMappingForm" (ngSubmit)="saveBrandMapping()">
+              <label>
+                <span>Mikro Marka Kodu <small *ngIf="selectedManagementMikroBrand() as selMb">({{ selMb.name }})</small></span>
+                <input type="text" formControlName="mikroBrandCode" placeholder="Yukarıdan seçin veya kod yazın" />
+              </label>
+              <label><span>Trendyol Marka No</span><input type="number" formControlName="trendyolBrandId" min="1" /></label>
+              <label class="mapping-full-field"><span>Trendyol Marka Adı</span><input type="text" formControlName="trendyolBrandName" placeholder="Yukarıdan seçince otomatik dolar" /></label>
+              <button type="submit" class="primary-button mapping-submit-btn" [disabled]="!canUpdate() || managementBrandMappingForm.invalid || busyAction() !== null">
+                <i class="fa-solid fa-floppy-disk"></i> Eşlemeyi Kaydet
+              </button>
+            </form>
+          </section>
+
+          <section class="management-band mgmt-card mgmt-rules-card">
+            <div class="management-band-head">
+              <div class="mgmt-band-title">
+                <h4>Kayıtlı Marka Eşlemeleri</h4>
+                <span class="mgmt-count-pill">{{ filteredManagementBrandMappings().length }} / {{ management.brandMappings.length }}</span>
+              </div>
+            </div>
+            <div class="mgmt-search-box is-full-search">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input
+                type="search"
+                [value]="managementSavedBrandSearch()"
+                (input)="managementSavedBrandSearch.set($any($event.target).value)"
+                placeholder="Mikro kod/ad veya Trendyol marka no/ad ara..."
+              />
+            </div>
+            <div class="rule-list is-tall-rule-list">
+              <div
+                *ngFor="let item of filteredManagementBrandMappings()"
+                [class.is-active-rule]="managementBrandMappingForm.controls.mikroBrandCode.value === item.mikroBrandCode"
+                [class.is-warn-rule]="isPotentiallyInactiveBrand(item.trendyolBrandId)"
+                [class.is-deleting-row]="isDeletingManagementItem(item.id)"
+              >
+                <div class="mgmt-rule-pair">
+                  <div class="mgmt-rule-side">
+                    <span class="mgmt-mini-badge is-mikro">MİKRO</span>
+                    <span class="code-chip">{{ item.mikroBrandCode }}</span>
+                    <strong>{{ getMikroBrandDisplayName(item.mikroBrandCode) || item.mikroBrandCode }}</strong>
+                    <span class="qm-count-badge" *ngIf="getMikroBrandProductCount(item.mikroBrandCode) as pCnt">{{ pCnt }} ürün</span>
+                  </div>
+                  <div class="mgmt-rule-side is-target">
+                    <span class="mgmt-mini-badge is-trendyol">TRENDYOL</span>
+                    <span><strong>#{{ item.trendyolBrandId }}</strong> &mdash; {{ item.trendyolBrandName || 'Trendyol markası' }}</span>
+                    <span class="mgmt-warn-badge" *ngIf="isPotentiallyInactiveBrand(item.trendyolBrandId)" title="Trendyol Go yeni ürün açımında pasif uyarısı verebilir">
+                      <i class="fa-solid fa-triangle-exclamation"></i> Pasif Olabilir
+                    </span>
+                  </div>
+                </div>
+                <div class="row-actions">
+                  <button type="button" class="icon-button" title="Düzenle" [disabled]="isDeletingManagementItem(item.id)" (click)="editBrandMapping(item)"><i class="fa-solid fa-pen"></i></button>
+                  <button type="button" class="icon-button danger-icon" title="Kaldır" [disabled]="!canUpdate() || isDeletingManagementItem(item.id)" (click)="deleteBrandMapping(item)">
+                    <i class="fa-solid" [class.fa-spinner]="isDeletingManagementItem(item.id)" [class.fa-spin]="isDeletingManagementItem(item.id)" [class.fa-trash]="!isDeletingManagementItem(item.id)"></i>
+                  </button>
+                </div>
+              </div>
+              <p class="empty-state" *ngIf="!filteredManagementBrandMappings().length">
+                {{ management.brandMappings.length ? 'Aramanızla eşleşen marka eşlemesi bulunamadı.' : 'Marka eşlemesi yok. Sol taraftan yeni eşleme ekleyebilirsiniz.' }}
+              </p>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- ALT SEKME 3: MİKRO KATEGORİ KURALLARI                               -->
+      <!-- =================================================================== -->
+      <div class="mgmt-tab-panel" *ngIf="activeManagementTab() === 'categories'">
+        <div class="mgmt-split-workspace">
+          <section class="management-band mgmt-card">
+            <div class="management-band-head">
+              <div class="mgmt-band-title">
+                <h4><i class="fa-solid fa-sitemap"></i> Kategori Kuralı Ekle / Düzenle</h4>
+              </div>
+              <button type="button" class="secondary-button compact-btn" title="Formu temizle" (click)="resetCategoryMappingForm()">
+                <i class="fa-solid fa-rotate-left"></i> Temizle
+              </button>
+            </div>
+            <p class="management-help">1) Mikro kategorisini arayıp seçin, 2) Önerilen veya aranan Trendyol kategorisini tıklayın, 3) Kaydedin.</p>
+
+            <div class="mgmt-picker-block">
+              <div class="mgmt-picker-head-row">
+                <label class="mgmt-picker-label">
+                  <span class="mgmt-step-title"><span class="mgmt-step-dot">1</span> Mikro Kategorisi Ara &amp; Seç</span>
+                  <small *ngIf="mikroCatalogLookups() as lk">{{ lk.categories.length }} kategori</small>
+                </label>
+                <div class="mgmt-filter-chips is-mini" role="group" aria-label="Mikro kategori filtresi">
+                  <button type="button" [class.is-active]="managementMikroCategoryFilter() === 'all'" (click)="managementMikroCategoryFilter.set('all')">Tümü</button>
+                  <button type="button" [class.is-active]="managementMikroCategoryFilter() === 'unmapped'" (click)="managementMikroCategoryFilter.set('unmapped')">Eşleşmeyen</button>
+                  <button type="button" [class.is-active]="managementMikroCategoryFilter() === 'mapped'" (click)="managementMikroCategoryFilter.set('mapped')">Eşli</button>
+                </div>
+              </div>
+              <div class="inline-brand-search">
+                <input
+                  type="search"
+                  [value]="managementMikroCategorySearch()"
+                  (input)="managementMikroCategorySearch.set($any($event.target).value)"
+                  placeholder="Mikro kategori adı veya kodu ara (örn. Peynir, 03.01, Çerez, Sebze)"
+                />
+              </div>
+              <div class="qm-loading-inline" *ngIf="loadingMikroCatalogLookups()">
+                <i class="fa-solid fa-spinner fa-spin"></i>
+                <span>Mikro kategorileri yükleniyor...</span>
+              </div>
+              <div class="quick-pick-list is-mgmt-pick" *ngIf="!loadingMikroCatalogLookups() && filteredManagementMikroCategories().length > 0">
+                <button
+                  type="button"
+                  class="quick-pick-item"
+                  *ngFor="let mc of filteredManagementMikroCategories()"
+                  [class.is-picked]="managementCategoryMappingForm.controls.mikroCategoryCode.value === mc.code"
+                  (click)="pickManagementMikroCategory(mc)"
+                >
+                  <strong>{{ mc.code }}</strong>
+                  <span class="mgmt-pick-name">{{ mc.name }}</span>
+                  <span class="mgmt-pick-meta">
+                    <span class="qm-count-badge" *ngIf="mc.productCount > 0">{{ mc.productCount }} ürün</span>
+                    <i class="fa-solid fa-circle-check mgmt-mapped-icon" *ngIf="isMikroCategoryMapped(mc.code)" title="Eşli"></i>
+                  </span>
+                </button>
+              </div>
+              <p class="management-help" *ngIf="!loadingMikroCatalogLookups() && mikroCatalogLookups() && filteredManagementMikroCategories().length === 0">
+                Aramanızla eşleşen Mikro kategorisi bulunamadı.
+              </p>
+            </div>
+
+            <div class="mgmt-picker-block">
+              <label class="mgmt-picker-label">
+                <span class="mgmt-step-title"><span class="mgmt-step-dot">2</span> Trendyol Kategorisi Ara &amp; Seç</span>
+                <small>{{ managementLeafCategories().length }} yaprak kategori</small>
+              </label>
+              <div class="qm-suggestions-box is-compact" *ngIf="managementSuggestedTrendyolCategories().length > 0">
+                <div class="qm-suggestions-head">
+                  <i class="fa-solid fa-wand-magic-sparkles"></i>
+                  <span>Akıllı Öneriler ({{ selectedManagementMikroCategory()?.name }})</span>
+                </div>
+                <div class="qm-suggestion-list">
+                  <button
+                    type="button"
+                    class="qm-suggestion-item"
+                    *ngFor="let sug of managementSuggestedTrendyolCategories()"
+                    [class.is-picked]="managementCategoryFormSelectedId() === sug.categoryId"
+                    [class.is-top]="sug.isTopRecommendation"
+                    (click)="pickManagementTrendyolCategory(sug.categoryId)"
+                  >
+                    <strong>#{{ sug.categoryId }}</strong>
+                    <span>{{ sug.path }}</span>
+                  </button>
+                </div>
+              </div>
+              <div class="inline-brand-search">
+                <input
+                  type="search"
+                  [value]="managementTrendyolCategorySearch()"
+                  (input)="managementTrendyolCategorySearch.set($any($event.target).value)"
+                  placeholder="Trendyol kategorisi ara (örn. Sebze, Çerez, Peynir, 1452)"
+                />
+              </div>
+              <div class="quick-mapping-selected" *ngIf="selectedManagementTrendyolCategory() as pickedCat">
+                <span>Seçilen: <strong>#{{ pickedCat.categoryId }} &mdash; {{ pickedCat.path }}</strong></span>
+                <button type="button" class="link-btn" (click)="managementCategoryMappingForm.patchValue({ categoryId: null }); managementCategoryFormSelectedId.set(null)">Kaldır</button>
+              </div>
+              <div class="quick-pick-list is-mgmt-pick" *ngIf="filteredManagementTrendyolCategories().length > 0">
+                <button
+                  type="button"
+                  class="quick-pick-item"
+                  *ngFor="let category of filteredManagementTrendyolCategories()"
+                  [class.is-picked]="managementCategoryFormSelectedId() === category.categoryId"
+                  (click)="pickManagementTrendyolCategory(category.categoryId)"
+                >
+                  <strong>#{{ category.categoryId }}</strong>
+                  <span>{{ category.path }}</span>
+                </button>
+              </div>
+            </div>
+
+            <div
+              class="mgmt-live-preview"
+              *ngIf="managementCategoryMappingForm.controls.mikroCategoryCode.value || selectedManagementTrendyolCategory()"
+            >
+              <div class="mgmt-preview-side is-mikro" [class.is-empty-side]="!managementCategoryMappingForm.controls.mikroCategoryCode.value">
+                <span class="mgmt-side-tag">MİKRO</span>
+                <strong>
+                  {{ managementCategoryMappingForm.controls.mikroCategoryCode.value || 'Henüz seçilmedi' }}
+                  <ng-container *ngIf="selectedManagementMikroCategory() as selMc"> &mdash; {{ selMc.name }}</ng-container>
+                  <ng-container *ngIf="!selectedManagementMikroCategory() && managementCategoryMappingForm.controls.mikroCategoryCode.value && getMikroCategoryDisplayName(managementCategoryMappingForm.controls.mikroCategoryCode.value) as mcLbl">
+                    &mdash; {{ mcLbl }}
+                  </ng-container>
+                </strong>
+              </div>
+              <i class="fa-solid fa-arrow-right mgmt-preview-arrow"></i>
+              <div class="mgmt-preview-side is-trendyol" [class.is-empty-side]="!selectedManagementTrendyolCategory()">
+                <span class="mgmt-side-tag">TRENDYOL</span>
+                <strong>
+                  <ng-container *ngIf="selectedManagementTrendyolCategory() as selTCat; else noTCatPicked">
+                    #{{ selTCat.categoryId }} &mdash; {{ selTCat.path }}
+                  </ng-container>
+                  <ng-template #noTCatPicked>Henüz seçilmedi</ng-template>
+                </strong>
+              </div>
+            </div>
+
+            <form class="management-form mapping-form" [formGroup]="managementCategoryMappingForm" (ngSubmit)="saveCategoryMapping()">
+              <label>
+                <span>Mikro Kategori <small *ngIf="selectedManagementMikroCategory() as selMc">({{ selMc.name }})</small></span>
+                <input type="text" formControlName="mikroCategoryCode" placeholder="Yukarıdan seçin" />
+              </label>
+              <label>
+                <span>Ana Grup (İsteğe Bağlı)</span>
+                <select formControlName="mikroMainGroupCode">
+                  <option value="">Tümü (Ana grup filtresi yok)</option>
+                  <option *ngFor="let mg of managementMikroMainGroups()" [value]="mg.code">
+                    {{ mg.code }} ({{ mg.productCount }} ürün)
+                  </option>
+                </select>
+              </label>
+              <button type="submit" class="primary-button mapping-submit-btn" [disabled]="!canUpdate() || managementCategoryMappingForm.invalid || busyAction() !== null">
+                <i class="fa-solid fa-floppy-disk"></i> Eşlemeyi Kaydet
+              </button>
+            </form>
+          </section>
+
+          <section class="management-band mgmt-card mgmt-rules-card">
+            <div class="management-band-head">
+              <div class="mgmt-band-title">
+                <h4>Kayıtlı Kategori Kuralları</h4>
+                <span class="mgmt-count-pill">{{ filteredManagementCategoryMappings().length }} / {{ management.categoryMappings.length }}</span>
+              </div>
+            </div>
+            <div class="mgmt-search-box is-full-search">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input
+                type="search"
+                [value]="managementSavedCategorySearch()"
+                (input)="managementSavedCategorySearch.set($any($event.target).value)"
+                placeholder="Mikro kategori kod/ad veya Trendyol reyon yolu ara..."
+              />
+            </div>
+            <div class="rule-list is-tall-rule-list">
+              <div
+                *ngFor="let item of filteredManagementCategoryMappings()"
+                [class.is-active-rule]="managementCategoryMappingForm.controls.mikroCategoryCode.value === item.mikroCategoryCode"
+                [class.is-deleting-row]="isDeletingManagementItem(item.id)"
+              >
+                <div class="mgmt-rule-pair">
+                  <div class="mgmt-rule-side">
+                    <span class="mgmt-mini-badge is-mikro">MİKRO</span>
+                    <span class="code-chip">{{ item.mikroCategoryCode }}</span>
+                    <strong>{{ getMikroCategoryDisplayName(item.mikroCategoryCode) || item.mikroCategoryCode }}</strong>
+                    <small *ngIf="item.mikroMainGroupCode">/ {{ item.mikroMainGroupCode }}</small>
+                    <span class="qm-count-badge" *ngIf="getMikroCategoryProductCount(item.mikroCategoryCode) as cCnt">{{ cCnt }} ürün</span>
+                  </div>
+                  <div class="mgmt-rule-side is-target">
+                    <span class="mgmt-mini-badge is-trendyol">TRENDYOL</span>
+                    <span><strong>#{{ item.categoryId }}</strong> &mdash; {{ item.categoryPath || item.categoryName }}</span>
+                  </div>
+                </div>
+                <div class="row-actions">
+                  <button type="button" class="icon-button" title="Düzenle" [disabled]="isDeletingManagementItem(item.id)" (click)="editCategoryMapping(item)"><i class="fa-solid fa-pen"></i></button>
+                  <button type="button" class="icon-button danger-icon" title="Kaldır" [disabled]="!canUpdate() || isDeletingManagementItem(item.id)" (click)="deleteCategoryMapping(item)">
+                    <i class="fa-solid" [class.fa-spinner]="isDeletingManagementItem(item.id)" [class.fa-spin]="isDeletingManagementItem(item.id)" [class.fa-trash]="!isDeletingManagementItem(item.id)"></i>
+                  </button>
+                </div>
+              </div>
+              <p class="empty-state" *ngIf="!filteredManagementCategoryMappings().length">
+                {{ management.categoryMappings.length ? 'Aramanızla eşleşen kategori kuralı bulunamadı.' : 'Kategori kuralı yok. Sol taraftan yeni kural ekleyebilirsiniz.' }}
+              </p>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- ALT SEKME 4: ÜRÜN BAZLI İSTİSNALAR (KATEGORİ & MARKA)               -->
+      <!-- =================================================================== -->
+      <div class="mgmt-tab-panel" *ngIf="activeManagementTab() === 'overrides'">
+        <div class="mgmt-override-search-bar" *ngIf="managementTotalOverridesCount() > 0">
+          <div class="mgmt-search-box is-full-search">
+            <i class="fa-solid fa-magnifying-glass"></i>
             <input
               type="search"
-              [value]="managementBrandSearchQuery()"
-              (input)="managementBrandSearchQuery.set($any($event.target).value)"
-              (keydown.enter)="$event.preventDefault(); searchManagementBrands()"
-              placeholder="Trendyol markası ara (örn. Arko, Keyiften, Bursaspor)"
+              [value]="managementSavedOverrideSearch()"
+              (input)="managementSavedOverrideSearch.set($any($event.target).value)"
+              placeholder="İstisna listelerinde ürün adı, barkod, stok kodu, marka veya kategori ara..."
             />
-            <button
-              type="button"
-              class="secondary-button compact-btn"
-              (click)="searchManagementBrands()"
-              [disabled]="managementBrandSearching() || !managementBrandSearchQuery().trim()"
-            >
-              <i class="fa-solid" [class.fa-spinner]="managementBrandSearching()" [class.fa-spin]="managementBrandSearching()" [class.fa-magnifying-glass]="!managementBrandSearching()"></i>
-              <span>Trendyol'da Ara</span>
-            </button>
           </div>
-          <div class="inline-brand-results" *ngIf="managementBrandSearchResults().length > 0">
-            <button
-              type="button"
-              class="brand-pick-chip"
-              *ngFor="let brand of managementBrandSearchResults()"
-              (click)="pickManagementBrand(brand)"
-            >
-              <strong>#{{ brand.id }}</strong> {{ brand.name }}
-            </button>
-          </div>
-          <form class="management-form mapping-form" [formGroup]="managementBrandMappingForm" (ngSubmit)="saveBrandMapping()">
-            <label><span>Mikro Marka Kodu</span><input type="text" formControlName="mikroBrandCode" placeholder="Örn. ARKO" /></label>
-            <label><span>Trendyol Marka No</span><input type="number" formControlName="trendyolBrandId" min="1" /></label>
-            <label class="wide-field"><span>Trendyol Marka Adı</span><input type="text" formControlName="trendyolBrandName" placeholder="Kontrol için açıklama" /></label>
-            <button type="submit" class="primary-button" [disabled]="!canUpdate() || managementBrandMappingForm.invalid || busyAction() !== null"><i class="fa-solid fa-floppy-disk"></i> Eşlemeyi Kaydet</button>
-          </form>
-          <div class="rule-list">
-            <div *ngFor="let item of management.brandMappings">
-              <div><strong>{{ item.mikroBrandCode }}</strong><span>{{ item.trendyolBrandId }} - {{ item.trendyolBrandName || 'Trendyol markası' }}</span></div>
-              <div class="row-actions"><button type="button" class="icon-button" title="Düzenle" (click)="editBrandMapping(item)"><i class="fa-solid fa-pen"></i></button><button type="button" class="icon-button danger-icon" title="Kaldır" (click)="deleteBrandMapping(item)"><i class="fa-solid fa-trash"></i></button></div>
-            </div>
-            <p class="empty-state" *ngIf="!management.brandMappings.length">Marka eşlemesi yok. Katalog sorunlarında önce burada eşleme yapın.</p>
-          </div>
-        </section>
+        </div>
 
-        <section class="management-band">
-          <div class="management-band-head">
-            <h4>Mikro Kategori Kuralları</h4>
-            <button type="button" class="icon-button" title="Yeni eşleme" (click)="resetCategoryMappingForm()"><i class="fa-solid fa-plus"></i></button>
-          </div>
-          <form class="management-form mapping-form" [formGroup]="managementCategoryMappingForm" (ngSubmit)="saveCategoryMapping()">
-            <label><span>Mikro Kategori</span><input type="text" formControlName="mikroCategoryCode" /></label>
-            <label><span>Ana Grup (İsteğe Bağlı)</span><input type="text" formControlName="mikroMainGroupCode" /></label>
-            <label class="wide-field"><span>Trendyol Kategorisi</span>
-              <select formControlName="categoryId">
-                <option [ngValue]="null">Kategori seçin</option>
-                <option *ngFor="let category of managementLeafCategories()" [ngValue]="category.categoryId">{{ category.categoryId }} - {{ category.path }}</option>
-              </select>
-            </label>
-            <button type="submit" class="primary-button" [disabled]="!canUpdate() || managementCategoryMappingForm.invalid || busyAction() !== null"><i class="fa-solid fa-floppy-disk"></i> Eşlemeyi Kaydet</button>
-          </form>
-          <div class="rule-list">
-            <div *ngFor="let item of management.categoryMappings">
-              <div><strong>{{ item.mikroCategoryCode }}</strong><small *ngIf="item.mikroMainGroupCode"> / {{ item.mikroMainGroupCode }}</small><span>{{ item.categoryId }} - {{ item.categoryPath || item.categoryName }}</span></div>
-              <div class="row-actions"><button type="button" class="icon-button" title="Düzenle" (click)="editCategoryMapping(item)"><i class="fa-solid fa-pen"></i></button><button type="button" class="icon-button danger-icon" title="Kaldır" (click)="deleteCategoryMapping(item)"><i class="fa-solid fa-trash"></i></button></div>
+        <div class="mgmt-split-workspace is-equal-split">
+          <section class="management-band mgmt-card">
+            <div class="management-band-head">
+              <div class="mgmt-band-title">
+                <h4><i class="fa-solid fa-box"></i> Ürün Bazlı Kategori İstisnaları</h4>
+                <span class="mgmt-count-pill">{{ filteredManagementProductOverrides().length }}</span>
+              </div>
+              <button type="button" class="secondary-button compact-btn" title="Formu temizle" (click)="resetProductOverrideForm()">
+                <i class="fa-solid fa-rotate-left"></i> Temizle
+              </button>
             </div>
-            <p class="empty-state" *ngIf="!management.categoryMappings.length">Kategori kuralı yok.</p>
-          </div>
-        </section>
 
-        <section class="management-band">
-          <div class="management-band-head">
-            <h4>Ürün Bazlı İstisnalar</h4>
-            <button type="button" class="icon-button" title="Yeni istisna" (click)="resetProductOverrideForm()"><i class="fa-solid fa-plus"></i></button>
-          </div>
-          <form class="management-form mapping-form" [formGroup]="managementProductOverrideForm" (ngSubmit)="saveProductOverride()">
-            <label><span>Mikro Stok Kodu</span><input type="text" formControlName="stockCode" /></label>
-            <label class="wide-field"><span>Trendyol Kategorisi</span>
-              <select formControlName="categoryId">
-                <option [ngValue]="null">Kategori seçin</option>
-                <option *ngFor="let category of managementLeafCategories()" [ngValue]="category.categoryId">{{ category.categoryId }} - {{ category.path }}</option>
-              </select>
-            </label>
-            <button type="submit" class="primary-button" [disabled]="!canUpdate() || managementProductOverrideForm.invalid || busyAction() !== null"><i class="fa-solid fa-floppy-disk"></i> İstisnayı Kaydet</button>
-          </form>
-          <div class="rule-list">
-            <div *ngFor="let item of management.productOverrides">
-              <div><strong>{{ item.stockCode }}</strong><span>{{ item.categoryId }} - {{ item.categoryPath || item.categoryName }}</span></div>
-              <div class="row-actions"><button type="button" class="icon-button" title="Düzenle" (click)="editProductOverride(item)"><i class="fa-solid fa-pen"></i></button><button type="button" class="icon-button danger-icon" title="Kaldır" (click)="deleteProductOverride(item)"><i class="fa-solid fa-trash"></i></button></div>
+            <div class="mgmt-editor-box">
+              <div class="mgmt-picker-block">
+                <label class="mgmt-picker-label">
+                  <span class="mgmt-step-title"><span class="mgmt-step-dot">1</span> Mikro Ürün Ara &amp; Seç (Ad, Kod veya Barkod)</span>
+                </label>
+                <div class="inline-brand-search">
+                  <input
+                    type="search"
+                    [value]="managementCatOverrideProductSearch()"
+                    (input)="managementCatOverrideProductSearch.set($any($event.target).value)"
+                    (keydown.enter)="$event.preventDefault(); searchManagementCatOverrideProducts()"
+                    placeholder="Ürün adı, stok kodu veya barkod ara..."
+                  />
+                  <button
+                    type="button"
+                    class="secondary-button compact-btn"
+                    (click)="searchManagementCatOverrideProducts()"
+                    [disabled]="managementCatOverrideProductSearching() || !managementCatOverrideProductSearch().trim()"
+                  >
+                    <i class="fa-solid" [class.fa-spinner]="managementCatOverrideProductSearching()" [class.fa-spin]="managementCatOverrideProductSearching()" [class.fa-magnifying-glass]="!managementCatOverrideProductSearching()"></i>
+                    <span>Ara</span>
+                  </button>
+                </div>
+                <div class="quick-pick-list is-mgmt-pick" *ngIf="managementCatOverrideProductResults().length > 0">
+                  <button
+                    type="button"
+                    class="quick-pick-item"
+                    *ngFor="let prod of managementCatOverrideProductResults()"
+                    [class.is-picked]="managementProductOverrideForm.controls.stockCode.value === prod.stockCode"
+                    (click)="pickManagementCatOverrideProduct(prod)"
+                  >
+                    <strong>{{ prod.stockCode }}</strong>
+                    <span class="mgmt-pick-name">{{ prod.productName }}</span>
+                    <small *ngIf="prod.barcode">{{ prod.barcode }}</small>
+                  </button>
+                </div>
+              </div>
+
+              <div class="mgmt-picker-block">
+                <label class="mgmt-picker-label">
+                  <span class="mgmt-step-title"><span class="mgmt-step-dot">2</span> Trendyol Kategorisi Ara &amp; Seç</span>
+                </label>
+                <div class="inline-brand-search">
+                  <input
+                    type="search"
+                    [value]="managementProductTrendyolCategorySearch()"
+                    (input)="managementProductTrendyolCategorySearch.set($any($event.target).value)"
+                    placeholder="Trendyol kategorisi ara (örn. Tatlı, Çerez, Peynir)..."
+                  />
+                </div>
+                <div class="quick-mapping-selected" *ngIf="selectedManagementProductTrendyolCategory() as pickedProdCat">
+                  <span>Seçilen: <strong>#{{ pickedProdCat.categoryId }} &mdash; {{ pickedProdCat.path }}</strong></span>
+                  <button type="button" class="link-btn" (click)="managementProductOverrideForm.patchValue({ categoryId: null }); managementProductOverrideSelectedId.set(null)">Kaldır</button>
+                </div>
+                <div class="quick-pick-list is-mgmt-pick" *ngIf="managementProductTrendyolCategorySearch().trim() && filteredManagementProductTrendyolCategories().length > 0">
+                  <button
+                    type="button"
+                    class="quick-pick-item"
+                    *ngFor="let category of filteredManagementProductTrendyolCategories()"
+                    [class.is-picked]="managementProductOverrideSelectedId() === category.categoryId"
+                    (click)="pickManagementProductTrendyolCategory(category.categoryId)"
+                  >
+                    <strong>#{{ category.categoryId }}</strong>
+                    <span>{{ category.path }}</span>
+                  </button>
+                </div>
+              </div>
+              <form class="management-form override-inline-form" [formGroup]="managementProductOverrideForm" (ngSubmit)="saveProductOverride()">
+                <label><span>Mikro Stok Kodu</span><input type="text" formControlName="stockCode" placeholder="Yukarıdan arayıp seçin" /></label>
+                <button type="submit" class="primary-button" [disabled]="!canUpdate() || managementProductOverrideForm.invalid || busyAction() !== null">
+                  <i class="fa-solid fa-floppy-disk"></i> İstisnayı Kaydet
+                </button>
+              </form>
             </div>
-            <p class="empty-state" *ngIf="!management.productOverrides.length">Ürün istisnası yok.</p>
+            <div class="rule-list is-tall-rule-list">
+              <div
+                *ngFor="let item of filteredManagementProductOverrides()"
+                [class.is-deleting-row]="isDeletingManagementItem(item.id)"
+              >
+                <div class="mgmt-rule-pair">
+                  <div class="mgmt-rule-side">
+                    <span class="mgmt-mini-badge is-mikro">MİKRO</span>
+                    <span class="code-chip">{{ item.stockCode }}</span>
+                    <strong>{{ getOverrideProductInfo(item.stockCode)?.productName || item.stockCode }}</strong>
+                  </div>
+                  <div class="mgmt-product-submeta" *ngIf="getOverrideProductInfo(item.stockCode) as pInfo">
+                    <code *ngIf="pInfo.barcode">{{ pInfo.barcode }}</code>
+                    <span *ngIf="pInfo.mikroCategoryName">Mikro Kat: {{ pInfo.mikroCategoryName }}</span>
+                    <span *ngIf="pInfo.mikroBrandName">Mikro Marka: {{ pInfo.mikroBrandName }}</span>
+                  </div>
+                  <div class="mgmt-rule-side is-target">
+                    <span class="mgmt-mini-badge is-trendyol">TRENDYOL</span>
+                    <span><strong>#{{ item.categoryId }}</strong> &mdash; {{ item.categoryPath || item.categoryName }}</span>
+                  </div>
+                </div>
+                <div class="row-actions">
+                  <button type="button" class="icon-button" title="Düzenle" [disabled]="isDeletingManagementItem(item.id)" (click)="editProductOverride(item)"><i class="fa-solid fa-pen"></i></button>
+                  <button type="button" class="icon-button danger-icon" title="Kaldır" [disabled]="!canUpdate() || isDeletingManagementItem(item.id)" (click)="deleteProductOverride(item)">
+                    <i class="fa-solid" [class.fa-spinner]="isDeletingManagementItem(item.id)" [class.fa-spin]="isDeletingManagementItem(item.id)" [class.fa-trash]="!isDeletingManagementItem(item.id)"></i>
+                  </button>
+                </div>
+              </div>
+              <p class="empty-state" *ngIf="!filteredManagementProductOverrides().length">Ürün kategori istisnası yok.</p>
+            </div>
+          </section>
+
+          <section class="management-band mgmt-card">
+            <div class="management-band-head">
+              <div class="mgmt-band-title">
+                <h4><i class="fa-solid fa-tags"></i> Ürün Bazlı Marka İstisnaları</h4>
+                <span class="mgmt-count-pill">{{ filteredManagementProductBrandOverrides().length }}</span>
+              </div>
+              <button
+                type="button"
+                class="secondary-button compact-btn"
+                *ngIf="managementBrandOverrideStockCodes().length > 0"
+                (click)="resetManagementProductBrandOverrideForm()"
+              >
+                <i class="fa-solid fa-rotate-left"></i> Temizle
+              </button>
+            </div>
+
+            <div class="mgmt-bulk-brand-bar" *ngIf="productBrandOverrideGroups().length > 0">
+              <span class="mgmt-bulk-label">Toplu Marka Değiştir:</span>
+              <button
+                type="button"
+                class="mini-pill-btn"
+                *ngFor="let grp of productBrandOverrideGroups()"
+                [class.is-danger-pill]="isPotentiallyInactiveBrand(grp.brandId)"
+                (click)="startBulkReplaceProductBrandOverrides(grp)"
+                title="Bu markadaki tüm ürün istisnalarını tek seferde başka bir Trendyol markasına taşı"
+              >
+                <i class="fa-solid fa-triangle-exclamation" *ngIf="isPotentiallyInactiveBrand(grp.brandId)"></i>
+                #{{ grp.brandId }} {{ grp.brandName }} ({{ grp.stockCodes.length }} ürün)
+              </button>
+            </div>
+
+            <div class="mgmt-editor-box">
+              <div class="mgmt-picker-block">
+                <label class="mgmt-picker-label">
+                  <span class="mgmt-step-title"><span class="mgmt-step-dot">1</span> Mikro Ürün Ara &amp; Seç (veya aşağıdan Düzenle / Toplu Değiştir)</span>
+                </label>
+                <div class="inline-brand-search">
+                  <input
+                    type="search"
+                    [value]="managementBrandOverrideProductSearch()"
+                    (input)="managementBrandOverrideProductSearch.set($any($event.target).value)"
+                    (keydown.enter)="$event.preventDefault(); searchManagementBrandOverrideProducts()"
+                    placeholder="Ürün adı, stok kodu veya barkod ara..."
+                  />
+                  <button
+                    type="button"
+                    class="secondary-button compact-btn"
+                    (click)="searchManagementBrandOverrideProducts()"
+                    [disabled]="managementBrandOverrideProductSearching() || !managementBrandOverrideProductSearch().trim()"
+                  >
+                    <i class="fa-solid" [class.fa-spinner]="managementBrandOverrideProductSearching()" [class.fa-spin]="managementBrandOverrideProductSearching()" [class.fa-magnifying-glass]="!managementBrandOverrideProductSearching()"></i>
+                    <span>Ara</span>
+                  </button>
+                </div>
+                <div class="quick-pick-list is-mgmt-pick" *ngIf="managementBrandOverrideProductResults().length > 0">
+                  <button
+                    type="button"
+                    class="quick-pick-item"
+                    *ngFor="let prod of managementBrandOverrideProductResults()"
+                    (click)="pickManagementBrandOverrideProduct(prod)"
+                  >
+                    <strong>{{ prod.stockCode }}</strong>
+                    <span class="mgmt-pick-name">{{ prod.productName }}</span>
+                    <small *ngIf="prod.barcode">{{ prod.barcode }}</small>
+                  </button>
+                </div>
+              </div>
+
+              <div class="mgmt-brand-override-editor" *ngIf="managementBrandOverrideStockCodes().length > 0">
+                <div class="mgmt-override-target-banner">
+                  <strong>{{ managementBrandOverrideBulkLabel() }}</strong>
+                  <span class="qm-count-badge">{{ managementBrandOverrideStockCodes().length }} ürün</span>
+                </div>
+                <div class="inline-brand-search">
+                  <input
+                    type="search"
+                    [value]="managementBrandOverrideTrendyolSearch()"
+                    (input)="managementBrandOverrideTrendyolSearch.set($any($event.target).value)"
+                    (keydown.enter)="$event.preventDefault(); searchManagementBrandOverrideTrendyolBrands()"
+                    placeholder="Yeni Trendyol markası ara..."
+                  />
+                  <button
+                    type="button"
+                    class="secondary-button compact-btn"
+                    (click)="searchManagementBrandOverrideTrendyolBrands()"
+                    [disabled]="managementBrandOverrideTrendyolSearching() || !managementBrandOverrideTrendyolSearch().trim()"
+                  >
+                    <i class="fa-solid" [class.fa-spinner]="managementBrandOverrideTrendyolSearching()" [class.fa-spin]="managementBrandOverrideTrendyolSearching()" [class.fa-magnifying-glass]="!managementBrandOverrideTrendyolSearching()"></i>
+                    <span>Ara</span>
+                  </button>
+                </div>
+                <div class="inline-brand-results" *ngIf="managementBrandOverrideTrendyolResults().length > 0">
+                  <button
+                    type="button"
+                    class="brand-pick-chip"
+                    *ngFor="let brand of managementBrandOverrideTrendyolResults()"
+                    [class.is-picked]="managementBrandOverridePickedBrand()?.id === brand.id"
+                    (click)="managementBrandOverridePickedBrand.set(brand)"
+                  >
+                    <strong>#{{ brand.id }}</strong> {{ brand.name }}
+                  </button>
+                </div>
+                <div class="mgmt-override-save-row">
+                  <span *ngIf="managementBrandOverridePickedBrand() as pickedBr; else pickBrandHint">
+                    Yeni Marka: <strong>#{{ pickedBr.id }} &mdash; {{ pickedBr.name }}</strong>
+                  </span>
+                  <ng-template #pickBrandHint>
+                    <span class="muted-cell">Yukarıdan hedef Trendyol markasını arayıp seçin.</span>
+                  </ng-template>
+                  <div class="mgmt-override-save-actions">
+                    <button
+                      type="button"
+                      class="danger-outline-button compact-btn"
+                      *ngIf="selectedExistingBrandOverrides().length > 0"
+                      (click)="deleteSelectedProductBrandOverrides()"
+                      [disabled]="!canUpdate() || busyAction() !== null"
+                      title="Seçili ürünlerdeki mevcut marka istisnalarını toplu olarak kaldır"
+                    >
+                      <i class="fa-solid" [class.fa-spinner]="busyAction() === 'management-brand-override-bulk-delete'" [class.fa-spin]="busyAction() === 'management-brand-override-bulk-delete'" [class.fa-trash]="busyAction() !== 'management-brand-override-bulk-delete'"></i>
+                      <span>{{ selectedExistingBrandOverrides().length > 1 ? (selectedExistingBrandOverrides().length + ' İstisnayı Kaldır') : 'İstisnayı Kaldır' }}</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="primary-button compact-btn"
+                      (click)="saveManagementProductBrandOverride()"
+                      [disabled]="!canUpdate() || !managementBrandOverridePickedBrand() || busyAction() !== null"
+                    >
+                      <i class="fa-solid" [class.fa-spinner]="busyAction() === 'management-brand-override-save'" [class.fa-spin]="busyAction() === 'management-brand-override-save'" [class.fa-floppy-disk]="busyAction() !== 'management-brand-override-save'"></i>
+                      <span>{{ managementBrandOverrideStockCodes().length }} Ürüne Kaydet</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="rule-list is-tall-rule-list">
+              <div
+                *ngFor="let item of filteredManagementProductBrandOverrides()"
+                [class.is-warn-rule]="isPotentiallyInactiveBrand(item.trendyolBrandId)"
+                [class.is-deleting-row]="isDeletingManagementItem(item.id)"
+              >
+                <div class="mgmt-rule-pair">
+                  <div class="mgmt-rule-side">
+                    <span class="mgmt-mini-badge is-mikro">MİKRO</span>
+                    <span class="code-chip">{{ item.stockCode }}</span>
+                    <strong>{{ getOverrideProductInfo(item.stockCode)?.productName || item.stockCode }}</strong>
+                  </div>
+                  <div class="mgmt-product-submeta" *ngIf="getOverrideProductInfo(item.stockCode) as pInfo">
+                    <code *ngIf="pInfo.barcode">{{ pInfo.barcode }}</code>
+                    <span *ngIf="pInfo.mikroCategoryName">{{ pInfo.mikroCategoryName }}</span>
+                    <span *ngIf="!pInfo.mikroBrandCode" class="qm-override-tag">Mikro marka kodu boş</span>
+                  </div>
+                  <div class="mgmt-rule-side is-target">
+                    <span class="mgmt-mini-badge is-trendyol">TRENDYOL</span>
+                    <span><strong>#{{ item.trendyolBrandId }}</strong> &mdash; {{ item.trendyolBrandName || 'Trendyol markası' }}</span>
+                    <span class="mgmt-warn-badge" *ngIf="isPotentiallyInactiveBrand(item.trendyolBrandId)">
+                      <i class="fa-solid fa-triangle-exclamation"></i> Pasif Olabilir
+                    </span>
+                  </div>
+                </div>
+                <div class="row-actions">
+                  <button type="button" class="icon-button" title="Markasını değiştir" [disabled]="isDeletingManagementItem(item.id)" (click)="editProductBrandOverride(item)"><i class="fa-solid fa-pen"></i></button>
+                  <button type="button" class="icon-button danger-icon" title="Kaldır" [disabled]="!canUpdate() || isDeletingManagementItem(item.id)" (click)="deleteProductBrandOverride(item)">
+                    <i class="fa-solid" [class.fa-spinner]="isDeletingManagementItem(item.id)" [class.fa-spin]="isDeletingManagementItem(item.id)" [class.fa-trash]="!isDeletingManagementItem(item.id)"></i>
+                  </button>
+                </div>
+              </div>
+              <p class="empty-state" *ngIf="!filteredManagementProductBrandOverrides().length">Ürün bazlı marka istisnası yok.</p>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- ALT SEKME 5: TOPLU TRENDYOL MARKALARI TARAYICI                      -->
+      <!-- =================================================================== -->
+      <div class="mgmt-tab-panel" *ngIf="activeManagementTab() === 'brand-catalog'">
+        <section class="management-band mgmt-card">
+          <div class="management-band-head mgmt-stores-head">
+            <div class="mgmt-band-title">
+              <h4><i class="fa-solid fa-tags"></i> Resmi Trendyol Go Marka Kataloğu</h4>
+              <span class="mgmt-count-pill">
+                {{ brandCatalogSearch().trim() ? (brandCatalogItems().length + ' sonuç') : ('Sayfa ' + (brandCatalogPage() + 1) + ' • ' + brandCatalogItems().length + ' marka') }}
+              </span>
+              <span class="mgmt-count-pill is-mapped-pill" *ngIf="brandCatalogMappedCount() > 0">
+                <i class="fa-solid fa-link"></i> {{ brandCatalogMappedCount() }} eşli
+              </span>
+            </div>
+            <div class="mgmt-toolbar-right">
+              <div class="mgmt-search-box">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input
+                  type="search"
+                  [value]="brandCatalogSearch()"
+                  (input)="brandCatalogSearch.set($any($event.target).value)"
+                  (keydown.enter)="$event.preventDefault(); searchBrandCatalog()"
+                  placeholder="Trendyol markası ara (örn. Ülker, Arko, Züber)..."
+                />
+              </div>
+              <button
+                type="button"
+                class="primary-button compact-btn"
+                (click)="searchBrandCatalog()"
+                [disabled]="brandCatalogLoading()"
+              >
+                <i class="fa-solid" [class.fa-spinner]="brandCatalogLoading()" [class.fa-spin]="brandCatalogLoading()" [class.fa-magnifying-glass]="!brandCatalogLoading()"></i>
+                <span>Ara</span>
+              </button>
+              <button
+                type="button"
+                class="secondary-button compact-btn"
+                *ngIf="brandCatalogSearch().trim()"
+                (click)="clearBrandCatalogSearch()"
+                [disabled]="brandCatalogLoading()"
+              >
+                <span>Tümünü Listele</span>
+              </button>
+            </div>
+          </div>
+
+          <p class="management-help">
+            Herhangi bir markada <strong>Eşle</strong> butonuna bastığınızda Marka Eşlemeleri formuna otomatik aktarılır.
+          </p>
+
+          <div class="qm-loading-inline" *ngIf="brandCatalogLoading()">
+            <i class="fa-solid fa-spinner fa-spin"></i>
+            <span>Trendyol Go markaları yükleniyor...</span>
+          </div>
+
+          <div class="mgmt-brand-catalog-grid" *ngIf="!brandCatalogLoading()">
+            <article
+              class="mgmt-brand-tile"
+              *ngFor="let brand of brandCatalogItems()"
+              [class.is-mapped-tile]="getBrandCatalogMikroUsage(brand.id).length > 0"
+              [class.is-warn-tile]="isPotentiallyInactiveBrand(brand.id)"
+            >
+              <div class="mgmt-brand-tile-main">
+                <div class="mgmt-brand-tile-head">
+                  <span class="code-chip">#{{ brand.id }}</span>
+                  <strong class="mgmt-brand-tile-name" [title]="brand.name">{{ brand.name }}</strong>
+                </div>
+                <div
+                  class="mgmt-brand-tile-meta"
+                  *ngIf="isPotentiallyInactiveBrand(brand.id) || getBrandCatalogMikroUsage(brand.id).length > 0"
+                >
+                  <span class="mgmt-warn-badge" *ngIf="isPotentiallyInactiveBrand(brand.id)">
+                    <i class="fa-solid fa-triangle-exclamation"></i> Pasif Olabilir
+                  </span>
+                  <span
+                    class="mgmt-brand-mapped-chip"
+                    *ngFor="let lbl of getBrandCatalogMikroUsage(brand.id)"
+                    [title]="'Eşli Mikro Markası: ' + lbl"
+                  >
+                    <i class="fa-solid fa-check"></i> {{ lbl }}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                class="mgmt-tile-link-btn"
+                (click)="useBrandFromCatalog(brand)"
+                title="Bu markayı Marka Eşlemeleri formuna aktar"
+              >
+                <i class="fa-solid fa-link"></i>
+                <span>Eşle</span>
+              </button>
+            </article>
+
+            <div class="mgmt-brand-catalog-empty" *ngIf="!brandCatalogItems().length">
+              <i class="fa-solid fa-tags"></i>
+              <span>Gösterilecek Trendyol markası bulunamadı.</span>
+            </div>
+          </div>
+
+          <div class="preview-table-pager mgmt-catalog-pager" *ngIf="!brandCatalogSearch().trim() && brandCatalogLoadedOnce()">
+            <span>Sayfa {{ brandCatalogPage() + 1 }} &middot; {{ brandCatalogItems().length }} marka gösteriliyor</span>
+            <div class="pager">
+              <button
+                type="button"
+                *ngIf="brandCatalogPage() > 0"
+                (click)="loadBrandCatalog(0)"
+                [disabled]="brandCatalogLoading()"
+                title="İlk sayfaya dön"
+              >
+                <i class="fa-solid fa-angles-left"></i>
+                <span>İlk</span>
+              </button>
+              <button
+                type="button"
+                (click)="loadBrandCatalog(brandCatalogPage() - 1)"
+                [disabled]="brandCatalogLoading() || brandCatalogPage() === 0"
+              >
+                <i class="fa-solid fa-chevron-left"></i>
+                <span>Önceki</span>
+              </button>
+              <strong>Sayfa {{ brandCatalogPage() + 1 }}</strong>
+              <button
+                type="button"
+                (click)="loadBrandCatalog(brandCatalogPage() + 1)"
+                [disabled]="brandCatalogLoading() || !brandCatalogHasMore()"
+              >
+                <span>Sonraki</span>
+                <i class="fa-solid fa-chevron-right"></i>
+              </button>
+            </div>
           </div>
         </section>
       </div>
 
-      <section class="management-band">
-        <div class="management-band-head">
-          <h4>Şube Kasa Aktarım Kuyruğu</h4>
-          <span class="source-badge" *ngIf="branchPosPendingTasks().length">{{ branchPosPendingTasks().length }} bekleyen</span>
-        </div>
-        <div class="branch-sync-alert" *ngIf="branchPosAttentionTasks().length as attentionCount">
-          <i class="fa-solid fa-triangle-exclamation"></i>
-          <div>
-            <strong>{{ attentionCount }} şube kasa aktarımı tamamlanamadı</strong>
-            <span>Trendyol Go güncel; ancak şube kasasına henüz yazılamadı. Bekleyen kayıtlar en fazla 5 kez denenir.</span>
+      <!-- =================================================================== -->
+      <!-- ALT SEKME 5: RESMİ KATEGORİ AĞACI                                   -->
+      <!-- =================================================================== -->
+      <div class="mgmt-tab-panel" *ngIf="activeManagementTab() === 'tree'">
+        <section class="management-band mgmt-card">
+          <div class="management-band-head">
+            <div class="mgmt-band-title">
+              <h4><i class="fa-solid fa-folder-tree"></i> Resmi Trendyol Kategori Ağacı</h4>
+              <span class="mgmt-count-pill">{{ management.activeCategoryCount }} aktif &bull; {{ management.activeLeafCategoryCount }} seçilebilir</span>
+            </div>
+            <button type="button" class="secondary-button compact-btn" (click)="refreshManagementCategories()" [disabled]="!canUpdate() || busyAction() !== null">
+              <i class="fa-solid fa-cloud-arrow-down"></i> Trendyol'dan Yenile
+            </button>
           </div>
-        </div>
-        <div class="management-table-wrap">
-          <table class="management-table">
-            <thead><tr><th>Depo / Mağaza</th><th>Ürün</th><th>Kapalı</th><th>Durum</th><th>Tekrar</th><th>Son Hata / Sonraki Deneme</th><th>Tarih</th></tr></thead>
-            <tbody>
-              <tr *ngFor="let task of branchPosSyncTasks() | slice:0:50; trackBy: trackBranchPosTask" [class.sync-row-error]="task.status !== 'Succeeded' && !!task.lastError">
-                <td><strong>{{ task.warehouseNo }} - {{ task.storeName }}</strong><small>Mağaza #{{ task.storeId }}</small></td>
-                <td>{{ task.itemCount }}</td>
-                <td>{{ task.blockedItemCount }}</td>
-                <td>
-                  <span class="state-pill" [class.is-off]="task.status !== 'Succeeded' && !!task.lastError" [class.is-waiting]="task.status !== 'Succeeded' && !task.lastError">
-                    {{ task.status === 'Succeeded' ? 'Şubeye Yazıldı' : (task.status === 'Failed' ? 'Bağlantı Yok — Kontrol Gerekli' : (task.lastError ? 'Bağlantı Yok — Tekrar Denenecek' : 'Kuyrukta Bekliyor')) }}
-                  </span>
-                </td>
-                <td>{{ task.attemptCount }}</td>
-                <td class="error-cell">
-                  <strong *ngIf="task.lastError">{{ task.lastError }}</strong>
-                  <small *ngIf="task.status !== 'Succeeded' && task.status !== 'Failed'">Sonraki deneme: {{ task.nextAttemptAtUtc | date:'dd.MM.yyyy HH:mm:ss' }}</small>
-                  <small *ngIf="task.status === 'Failed'">Otomatik deneme limiti doldu.</small>
-                  <span *ngIf="task.status === 'Succeeded'">-</span>
-                </td>
-                <td>{{ task.createdAtUtc | date:'dd.MM.yyyy HH:mm' }}</td>
-              </tr>
-              <tr *ngIf="!branchPosSyncTasks().length"><td colspan="7" class="empty-state">Kasa aktarım kaydı yok.</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+          <div class="management-search">
+            <input type="search" [formControl]="managementCategorySearch" placeholder="Kategori adı, yol veya numara ara" (keyup.enter)="loadManagement()" />
+            <button type="button" class="secondary-button" (click)="loadManagement()"><i class="fa-solid fa-magnifying-glass"></i> Ara</button>
+          </div>
+          <div class="category-results is-tall-tree">
+            <span *ngFor="let category of management.categories | slice:0:180">
+              <strong>#{{ category.categoryId }}</strong> {{ category.path }}
+            </span>
+          </div>
+        </section>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- ALT SEKME 6: ŞUBE KASA AKTARIM KUYRUĞU                              -->
+      <!-- =================================================================== -->
+      <div class="mgmt-tab-panel" *ngIf="activeManagementTab() === 'pos-queue'">
+        <section class="management-band mgmt-card">
+          <div class="management-band-head mgmt-stores-head">
+            <div class="mgmt-band-title">
+              <h4><i class="fa-solid fa-cash-register"></i> Şube Kasa Aktarım Kuyruğu</h4>
+              <span class="source-badge" *ngIf="branchPosPendingTasks().length">{{ branchPosPendingTasks().length }} bekleyen</span>
+            </div>
+            <div class="mgmt-filter-chips" role="group" aria-label="Kasa kuyruğu filtresi">
+              <button type="button" [class.is-active]="managementPosQueueFilter() === 'all'" (click)="managementPosQueueFilter.set('all')">Tümü ({{ branchPosSyncTasks().length }})</button>
+              <button type="button" [class.is-active]="managementPosQueueFilter() === 'issues'" (click)="managementPosQueueFilter.set('issues')">Sorunlu / Bekleyen ({{ branchPosAttentionTasks().length + branchPosPendingTasks().length }})</button>
+              <button type="button" [class.is-active]="managementPosQueueFilter() === 'succeeded'" (click)="managementPosQueueFilter.set('succeeded')">Başarılı</button>
+            </div>
+          </div>
+
+          <div class="branch-sync-alert" *ngIf="branchPosAttentionTasks().length as attentionCount">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <div>
+              <strong>{{ attentionCount }} şube kasa aktarımı tamamlanamadı</strong>
+              <span>Trendyol Go güncel; ancak şube kasasına henüz yazılamadı. Bekleyen kayıtlar en fazla 5 kez denenir.</span>
+            </div>
+          </div>
+
+          <div class="management-table-wrap is-scrollable-table">
+            <table class="management-table">
+              <thead><tr><th>Depo / Mağaza</th><th>Ürün</th><th>Kapalı</th><th>Durum</th><th>Tekrar</th><th>Son Hata / Sonraki Deneme</th><th>Tarih</th></tr></thead>
+              <tbody>
+                <tr *ngFor="let task of filteredManagementPosTasks() | slice:0:80; trackBy: trackBranchPosTask" [class.sync-row-error]="task.status !== 'Succeeded' && !!task.lastError">
+                  <td><strong>{{ task.warehouseNo }} - {{ task.storeName }}</strong><small>Mağaza #{{ task.storeId }}</small></td>
+                  <td>{{ task.itemCount }}</td>
+                  <td>{{ task.blockedItemCount }}</td>
+                  <td>
+                    <span class="state-pill" [class.is-off]="task.status !== 'Succeeded' && !!task.lastError" [class.is-waiting]="task.status !== 'Succeeded' && !task.lastError">
+                      {{ task.status === 'Succeeded' ? 'Şubeye Yazıldı' : (task.status === 'Failed' ? 'Bağlantı Yok — Kontrol Gerekli' : (task.lastError ? 'Bağlantı Yok — Tekrar Denenecek' : 'Kuyrukta Bekliyor')) }}
+                    </span>
+                  </td>
+                  <td>{{ task.attemptCount }}</td>
+                  <td class="error-cell">
+                    <strong *ngIf="task.lastError">{{ task.lastError }}</strong>
+                    <small *ngIf="task.status !== 'Succeeded' && task.status !== 'Failed'">Sonraki deneme: {{ task.nextAttemptAtUtc | date:'dd.MM.yyyy HH:mm:ss' }}</small>
+                    <small *ngIf="task.status === 'Failed'">Otomatik deneme limiti doldu.</small>
+                    <span *ngIf="task.status === 'Succeeded'">-</span>
+                  </td>
+                  <td>{{ task.createdAtUtc | date:'dd.MM.yyyy HH:mm' }}</td>
+                </tr>
+                <tr *ngIf="!filteredManagementPosTasks().length"><td colspan="7" class="empty-state">Seçili filtrede kasa aktarım kaydı yok.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
     </ng-container>
     <ng-template #managementLoading>
       <div class="management-loading"><i class="fa-solid fa-circle-notch fa-spin"></i> Yönetim bilgileri yükleniyor...</div>
@@ -3878,8 +4812,7 @@
   </div>
 
   <!-- ======================================================================= -->
-  <!-- ======================================================================= -->
-  <!-- HIZLI KATALOG MARKA & KATEGORİ EŞLEŞTİRME SİHİRBAZI                     -->
+  <!-- HIZLI KATALOG MARKA & KATEGORİ EŞLEŞTİRME SİHİRBAZI (3 ADIM)            -->
   <!-- ======================================================================= -->
   <div
     class="quick-mapping-backdrop"
@@ -3890,409 +4823,663 @@
     aria-label="Trendyol Go Eşleştirme Sihirbazı"
   >
     <div class="quick-mapping-dialog is-wizard-dialog" (click)="$event.stopPropagation()">
-      <header class="quick-mapping-head">
-        <div>
-          <h3>Trendyol Go Eşleştirme Sihirbazı</h3>
-          <p *ngIf="quickMappingTargets().length === 1 && quickMappingTargets()[0] as single">
-            <strong>{{ single.productName }}</strong> ({{ single.stockCode }} &bull; {{ single.barcode || '-' }})
-          </p>
-          <p *ngIf="quickMappingTargets().length > 1">
-            <strong>{{ quickMappingTargets().length }} ürün</strong> gruplandı — her Mikro marka ve kategorisi ayrı ayrı, tek tek güvenle eşlenir.
-          </p>
+      <header class="quick-mapping-head is-wizard-head">
+        <div class="qm-head-brand">
+          <span class="qm-head-icon" aria-hidden="true">
+            <i class="fa-solid fa-wand-magic-sparkles"></i>
+          </span>
+          <div class="qm-head-copy">
+            <h3>Trendyol Go Eşleştirme Sihirbazı</h3>
+            <p *ngIf="quickMappingLoadingTargets()">
+              Eksik marka ve kategori bilgileri mağaza kataloğundan okunuyor...
+            </p>
+            <p *ngIf="!quickMappingLoadingTargets() && quickMappingTargets().length === 1 && quickMappingTargets()[0] as single">
+              <strong>{{ single.productName }}</strong> ({{ single.stockCode }} &bull; {{ single.barcode || '-' }})
+            </p>
+            <p *ngIf="!quickMappingLoadingTargets() && quickMappingTargets().length > 1">
+              <strong>{{ quickMappingTargets().length }} eksik ürün</strong> gruplandı &mdash; sırayla markaları ve kategorileri seçip tek tıkla gönderin.
+            </p>
+          </div>
         </div>
-        <button type="button" class="icon-button" (click)="closeQuickMappingModal()" [disabled]="quickMappingSaving()" aria-label="Kapat">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
+        <div class="qm-head-right">
+          <span
+            class="qm-head-progress-pill"
+            *ngIf="!quickMappingLoadingTargets() && quickMappingTotalGroupsCount() > 0"
+            [class.is-complete]="quickMappingAllDone()"
+          >
+            <i class="fa-solid" [class.fa-circle-check]="quickMappingAllDone()" [class.fa-list-check]="!quickMappingAllDone()"></i>
+            <span>{{ quickMappingCompletedGroupsCount() }} / {{ quickMappingTotalGroupsCount() }} grup</span>
+          </span>
+          <button
+            type="button"
+            class="icon-button"
+            (click)="closeQuickMappingModal()"
+            [disabled]="quickMappingSaving() || quickMappingDispatchingReady()"
+            aria-label="Kapat"
+          >
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
       </header>
 
-      <div class="qm-tab-bar">
-        <button
-          type="button"
-          class="qm-tab-btn"
-          [class.is-active]="quickMappingActiveTab() === 'brands'"
-          (click)="setQuickMappingTab('brands')"
-          *ngIf="quickMappingBrandGroups().length > 0"
-        >
-          <i class="fa-solid fa-tag"></i>
-          <span>Markalar</span>
-          <span class="qm-tab-pill" [class.is-done]="quickMappingPendingBrandCount() === 0">
-            {{ quickMappingPendingBrandCount() === 0 ? 'Tamam' : quickMappingPendingBrandCount() + ' kaldı' }}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          class="qm-tab-btn"
-          [class.is-active]="quickMappingActiveTab() === 'categories'"
-          (click)="setQuickMappingTab('categories')"
-          *ngIf="quickMappingCategoryGroups().length > 0"
-        >
-          <i class="fa-solid fa-sitemap"></i>
-          <span>Kategoriler</span>
-          <span class="qm-tab-pill" [class.is-done]="quickMappingPendingCategoryCount() === 0">
-            {{ quickMappingPendingCategoryCount() === 0 ? 'Tamam' : quickMappingPendingCategoryCount() + ' kaldı' }}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          class="qm-tab-btn"
-          [class.is-active]="quickMappingActiveTab() === 'missing-mikro'"
-          (click)="setQuickMappingTab('missing-mikro')"
-          *ngIf="quickMappingEmptyBrandTargets().length > 0"
-        >
-          <i class="fa-solid fa-triangle-exclamation"></i>
-          <span>Mikro Marka Kodu Boş</span>
-          <span class="qm-tab-pill is-warn">{{ quickMappingEmptyBrandTargets().length }}</span>
-        </button>
+      <div class="qm-loading-panel" *ngIf="quickMappingLoadingTargets()">
+        <div class="qm-loading-ring">
+          <i class="fa-solid fa-spinner fa-spin"></i>
+        </div>
+        <strong>Eksik ürünler analiz ediliyor...</strong>
+        <span>Marka ve kategori grupları birkaç saniye içinde hazırlanacak.</span>
       </div>
 
-      <div class="quick-mapping-body is-wizard-body">
-        <!-- SEKME 1: EKSİK MARKALAR (SOL LİSTE + SAĞ TEKLİ EŞLEYİCİ) -->
-        <div class="qm-split" *ngIf="quickMappingActiveTab() === 'brands'">
-          <aside class="qm-sidebar" aria-label="Eşlenecek Mikro markaları">
-            <div class="qm-sidebar-head">
-              <span>Mikro Markaları ({{ quickMappingBrandGroups().length }})</span>
-              <small>Ürün sayısına göre sıralı</small>
-            </div>
-            <div class="qm-group-list">
-              <button
-                type="button"
-                class="qm-group-item"
-                *ngFor="let group of quickMappingBrandGroups()"
-                [class.is-active]="quickMappingActiveBrandGroup()?.code === group.code"
-                [class.is-done]="!!group.saved || !!group.alreadyMappedBrandId"
-                (click)="selectQuickMappingBrandGroup(group.code)"
-              >
-                <div class="qm-group-main">
-                  <strong>{{ group.name || group.code }}</strong>
-                  <small>Kod: {{ group.code }}</small>
-                </div>
-                <div class="qm-group-meta">
-                  <span class="qm-count-badge">{{ group.productCount }} ürün</span>
-                  <span class="qm-done-icon" *ngIf="group.saved || group.alreadyMappedBrandId" title="Eşlendi">
-                    <i class="fa-solid fa-circle-check"></i>
-                  </span>
-                </div>
-              </button>
-            </div>
-          </aside>
-
-          <section class="qm-editor" *ngIf="quickMappingActiveBrandGroup() as activeBrand">
-            <div class="qm-target-card">
-              <div class="qm-target-kicker">Şu an eşlenen Mikro markası (yalnızca bu marka kaydedilir)</div>
-              <div class="qm-target-title">
-                <strong>{{ activeBrand.name || activeBrand.code }}</strong>
-                <span class="code-chip">{{ activeBrand.code }}</span>
-                <span class="qm-count-badge">{{ activeBrand.productCount }} ürün</span>
-              </div>
-              <div class="qm-sample-products" *ngIf="activeBrand.sampleProducts.length > 0">
-                <span>Örnek:</span> {{ activeBrand.sampleProducts.join(' • ') }}
-              </div>
-              <div class="qm-current-match" *ngIf="activeBrand.saved as savedBrand">
-                <i class="fa-solid fa-circle-check"></i>
-                <span>Eşlendi: <strong>#{{ savedBrand.id }} — {{ savedBrand.name }}</strong></span>
-              </div>
-              <div class="qm-current-match" *ngIf="!activeBrand.saved && activeBrand.alreadyMappedBrandId">
-                <i class="fa-solid fa-circle-check"></i>
-                <span>Mevcut eşleme: <strong>#{{ activeBrand.alreadyMappedBrandId }} {{ activeBrand.alreadyMappedBrandName ? '— ' + activeBrand.alreadyMappedBrandName : '' }}</strong></span>
-              </div>
-            </div>
-
-            <div class="inline-brand-search">
-              <input
-                type="search"
-                [value]="quickMappingBrandSearch()"
-                (input)="quickMappingBrandSearch.set($any($event.target).value)"
-                (keydown.enter)="$event.preventDefault(); searchQuickMappingBrands()"
-                placeholder="Trendyol markası ara (örn. Arko, Ülker, Kiri)"
-              />
-              <button
-                type="button"
-                class="secondary-button compact-btn"
-                (click)="searchQuickMappingBrands()"
-                [disabled]="quickMappingBrandSearching() || !quickMappingBrandSearch().trim()"
-              >
-                <i class="fa-solid" [class.fa-spinner]="quickMappingBrandSearching()" [class.fa-spin]="quickMappingBrandSearching()" [class.fa-magnifying-glass]="!quickMappingBrandSearching()"></i>
-                <span>Trendyol'da Ara</span>
-              </button>
-            </div>
-
-            <div class="quick-mapping-selected" *ngIf="quickMappingSelectedBrand() as pickedBrand">
-              <span>
-                <i class="fa-solid fa-circle-check"></i>
-                Seçilen Trendyol Markası: <strong>#{{ pickedBrand.id }} — {{ pickedBrand.name }}</strong>
+      <ng-container *ngIf="!quickMappingLoadingTargets()">
+        <div class="qm-stepper-wrap">
+          <div class="qm-tab-bar" role="tablist" aria-label="Eşleştirme adımları">
+            <button
+              type="button"
+              role="tab"
+              class="qm-tab-btn"
+              [class.is-active]="quickMappingActiveTab() === 'brands'"
+              [class.is-step-done]="quickMappingPendingBrandCount() === 0"
+              (click)="setQuickMappingTab('brands')"
+              *ngIf="quickMappingBrandGroups().length > 0"
+            >
+              <span class="qm-step-num">
+                <i class="fa-solid fa-check" *ngIf="quickMappingPendingBrandCount() === 0; else brandStepNum"></i>
+                <ng-template #brandStepNum>1</ng-template>
               </span>
-              <button type="button" class="link-btn" (click)="clearQuickMappingBrand()">Kaldır</button>
-            </div>
+              <span>Markalar</span>
+              <span class="qm-tab-pill" [class.is-done]="quickMappingPendingBrandCount() === 0">
+                {{ quickMappingPendingBrandCount() === 0 ? 'Tamam' : quickMappingPendingBrandCount() + ' kaldı' }}
+              </span>
+            </button>
 
-            <div class="qm-loading-inline" *ngIf="quickMappingBrandSearching()">
-              <i class="fa-solid fa-spinner fa-spin"></i>
-              <span>Trendyol markaları sorgulanıyor...</span>
-            </div>
+            <i
+              class="fa-solid fa-chevron-right qm-step-sep"
+              aria-hidden="true"
+              *ngIf="quickMappingBrandGroups().length > 0 && quickMappingCategoryGroups().length > 0"
+            ></i>
 
-            <div class="qm-suggestions-box" *ngIf="!quickMappingBrandSearching() && quickMappingRankedBrandResults().length > 0">
-              <div class="qm-suggestions-head">
-                <i class="fa-solid fa-wand-magic-sparkles"></i>
-                <span>Trendyol Marka Önerileri ({{ quickMappingRankedBrandResults().length }} sonuç)</span>
-              </div>
-              <div class="inline-brand-results is-tall">
-                <button
-                  type="button"
-                  class="brand-pick-chip"
-                  *ngFor="let brand of quickMappingRankedBrandResults()"
-                  [class.is-picked]="quickMappingSelectedBrand()?.id === brand.id"
-                  [class.is-recommended]="brand.isRecommended"
-                  (click)="selectQuickMappingBrand(brand)"
-                >
-                  <span class="qm-star-badge" *ngIf="brand.matchLabel">
-                    <i class="fa-solid fa-star"></i> {{ brand.matchLabel }}
-                  </span>
-                  <strong>#{{ brand.id }}</strong> {{ brand.name }}
-                </button>
-              </div>
-            </div>
+            <button
+              type="button"
+              role="tab"
+              class="qm-tab-btn"
+              [class.is-active]="quickMappingActiveTab() === 'categories'"
+              [class.is-step-done]="quickMappingPendingCategoryCount() === 0"
+              (click)="setQuickMappingTab('categories')"
+              *ngIf="quickMappingCategoryGroups().length > 0"
+            >
+              <span class="qm-step-num">
+                <i class="fa-solid fa-check" *ngIf="quickMappingPendingCategoryCount() === 0; else catStepNum"></i>
+                <ng-template #catStepNum>{{ quickMappingBrandGroups().length > 0 ? 2 : 1 }}</ng-template>
+              </span>
+              <span>Kategoriler</span>
+              <span class="qm-tab-pill" [class.is-done]="quickMappingPendingCategoryCount() === 0">
+                {{ quickMappingPendingCategoryCount() === 0 ? 'Tamam' : quickMappingPendingCategoryCount() + ' kaldı' }}
+              </span>
+            </button>
 
-            <div class="qm-fallback-bar" *ngIf="!quickMappingBrandSearching()">
-              <span>Aradığınız marka çıkmadı mı? Hızlı dene:</span>
-              <button type="button" class="mini-pill-btn" (click)="quickSearchFallbackBrand('Markasiz')">Markasız</button>
-              <button type="button" class="mini-pill-btn" (click)="quickSearchFallbackBrand('Diger')">Diğer</button>
-              <button type="button" class="mini-pill-btn" (click)="quickSearchFallbackBrand('Genel')">Genel</button>
-            </div>
+            <i
+              class="fa-solid fa-chevron-right qm-step-sep"
+              aria-hidden="true"
+              *ngIf="(quickMappingAllDone() || quickMappingDirty()) && (quickMappingBrandGroups().length > 0 || quickMappingCategoryGroups().length > 0)"
+            ></i>
 
-            <div class="qm-editor-actions">
-              <button
-                type="button"
-                class="primary-button"
-                (click)="saveActiveQuickMappingBrand()"
-                [disabled]="quickMappingSaving() || !quickMappingSelectedBrand()"
-              >
-                <i class="fa-solid" [class.fa-spinner]="quickMappingSaving()" [class.fa-spin]="quickMappingSaving()" [class.fa-check]="!quickMappingSaving()"></i>
-                <span>
-                  {{
-                    quickMappingSaving()
-                      ? 'Kaydediliyor...'
-                      : quickMappingPendingBrandCount() > 1
-                        ? 'Bu Markayı Eşle ve Sonrakine Geç'
-                        : 'Bu Markayı Eşle'
-                  }}
-                </span>
-              </button>
-            </div>
-          </section>
+            <button
+              type="button"
+              role="tab"
+              class="qm-tab-btn"
+              [class.is-active]="quickMappingActiveTab() === 'done'"
+              [class.is-step-done]="quickMappingAllDone()"
+              (click)="setQuickMappingTab('done')"
+              *ngIf="quickMappingAllDone() || quickMappingDirty()"
+            >
+              <span class="qm-step-num">
+                {{ (quickMappingBrandGroups().length > 0 ? 1 : 0) + (quickMappingCategoryGroups().length > 0 ? 1 : 0) + 1 }}
+              </span>
+              <span>Tamamla &amp; Gönder</span>
+              <span class="qm-tab-pill is-done" *ngIf="quickMappingAllDone()">Hazır</span>
+            </button>
+          </div>
+          <div class="qm-progress-track" *ngIf="quickMappingTotalGroupsCount() > 0" aria-hidden="true">
+            <div class="qm-progress-fill" [style.width.%]="quickMappingProgressPercent()"></div>
+          </div>
         </div>
 
-        <!-- SEKME 2: EKSİK KATEGORİLER (SOL LİSTE + SAĞ TEKLİ EŞLEYİCİ) -->
-        <div class="qm-split" *ngIf="quickMappingActiveTab() === 'categories'">
-          <aside class="qm-sidebar" aria-label="Eşlenecek Mikro kategorileri">
-            <div class="qm-sidebar-head">
-              <span>Mikro Kategorileri ({{ quickMappingCategoryGroups().length }})</span>
-              <small>Ürün sayısına göre sıralı</small>
-            </div>
-            <div class="qm-group-list">
+        <div class="qm-inline-error" *ngIf="quickMappingError() as qmError" role="alert">
+          <i class="fa-solid fa-circle-exclamation"></i>
+          <span>{{ qmError }}</span>
+          <button type="button" class="qm-inline-error-close" (click)="quickMappingError.set(null)" aria-label="Hatayı kapat">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <div class="quick-mapping-body is-wizard-body">
+          <!-- ADIM 1: MARKALAR (OTOPİLOT + SOL LİSTE + SAĞ TEKLİ EŞLEYİCİ) -->
+          <div class="qm-brand-step" *ngIf="quickMappingActiveTab() === 'brands'">
+            <div
+              class="qm-autopilot-card"
+              [class.is-scanning]="quickMappingAutoScanning() && quickMappingPendingAutoBrandMatches().length === 0"
+              *ngIf="quickMappingAutoScanning() || quickMappingPendingAutoBrandMatches().length > 0"
+            >
+              <div class="qm-autopilot-info">
+                <span class="qm-autopilot-icon">
+                  <i
+                    class="fa-solid"
+                    [class.fa-spinner]="quickMappingAutoScanning() && quickMappingPendingAutoBrandMatches().length === 0"
+                    [class.fa-spin]="quickMappingAutoScanning() && quickMappingPendingAutoBrandMatches().length === 0"
+                    [class.fa-wand-magic-sparkles]="!quickMappingAutoScanning() || quickMappingPendingAutoBrandMatches().length > 0"
+                  ></i>
+                </span>
+                <div class="qm-autopilot-text">
+                  <strong *ngIf="quickMappingPendingAutoBrandMatches().length > 0">
+                    Birebir eşleşen {{ quickMappingPendingAutoBrandMatches().length }} marka otomatik bulundu
+                  </strong>
+                  <strong *ngIf="quickMappingAutoScanning() && quickMappingPendingAutoBrandMatches().length === 0">
+                    Trendyol'da birebir eşleşen markalar otomatik taranıyor...
+                  </strong>
+                  <div class="qm-autopilot-chips" *ngIf="quickMappingPendingAutoBrandMatches().length > 0">
+                    <span class="qm-auto-chip" *ngFor="let match of quickMappingPendingAutoBrandMatches().slice(0, 6)">
+                      {{ match.groupName }} &rarr; <strong>{{ match.brand.name }}</strong>
+                    </span>
+                    <span class="qm-auto-chip is-more" *ngIf="quickMappingPendingAutoBrandMatches().length > 6">
+                      +{{ quickMappingPendingAutoBrandMatches().length - 6 }} marka daha
+                    </span>
+                  </div>
+                </div>
+              </div>
               <button
                 type="button"
-                class="qm-group-item"
-                *ngFor="let group of quickMappingCategoryGroups()"
-                [class.is-active]="quickMappingActiveCategoryGroup()?.key === group.key"
-                [class.is-done]="!!group.saved || !!group.alreadyMappedCategoryId"
-                (click)="selectQuickMappingCategoryGroup(group.key)"
+                class="primary-button qm-autopilot-btn"
+                *ngIf="quickMappingPendingAutoBrandMatches().length > 0"
+                (click)="applyAllAutoBrandMatches()"
+                [disabled]="quickMappingSaving()"
               >
-                <div class="qm-group-main">
-                  <strong>{{ group.name || group.mikroCategoryCode || group.key }}</strong>
-                  <small>{{ group.mikroCategoryCode ? 'Kod: ' + group.mikroCategoryCode : 'Kategorisiz ürün' }}</small>
+                <i class="fa-solid" [class.fa-spinner]="quickMappingSaving()" [class.fa-spin]="quickMappingSaving()" [class.fa-check-double]="!quickMappingSaving()"></i>
+                <span>Hepsini Onayla ({{ quickMappingPendingAutoBrandMatches().length }})</span>
+              </button>
+            </div>
+
+            <div class="qm-split">
+              <aside class="qm-sidebar" aria-label="Eşlenecek markalar">
+                <div class="qm-sidebar-head">
+                  <div class="qm-sidebar-title">
+                    <span>Markalar</span>
+                    <small>{{ quickMappingPendingBrandCount() }} / {{ quickMappingBrandGroups().length }} kaldı</small>
+                  </div>
+                  <div
+                    class="qm-sidebar-filter"
+                    *ngIf="quickMappingBrandGroups().length > 4 && quickMappingPendingBrandCount() > 0 && quickMappingPendingBrandCount() < quickMappingBrandGroups().length"
+                  >
+                    <button
+                      type="button"
+                      [class.is-active]="quickMappingSidebarFilter() === 'all'"
+                      (click)="quickMappingSidebarFilter.set('all')"
+                    >Tümü</button>
+                    <button
+                      type="button"
+                      [class.is-active]="quickMappingSidebarFilter() === 'pending'"
+                      (click)="quickMappingSidebarFilter.set('pending')"
+                    >Bekleyen</button>
+                  </div>
                 </div>
-                <div class="qm-group-meta">
-                  <span class="qm-count-badge">{{ group.productCount }} ürün</span>
-                  <span class="qm-done-icon" *ngIf="group.saved || group.alreadyMappedCategoryId" title="Eşlendi">
+                <div class="qm-group-list">
+                  <button
+                    type="button"
+                    class="qm-group-item"
+                    *ngFor="let group of quickMappingVisibleBrandGroups()"
+                    [class.is-active]="quickMappingActiveBrandGroup()?.key === group.key"
+                    [class.is-done]="!!group.saved || !!group.alreadyMappedBrandId"
+                    (click)="selectQuickMappingBrandGroup(group.key)"
+                  >
+                    <div class="qm-group-main">
+                      <strong>{{ group.name || group.code }}</strong>
+                      <small *ngIf="group.kind === 'mikroBrandCode'">Kod: {{ group.code }}</small>
+                      <small class="qm-override-tag" *ngIf="group.kind === 'productBrandOverride'">Ürün bazlı marka</small>
+                    </div>
+                    <div class="qm-group-meta">
+                      <span class="qm-count-badge">{{ group.productCount }}</span>
+                      <span class="qm-done-icon" *ngIf="group.saved || group.alreadyMappedBrandId" title="Eşlendi">
+                        <i class="fa-solid fa-circle-check"></i>
+                      </span>
+                    </div>
+                  </button>
+                </div>
+              </aside>
+
+              <section class="qm-editor" *ngIf="quickMappingActiveBrandGroup() as activeBrand">
+                <div class="qm-editor-scroll">
+                  <div class="qm-step-question">Bu ürünlerin Trendyol'daki markası hangisi?</div>
+
+                  <div class="qm-target-card">
+                    <div class="qm-target-title">
+                      <strong>{{ activeBrand.name || activeBrand.code }}</strong>
+                      <span class="code-chip" *ngIf="activeBrand.kind === 'mikroBrandCode'">{{ activeBrand.code }}</span>
+                      <span class="qm-override-pill" *ngIf="activeBrand.kind === 'productBrandOverride'">
+                        Ürün bazlı istisna
+                      </span>
+                      <span class="qm-count-badge">{{ activeBrand.productCount }} ürün</span>
+                    </div>
+                    <div class="qm-sample-products" *ngIf="activeBrand.sampleProducts.length > 0">
+                      <span>Örnek:</span> {{ activeBrand.sampleProducts.join(' • ') }}
+                    </div>
+                    <div class="qm-current-match" *ngIf="activeBrand.saved as savedBrand">
+                      <i class="fa-solid fa-circle-check"></i>
+                      <span>Eşlendi: <strong>#{{ savedBrand.id }} &mdash; {{ savedBrand.name }}</strong></span>
+                    </div>
+                    <div class="qm-current-match" *ngIf="!activeBrand.saved && activeBrand.alreadyMappedBrandId">
+                      <i class="fa-solid fa-circle-check"></i>
+                      <span>Mevcut eşleme: <strong>#{{ activeBrand.alreadyMappedBrandId }} {{ activeBrand.alreadyMappedBrandName ? '— ' + activeBrand.alreadyMappedBrandName : '' }}</strong></span>
+                    </div>
+                  </div>
+
+                  <div class="inline-brand-search">
+                    <input
+                      type="search"
+                      [value]="quickMappingBrandSearch()"
+                      (input)="quickMappingBrandSearch.set($any($event.target).value)"
+                      (keydown.enter)="$event.preventDefault(); searchQuickMappingBrands()"
+                      placeholder="Trendyol markası ara (örn. Ülker, Arko, Kiri)"
+                    />
+                    <button
+                      type="button"
+                      class="secondary-button compact-btn"
+                      (click)="searchQuickMappingBrands()"
+                      [disabled]="quickMappingBrandSearching() || !quickMappingBrandSearch().trim()"
+                    >
+                      <i class="fa-solid" [class.fa-spinner]="quickMappingBrandSearching()" [class.fa-spin]="quickMappingBrandSearching()" [class.fa-magnifying-glass]="!quickMappingBrandSearching()"></i>
+                      <span>Ara</span>
+                    </button>
+                  </div>
+
+                  <div class="quick-mapping-selected" *ngIf="quickMappingSelectedBrand() as pickedBrand">
+                    <span>
+                      <i class="fa-solid fa-circle-check"></i>
+                      Seçilen Marka: <strong>#{{ pickedBrand.id }} &mdash; {{ pickedBrand.name }}</strong>
+                    </span>
+                    <button type="button" class="link-btn" (click)="clearQuickMappingBrand()">Değiştir</button>
+                  </div>
+
+                  <div class="qm-loading-inline" *ngIf="quickMappingBrandSearching()">
+                    <i class="fa-solid fa-spinner fa-spin"></i>
+                    <span>Trendyol markaları aranıyor...</span>
+                  </div>
+
+                  <div class="qm-suggestions-box" *ngIf="!quickMappingBrandSearching() && quickMappingRankedBrandResults().length > 0">
+                    <div class="qm-suggestions-head">
+                      <i class="fa-solid fa-wand-magic-sparkles"></i>
+                      <span>Trendyol Marka Önerileri ({{ quickMappingRankedBrandResults().length }})</span>
+                    </div>
+                    <div class="inline-brand-results is-tall">
+                      <button
+                        type="button"
+                        class="brand-pick-chip"
+                        *ngFor="let brand of quickMappingRankedBrandResults()"
+                        [class.is-picked]="quickMappingSelectedBrand()?.id === brand.id"
+                        [class.is-recommended]="brand.isRecommended"
+                        (click)="selectQuickMappingBrand(brand)"
+                      >
+                        <span class="qm-star-badge" *ngIf="brand.matchLabel">
+                          <i class="fa-solid fa-star"></i> {{ brand.matchLabel }}
+                        </span>
+                        <strong>#{{ brand.id }}</strong> {{ brand.name }}
+                      </button>
+                    </div>
+                  </div>
+
+                  <p class="management-help" *ngIf="!quickMappingBrandSearching() && quickMappingRankedBrandResults().length === 0">
+                    Trendyol'da bu isimle marka bulunamadı. Farklı bir kelime deneyebilir veya alttaki butonla tek tıkla <strong>"Markasız"</strong> olarak geçebilirsiniz.
+                  </p>
+                </div>
+
+                <div class="qm-editor-actions is-split-actions">
+                  <button
+                    type="button"
+                    class="secondary-button qm-unbranded-btn"
+                    (click)="assignActiveBrandAsUnbranded()"
+                    [disabled]="quickMappingSaving()"
+                    title="Yerel, manav veya Trendyol'da olmayan markalar için tek tıkla Markasız olarak kaydet"
+                  >
+                    <i class="fa-solid fa-tag"></i>
+                    <span>Markasız Olarak Eşle</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="primary-button"
+                    (click)="saveActiveQuickMappingBrand()"
+                    [disabled]="quickMappingSaving() || !quickMappingSelectedBrand()"
+                  >
+                    <i class="fa-solid" [class.fa-spinner]="quickMappingSaving()" [class.fa-spin]="quickMappingSaving()" [class.fa-check]="!quickMappingSaving()"></i>
+                    <span>
+                      {{
+                        quickMappingSaving()
+                          ? 'Kaydediliyor...'
+                          : quickMappingPendingBrandCount() > 1
+                            ? 'Kaydet ve Sonrakine Geç'
+                            : 'Kaydet ve Devam Et'
+                      }}
+                    </span>
+                  </button>
+                </div>
+              </section>
+            </div>
+          </div>
+
+          <!-- ADIM 2: KATEGORİLER (SOL LİSTE + SAĞ TEKLİ EŞLEYİCİ) -->
+          <div class="qm-split" *ngIf="quickMappingActiveTab() === 'categories'">
+            <aside class="qm-sidebar" aria-label="Eşlenecek kategoriler">
+              <div class="qm-sidebar-head">
+                <div class="qm-sidebar-title">
+                  <span>Kategoriler</span>
+                  <small>{{ quickMappingPendingCategoryCount() }} / {{ quickMappingCategoryGroups().length }} kaldı</small>
+                </div>
+                <div
+                  class="qm-sidebar-filter"
+                  *ngIf="quickMappingCategoryGroups().length > 4 && quickMappingPendingCategoryCount() > 0 && quickMappingPendingCategoryCount() < quickMappingCategoryGroups().length"
+                >
+                  <button
+                    type="button"
+                    [class.is-active]="quickMappingSidebarFilter() === 'all'"
+                    (click)="quickMappingSidebarFilter.set('all')"
+                  >Tümü</button>
+                  <button
+                    type="button"
+                    [class.is-active]="quickMappingSidebarFilter() === 'pending'"
+                    (click)="quickMappingSidebarFilter.set('pending')"
+                  >Bekleyen</button>
+                </div>
+              </div>
+              <div class="qm-group-list">
+                <button
+                  type="button"
+                  class="qm-group-item"
+                  *ngFor="let group of quickMappingVisibleCategoryGroups()"
+                  [class.is-active]="quickMappingActiveCategoryGroup()?.key === group.key"
+                  [class.is-done]="!!group.saved || !!group.alreadyMappedCategoryId"
+                  (click)="selectQuickMappingCategoryGroup(group.key)"
+                >
+                  <div class="qm-group-main">
+                    <strong>{{ group.name || group.mikroCategoryCode || group.key }}</strong>
+                    <small>{{ group.mikroCategoryCode ? 'Kod: ' + group.mikroCategoryCode : 'Tekil ürün' }}</small>
+                  </div>
+                  <div class="qm-group-meta">
+                    <span class="qm-count-badge">{{ group.productCount }}</span>
+                    <span class="qm-done-icon" *ngIf="group.saved || group.alreadyMappedCategoryId" title="Eşlendi">
+                      <i class="fa-solid fa-circle-check"></i>
+                    </span>
+                  </div>
+                </button>
+              </div>
+            </aside>
+
+            <section class="qm-editor" *ngIf="quickMappingActiveCategoryGroup() as activeCat">
+              <div class="qm-editor-scroll">
+                <div class="qm-step-question">Bu ürünler Trendyol'da hangi reyonda satılır?</div>
+
+                <div class="qm-target-card">
+                  <div class="qm-target-head-row">
+                    <div class="qm-target-title">
+                      <strong>{{ activeCat.name || activeCat.mikroCategoryCode }}</strong>
+                      <span class="code-chip" *ngIf="activeCat.mikroCategoryCode">{{ activeCat.mikroCategoryCode }}</span>
+                      <span class="qm-count-badge">{{ activeCat.productCount }} ürün</span>
+                    </div>
+                    <button
+                      type="button"
+                      class="secondary-button compact-btn"
+                      *ngIf="managementLeafCategories().length < 50"
+                      (click)="refreshManagementCategories()"
+                      [disabled]="busyAction() !== null"
+                    >
+                      <i class="fa-solid fa-cloud-arrow-down"></i>
+                      <span>Tüm Kategorileri Çek ({{ managementLeafCategories().length }})</span>
+                    </button>
+                  </div>
+                  <div class="qm-sample-products" *ngIf="activeCat.sampleProducts.length > 0">
+                    <span>Örnek:</span> {{ activeCat.sampleProducts.join(' • ') }}
+                  </div>
+                  <div class="qm-current-match" *ngIf="activeCat.saved as savedCat">
                     <i class="fa-solid fa-circle-check"></i>
-                  </span>
+                    <span>Eşlendi ({{ savedCat.scopeLabel }}): <strong>#{{ savedCat.categoryId }} &mdash; {{ savedCat.path }}</strong></span>
+                  </div>
+                  <div class="qm-current-match" *ngIf="!activeCat.saved && activeCat.alreadyMappedCategoryId">
+                    <i class="fa-solid fa-circle-check"></i>
+                    <span>Mevcut kategori: <strong>#{{ activeCat.alreadyMappedCategoryId }}</strong></span>
+                  </div>
                 </div>
-              </button>
-            </div>
-          </aside>
 
-          <section class="qm-editor" *ngIf="quickMappingActiveCategoryGroup() as activeCat">
-            <div class="qm-target-card">
-              <div class="qm-target-head-row">
-                <div class="qm-target-kicker">Şu an eşlenen Mikro kategorisi (yalnızca bu grup kaydedilir)</div>
-                <button
-                  type="button"
-                  class="secondary-button compact-btn"
-                  *ngIf="managementLeafCategories().length < 50"
-                  (click)="refreshManagementCategories()"
-                  [disabled]="busyAction() !== null"
-                >
-                  <i class="fa-solid fa-cloud-arrow-down"></i>
-                  <span>Tüm Kategorileri Çek ({{ managementLeafCategories().length }})</span>
-                </button>
-              </div>
-              <div class="qm-target-title">
-                <strong>{{ activeCat.name || activeCat.mikroCategoryCode }}</strong>
-                <span class="code-chip" *ngIf="activeCat.mikroCategoryCode">{{ activeCat.mikroCategoryCode }}</span>
-                <span class="qm-count-badge">{{ activeCat.productCount }} ürün</span>
-              </div>
-              <div class="qm-sample-products" *ngIf="activeCat.sampleProducts.length > 0">
-                <span>Örnek:</span> {{ activeCat.sampleProducts.join(' • ') }}
-              </div>
-              <div class="qm-current-match" *ngIf="activeCat.saved as savedCat">
-                <i class="fa-solid fa-circle-check"></i>
-                <span>Eşlendi ({{ savedCat.scopeLabel }}): <strong>#{{ savedCat.categoryId }} — {{ savedCat.path }}</strong></span>
-              </div>
-              <div class="qm-current-match" *ngIf="!activeCat.saved && activeCat.alreadyMappedCategoryId">
-                <i class="fa-solid fa-circle-check"></i>
-                <span>Mevcut kategori: <strong>#{{ activeCat.alreadyMappedCategoryId }}</strong></span>
-              </div>
-            </div>
+                <div class="qm-suggestions-box" *ngIf="quickMappingCategorySuggestions().length > 0">
+                  <div class="qm-suggestions-head">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <span>Önerilen Trendyol Reyonları</span>
+                  </div>
+                  <div class="qm-suggestion-list">
+                    <button
+                      type="button"
+                      class="qm-suggestion-item"
+                      *ngFor="let sug of quickMappingCategorySuggestions()"
+                      [class.is-picked]="quickMappingSelectedCategoryId() === sug.categoryId"
+                      [class.is-top]="sug.isTopRecommendation"
+                      (click)="selectQuickMappingCategory(sug.categoryId)"
+                    >
+                      <span class="qm-star-badge" *ngIf="sug.isTopRecommendation">
+                        <i class="fa-solid fa-star"></i> En İyi
+                      </span>
+                      <strong>#{{ sug.categoryId }}</strong>
+                      <span>{{ sug.path }}</span>
+                    </button>
+                  </div>
+                </div>
 
-            <div class="quick-mapping-mode" *ngIf="activeCat.mikroCategoryCode">
-              <label>
-                <input
-                  type="radio"
-                  name="quickMappingCategoryMode"
-                  [checked]="quickMappingCategoryMode() === 'categoryRule'"
-                  (change)="quickMappingCategoryMode.set('categoryRule')"
-                />
-                <span><strong>Kategori Kuralı (Önerilen):</strong> <code>{{ activeCat.mikroCategoryCode }}</code> kategorisindeki tüm ürünleri eşler</span>
-              </label>
-              <label>
-                <input
-                  type="radio"
-                  name="quickMappingCategoryMode"
-                  [checked]="quickMappingCategoryMode() === 'productOverride'"
-                  (change)="quickMappingCategoryMode.set('productOverride')"
-                />
-                <span><strong>Sadece Bu Gruptaki {{ activeCat.stockCodes.length }} Ürün:</strong> Yalnızca bu kategorideki seçili stok kodlarına istisna kaydeder</span>
-              </label>
-            </div>
+                <div class="inline-brand-search">
+                  <input
+                    type="search"
+                    [value]="quickMappingCategorySearch()"
+                    (input)="quickMappingCategorySearch.set($any($event.target).value)"
+                    placeholder="Farklı Trendyol reyonu ara (örn. Sebze, Çerez, Tava, Peynir)"
+                  />
+                </div>
 
-            <div class="qm-suggestions-box" *ngIf="quickMappingCategorySuggestions().length > 0">
-              <div class="qm-suggestions-head">
-                <i class="fa-solid fa-wand-magic-sparkles"></i>
-                <span>Akıllı Kategori Önerileri (Mikro kategorisi ve örnek ürünlere göre)</span>
-              </div>
-              <div class="qm-suggestion-list">
-                <button
-                  type="button"
-                  class="qm-suggestion-item"
-                  *ngFor="let sug of quickMappingCategorySuggestions()"
-                  [class.is-picked]="quickMappingSelectedCategoryId() === sug.categoryId"
-                  [class.is-top]="sug.isTopRecommendation"
-                  (click)="selectQuickMappingCategory(sug.categoryId)"
-                >
-                  <span class="qm-star-badge" *ngIf="sug.isTopRecommendation">
-                    <i class="fa-solid fa-star"></i> En İyi Öneri
+                <div class="quick-mapping-selected" *ngIf="quickMappingSelectedCategory() as pickedCat">
+                  <span>
+                    <i class="fa-solid fa-circle-check"></i>
+                    Seçilen Reyon: <strong>#{{ pickedCat.categoryId }} &mdash; {{ pickedCat.path }}</strong>
                   </span>
-                  <strong>#{{ sug.categoryId }}</strong>
-                  <span>{{ sug.path }}</span>
+                  <button type="button" class="link-btn" (click)="quickMappingSelectedCategoryId.set(null)">Değiştir</button>
+                </div>
+
+                <div class="qm-pick-wrap" *ngIf="quickMappingFilteredLeafCategories().length > 0">
+                  <div class="qm-pick-head">
+                    <span>{{ quickMappingCategorySearch().trim() ? 'Arama Sonuçları' : 'Tüm Trendyol Reyonları' }}</span>
+                    <small>{{ quickMappingFilteredLeafCategories().length }} reyon</small>
+                  </div>
+                  <div
+                    class="quick-pick-list"
+                    [class.is-compact-list]="!quickMappingCategorySearch().trim() && quickMappingCategorySuggestions().length > 0"
+                  >
+                    <button
+                      type="button"
+                      class="quick-pick-item"
+                      *ngFor="let cat of quickMappingFilteredLeafCategories()"
+                      [class.is-picked]="quickMappingSelectedCategoryId() === cat.categoryId"
+                      (click)="selectQuickMappingCategory(cat.categoryId)"
+                    >
+                      <strong>#{{ cat.categoryId }}</strong>
+                      <span>{{ cat.path }}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <p class="management-help" *ngIf="quickMappingFilteredLeafCategories().length === 0">
+                  Aramanızla eşleşen reyon bulunamadı. Daha kısa bir kelime yazın (ör. "Çerez" veya "Peynir").
+                </p>
+
+                <div class="qm-advanced-wrap" *ngIf="activeCat.mikroCategoryCode">
+                  <button
+                    type="button"
+                    class="link-btn qm-advanced-toggle"
+                    (click)="quickMappingShowAdvancedCategoryMode.set(!quickMappingShowAdvancedCategoryMode())"
+                  >
+                    <i class="fa-solid" [class.fa-chevron-down]="!quickMappingShowAdvancedCategoryMode()" [class.fa-chevron-up]="quickMappingShowAdvancedCategoryMode()"></i>
+                    <span>
+                      {{
+                        quickMappingCategoryMode() === 'productOverride'
+                          ? 'Kapsam: Sadece bu ' + activeCat.stockCodes.length + ' ürüne özel (değiştir)'
+                          : 'Gelişmiş: Sadece bu ' + activeCat.stockCodes.length + ' ürüne özel uygula'
+                      }}
+                    </span>
+                  </button>
+                  <div class="quick-mapping-mode" *ngIf="quickMappingShowAdvancedCategoryMode()">
+                    <label>
+                      <input
+                        type="radio"
+                        name="quickMappingCategoryMode"
+                        [checked]="quickMappingCategoryMode() === 'categoryRule'"
+                        (change)="quickMappingCategoryMode.set('categoryRule')"
+                      />
+                      <span><strong>Tüm Kategori (Önerilen):</strong> <code>{{ activeCat.mikroCategoryCode }}</code> grubundaki tüm ürünleri eşler</span>
+                    </label>
+                    <label>
+                      <input
+                        type="radio"
+                        name="quickMappingCategoryMode"
+                        [checked]="quickMappingCategoryMode() === 'productOverride'"
+                        (change)="quickMappingCategoryMode.set('productOverride')"
+                      />
+                      <span><strong>Sadece Bu {{ activeCat.stockCodes.length }} Ürün:</strong> Yalnızca bu listedeki stok kodlarına özel istisna kaydeder</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div class="qm-editor-actions">
+                <button
+                  type="button"
+                  class="primary-button"
+                  (click)="saveActiveQuickMappingCategory()"
+                  [disabled]="quickMappingSaving() || !quickMappingSelectedCategory()"
+                >
+                  <i class="fa-solid" [class.fa-spinner]="quickMappingSaving()" [class.fa-spin]="quickMappingSaving()" [class.fa-check]="!quickMappingSaving()"></i>
+                  <span>
+                    {{
+                      quickMappingSaving()
+                        ? 'Kaydediliyor...'
+                        : quickMappingPendingCategoryCount() > 1
+                          ? 'Kaydet ve Sonrakine Geç'
+                          : 'Kaydet ve Tamamla'
+                    }}
+                  </span>
+                </button>
+              </div>
+            </section>
+          </div>
+
+          <!-- ADIM 3: TAMAMLANDI & TRENDYOL'A GÖNDER -->
+          <div class="qm-done-panel" *ngIf="quickMappingActiveTab() === 'done'">
+            <div class="qm-done-card" [class.is-partial]="!quickMappingAllDone()">
+              <div class="qm-done-badge">
+                <i class="fa-solid" [class.fa-circle-check]="quickMappingAllDone()" [class.fa-paper-plane]="!quickMappingAllDone()"></i>
+              </div>
+              <h4>
+                {{ quickMappingAllDone() ? 'Tüm Marka ve Kategoriler Eşlendi!' : 'Kaydedilen Eşleştirmeler Hazır' }}
+              </h4>
+              <div class="qm-done-stats">
+                <span class="qm-done-stat">
+                  <i class="fa-solid fa-tag"></i>
+                  <strong>{{ quickMappingSavedCounts().brands }}</strong> marka kaydedildi
+                </span>
+                <span class="qm-done-stat">
+                  <i class="fa-solid fa-sitemap"></i>
+                  <strong>{{ quickMappingSavedCounts().categories }}</strong> kategori kaydedildi
+                </span>
+              </div>
+              <p>
+                {{
+                  quickMappingAllDone()
+                    ? 'Artık eşlenen tüm ürünleri tek tıkla Trendyol Go kataloğuna gönderebilirsiniz.'
+                    : 'Şimdiye kadar eşlenen hazır ürünleri gönderebilir veya kalan eksikleri tamamlamak için geri dönebilirsiniz.'
+                }}
+              </p>
+
+              <div class="qm-partial-note" *ngIf="!quickMappingAllDone()">
+                <i class="fa-solid fa-circle-info"></i>
+                <span>
+                  Hâlâ
+                  <strong *ngIf="quickMappingPendingBrandCount() > 0">{{ quickMappingPendingBrandCount() }} marka</strong>
+                  <ng-container *ngIf="quickMappingPendingBrandCount() > 0 && quickMappingPendingCategoryCount() > 0"> ve </ng-container>
+                  <strong *ngIf="quickMappingPendingCategoryCount() > 0">{{ quickMappingPendingCategoryCount() }} kategori</strong>
+                  eşleme bekliyor.
+                </span>
+              </div>
+
+              <div class="qm-done-actions">
+                <button
+                  type="button"
+                  class="primary-button qm-done-cta"
+                  (click)="finishQuickMappingAndDispatch()"
+                  [disabled]="quickMappingDispatchingReady() || !canUpdate()"
+                >
+                  <i class="fa-solid" [class.fa-spinner]="quickMappingDispatchingReady()" [class.fa-spin]="quickMappingDispatchingReady()" [class.fa-paper-plane]="!quickMappingDispatchingReady()"></i>
+                  <span>{{ quickMappingDispatchingReady() ? 'Trendyol\'a Gönderiliyor...' : 'Hazır Ürünleri Şimdi Trendyol\'a Gönder' }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="secondary-button"
+                  *ngIf="!quickMappingAllDone()"
+                  (click)="returnToPendingMappings()"
+                  [disabled]="quickMappingDispatchingReady()"
+                >
+                  <i class="fa-solid fa-arrow-left"></i>
+                  <span>Eksiklere Dön</span>
+                </button>
+                <button
+                  type="button"
+                  class="secondary-button"
+                  (click)="closeQuickMappingModal()"
+                  [disabled]="quickMappingDispatchingReady()"
+                >
+                  <span>Kapat ve Listeyi Yenile</span>
                 </button>
               </div>
             </div>
-
-            <div class="inline-brand-search">
-              <input
-                type="search"
-                [value]="quickMappingCategorySearch()"
-                (input)="quickMappingCategorySearch.set($any($event.target).value)"
-                placeholder="Farklı Trendyol yaprak kategorisi ara (örn. Sebze, Çerez, Tava, Peynir)"
-              />
-            </div>
-
-            <div class="quick-mapping-selected" *ngIf="quickMappingSelectedCategory() as pickedCat">
-              <span>Seçilen Trendyol Kategorisi: <strong>#{{ pickedCat.categoryId }} — {{ pickedCat.path }}</strong></span>
-              <button type="button" class="link-btn" (click)="quickMappingSelectedCategoryId.set(null)">Kaldır</button>
-            </div>
-
-            <div class="quick-pick-list" *ngIf="quickMappingFilteredLeafCategories().length > 0">
-              <button
-                type="button"
-                class="quick-pick-item"
-                *ngFor="let cat of quickMappingFilteredLeafCategories()"
-                [class.is-picked]="quickMappingSelectedCategoryId() === cat.categoryId"
-                (click)="selectQuickMappingCategory(cat.categoryId)"
-              >
-                <strong>#{{ cat.categoryId }}</strong>
-                <span>{{ cat.path }}</span>
-              </button>
-            </div>
-
-            <p class="management-help" *ngIf="quickMappingFilteredLeafCategories().length === 0">
-              Aramanızla eşleşen yaprak kategori bulunamadı. Arama metnini kısaltın veya yukarıdan tüm kategorileri çekin.
-            </p>
-
-            <div class="qm-editor-actions">
-              <button
-                type="button"
-                class="primary-button"
-                (click)="saveActiveQuickMappingCategory()"
-                [disabled]="quickMappingSaving() || !quickMappingSelectedCategory()"
-              >
-                <i class="fa-solid" [class.fa-spinner]="quickMappingSaving()" [class.fa-spin]="quickMappingSaving()" [class.fa-check]="!quickMappingSaving()"></i>
-                <span>
-                  {{
-                    quickMappingSaving()
-                      ? 'Kaydediliyor...'
-                      : quickMappingPendingCategoryCount() > 1
-                        ? 'Bu Kategoriyi Eşle ve Sonrakine Geç'
-                        : 'Bu Kategoriyi Eşle'
-                  }}
-                </span>
-              </button>
-            </div>
-          </section>
-        </div>
-
-        <!-- SEKME 3: MİKRO'DA MARKA KODU BOŞ ÜRÜNLER -->
-        <div class="qm-missing-panel" *ngIf="quickMappingActiveTab() === 'missing-mikro'">
-          <div class="quick-mapping-alert">
-            <i class="fa-solid fa-triangle-exclamation"></i>
-            <span>Aşağıdaki <strong>{{ quickMappingEmptyBrandTargets().length }} ürünün</strong> Mikro stok kartında <strong>Marka Kodu</strong> boş olduğu için buradan marka eşlemesi yapılamaz. Önce Mikro stok kartında marka kodu girilmelidir.</span>
-          </div>
-          <div class="management-table-wrap">
-            <table class="management-table">
-              <thead>
-                <tr>
-                  <th>Stok Kodu</th>
-                  <th>Barkod</th>
-                  <th>Ürün Adı</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr *ngFor="let item of quickMappingEmptyBrandTargets()">
-                  <td><code>{{ item.stockCode }}</code></td>
-                  <td><code>{{ item.barcode }}</code></td>
-                  <td>{{ item.productName }}</td>
-                </tr>
-              </tbody>
-            </table>
           </div>
         </div>
-      </div>
 
-      <footer class="quick-mapping-foot is-wizard-foot">
-        <div class="qm-foot-summary">
-          <ng-container *ngIf="quickMappingDirty(); else noMappingSavedYet">
-            <i class="fa-solid fa-circle-check"></i>
-            <span>
-              Bu oturumda kaydedilen:
-              <strong>{{ quickMappingSavedCounts().brands }} marka</strong>,
-              <strong>{{ quickMappingSavedCounts().categories }} kategori</strong>
-            </span>
-          </ng-container>
-          <ng-template #noMappingSavedYet>
-            <span>Sol listeden bir öğe seçip sağ taraftan tek tek eşleyebilirsiniz.</span>
-          </ng-template>
-        </div>
-        <button
-          type="button"
-          [class]="quickMappingDirty() ? 'primary-button' : 'secondary-button'"
-          (click)="closeQuickMappingModal()"
-          [disabled]="quickMappingSaving()"
-        >
-          <i class="fa-solid" [class.fa-rotate]="quickMappingDirty()" [class.fa-xmark]="!quickMappingDirty()"></i>
-          <span>{{ quickMappingDirty() ? 'Bitir ve Katalog Önizlemesini Yenile' : 'Kapat' }}</span>
-        </button>
-      </footer>
+        <footer class="quick-mapping-foot is-wizard-foot">
+          <div class="qm-foot-summary">
+            <ng-container *ngIf="quickMappingDirty(); else noMappingSavedYet">
+              <i class="fa-solid fa-circle-check"></i>
+              <span>
+                Kaydedilen:
+                <strong>{{ quickMappingSavedCounts().brands }} marka</strong>,
+                <strong>{{ quickMappingSavedCounts().categories }} kategori</strong>
+              </span>
+            </ng-container>
+            <ng-template #noMappingSavedYet>
+              <span>Sol listeden bir grup seçip sağ taraftan eşleyebilirsiniz.</span>
+            </ng-template>
+          </div>
+          <div class="qm-foot-actions">
+            <button
+              type="button"
+              class="primary-button"
+              *ngIf="quickMappingDirty() && quickMappingActiveTab() !== 'done'"
+              (click)="setQuickMappingTab('done')"
+              [disabled]="quickMappingSaving()"
+            >
+              <i class="fa-solid fa-paper-plane"></i>
+              <span>Kaydedilenleri Gönder</span>
+            </button>
+            <button
+              type="button"
+              class="secondary-button"
+              (click)="closeQuickMappingModal()"
+              [disabled]="quickMappingSaving() || quickMappingDispatchingReady()"
+            >
+              <i class="fa-solid fa-xmark"></i>
+              <span>Kapat</span>
+            </button>
+          </div>
+        </footer>
+      </ng-container>
     </div>
   </div>
 

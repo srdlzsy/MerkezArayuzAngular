@@ -15,6 +15,7 @@ import {
   canDispatchTrendyolGoDirectPriceStock,
   classifyTrendyolGoBranchConnectionError,
   extractTrendyolGoOrderLines,
+  extractTrendyolGoProductBrandPrefix,
   filterTrendyolGoWorkflows,
   formatTrendyolGoBatchWorkflowKindLabel,
   formatTrendyolGoBatchWorkflowLabel,
@@ -1013,5 +1014,11 @@ describe('trendyol-go-batch.helpers', () => {
     expect(suggestions.length).toBeGreaterThan(0);
     expect(suggestions[0].categoryId).toBe(101);
     expect(suggestions[0].isTopRecommendation).toBeTrue();
+  });
+
+  it('extractTrendyolGoProductBrandPrefix marka kodu bos urunleri ilk marka kelimesine gore gruplamali', () => {
+    expect(extractTrendyolGoProductBrandPrefix('EMEL GRANİT TAVA 24CM*12')).toBe('EMEL');
+    expect(extractTrendyolGoProductBrandPrefix('MNV BROKOLİ KG')).toBe('BROKOLİ');
+    expect(extractTrendyolGoProductBrandPrefix('SUFF EUPHRATE TELESKOPİK MOP')).toBe('SUFF');
   });
 });
