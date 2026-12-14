@@ -1372,25 +1372,26 @@ export class ManavRaporlariListComponent {
 
   private buildPrintStyles(isGreens: boolean): string {
     const root = `#${this.printRootId}`;
-    const bodySize = isGreens ? '11.5px' : '10px';
-    const titleSize = isGreens ? '17px' : '15px';
-    const metaSize = isGreens ? '9.5px' : '8.5px';
+    const bodySize = isGreens ? '11px' : '9.5px';
+    const titleSize = isGreens ? '15.5px' : '14px';
+    const metaSize = isGreens ? '9px' : '8px';
     const statLabelSize = isGreens ? '8.5px' : '7.5px';
-    const statValueSize = isGreens ? '12px' : '10.5px';
-    const headingSize = isGreens ? '13.5px' : '11px';
-    const headingSubSize = isGreens ? '9.5px' : '8px';
-    const sectionTotalSize = isGreens ? '13px' : '10.5px';
-    const thSize = isGreens ? '9.5px' : '8px';
-    const tdSize = isGreens ? '11.5px' : '9.5px';
-    const cellPadding = isGreens ? '1.8mm 2mm' : '1.3mm 1.6mm';
-    const productNameSize = isGreens ? '12.5px' : '10px';
-    const quantitySize = isGreens ? '13px' : '10.5px';
-    const sublineSize = isGreens ? '9.5px' : '8px';
+    const statValueSize = isGreens ? '11.5px' : '10px';
+    const headingSize = isGreens ? '12.5px' : '10.5px';
+    const headingSubSize = isGreens ? '9px' : '8px';
+    const sectionTotalSize = isGreens ? '12.5px' : '10.5px';
+    const thSize = isGreens ? '9px' : '7.8px';
+    const tdSize = isGreens ? '11px' : '9.5px';
+    const cellPadding = isGreens ? '0.85mm 1.8mm' : '0.75mm 1.4mm';
+    const thPadding = isGreens ? '0.75mm 1.8mm' : '0.65mm 1.4mm';
+    const productNameSize = isGreens ? '12px' : '10px';
+    const quantitySize = isGreens ? '12.5px' : '10.5px';
+    const sublineSize = isGreens ? '9px' : '8px';
 
     return `
       @page {
         size: A4 portrait;
-        margin: 8mm 8mm 10mm;
+        margin: 6mm 7mm 7mm;
       }
 
       @media screen {
@@ -1426,7 +1427,7 @@ export class ManavRaporlariListComponent {
           color: #172033 !important;
           font-family: Arial, Helvetica, sans-serif !important;
           font-size: ${bodySize} !important;
-          line-height: 1.32 !important;
+          line-height: 1.16 !important;
           box-sizing: border-box !important;
         }
 
@@ -1436,93 +1437,114 @@ export class ManavRaporlariListComponent {
 
         ${root} .report-sheet { width: 100%; }
         ${root} .print-header {
-          display: grid;
-          grid-template-columns: minmax(0, 1fr) auto;
+          display: flex;
+          align-items: baseline;
+          justify-content: space-between;
           gap: 3mm;
-          align-items: end;
-          margin-bottom: 3mm;
-          padding: 0 0 2mm;
-          border-bottom: 1.8px solid #0f766e;
+          margin-bottom: 1.8mm;
+          padding: 0 0 1.2mm;
+          border-bottom: 1.5px solid #0f766e;
+        }
+        ${root} .print-header-left {
+          display: flex;
+          align-items: baseline;
+          gap: 2mm;
+          min-width: 0;
         }
         ${root} .brand {
-          margin-bottom: 0.8mm;
           color: #0f766e;
-          font-size: 8.5px;
+          font-size: 9px;
           font-weight: 900;
-          letter-spacing: 0.14em;
+          letter-spacing: 0.12em;
+          white-space: nowrap;
         }
         ${root} h1 {
           margin: 0;
           color: #0f172a;
           font-size: ${titleSize};
-          line-height: 1.1;
+          line-height: 1.05;
           font-weight: 900;
         }
         ${root} .print-meta {
-          display: grid;
-          gap: 0.6mm;
-          min-width: 48mm;
+          display: flex;
+          align-items: baseline;
+          flex-wrap: wrap;
+          justify-content: flex-end;
+          gap: 2.5mm;
           color: #475569;
           text-align: right;
           font-size: ${metaSize};
+          white-space: nowrap;
         }
         ${root} .print-meta strong { color: #0f172a; }
         ${root} .print-stats {
           display: grid;
           grid-template-columns: repeat(3, minmax(0, 1fr));
-          gap: 1.5mm;
-          margin-bottom: 3.5mm;
+          gap: 1.4mm;
+          margin-bottom: 2.2mm;
         }
         ${root} .stat {
+          display: flex;
+          align-items: baseline;
+          justify-content: space-between;
+          gap: 2mm;
           min-width: 0;
-          padding: 1.6mm 2mm;
+          padding: 1mm 2mm;
           border: 1px solid #cbd5e1;
-          border-radius: 1.2mm;
+          border-radius: 1mm;
           background: #f8fafc;
         }
         ${root} .stat span {
-          display: block;
           color: #64748b;
           font-size: ${statLabelSize};
           font-weight: 800;
           text-transform: uppercase;
+          white-space: nowrap;
         }
         ${root} .stat strong {
-          display: block;
-          margin-top: 0.5mm;
           color: #0f172a;
           font-size: ${statValueSize};
           font-weight: 900;
+          white-space: nowrap;
         }
-        ${root} .print-section { margin: 0 0 4mm; }
+        ${root} .print-section { margin: 0 0 2.2mm; }
         ${root} .print-section.is-keep-together {
           break-inside: avoid;
           page-break-inside: avoid;
         }
         ${root} .section-heading {
           display: flex;
-          align-items: flex-end;
+          align-items: baseline;
           justify-content: space-between;
-          gap: 2.5mm;
-          margin-bottom: 1.2mm;
-          padding: 1.6mm 2mm;
+          gap: 2mm;
+          margin-bottom: 0;
+          padding: 1mm 1.8mm;
+          border: 1px solid #cbd5e1;
+          border-bottom: 0;
           border-left: 2.5px solid #0f766e;
           background: #ecfdf5;
           break-after: avoid;
           page-break-after: avoid;
         }
+        ${root} .section-heading-left {
+          display: flex;
+          align-items: baseline;
+          flex-wrap: wrap;
+          gap: 0 2mm;
+          min-width: 0;
+        }
         ${root} .section-heading h2 {
           margin: 0;
           color: #0f172a;
           font-size: ${headingSize};
-          line-height: 1.2;
+          line-height: 1.15;
           font-weight: 900;
         }
         ${root} .section-heading p {
-          margin: 0.5mm 0 0;
+          margin: 0;
           color: #475569;
           font-size: ${headingSubSize};
-          line-height: 1.25;
+          line-height: 1.15;
         }
         ${root} .section-total {
           flex: 0 0 auto;
@@ -1548,6 +1570,7 @@ export class ManavRaporlariListComponent {
           word-break: break-word;
         }
         ${root} th {
+          padding: ${thPadding};
           color: #334155;
           background: #eaf0f5;
           font-size: ${thSize};
@@ -1558,12 +1581,12 @@ export class ManavRaporlariListComponent {
         }
         ${root} td { font-size: ${tdSize}; }
         ${root} tbody tr:nth-child(even) td { background: #f8fafc; }
-        ${root} .index-cell { width: 8mm; color: #64748b; text-align: center; }
-        ${root} .code-cell { width: 22mm; white-space: nowrap; }
-        ${root} .type-cell { width: 20mm; }
-        ${root} .unit-cell { width: 15mm; text-align: center; white-space: nowrap; }
+        ${root} .index-cell { width: 7.5mm; color: #64748b; text-align: center; }
+        ${root} .code-cell { width: 20mm; white-space: nowrap; }
+        ${root} .type-cell { width: 19mm; }
+        ${root} .unit-cell { width: 14.5mm; text-align: center; white-space: nowrap; }
         ${root} .quantity-cell {
-          width: ${isGreens ? '24mm' : '20mm'};
+          width: ${isGreens ? '21mm' : '19mm'};
           text-align: right;
           white-space: nowrap;
         }
@@ -1572,62 +1595,63 @@ export class ManavRaporlariListComponent {
           font-weight: 900;
           color: #0f172a;
         }
-        ${root} .case-cell { width: ${isGreens ? '44mm' : '40mm'}; }
-        ${root} .document-cell { width: 28mm; white-space: nowrap; }
-        ${root} .date-cell { width: 28mm; white-space: nowrap; }
+        ${root} .case-cell { width: ${isGreens ? '40mm' : '38mm'}; }
+        ${root} .document-cell { width: 26mm; white-space: nowrap; }
+        ${root} .date-cell { width: 27mm; white-space: nowrap; }
         ${root} .product-name {
           color: #0f172a;
           font-size: ${productNameSize};
           font-weight: 800;
+          line-height: 1.12;
         }
         ${root} .subline {
           display: block;
-          margin-top: 0.4mm;
+          margin-top: 0.3mm;
           color: #475569;
           font-size: ${sublineSize};
-          line-height: 1.25;
+          line-height: 1.15;
         }
         ${root} .case-line {
           display: block;
           color: #0f766e;
           font-size: ${sublineSize};
           font-weight: 700;
-          line-height: 1.25;
+          line-height: 1.15;
         }
         ${root} .empty-line {
           margin: 0;
-          padding: 2.5mm;
+          padding: 2mm;
           border: 1px solid #cbd5e1;
           color: #64748b;
           background: #f8fafc;
         }
-        ${root} .lazy-section { margin-top: 4mm; }
+        ${root} .lazy-section { margin-top: 2.5mm; }
         ${root} .lazy-grid {
           display: grid;
           grid-template-columns: repeat(4, minmax(0, 1fr));
-          gap: 1.4mm;
+          gap: 1.2mm;
         }
         ${root} .lazy-card {
-          padding: 1.5mm;
+          padding: 1.2mm;
           border: 1px solid #cbd5e1;
           background: #f8fafc;
           break-inside: avoid;
         }
         ${root} .lazy-card strong { display: block; color: #0f172a; font-size: 9px; }
-        ${root} .lazy-card span { display: block; margin-top: 0.4mm; color: #64748b; font-size: 7.5px; }
+        ${root} .lazy-card span { display: block; margin-top: 0.3mm; color: #64748b; font-size: 7.5px; }
         ${root} .print-signatures {
           display: grid;
           grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 8mm;
-          margin-top: 5mm;
+          gap: 6mm;
+          margin-top: 3mm;
           break-inside: avoid;
           page-break-inside: avoid;
         }
         ${root} .signature-box {
-          padding: 2mm 2.5mm;
+          padding: 1.5mm 2mm;
           border: 1px solid #cbd5e1;
           border-radius: 1mm;
-          min-height: 15mm;
+          min-height: 11mm;
         }
         ${root} .signature-box span {
           display: block;
@@ -1637,13 +1661,13 @@ export class ManavRaporlariListComponent {
           text-transform: uppercase;
         }
         ${root} .signature-box p {
-          margin: 5mm 0 0;
+          margin: 3.2mm 0 0;
           color: #94a3b8;
-          font-size: 8px;
+          font-size: 7.5px;
         }
         ${root} .print-note {
-          margin-top: 3.5mm;
-          padding-top: 1.5mm;
+          margin-top: 2mm;
+          padding-top: 1mm;
           border-top: 1px solid #cbd5e1;
           color: #64748b;
           font-size: 7.5px;
@@ -1667,12 +1691,12 @@ export class ManavRaporlariListComponent {
 
     return `<main class="report-sheet">
       <header class="print-header">
-        <div>
-          <div class="brand">FURPA</div>
+        <div class="print-header-left">
+          <span class="brand">FURPA</span>
           <h1>${this.escapeHtml(reportTitle)}</h1>
         </div>
         <div class="print-meta">
-          <span>Rapor tarihi: <strong>${this.escapeHtml(reportDate)}</strong></span>
+          <span>Tarih: <strong>${this.escapeHtml(reportDate)}</strong></span>
           <span>Kapsam: <strong>${this.escapeHtml(scope)}</strong></span>
           <span>Hazırlanma: <strong>${this.escapeHtml(generatedAt)}</strong></span>
         </div>
@@ -1785,7 +1809,7 @@ export class ManavRaporlariListComponent {
                 const productName = this.getProductName(item);
                 return `<tr>
                   <td class="index-cell">${index + 1}</td>
-                  <td><span class="product-name">${this.escapeHtml(productName)}</span>${this.buildDistinctSubline(item.stockName, productName)}</td>
+                  <td><span class="product-name">${this.escapeHtml(productName)}</span></td>
                   <td class="code-cell">${this.escapeHtml(this.getProductCode(item))}</td>
                   <td class="unit-cell">${this.escapeHtml(this.getUnitName(item) || '-')}</td>
                   <td class="quantity-cell"><strong>${this.escapeHtml(this.formatQuantity(item.quantity))}</strong></td>
@@ -1830,7 +1854,7 @@ export class ManavRaporlariListComponent {
                 const productName = this.getProductName(item);
                 return `<tr>
                   <td class="index-cell">${index + 1}</td>
-                  <td><span class="product-name">${this.escapeHtml(productName)}</span>${this.buildDistinctSubline(item.stockName, productName)}</td>
+                  <td><span class="product-name">${this.escapeHtml(productName)}</span></td>
                   <td class="code-cell">${this.escapeHtml(this.getProductCode(item))}</td>
                   ${showType ? `<td class="type-cell">${this.escapeHtml(this.getReportTypeLabel(item))}</td>` : ''}
                   <td class="unit-cell">${this.escapeHtml(this.getUnitName(item) || '-')}</td>
@@ -1924,22 +1948,11 @@ export class ManavRaporlariListComponent {
   }
 
   private buildPrintSectionHeading(title: string, subtitle: string, total: string): string {
+    const subHtml = subtitle ? `<p>${this.escapeHtml(subtitle)}</p>` : '';
     return `<header class="section-heading">
-      <div><h2>${this.escapeHtml(title)}</h2><p>${this.escapeHtml(subtitle)}</p></div>
+      <div class="section-heading-left"><h2>${this.escapeHtml(title)}</h2>${subHtml}</div>
       <div class="section-total">${this.escapeHtml(total)}</div>
     </header>`;
-  }
-
-  private buildDistinctSubline(
-    value: string | null | undefined,
-    primaryText: string,
-  ): string {
-    const text = value?.trim();
-    if (!text || text.toLocaleLowerCase('tr-TR') === primaryText.trim().toLocaleLowerCase('tr-TR')) {
-      return '';
-    }
-
-    return `<span class="subline">${this.escapeHtml(text)}</span>`;
   }
 
   private getCasePrintLineTexts(caseInfo: GreenGrocerProductCaseInfoDto | null | undefined): string[] {
@@ -1959,7 +1972,7 @@ export class ManavRaporlariListComponent {
     const lines = this.getCasePrintLineTexts(caseInfo);
 
     return lines.length
-      ? `<span class="case-line">${lines.map((line) => this.escapeHtml(line)).join('<br>')}</span>`
+      ? `<span class="case-line">${lines.map((line) => this.escapeHtml(line)).join(' · ')}</span>`
       : '';
   }
 
