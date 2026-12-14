@@ -55,6 +55,7 @@ import type {
   LiveStockAndPriceBranchItemDto
 } from '@interfaces';
 
+import { formatDateOnly as formatLocalIsoDate } from '../../../../../core/api/furpa-merkez-api.utils';
 import { AramaService } from '../../../../../core/api/module-services/arama.service';
 import { RaporIslemleriService } from '../../../../../core/api/module-services/rapor-islemleri.service';
 import { AuthService } from '../../../../../core/auth/services/auth.service';
@@ -1169,6 +1170,8 @@ export class StokRaporlariListComponent implements OnDestroy {
     }
   }
 
+  private readonly preferredDatePreset = signal<'today' | 'yesterday' | 'last7' | 'thisMonth' | 'last30' | null>(null);
+
   protected applyDatePreset(preset: 'today' | 'yesterday' | 'last7' | 'thisMonth' | 'last30'): void {
     const today = this.getToday();
     let start = today;
@@ -1178,11 +1181,12 @@ export class StokRaporlariListComponent implements OnDestroy {
       start = this.getRelativeDate(-6);
     } else if (preset === 'thisMonth') {
       const now = new Date();
-      start = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
+      start = formatLocalIsoDate(new Date(now.getFullYear(), now.getMonth(), 1));
     } else if (preset === 'last30') {
       start = this.getRelativeDate(-29);
     }
     const end = preset === 'yesterday' ? start : today;
+    this.preferredDatePreset.set(preset);
 
     if (this.usesDateRange()) {
       this.startDate.set(start);
@@ -1195,7 +1199,54 @@ export class StokRaporlariListComponent implements OnDestroy {
     this.clearLoadedResult();
   }
 
+  protected isDatePresetActive(preset: 'today' | 'yesterday' | 'last7' | 'thisMonth' | 'last30'): boolean {
+    const today = this.getToday();
+    const yesterday = this.getRelativeDate(-1);
+
+    if (!this.usesDateRange()) {
+      const activeDate = this.usesSnapshotDate()
+        ? this.reportDate().trim()
+        : this.usesCountDate()
+          ? this.countDate().trim()
+          : '';
+      if (preset === 'today') return activeDate === today;
+      if (preset === 'yesterday') return activeDate === yesterday;
+      return false;
+    }
+
+    const currentStart = this.startDate().trim();
+    const currentEnd = this.endDate().trim();
+    const now = new Date();
+    const firstOfMonth = formatLocalIsoDate(new Date(now.getFullYear(), now.getMonth(), 1));
+    const matches = (candidate: 'today' | 'yesterday' | 'last7' | 'thisMonth' | 'last30'): boolean => {
+      if (candidate === 'today') return currentStart === today && currentEnd === today;
+      if (candidate === 'yesterday') return currentStart === yesterday && currentEnd === yesterday;
+      if (candidate === 'last7') return currentStart === this.getRelativeDate(-6) && currentEnd === today;
+      if (candidate === 'thisMonth') return currentStart === firstOfMonth && currentEnd === today;
+      return currentStart === this.getRelativeDate(-29) && currentEnd === today;
+    };
+
+    if (!matches(preset)) {
+      return false;
+    }
+
+    const preferred = this.preferredDatePreset();
+    if (preferred && matches(preferred)) {
+      return preset === preferred;
+    }
+
+    const priority: ReadonlyArray<'today' | 'yesterday' | 'last7' | 'thisMonth' | 'last30'> = [
+      'today',
+      'yesterday',
+      'last7',
+      'thisMonth',
+      'last30'
+    ];
+    return priority.find((candidate) => matches(candidate)) === preset;
+  }
+
   protected resetAllFilters(): void {
+    this.preferredDatePreset.set(null);
     this.startDate.set(this.getRelativeDate(-6));
     this.endDate.set(this.getToday());
     this.reportDate.set(this.getToday());
@@ -1240,21 +1291,25 @@ export class StokRaporlariListComponent implements OnDestroy {
   }
 
   protected updateStartDate(value: string): void {
+    this.preferredDatePreset.set(null);
     this.startDate.set(value);
     this.clearLoadedResult();
   }
 
   protected updateEndDate(value: string): void {
+    this.preferredDatePreset.set(null);
     this.endDate.set(value);
     this.clearLoadedResult();
   }
 
   protected updateReportDate(value: string): void {
+    this.preferredDatePreset.set(null);
     this.reportDate.set(value);
     this.clearLoadedResult();
   }
 
   protected updateCountDate(value: string): void {
+    this.preferredDatePreset.set(null);
     this.countDate.set(value);
     this.clearLoadedResult();
   }
@@ -2456,12 +2511,12 @@ export class StokRaporlariListComponent implements OnDestroy {
   }
 
   private getToday(): string {
-    return new Date().toISOString().slice(0, 10);
+    return formatLocalIsoDate(new Date());
   }
 
   private getRelativeDate(dayOffset: number): string {
     const date = new Date();
     date.setDate(date.getDate() + dayOffset);
-    return date.toISOString().slice(0, 10);
+    return formatLocalIsoDate(date);
   }
 }

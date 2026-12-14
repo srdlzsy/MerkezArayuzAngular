@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { formatDateOnly as formatLocalIsoDate } from '../../../../../core/api/furpa-merkez-api.utils';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, finalize, map } from 'rxjs';
@@ -776,12 +777,12 @@ export class PromosyonRaporlariListComponent implements OnInit {
   }
 
   private getToday(): string {
-    return new Date().toISOString().slice(0, 10);
+    return formatLocalIsoDate(new Date());
   }
 
   private getRelativeDate(dayOffset: number): string {
     const date = new Date();
     date.setDate(date.getDate() + dayOffset);
-    return date.toISOString().slice(0, 10);
+    return formatLocalIsoDate(date);
   }
 }

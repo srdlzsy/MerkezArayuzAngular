@@ -295,6 +295,12 @@ p {
       background: #e8f7f3;
       color: var(--report-accent-deep);
     }
+
+    &.is-active {
+      border-color: var(--report-accent-deep);
+      background: var(--report-accent-deep);
+      color: #ffffff;
+    }
   }
 }
 

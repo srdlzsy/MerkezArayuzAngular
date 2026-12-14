@@ -76,6 +76,7 @@ import {
   sumViewingInvoiceTotal,
   sumViewingTaxTotal,
   printHtmlViaIframe,
+  type SendingDatePreset,
   type SendingSortKey,
   type SendingSortState
 } from './fatura-islemleri-sending.helpers';
@@ -836,11 +837,18 @@ export class FaturaIslemleriListComponent {
       }
     ];
   });
+  private viewingListSubscription?: { unsubscribe(): void };
+  private viewingListRequestId = 0;
+  private sendingListSubscription?: { unsubscribe(): void };
+  private sendingListRequestId = 0;
+
   constructor() {
     effect(() => this.scheduleFeedbackDismiss(this.feedback()));
     this.initializeViewingCompactLayout();
 
     this.destroyRef.onDestroy(() => {
+      this.viewingListSubscription?.unsubscribe();
+      this.sendingListSubscription?.unsubscribe();
       this.clearFeedbackDismissTimer();
       this.clearViewingQuickFilterTimer();
       this.clearViewingSyncProgressTimer();
@@ -929,9 +937,11 @@ export class FaturaIslemleriListComponent {
       this.viewingDetail.set(null);
     }
 
+    this.viewingListSubscription?.unsubscribe();
+    const requestId = ++this.viewingListRequestId;
     this.viewingListLoading.set(true);
 
-    this.faturaIslemleriService
+    this.viewingListSubscription = this.faturaIslemleriService
       .listInvoiceViewing({
         startDate: rawValue.startDate,
         endDate: rawValue.endDate,
@@ -945,10 +955,18 @@ export class FaturaIslemleriListComponent {
       })
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.viewingListLoading.set(false))
+        finalize(() => {
+          if (requestId === this.viewingListRequestId) {
+            this.viewingListLoading.set(false);
+          }
+        })
       )
       .subscribe({
         next: (response: InvoiceViewingListResponseDto) => {
+          if (requestId !== this.viewingListRequestId) {
+            return;
+          }
+
           this.viewingList.set(response);
           this.resetViewingVirtualScroll();
           this.pruneViewingSelection(response);
@@ -964,6 +982,10 @@ export class FaturaIslemleriListComponent {
           this.clearInfoFeedback();
         },
         error: (error: HttpErrorResponse) => {
+          if (requestId !== this.viewingListRequestId) {
+            return;
+          }
+
           this.viewingList.set(null);
           this.viewingDetail.set(null);
           this.viewingDetailDialogOpen.set(false);
@@ -982,6 +1004,7 @@ export class FaturaIslemleriListComponent {
 
   protected resetViewingFilters(): void {
     const range = this.defaultDateRange();
+    this.clearViewingDatePresetPreference();
 
     this.viewingFilterForm.reset({
       startDate: range.startDate,
@@ -994,6 +1017,7 @@ export class FaturaIslemleriListComponent {
       checkMikroStatus: false
     });
     this.clearViewingTableFilters();
+    this.applyViewingFilters();
   }
 
   protected getViewingSyncButtonLabel(): string {
@@ -1615,9 +1639,11 @@ export class FaturaIslemleriListComponent {
       this.returnReferenceSavingKey.set(null);
     }
 
+    this.sendingListSubscription?.unsubscribe();
+    const requestId = ++this.sendingListRequestId;
     this.sendingListLoading.set(true);
 
-    this.faturaIslemleriService
+    this.sendingListSubscription = this.faturaIslemleriService
       .listInvoiceSending({
         startDate: rawValue.startDate,
         endDate: rawValue.endDate,
@@ -1626,10 +1652,18 @@ export class FaturaIslemleriListComponent {
       })
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.sendingListLoading.set(false))
+        finalize(() => {
+          if (requestId === this.sendingListRequestId) {
+            this.sendingListLoading.set(false);
+          }
+        })
       )
       .subscribe({
         next: (response: InvoiceSendingListResponseDto) => {
+          if (requestId !== this.sendingListRequestId) {
+            return;
+          }
+
           this.sendingList.set(response);
           this.pruneSendingSelection(response);
 
@@ -1644,6 +1678,10 @@ export class FaturaIslemleriListComponent {
           this.clearInfoFeedback();
         },
         error: (error: HttpErrorResponse) => {
+          if (requestId !== this.sendingListRequestId) {
+            return;
+          }
+
           this.sendingList.set(null);
           this.sendingDetailDialogOpen.set(false);
           this.selectedSendingKey.set(null);
@@ -1669,6 +1707,7 @@ export class FaturaIslemleriListComponent {
 
   protected resetSendingFilters(): void {
     const range = this.defaultDateRange();
+    this.clearSendingDatePresetPreference();
 
     this.sendingFilterForm.reset({
       startDate: range.startDate,
@@ -1684,6 +1723,7 @@ export class FaturaIslemleriListComponent {
     this.returnReferenceInvoiceContext.set(null);
     this.returnReferenceCandidates.set(null);
     this.returnReferenceSavingKey.set(null);
+    this.applySendingFilters();
   }
 
   protected setSendingQuickFilter(event: Event): void {
@@ -1723,8 +1763,8 @@ export class FaturaIslemleriListComponent {
     return sort.direction === 'asc' ? ' ^' : ' v';
   }
 
-  private readonly sendingPreferredDatePreset = signal<'today' | 'yesterday' | 'thisWeek' | 'thisMonth' | null>(null);
-  private readonly viewingPreferredDatePreset = signal<'today' | 'yesterday' | 'thisWeek' | 'thisMonth' | null>(null);
+  private readonly sendingPreferredDatePreset = signal<SendingDatePreset | null>(null);
+  private readonly viewingPreferredDatePreset = signal<SendingDatePreset | null>(null);
 
   protected clearSendingDatePresetPreference(): void {
     this.sendingPreferredDatePreset.set(null);
@@ -1734,7 +1774,7 @@ export class FaturaIslemleriListComponent {
     this.viewingPreferredDatePreset.set(null);
   }
 
-  protected setSendingDatePreset(preset: 'today' | 'yesterday' | 'thisWeek' | 'thisMonth'): void {
+  protected setSendingDatePreset(preset: SendingDatePreset): void {
     const range = resolveSendingDatePreset(preset);
     this.sendingPreferredDatePreset.set(preset);
     this.sendingFilterForm.patchValue({
@@ -1744,7 +1784,7 @@ export class FaturaIslemleriListComponent {
     this.applySendingFilters();
   }
 
-  protected isSendingDatePresetActive(preset: 'today' | 'yesterday' | 'thisWeek' | 'thisMonth'): boolean {
+  protected isSendingDatePresetActive(preset: SendingDatePreset): boolean {
     return isSendingDatePresetMatch(
       preset,
       this.sendingFilterForm.controls.startDate.value,
@@ -1754,7 +1794,7 @@ export class FaturaIslemleriListComponent {
     );
   }
 
-  protected setViewingDatePreset(preset: 'today' | 'yesterday' | 'thisWeek' | 'thisMonth'): void {
+  protected setViewingDatePreset(preset: SendingDatePreset): void {
     const range = resolveSendingDatePreset(preset);
     this.viewingPreferredDatePreset.set(preset);
     this.viewingFilterForm.patchValue({
@@ -1764,7 +1804,7 @@ export class FaturaIslemleriListComponent {
     this.applyViewingFilters();
   }
 
-  protected isViewingDatePresetActive(preset: 'today' | 'yesterday' | 'thisWeek' | 'thisMonth'): boolean {
+  protected isViewingDatePresetActive(preset: SendingDatePreset): boolean {
     return isSendingDatePresetMatch(
       preset,
       this.viewingFilterForm.controls.startDate.value,

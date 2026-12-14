@@ -1,4 +1,5 @@
 import { CommonModule, DOCUMENT } from '@angular/common';
+import { formatDateOnly } from '../../../../../core/api/furpa-merkez-api.utils';
 import { Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -1823,7 +1824,7 @@ export class KasaHareketAktarimiListComponent {
   }
 
   private getToday(): string {
-    return new Date().toISOString().slice(0, 10);
+    return formatDateOnly(new Date());
   }
 
   private getErrorMessage(error: unknown, fallback: string): string {

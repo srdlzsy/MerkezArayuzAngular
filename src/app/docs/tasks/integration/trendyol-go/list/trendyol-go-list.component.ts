@@ -1695,12 +1695,12 @@ export class TrendyolGoListComponent {
       this.filterForm.controls.startDate.setValue(endStr);
       this.filterForm.controls.endDate.setValue(endStr);
     } else if (preset === 'yesterday') {
-      const y = new Date(today.getTime() - 86_400_000);
+      const y = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
       const yStr = this.formatDateIso(y);
       this.filterForm.controls.startDate.setValue(yStr);
       this.filterForm.controls.endDate.setValue(yStr);
     } else {
-      const w = new Date(today.getTime() - 7 * 86_400_000);
+      const w = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6);
       this.filterForm.controls.startDate.setValue(this.formatDateIso(w));
       this.filterForm.controls.endDate.setValue(endStr);
     }

@@ -492,25 +492,40 @@ export class BelgeAkisTakibiListComponent implements OnInit {
   }
 
   protected setQuickDateRange(days: 0 | 7 | 30, reload = true): void {
-    const today = this.getToday();
-    this.filters.endDate = today;
-
-    if (days === 0) {
-      this.filters.startDate = today;
-    } else {
-      const start = new Date();
-      start.setDate(start.getDate() - days);
-      const localStart = new Date(start.getTime() - start.getTimezoneOffset() * 60_000);
-      const computedStart = localStart.toISOString().slice(0, 10);
-      this.filters.startDate =
-        computedStart < MINIMUM_OPERATIONAL_START_DATE
-          ? MINIMUM_OPERATIONAL_START_DATE
-          : computedStart;
-    }
+    const { startDate, endDate } = this.resolveQuickDateRange(days);
+    this.filters.startDate = startDate;
+    this.filters.endDate = endDate;
 
     if (reload) {
       this.loadFlows();
     }
+  }
+
+  protected isQuickDateRangeActive(days: 0 | 7 | 30): boolean {
+    const expected = this.resolveQuickDateRange(days);
+    return (
+      this.filters.startDate.trim() === expected.startDate &&
+      this.filters.endDate.trim() === expected.endDate
+    );
+  }
+
+  private resolveQuickDateRange(days: 0 | 7 | 30): { startDate: string; endDate: string } {
+    const today = this.getToday();
+
+    if (days === 0) {
+      return { startDate: today, endDate: today };
+    }
+
+    const start = new Date();
+    start.setDate(start.getDate() - (days - 1));
+    const localStart = new Date(start.getTime() - start.getTimezoneOffset() * 60_000);
+    const computedStart = localStart.toISOString().slice(0, 10);
+    const startDate =
+      computedStart < MINIMUM_OPERATIONAL_START_DATE
+        ? MINIMUM_OPERATIONAL_START_DATE
+        : computedStart;
+
+    return { startDate, endDate: today };
   }
 
   private applyRouteFilters(): void {

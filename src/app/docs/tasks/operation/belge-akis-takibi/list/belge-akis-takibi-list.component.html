@@ -55,13 +55,28 @@
 
       <div class="quick-date-actions">
         <span class="quick-date-label">Tarih Araligi:</span>
-        <button type="button" class="quick-date-btn" (click)="setQuickDateRange(0)">
+        <button
+          type="button"
+          class="quick-date-btn"
+          [class.is-active]="isQuickDateRangeActive(0)"
+          (click)="setQuickDateRange(0)"
+        >
           Bugun
         </button>
-        <button type="button" class="quick-date-btn" (click)="setQuickDateRange(7)">
+        <button
+          type="button"
+          class="quick-date-btn"
+          [class.is-active]="isQuickDateRangeActive(7)"
+          (click)="setQuickDateRange(7)"
+        >
           Son 7 Gun
         </button>
-        <button type="button" class="quick-date-btn" (click)="setQuickDateRange(30)">
+        <button
+          type="button"
+          class="quick-date-btn"
+          [class.is-active]="isQuickDateRangeActive(30)"
+          (click)="setQuickDateRange(30)"
+        >
           Son 30 Gun (1 Ay)
         </button>
       </div>

@@ -473,8 +473,11 @@ export class SatisAnalizleriListComponent implements OnInit {
     }
   }
 
+  private readonly preferredDatePreset = signal<DateRangePreset | null>(null);
+
   protected applyDatePreset(preset: DateRangePreset): void {
     const today = this.getToday();
+    this.preferredDatePreset.set(preset);
     if (preset === 'today') {
       this.startDate.set(today);
       this.endDate.set(today);
@@ -496,11 +499,27 @@ export class SatisAnalizleriListComponent implements OnInit {
   protected isDatePresetActive(preset: DateRangePreset): boolean {
     const today = this.getToday();
     if (this.endDate() !== today) return false;
-    if (preset === 'today') return this.startDate() === today;
-    if (preset === 'last7') return this.startDate() === this.getRelativeDate(-6);
-    if (preset === 'last30') return this.startDate() === this.getRelativeDate(-29);
     const now = new Date();
-    return this.startDate() === this.toLocalIsoDate(new Date(now.getFullYear(), now.getMonth(), 1));
+    const firstOfMonth = this.toLocalIsoDate(new Date(now.getFullYear(), now.getMonth(), 1));
+    const start = this.startDate();
+    const matches = (candidate: DateRangePreset): boolean => {
+      if (candidate === 'today') return start === today;
+      if (candidate === 'last7') return start === this.getRelativeDate(-6);
+      if (candidate === 'last30') return start === this.getRelativeDate(-29);
+      return start === firstOfMonth;
+    };
+
+    if (!matches(preset)) {
+      return false;
+    }
+
+    const preferred = this.preferredDatePreset();
+    if (preferred && matches(preferred)) {
+      return preset === preferred;
+    }
+
+    const priority: readonly DateRangePreset[] = ['today', 'last7', 'last30', 'thisMonth'];
+    return priority.find((candidate) => matches(candidate)) === preset;
   }
 
   protected readonly metrics = signal<readonly SalesAnalysisMetric[]>([]);
@@ -601,10 +620,12 @@ export class SatisAnalizleriListComponent implements OnInit {
   }
 
   protected updateStartDate(value: string): void {
+    this.preferredDatePreset.set(null);
     this.startDate.set(value);
   }
 
   protected updateEndDate(value: string): void {
+    this.preferredDatePreset.set(null);
     this.endDate.set(value);
   }
 

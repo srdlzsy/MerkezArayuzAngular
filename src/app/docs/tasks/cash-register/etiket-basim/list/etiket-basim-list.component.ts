@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { formatDateOnly } from '../../../../../core/api/furpa-merkez-api.utils';
 import {
   AfterViewInit,
   Component,
@@ -2077,10 +2078,10 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
     return this.lastReceivedBy || user?.displayName?.trim() || [user?.ad, user?.soyad].filter(Boolean).join(' ').trim() || user?.username?.trim() || '';
   }
 
-  private getToday(): string { return new Date().toISOString().slice(0, 10); }
+  private getToday(): string { return formatDateOnly(new Date()); }
   private getDateOffset(dayOffset: number): string {
     const date = new Date();
     date.setDate(date.getDate() + dayOffset);
-    return date.toISOString().slice(0, 10);
+    return formatDateOnly(date);
   }
 }

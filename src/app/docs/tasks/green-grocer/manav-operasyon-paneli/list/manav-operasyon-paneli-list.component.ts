@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { formatDateOnly } from '../../../../../core/api/furpa-merkez-api.utils';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -934,12 +935,12 @@ export class ManavOperasyonPaneliListComponent {
   }
 
   private getToday(): string {
-    return new Date().toISOString().slice(0, 10);
+    return formatDateOnly(new Date());
   }
 
   private addDays(dateValue: string, days: number): string {
     const date = new Date(`${dateValue}T00:00:00`);
     date.setDate(date.getDate() + days);
-    return date.toISOString().slice(0, 10);
+    return formatDateOnly(date);
   }
 }

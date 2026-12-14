@@ -118,9 +118,9 @@
         <div class="field-item">
           <span class="field-label">Hızlı Seçim</span>
           <div class="preset-chips">
-            <button type="button" class="preset-btn" (click)="setActionDatePreset(0)">Bugün</button>
-            <button type="button" class="preset-btn" (click)="setActionDatePreset(1)">Dün</button>
-            <button type="button" class="preset-btn" (click)="setActionDatePreset(2)">2 Gün Önce</button>
+            <button type="button" class="preset-btn" [class.is-active]="isActionDatePresetActive(0)" (click)="setActionDatePreset(0)">Bugün</button>
+            <button type="button" class="preset-btn" [class.is-active]="isActionDatePresetActive(1)" (click)="setActionDatePreset(1)">Dün</button>
+            <button type="button" class="preset-btn" [class.is-active]="isActionDatePresetActive(2)" (click)="setActionDatePreset(2)">2 Gün Önce</button>
           </div>
         </div>
       </div>
@@ -540,10 +540,10 @@
         <div class="field-item">
           <span class="field-label">Hızlı Tarih</span>
           <div class="preset-chips">
-            <button type="button" class="preset-btn" (click)="setDocumentDay(0)">Bugün</button>
-            <button type="button" class="preset-btn" (click)="setDocumentDay(1)">Dün</button>
-            <button type="button" class="preset-btn" (click)="setDocumentRange(6)">Son 7 Gün</button>
-            <button type="button" class="preset-btn" (click)="setDocumentThisMonth()">Bu Ay</button>
+            <button type="button" class="preset-btn" [class.is-active]="isDocumentDayActive(0)" (click)="setDocumentDay(0)">Bugün</button>
+            <button type="button" class="preset-btn" [class.is-active]="isDocumentDayActive(1)" (click)="setDocumentDay(1)">Dün</button>
+            <button type="button" class="preset-btn" [class.is-active]="isDocumentRangeActive(6)" (click)="setDocumentRange(6)">Son 7 Gün</button>
+            <button type="button" class="preset-btn" [class.is-active]="isDocumentThisMonthActive()" (click)="setDocumentThisMonth()">Bu Ay</button>
           </div>
         </div>
         <div class="field-item">
@@ -1198,8 +1198,8 @@
         <div class="field-item">
           <span class="field-label">Hızlı Dönem (En fazla 31 gün)</span>
           <div class="preset-chips">
-            <button type="button" class="preset-btn" (click)="setReportPreset(6)">Son 7 Gün</button>
-            <button type="button" class="preset-btn" (click)="setReportThisMonth()">Bu Ay</button>
+            <button type="button" class="preset-btn" [class.is-active]="isReportPresetActive(6)" (click)="setReportPreset(6)">Son 7 Gün</button>
+            <button type="button" class="preset-btn" [class.is-active]="isReportThisMonthActive()" (click)="setReportThisMonth()">Bu Ay</button>
             <button
               type="button"
               class="command-button primary compact-btn"

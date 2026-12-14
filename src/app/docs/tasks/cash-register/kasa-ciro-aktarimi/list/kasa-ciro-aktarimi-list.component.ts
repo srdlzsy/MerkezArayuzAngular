@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { formatDateOnly } from '../../../../../core/api/furpa-merkez-api.utils';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -309,13 +310,13 @@ export class KasaCiroAktarimiListComponent {
   }
 
   private getToday(): string {
-    return new Date().toISOString().slice(0, 10);
+    return formatDateOnly(new Date());
   }
 
   private getRelativeDate(daysBack: number): string {
     const value = new Date();
     value.setDate(value.getDate() - daysBack);
-    return value.toISOString().slice(0, 10);
+    return formatDateOnly(value);
   }
 
   private getErrorMessage(error: unknown, fallback: string): string {

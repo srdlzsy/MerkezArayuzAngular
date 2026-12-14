@@ -51,12 +51,27 @@
           *ngIf="usesDateRange() || usesSnapshotDate() || usesCountDate()"
         >
           <span class="preset-label">Hızlı Tarih:</span>
-          <button type="button" class="preset-chip" (click)="applyDatePreset('today')">Bugün</button>
-          <button type="button" class="preset-chip" (click)="applyDatePreset('yesterday')">Dün</button>
+          <button
+            type="button"
+            class="preset-chip"
+            [class.is-active]="isDatePresetActive('today')"
+            (click)="applyDatePreset('today')"
+          >
+            Bugün
+          </button>
+          <button
+            type="button"
+            class="preset-chip"
+            [class.is-active]="isDatePresetActive('yesterday')"
+            (click)="applyDatePreset('yesterday')"
+          >
+            Dün
+          </button>
           <button
             type="button"
             class="preset-chip"
             *ngIf="usesDateRange()"
+            [class.is-active]="isDatePresetActive('last7')"
             (click)="applyDatePreset('last7')"
           >
             Son 7 Gün
@@ -65,6 +80,7 @@
             type="button"
             class="preset-chip"
             *ngIf="usesDateRange()"
+            [class.is-active]="isDatePresetActive('thisMonth')"
             (click)="applyDatePreset('thisMonth')"
           >
             Bu Ay
@@ -73,6 +89,7 @@
             type="button"
             class="preset-chip"
             *ngIf="usesDateRange()"
+            [class.is-active]="isDatePresetActive('last30')"
             (click)="applyDatePreset('last30')"
           >
             Son 30 Gün

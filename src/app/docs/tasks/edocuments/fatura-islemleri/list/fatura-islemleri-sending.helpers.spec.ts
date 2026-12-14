@@ -36,6 +36,10 @@ describe('fatura-islemleri-sending.helpers', () => {
     expect(yesterdayPreset.startDate).toBe('2026-11-16');
     expect(yesterdayPreset.endDate).toBe('2026-11-16');
 
+    const last7Preset = resolveSendingDatePreset('last7', fixedNow);
+    expect(last7Preset.startDate).toBe('2026-11-11');
+    expect(last7Preset.endDate).toBe('2026-11-17');
+
     const monthPreset = resolveSendingDatePreset('thisMonth', fixedNow);
     expect(monthPreset.startDate).toBe('2026-11-01');
     expect(monthPreset.endDate).toBe('2026-11-17');
@@ -104,16 +108,20 @@ describe('fatura-islemleri-sending.helpers', () => {
     expect(sumSendingTaxTotal([item])).toBe(18);
   });
 
-  it('checks date preset match accurately without duplicate highlights on Mondays', () => {
+  it('checks date preset match accurately without duplicate highlights on month start or Mondays', () => {
     const fixedNow = new Date(2026, 10, 17); // Tuesday
     expect(isSendingDatePresetMatch('today', '2026-11-17', '2026-11-17', fixedNow)).toBeTrue();
     expect(isSendingDatePresetMatch('today', '2026-11-16', '2026-11-17', fixedNow)).toBeFalse();
 
-    const mondayNow = new Date(2026, 11, 7); // Monday Dec 7, 2026 (today === thisWeek)
-    expect(isSendingDatePresetMatch('today', '2026-12-07', '2026-12-07', mondayNow)).toBeTrue();
-    expect(isSendingDatePresetMatch('thisWeek', '2026-12-07', '2026-12-07', mondayNow)).toBeFalse();
-    expect(isSendingDatePresetMatch('thisWeek', '2026-12-07', '2026-12-07', mondayNow, 'thisWeek')).toBeTrue();
-    expect(isSendingDatePresetMatch('today', '2026-12-07', '2026-12-07', mondayNow, 'thisWeek')).toBeFalse();
+    const mondayNow = new Date(2026, 11, 14); // Monday Dec 14, 2026
+    expect(isSendingDatePresetMatch('last7', '2026-12-08', '2026-12-14', mondayNow)).toBeTrue();
+    expect(isSendingDatePresetMatch('today', '2026-12-08', '2026-12-14', mondayNow)).toBeFalse();
+
+    const firstOfMonth = new Date(2026, 11, 1); // Dec 1, 2026 (today === thisMonth)
+    expect(isSendingDatePresetMatch('today', '2026-12-01', '2026-12-01', firstOfMonth)).toBeTrue();
+    expect(isSendingDatePresetMatch('thisMonth', '2026-12-01', '2026-12-01', firstOfMonth)).toBeFalse();
+    expect(isSendingDatePresetMatch('thisMonth', '2026-12-01', '2026-12-01', firstOfMonth, 'thisMonth')).toBeTrue();
+    expect(isSendingDatePresetMatch('today', '2026-12-01', '2026-12-01', firstOfMonth, 'thisMonth')).toBeFalse();
   });
 
   it('prints html via iframe and handles cleanup', async () => {

@@ -43,8 +43,10 @@ export const INVOICE_STATUS_CODE_LABELS: Record<string, string> = {
   '2000': 'Hata'
 };
 
+export type SendingDatePreset = 'today' | 'yesterday' | 'last7' | 'thisMonth';
+
 export function resolveSendingDatePreset(
-  preset: 'today' | 'yesterday' | 'thisWeek' | 'thisMonth',
+  preset: SendingDatePreset,
   now = new Date()
 ): FurpaDateRange {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -57,10 +59,8 @@ export function resolveSendingDatePreset(
   } else if (preset === 'yesterday') {
     start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
     end = start;
-  } else if (preset === 'thisWeek') {
-    const day = today.getDay(); // 0 is Sunday, 1 is Monday
-    const diffToMonday = (day === 0 ? -6 : 1) - day;
-    start = new Date(today.getFullYear(), today.getMonth(), today.getDate() + diffToMonday);
+  } else if (preset === 'last7') {
+    start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6);
     end = today;
   } else if (preset === 'thisMonth') {
     start = new Date(today.getFullYear(), today.getMonth(), 1);
@@ -217,12 +217,10 @@ export function resolveSendingScenario(value: unknown): InvoiceSendingScenarioDt
   return getInvoiceScenario(value) ?? 'EFatura';
 }
 
-export type SendingDatePreset = 'today' | 'yesterday' | 'thisWeek' | 'thisMonth';
-
 const SENDING_DATE_PRESET_PRIORITY: readonly SendingDatePreset[] = [
   'today',
   'yesterday',
-  'thisWeek',
+  'last7',
   'thisMonth'
 ];
 

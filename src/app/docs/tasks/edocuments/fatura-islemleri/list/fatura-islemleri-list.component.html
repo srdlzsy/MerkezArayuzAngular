@@ -94,10 +94,10 @@
               <button
                 type="button"
                 class="preset-chip"
-                [class.is-active]="isViewingDatePresetActive('thisWeek')"
-                (click)="setViewingDatePreset('thisWeek')"
+                [class.is-active]="isViewingDatePresetActive('last7')"
+                (click)="setViewingDatePreset('last7')"
               >
-                Bu Hafta
+                Son 7 Gün
               </button>
               <button
                 type="button"
@@ -878,10 +878,10 @@
                 <button
                   type="button"
                   class="preset-chip"
-                  [class.is-active]="isSendingDatePresetActive('thisWeek')"
-                  (click)="setSendingDatePreset('thisWeek')"
+                  [class.is-active]="isSendingDatePresetActive('last7')"
+                  (click)="setSendingDatePreset('last7')"
                 >
-                  Bu Hafta
+                  Son 7 Gün
                 </button>
                 <button
                   type="button"

@@ -275,11 +275,20 @@ export class AxataDepoKokpitiComponent implements OnInit {
     this.loadActionDesk();
   }
 
+  isActionDatePresetActive(daysAgo: number): boolean {
+    return this.actionDate === this.relativeDate(daysAgo);
+  }
+
   setDocumentDay(daysAgo: number): void {
     const date = this.relativeDate(daysAgo);
     this.documentStartDate = date;
     this.documentEndDate = date;
     this.loadDocuments();
+  }
+
+  isDocumentDayActive(daysAgo: number): boolean {
+    const date = this.relativeDate(daysAgo);
+    return this.documentStartDate === date && this.documentEndDate === date;
   }
 
   setDocumentRange(daysAgo: number): void {
@@ -288,12 +297,28 @@ export class AxataDepoKokpitiComponent implements OnInit {
     this.loadDocuments();
   }
 
+  isDocumentRangeActive(daysAgo: number): boolean {
+    return (
+      this.documentStartDate === this.relativeDate(daysAgo) &&
+      this.documentEndDate === this.today()
+    );
+  }
+
   setDocumentThisMonth(): void {
-    const now = new Date();
-    const firstDay = new Date(now.getFullYear(), now.getMonth(), 1).toLocaleDateString('en-CA');
+    const firstDay = this.firstDayOfMonth();
     this.documentStartDate = firstDay;
     this.documentEndDate = this.today();
     this.loadDocuments();
+  }
+
+  isDocumentThisMonthActive(): boolean {
+    const today = this.today();
+    const firstDay = this.firstDayOfMonth();
+    return (
+      firstDay !== today &&
+      this.documentStartDate === firstDay &&
+      this.documentEndDate === today
+    );
   }
 
   setReportPreset(days: number): void {
@@ -303,13 +328,32 @@ export class AxataDepoKokpitiComponent implements OnInit {
     else if (this.activeTab === 'fillrate') this.loadFillRate();
   }
 
+  isReportPresetActive(days: number): boolean {
+    return (
+      this.reportStartDate === this.relativeDate(days) &&
+      this.reportEndDate === this.today()
+    );
+  }
+
   setReportThisMonth(): void {
-    const now = new Date();
-    const firstDay = new Date(now.getFullYear(), now.getMonth(), 1).toLocaleDateString('en-CA');
+    const firstDay = this.firstDayOfMonth();
     this.reportStartDate = firstDay;
     this.reportEndDate = this.today();
     if (this.activeTab === 'performance') this.loadPerformance();
     else if (this.activeTab === 'fillrate') this.loadFillRate();
+  }
+
+  isReportThisMonthActive(): boolean {
+    const firstDay = this.firstDayOfMonth();
+    return (
+      this.reportStartDate === firstDay &&
+      this.reportEndDate === this.today()
+    );
+  }
+
+  private firstDayOfMonth(): string {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1).toLocaleDateString('en-CA');
   }
 
   getProgressColorClass(rate: number): string {

@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { formatDateOnly } from '../../../../../core/api/furpa-merkez-api.utils';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -824,12 +825,12 @@ export class TedarikciPerformansKarnesiListComponent implements OnInit, OnDestro
   }
 
   private getToday(): string {
-    return new Date().toISOString().slice(0, 10);
+    return formatDateOnly(new Date());
   }
 
   private getDefaultStartDate(): string {
     const date = new Date();
     date.setDate(date.getDate() - 7);
-    return date.toISOString().slice(0, 10);
+    return formatDateOnly(date);
   }
 }

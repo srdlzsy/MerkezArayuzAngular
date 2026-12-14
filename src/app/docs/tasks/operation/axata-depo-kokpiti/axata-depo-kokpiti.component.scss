@@ -428,6 +428,12 @@
   color: var(--teal);
 }
 
+.preset-btn.is-active {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: #ffffff;
+}
+
 .search-action-inline {
   display: flex;
   align-items: center;
