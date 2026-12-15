@@ -6,6 +6,7 @@ import type {
   DocumentFlowDetailDto,
   DocumentFlowListHttpRequest,
   DocumentFlowListResponse,
+  DocumentFlowWarehouseOptionDto,
   ProductDistributionBalanceDto,
   ProductDistributionBalanceHttpRequest,
   ProductDistributionCenterDto,
@@ -95,6 +96,12 @@ export class OperasyonIslemleriService extends BaseApiService {
   getDocumentFlowDetail(id: string): Observable<DocumentFlowDetailDto> {
     return this.get<DocumentFlowDetailDto>(
       `operasyon-islemleri/belge-akis-takibi/${encodeURIComponent(id)}`
+    );
+  }
+
+  getDocumentFlowWarehouses(): Observable<DocumentFlowWarehouseOptionDto[]> {
+    return this.get<DocumentFlowWarehouseOptionDto[]>(
+      'operasyon-islemleri/belge-akis-takibi/warehouses'
     );
   }
 

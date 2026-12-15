@@ -174,6 +174,11 @@ export type DocumentFlowPreset =
   | 'today-returns'
   | 'today-receivings';
 
+export interface DocumentFlowWarehouseOptionDto {
+  warehouseNo: number;
+  warehouseName: string;
+}
+
 export interface DocumentFlowSummaryDto {
   totalCount: number;
   succeededCount: number;

@@ -18,6 +18,15 @@
           </option>
         </select>
       </div>
+      <div class="field-group">
+        <label for="gunlukSatisIadeSource">Kasa Kaynagi</label>
+        <select id="gunlukSatisIadeSource" formControlName="source">
+          <option value="all">Tumu (Eski + Yeni + Trendyol)</option>
+          <option value="legacy">Sadece Eski Kasa</option>
+          <option value="shopigo">Sadece Yeni Kasa (Shopigo)</option>
+          <option value="trendyol">Sadece Trendyol Online</option>
+        </select>
+      </div>
     </div>
     <div class="filter-actions">
       <button type="button" class="btn btn-primary" [disabled]="loading()" (click)="fetchReport()">
@@ -35,34 +44,92 @@
     <div class="state-card" *ngIf="loading()">
       <div class="state-card-header"><strong>Rapor hazirlaniyor</strong></div>
     </div>
+    <div class="summary-cards" *ngIf="!loading() && rows().length">
+      <div class="summary-card">
+        <span class="label">Eski Kasa Ciro</span>
+        <span class="value">{{ totalLegacySales() | currency:'TRY':'symbol-narrow':'1.2-2' }}</span>
+      </div>
+      <div class="summary-card summary-card-shopigo">
+        <span class="label">Yeni Kasa Ciro</span>
+        <span class="value">{{ totalShopigoSales() | currency:'TRY':'symbol-narrow':'1.2-2' }}</span>
+      </div>
+      <div class="summary-card summary-card-trendyol">
+        <span class="label">Trendyol (Toplam Ciroya Dahil)</span>
+        <span class="value">{{ totalTrendyolSales() | currency:'TRY':'symbol-narrow':'1.2-2' }}</span>
+      </div>
+      <div class="summary-card">
+        <span class="label">Toplam Ciro</span>
+        <span class="value">{{ totalGrossSales() | currency:'TRY':'symbol-narrow':'1.2-2' }}</span>
+      </div>
+      <div class="summary-card" [class.summary-card-danger]="totalRefunds() > 0">
+        <span class="label">Toplam Iade ({{ totalRefundCount() | number }})</span>
+        <span class="value">{{ totalRefunds() | currency:'TRY':'symbol-narrow':'1.2-2' }}</span>
+      </div>
+      <div class="summary-card summary-card-net">
+        <span class="label">Net Ciro</span>
+        <span class="value"><strong>{{ totalNetSales() | currency:'TRY':'symbol-narrow':'1.2-2' }}</strong></span>
+      </div>
+    </div>
     <div class="table-wrap" *ngIf="!loading() && rows().length">
       <table class="data-table">
         <thead>
           <tr>
             <th>Gun</th>
-            <th>Sube No</th>
             <th>Sube</th>
-            <th class="num">Fis Sayisi</th>
+            <th>Kaynak</th>
+            <th class="num">Fis</th>
+            <th class="num">Eski Kasa</th>
+            <th class="num">Yeni Kasa</th>
+            <th class="num">Trendyol</th>
             <th class="num">Toplam Ciro</th>
-            <th class="num">Iade Sayisi</th>
-            <th class="num">Toplam Iade</th>
+            <th class="num">Iade</th>
             <th class="num">Net Ciro</th>
           </tr>
         </thead>
         <tbody>
           <tr *ngFor="let row of rows()">
             <td>{{ row.date | date:'dd.MM.yyyy' }}</td>
-            <td>{{ row.branchNo }}</td>
-            <td>{{ row.branchName }}</td>
+            <td><strong>{{ row.branchNo }} - {{ row.branchName }}</strong></td>
+            <td>
+              <span class="status-pill" [ngClass]="getPosSourceBadgeClass(row.posSource)">
+                {{ row.posSourceName || '-' }}
+              </span>
+            </td>
             <td class="num">{{ row.receiptCount | number }}</td>
+            <td class="num" [class.muted-zero]="!(row.legacyGrossSales ?? 0)">
+              {{ (row.legacyGrossSales ?? 0) | currency:'TRY':'symbol-narrow':'1.2-2' }}
+            </td>
+            <td class="num" [class.muted-zero]="!(row.shopigoGrossSales ?? 0)">
+              {{ (row.shopigoGrossSales ?? 0) | currency:'TRY':'symbol-narrow':'1.2-2' }}
+            </td>
+            <td class="num" [class.muted-zero]="!(row.trendyolSales ?? 0)">
+              {{ (row.trendyolSales ?? 0) | currency:'TRY':'symbol-narrow':'1.2-2' }}
+            </td>
             <td class="num">{{ row.grossSales | currency:'TRY':'symbol-narrow':'1.2-2' }}</td>
-            <td class="num">{{ row.refundCount | number }}</td>
-            <td class="num">{{ row.totalRefund | currency:'TRY':'symbol-narrow':'1.2-2' }}</td>
+            <td class="num" [class.refund-amount]="row.totalRefund > 0" [class.muted-zero]="!row.totalRefund">
+              {{ row.totalRefund | currency:'TRY':'symbol-narrow':'1.2-2' }}
+              <span class="count-sub" *ngIf="row.refundCount">({{ row.refundCount | number }})</span>
+            </td>
             <td class="num">
               <strong>{{ row.netSales | currency:'TRY':'symbol-narrow':'1.2-2' }}</strong>
             </td>
           </tr>
         </tbody>
+        <tfoot>
+          <tr class="footer-summary-row">
+            <td colspan="3"><strong>GENEL TOPLAM ({{ rows().length | number }} Satir)</strong></td>
+            <td class="num"><strong>{{ totalReceipts() | number }}</strong></td>
+            <td class="num"><strong>{{ totalLegacySales() | currency:'TRY':'symbol-narrow':'1.2-2' }}</strong></td>
+            <td class="num"><strong>{{ totalShopigoSales() | currency:'TRY':'symbol-narrow':'1.2-2' }}</strong></td>
+            <td class="num"><strong>{{ totalTrendyolSales() | currency:'TRY':'symbol-narrow':'1.2-2' }}</strong></td>
+            <td class="num"><strong>{{ totalGrossSales() | currency:'TRY':'symbol-narrow':'1.2-2' }}</strong></td>
+            <td class="num" [class.refund-amount]="totalRefunds() > 0">
+              <strong>{{ totalRefunds() | currency:'TRY':'symbol-narrow':'1.2-2' }}</strong>
+              <span class="count-sub" *ngIf="totalRefundCount()">({{ totalRefundCount() | number }})</span>
+            </td>
+            <td class="num"><strong>{{ totalNetSales() | currency:'TRY':'symbol-narrow':'1.2-2' }}</strong></td>
+          </tr>
+        </tfoot>
       </table>
     </div>
     <div class="state-card" *ngIf="queried() && !loading() && !errorMessage() && !rows().length">

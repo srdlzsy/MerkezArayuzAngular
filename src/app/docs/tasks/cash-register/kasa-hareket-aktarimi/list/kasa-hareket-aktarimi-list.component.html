@@ -864,6 +864,16 @@
               <input type="date" formControlName="date" />
             </label>
 
+            <label class="field">
+              <span>Kasa Kaynagi</span>
+              <select formControlName="source">
+                <option value="all">Tumu (Eski + Yeni)</option>
+                <option value="legacy">Eski Kasa</option>
+                <option value="shopigo">Yeni Kasa (Shopigo)</option>
+                <option value="trendyol">Trendyol Satisi Olanlar</option>
+              </select>
+            </label>
+
             <button type="submit" class="task-action task-action-primary" [disabled]="reportLoading()">
               {{ reportLoading() ? 'Yukleniyor...' : 'Raporu Getir' }}
             </button>
@@ -889,10 +899,24 @@
           </form>
 
           <!-- Rapor Ozet Kartlari (Footer Summary'nin Ust Ozeti) -->
-          <section class="summary-strip">
-            <article class="summary-item">
+          <section class="summary-strip report-summary-strip">
+            <article class="summary-item summary-item-accent">
               <span>Toplam Net Tutar</span>
               <strong>{{ formatCurrency(reportTotalNet()) }}</strong>
+            </article>
+            <ng-container *ngIf="reportSummary() as sum">
+              <article class="summary-item">
+                <span>Eski Kasa Net</span>
+                <strong>{{ formatCurrency(sum.legacyTotalNetAmount) }}</strong>
+              </article>
+              <article class="summary-item summary-item-shopigo">
+                <span>Yeni Kasa (Shopigo)</span>
+                <strong>{{ formatCurrency(sum.shopigoTotalNetAmount) }}</strong>
+              </article>
+            </ng-container>
+            <article class="summary-item summary-item-trendyol">
+              <span>Trendyol Online</span>
+              <strong>{{ formatCurrency(reportTotalTrendyol()) }}</strong>
             </article>
             <article class="summary-item">
               <span>Toplam Gider Pusulasi</span>
@@ -903,11 +927,11 @@
               <strong>{{ formatCurrency(reportTotalCheck()) }}</strong>
             </article>
             <article class="summary-item" [class.metric-negative]="reportTotalDifference() < 0">
-              <span>Toplam Z Raporu Farki</span>
+              <span>Toplam Z Raporu</span>
               <strong>{{ formatCurrency(reportTotalDifference()) }}</strong>
             </article>
             <article class="summary-item">
-              <span>Toplam Kayit</span>
+              <span>Toplam Kasa</span>
               <strong>{{ reportRows().length }}</strong>
             </article>
           </section>
@@ -920,18 +944,20 @@
           </div>
         </article>
 
-        <!-- Eski DevExpress ReportForm GridView Birebir Kolonlari -->
+        <!-- Kasa Hareket Raporu Tablosu (Eski + Yeni Kasa + Trendyol) -->
         <div class="table-wrap report-table-wrap" *ngIf="!reportLoading() && reportRows().length">
           <table class="data-table report-table">
             <thead>
               <tr>
-                <th style="width: 110px;">Tarih</th>
-                <th style="width: 100px;">Kasa No</th>
+                <th style="width: 105px;">Tarih</th>
+                <th style="width: 95px;">Kasa No</th>
+                <th style="width: 115px;">Kaynak</th>
                 <th>Sube</th>
-                <th class="align-right" style="width: 140px;">Net Tutar</th>
-                <th class="align-right" style="width: 140px;">Gider Pusulasi</th>
-                <th class="align-right" style="width: 130px;">Cek</th>
-                <th class="align-right" style="width: 150px;">Z Raporu</th>
+                <th class="align-right" style="width: 135px;">Net Tutar</th>
+                <th class="align-right" style="width: 125px;">Trendyol</th>
+                <th class="align-right" style="width: 130px;">Gider Pusulasi</th>
+                <th class="align-right" style="width: 120px;">Cek</th>
+                <th class="align-right" style="width: 140px;">Z Raporu</th>
               </tr>
             </thead>
             <tbody>
@@ -939,10 +965,16 @@
                 <td>{{ formatDate(row.date) }}</td>
                 <td><strong class="badge-kasa">Kasa {{ row.cashRegisterNo }}</strong></td>
                 <td>
+                  <span class="status-pill" [ngClass]="getPosSourceBadgeClass(row.posSource)">
+                    {{ row.posSourceName || 'Eski Kasa' }}
+                  </span>
+                </td>
+                <td>
                   <strong>{{ row.branchName || ('Sube ' + row.branchNo) }}</strong>
                   <span class="sube-no">({{ row.branchNo }})</span>
                 </td>
                 <td class="align-right font-mono">{{ formatCurrency(row.netAmount) }}</td>
+                <td class="align-right font-mono">{{ formatCurrency(row.trendyolAmount ?? 0) }}</td>
                 <td class="align-right font-mono">{{ formatCurrency(row.expense) }}</td>
                 <td class="align-right font-mono">{{ formatCurrency(row.checkAmount) }}</td>
                 <td
@@ -953,13 +985,13 @@
                 </td>
               </tr>
             </tbody>
-            <!-- Footer Summary Satiri (DevExpress Footer Panel Karşılığı) -->
             <tfoot>
               <tr class="footer-summary-row">
-                <td colspan="3">
+                <td colspan="4">
                   <strong>GENEL TOPLAM ({{ reportRows().length }} Kasa)</strong>
                 </td>
                 <td class="align-right font-mono font-bold">{{ formatCurrency(reportTotalNet()) }}</td>
+                <td class="align-right font-mono font-bold">{{ formatCurrency(reportTotalTrendyol()) }}</td>
                 <td class="align-right font-mono font-bold">{{ formatCurrency(reportTotalExpense()) }}</td>
                 <td class="align-right font-mono font-bold">{{ formatCurrency(reportTotalCheck()) }}</td>
                 <td
@@ -1635,26 +1667,34 @@
         <!-- Filtre Cubugu -->
         <form class="filter-card" [formGroup]="ekRaporFilterForm">
           <div class="filter-grid">
-            <div class="field-group" *ngIf="activeEkRaporTab() !== 'nakit'">
+            <div class="field-group">
               <label for="ekRaporBranchSelect">Sube</label>
               <select id="ekRaporBranchSelect" formControlName="branchNo">
-                <option [ngValue]="null">
-                  {{ activeEkRaporTab() === 'kasa-z-detay' ? 'Sube Seciniz (Zorunlu)' : 'Tum Subeler' }}
-                </option>
+                <option [ngValue]="null">Tum Subeler</option>
                 <option *ngFor="let branch of branches()" [ngValue]="branch.branchNo">
                   {{ branch.branchNo }} - {{ branch.branchName }}
                 </option>
               </select>
             </div>
 
-            <!-- Tek gunluk filtre (Kasa Z, Birlik Kart, Trendyol, Nakit) -->
-            <div class="field-group" *ngIf="activeEkRaporTab() !== 'fis-iptal' && activeEkRaporTab() !== 'gider-pusulasi' && activeEkRaporTab() !== 'kdv-uyumsuzluk'">
+            <div class="field-group">
+              <label for="ekRaporSourceSelect">Kasa Kaynagi</label>
+              <select id="ekRaporSourceSelect" formControlName="source">
+                <option value="all">Tumu (Eski + Yeni)</option>
+                <option value="legacy">Sadece Eski Kasa</option>
+                <option value="shopigo">Sadece Yeni Kasa (Shopigo)</option>
+                <option value="trendyol" *ngIf="activeEkRaporTab() === 'kasa-z-detay'">Trendyol Satisi Olanlar</option>
+              </select>
+            </div>
+
+            <!-- Tek gunluk filtre (Kasa Z, Birlik Kart, Nakit) -->
+            <div class="field-group" *ngIf="activeEkRaporTab() === 'kasa-z-detay' || activeEkRaporTab() === 'birlik-kart' || activeEkRaporTab() === 'nakit'">
               <label for="ekRaporDate">Tarih</label>
               <input id="ekRaporDate" type="date" formControlName="date" />
             </div>
 
-            <!-- Tarih Araligi (Fis Iptal, Gider Pusulasi) -->
-            <ng-container *ngIf="activeEkRaporTab() === 'fis-iptal' || activeEkRaporTab() === 'gider-pusulasi' || activeEkRaporTab() === 'kdv-uyumsuzluk'">
+            <!-- Tarih Araligi (Fis Iptal, Gider Pusulasi, KDV Kontrolu, Trendyol) -->
+            <ng-container *ngIf="activeEkRaporTab() === 'fis-iptal' || activeEkRaporTab() === 'gider-pusulasi' || activeEkRaporTab() === 'kdv-uyumsuzluk' || activeEkRaporTab() === 'trendyol'">
               <div class="field-group">
                 <label for="ekRaporStartDate">Baslangic Tarihi</label>
                 <input id="ekRaporStartDate" type="date" formControlName="startDate" />
@@ -1697,14 +1737,29 @@
 
         <!-- 1. Kasa Z Detay Raporu Tablosu -->
         <article class="surface-card" *ngIf="activeEkRaporTab() === 'kasa-z-detay'">
+          <div class="state-card state-card-info" *ngIf="kasaZDetayReport()?.shopigoWarning as warn">
+            <p><strong>Uyari:</strong> {{ warn }}</p>
+          </div>
           <div class="summary-cards" *ngIf="kasaZDetayReport() as rep">
             <div class="summary-card">
-              <span class="label">Sube</span>
-              <span class="value">{{ rep.branchNo }} - {{ rep.branchName }}</span>
+              <span class="label">Kapsam</span>
+              <span class="value">{{ rep.branchNo ? (rep.branchNo + ' - ' + rep.branchName) : 'Tum Subeler' }}</span>
             </div>
             <div class="summary-card">
-              <span class="label">Kasa Sayisi</span>
+              <span class="label">Kasa / Kayit</span>
               <span class="value">{{ rep.rows.length | number }}</span>
+            </div>
+            <div class="summary-card">
+              <span class="label">Eski Kasa Z</span>
+              <span class="value">{{ (rep.legacyTotalAmount ?? 0) | currency:'TRY':'symbol-narrow':'1.2-2' }}</span>
+            </div>
+            <div class="summary-card">
+              <span class="label">Yeni Kasa Z</span>
+              <span class="value">{{ (rep.shopigoTotalAmount ?? 0) | currency:'TRY':'symbol-narrow':'1.2-2' }}</span>
+            </div>
+            <div class="summary-card">
+              <span class="label">Trendyol Online</span>
+              <span class="value">{{ (rep.trendyolTotalAmount ?? 0) | currency:'TRY':'symbol-narrow':'1.2-2' }}</span>
             </div>
             <div class="summary-card">
               <span class="label">Toplam Z Tutari</span>
@@ -1715,16 +1770,28 @@
             <table class="data-table">
               <thead>
                 <tr>
+                  <th>Sube</th>
                   <th>Kasa No</th>
+                  <th>Kaynak</th>
                   <th class="num">Z Tutari</th>
+                  <th class="num">Cihaz Z (Shopigo)</th>
+                  <th class="num">Trendyol</th>
                   <th>Belge Seri - Sira</th>
                   <th>Aciklama</th>
                 </tr>
               </thead>
               <tbody>
                 <tr *ngFor="let row of rep.rows">
+                  <td><strong>{{ row.branchNo }} - {{ row.branchName || '-' }}</strong></td>
                   <td><strong>Kasa {{ row.kasaNo }}</strong></td>
+                  <td>
+                    <span class="status-pill" [ngClass]="getPosSourceBadgeClass(row.posSource)">
+                      {{ row.posSourceName || 'Eski Kasa' }}
+                    </span>
+                  </td>
                   <td class="num"><strong>{{ row.zTutari | currency:'TRY':'symbol-narrow':'1.2-2' }}</strong></td>
+                  <td class="num">{{ row.shopigoDeviceZAmount != null ? (row.shopigoDeviceZAmount | currency:'TRY':'symbol-narrow':'1.2-2') : '-' }}</td>
+                  <td class="num">{{ (row.trendyolAmount ?? 0) > 0 ? ((row.trendyolAmount ?? 0) | currency:'TRY':'symbol-narrow':'1.2-2') : '-' }}</td>
                   <td>{{ row.documentSeries }} - {{ row.documentSequence }}</td>
                   <td>{{ row.description }}</td>
                 </tr>
@@ -1735,10 +1802,21 @@
 
         <!-- 2. Birlik Kart Raporu Tablosu -->
         <article class="surface-card" *ngIf="activeEkRaporTab() === 'birlik-kart'">
+          <div class="state-card state-card-info" *ngIf="birlikKartReport()?.shopigoWarning as warn">
+            <p><strong>Uyari:</strong> {{ warn }}</p>
+          </div>
           <div class="summary-cards" *ngIf="birlikKartReport() as rep">
             <div class="summary-card">
               <span class="label">Toplam Islem</span>
               <span class="value">{{ rep.totalCount | number }}</span>
+            </div>
+            <div class="summary-card">
+              <span class="label">Eski Kasa</span>
+              <span class="value">{{ (rep.legacyTotalAmount ?? 0) | currency:'TRY':'symbol-narrow':'1.2-2' }} ({{ rep.legacyCount ?? 0 }})</span>
+            </div>
+            <div class="summary-card">
+              <span class="label">Yeni Kasa (Shopigo)</span>
+              <span class="value">{{ (rep.shopigoTotalAmount ?? 0) | currency:'TRY':'symbol-narrow':'1.2-2' }} ({{ rep.shopigoCount ?? 0 }})</span>
             </div>
             <div class="summary-card">
               <span class="label">Toplam Tutar</span>
@@ -1749,20 +1827,24 @@
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>Sube No</th>
-                  <th>Sube Adi</th>
+                  <th>Sube</th>
+                  <th>Kaynak</th>
                   <th>Kasa No</th>
-                  <th>Mali Bellek</th>
+                  <th>Mali Bellek / Seri</th>
                   <th>Cek Numarasi</th>
                   <th class="num">Tutar</th>
                 </tr>
               </thead>
               <tbody>
                 <tr *ngFor="let row of rep.rows">
-                  <td>{{ row.branchNo }}</td>
-                  <td>{{ row.branchName }}</td>
+                  <td><strong>{{ row.branchNo }} - {{ row.branchName }}</strong></td>
+                  <td>
+                    <span class="status-pill" [ngClass]="getPosSourceBadgeClass(row.posSource)">
+                      {{ row.posSourceName || 'Eski Kasa' }}
+                    </span>
+                  </td>
                   <td>{{ row.cashRegisterNo }}</td>
-                  <td>{{ row.kasaMaliBellekKodu }}</td>
+                  <td>{{ row.kasaMaliBellekKodu || '-' }}</td>
                   <td><code>{{ row.cekNumarasi }}</code></td>
                   <td class="num"><strong>{{ row.tutar | currency:'TRY':'symbol-narrow':'1.2-2' }}</strong></td>
                 </tr>
@@ -1773,10 +1855,21 @@
 
         <!-- 3. Fis / Belge Iptalleri Tablosu & Detay -->
         <article class="surface-card" *ngIf="activeEkRaporTab() === 'fis-iptal'">
+          <div class="state-card state-card-info" *ngIf="fisIptalReport()?.shopigoWarning as warn">
+            <p><strong>Uyari:</strong> {{ warn }}</p>
+          </div>
           <div class="summary-cards" *ngIf="fisIptalReport() as rep">
             <div class="summary-card">
               <span class="label">Iptal Belge Sayisi</span>
               <span class="value">{{ rep.totalCount | number }}</span>
+            </div>
+            <div class="summary-card">
+              <span class="label">Eski Kasa</span>
+              <span class="value">{{ (rep.legacyTotalAmount ?? 0) | currency:'TRY':'symbol-narrow':'1.2-2' }} ({{ rep.legacyCount ?? 0 }})</span>
+            </div>
+            <div class="summary-card">
+              <span class="label">Yeni Kasa (Shopigo)</span>
+              <span class="value">{{ (rep.shopigoTotalAmount ?? 0) | currency:'TRY':'symbol-narrow':'1.2-2' }} ({{ rep.shopigoCount ?? 0 }})</span>
             </div>
             <div class="summary-card">
               <span class="label">Toplam Iptal Tutari</span>
@@ -1789,6 +1882,7 @@
                 <tr>
                   <th>Tarih</th>
                   <th>Sube</th>
+                  <th>Kaynak</th>
                   <th>Kasa</th>
                   <th>Z No</th>
                   <th>Fis No</th>
@@ -1801,8 +1895,13 @@
                 <tr *ngFor="let row of rep.rows">
                   <td>{{ row.tarih | date:'dd.MM.yyyy' }} {{ row.saat }}</td>
                   <td>{{ row.branchNo }} - {{ row.branchName }}</td>
+                  <td>
+                    <span class="status-pill" [ngClass]="getPosSourceBadgeClass(row.posSource)">
+                      {{ row.posSourceName || 'Eski Kasa' }}
+                    </span>
+                  </td>
                   <td>{{ row.kasaNo }}</td>
-                  <td>{{ row.zNo }}</td>
+                  <td>{{ row.zNo || '-' }}</td>
                   <td><code>{{ row.fisNo }}</code></td>
                   <td>{{ row.cashierCode }} - {{ row.cashierName }}</td>
                   <td class="num text-danger"><strong>{{ row.tutar | currency:'TRY':'symbol-narrow':'1.2-2' }}</strong></td>
@@ -1824,11 +1923,11 @@
           <div class="detail-modal-overlay" *ngIf="selectedFisIptalDetay() as detail">
             <div class="detail-modal surface-card">
               <div class="detail-modal-header">
-                <h3>Iptal Fis Detayi</h3>
+                <h3>Iptal Fis Detayi ({{ detail.posSourceName || 'Eski Kasa' }})</h3>
                 <button type="button" class="btn-close" (click)="closeFisIptalDetay()">&times;</button>
               </div>
               <div class="detail-modal-body">
-                <p><strong>Tarih:</strong> {{ detail.tarih | date:'dd.MM.yyyy' }} {{ detail.saat }} | <strong>Sube:</strong> {{ detail.branchNo }} - {{ detail.branchName }} | <strong>Kasa:</strong> {{ detail.kasaNo }} | <strong>Toplam:</strong> {{ detail.toplamTutar | currency:'TRY':'symbol-narrow':'1.2-2' }}</p>
+                <p><strong>Tarih:</strong> {{ detail.tarih | date:'dd.MM.yyyy' }} {{ detail.saat }} | <strong>Sube:</strong> {{ detail.branchNo }} - {{ detail.branchName }} | <strong>Kasa:</strong> {{ detail.kasaNo }} | <strong>Kasiyer:</strong> {{ detail.cashierName || '-' }} | <strong>Toplam:</strong> {{ detail.toplamTutar | currency:'TRY':'symbol-narrow':'1.2-2' }}</p>
                 <table class="data-table">
                   <thead>
                     <tr>
@@ -1856,10 +1955,21 @@
 
         <!-- 4. Gider Pusulasi Tablosu & Detay -->
         <article class="surface-card" *ngIf="activeEkRaporTab() === 'gider-pusulasi'">
+          <div class="state-card state-card-info" *ngIf="giderPusulasiReport()?.shopigoWarning as warn">
+            <p><strong>Uyari:</strong> {{ warn }}</p>
+          </div>
           <div class="summary-cards" *ngIf="giderPusulasiReport() as rep">
             <div class="summary-card">
               <span class="label">Pusula Sayisi</span>
               <span class="value">{{ rep.totalCount | number }}</span>
+            </div>
+            <div class="summary-card">
+              <span class="label">Eski Kasa</span>
+              <span class="value">{{ (rep.legacyTotalAmount ?? 0) | currency:'TRY':'symbol-narrow':'1.2-2' }} ({{ rep.legacyCount ?? 0 }})</span>
+            </div>
+            <div class="summary-card">
+              <span class="label">Yeni Kasa (Shopigo)</span>
+              <span class="value">{{ (rep.shopigoTotalAmount ?? 0) | currency:'TRY':'symbol-narrow':'1.2-2' }} ({{ rep.shopigoCount ?? 0 }})</span>
             </div>
             <div class="summary-card">
               <span class="label">Toplam Tutar</span>
@@ -1872,8 +1982,9 @@
                 <tr>
                   <th>Tarih</th>
                   <th>Sube</th>
+                  <th>Kaynak</th>
                   <th>Kasa</th>
-                  <th>Fis No</th>
+                  <th>Fis / Belge No</th>
                   <th>Kasiyer</th>
                   <th class="num">Tutar</th>
                   <th>Islem</th>
@@ -1883,8 +1994,13 @@
                 <tr *ngFor="let row of rep.rows">
                   <td>{{ row.tarih | date:'dd.MM.yyyy' }} {{ row.saat }}</td>
                   <td>{{ row.branchNo }} - {{ row.branchName }}</td>
+                  <td>
+                    <span class="status-pill" [ngClass]="getPosSourceBadgeClass(row.posSource)">
+                      {{ row.posSourceName || 'Eski Kasa' }}
+                    </span>
+                  </td>
                   <td>{{ row.kasaNo }}</td>
-                  <td><code>{{ row.fisNo }}</code></td>
+                  <td><code>{{ row.receiptNumber || row.fisNo }}</code></td>
                   <td>{{ row.cashierCode }} - {{ row.cashierName }}</td>
                   <td class="num"><strong>{{ row.tutar | currency:'TRY':'symbol-narrow':'1.2-2' }}</strong></td>
                   <td>
@@ -1905,11 +2021,11 @@
           <div class="detail-modal-overlay" *ngIf="selectedGiderPusulasiDetay() as detail">
             <div class="detail-modal surface-card">
               <div class="detail-modal-header">
-                <h3>Gider Pusulasi Detayi</h3>
+                <h3>Gider Pusulasi Detayi ({{ detail.posSourceName || 'Eski Kasa' }})</h3>
                 <button type="button" class="btn-close" (click)="closeGiderPusulasiDetay()">&times;</button>
               </div>
               <div class="detail-modal-body">
-                <p><strong>Tarih:</strong> {{ detail.tarih | date:'dd.MM.yyyy' }} {{ detail.saat }} | <strong>Sube:</strong> {{ detail.branchNo }} - {{ detail.branchName }} | <strong>Kasa:</strong> {{ detail.kasaNo }} | <strong>Toplam:</strong> {{ detail.toplamTutar | currency:'TRY':'symbol-narrow':'1.2-2' }}</p>
+                <p><strong>Tarih:</strong> {{ detail.tarih | date:'dd.MM.yyyy' }} {{ detail.saat }} | <strong>Sube:</strong> {{ detail.branchNo }} - {{ detail.branchName }} | <strong>Kasa:</strong> {{ detail.kasaNo }} | <strong>Kasiyer:</strong> {{ detail.cashierName || '-' }} | <strong>Toplam:</strong> {{ detail.toplamTutar | currency:'TRY':'symbol-narrow':'1.2-2' }}</p>
                 <table class="data-table">
                   <thead>
                     <tr>
@@ -1924,7 +2040,7 @@
                   <tbody>
                     <tr *ngFor="let line of detail.lines">
                       <td><code>{{ line.productCode }}</code></td>
-                      <td><code>{{ line.barcode }}</code></td>
+                      <td><code>{{ line.barcode || '-' }}</code></td>
                       <td>{{ line.productName }}</td>
                       <td class="num">{{ line.quantity | number }}</td>
                       <td class="num">{{ line.unitPrice | currency:'TRY':'symbol-narrow':'1.2-2' }}</td>
@@ -1977,6 +2093,7 @@
                   <tr>
                     <th>Tarih</th>
                     <th>Sube</th>
+                    <th>Kaynak</th>
                     <th>Kasa / Fis / Z</th>
                     <th>Cari Kod</th>
                     <th>Mikro Durumu</th>
@@ -1992,6 +2109,11 @@
                   <tr *ngFor="let row of rep.rows">
                     <td>{{ row.date | date:'dd.MM.yyyy' }}</td>
                     <td><strong>{{ row.branchNo }} - {{ row.branchName || 'Sube' }}</strong></td>
+                    <td>
+                      <span class="status-pill" [ngClass]="getPosSourceBadgeClass(row.posSource)">
+                        {{ row.posSourceName || 'Eski Kasa' }}
+                      </span>
+                    </td>
                     <td>K{{ row.cashRegisterNo }} / F{{ row.receiptNo }} / Z{{ row.zNo || '-' }}</td>
                     <td><code>{{ row.customerCurrentCode || '-' }}</code></td>
                     <td>
@@ -2012,7 +2134,7 @@
             <ng-template #noVatMismatchRows>
               <div class="state-card state-card-success">
                 <div class="state-card-header"><strong>Uyumsuz fatura bulunmadi</strong></div>
-                <p>Secilen tarih, sube ve Mikro durumu icin eski KDV oranli fatura kaydi yok.</p>
+                <p>Secilen tarih, sube ve kaynak icin eski KDV oranli fatura kaydi yok.</p>
               </div>
             </ng-template>
           </ng-container>
@@ -2020,13 +2142,28 @@
 
         <!-- 5. Trendyol Satislari Tablosu -->
         <article class="surface-card" *ngIf="activeEkRaporTab() === 'trendyol'">
+          <div class="state-card state-card-info" *ngIf="trendyolReport()?.shopigoWarning as warn">
+            <p><strong>Uyari:</strong> {{ warn }}</p>
+          </div>
           <div class="summary-cards" *ngIf="trendyolReport() as rep">
             <div class="summary-card">
               <span class="label">Satis Adedi</span>
               <span class="value">{{ rep.totalCount | number }}</span>
             </div>
             <div class="summary-card">
-              <span class="label">Toplam Ciro</span>
+              <span class="label">Yeni Kasa (Shopigo)</span>
+              <span class="value">{{ (rep.shopigoTotalAmount ?? 0) | currency:'TRY':'symbol-narrow':'1.2-2' }} ({{ rep.shopigoCount ?? 0 }})</span>
+            </div>
+            <div class="summary-card">
+              <span class="label">Eski Kasa</span>
+              <span class="value">{{ (rep.legacyTotalAmount ?? 0) | currency:'TRY':'symbol-narrow':'1.2-2' }} ({{ rep.legacyCount ?? 0 }})</span>
+            </div>
+            <div class="summary-card">
+              <span class="label">Mikro ONL Aktarilan</span>
+              <span class="value">{{ (rep.mikroOnlTotalAmount ?? 0) | currency:'TRY':'symbol-narrow':'1.2-2' }} ({{ rep.mikroOnlCount ?? 0 }})</span>
+            </div>
+            <div class="summary-card">
+              <span class="label">Toplam Trendyol Ciro</span>
               <span class="value">{{ rep.totalAmount | currency:'TRY':'symbol-narrow':'1.2-2' }}</span>
             </div>
           </div>
@@ -2034,23 +2171,42 @@
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>Tarih</th>
-                  <th>Sube No</th>
-                  <th>Sube Adi</th>
-                  <th>Kasa No</th>
+                  <th>Tarih / Saat</th>
+                  <th>Sube</th>
+                  <th>Kaynak</th>
+                  <th>Kasa</th>
                   <th>Fis No</th>
+                  <th>Siparis / Fatura No</th>
+                  <th>Cari</th>
                   <th>Kasiyer</th>
+                  <th>Mikro</th>
                   <th class="num">Tutar</th>
                 </tr>
               </thead>
               <tbody>
                 <tr *ngFor="let row of rep.rows">
-                  <td>{{ row.tarih | date:'dd.MM.yyyy' }}</td>
-                  <td>{{ row.branchNo }}</td>
-                  <td>{{ row.branchName }}</td>
+                  <td>{{ row.tarih | date:'dd.MM.yyyy' }} {{ row.saat || '' }}</td>
+                  <td><strong>{{ row.branchNo }} - {{ row.branchName }}</strong></td>
+                  <td>
+                    <span class="status-pill" [ngClass]="getPosSourceBadgeClass(row.posSource)">
+                      {{ row.posSourceName || 'Eski Kasa' }}
+                    </span>
+                  </td>
                   <td>{{ row.kasaNo }}</td>
-                  <td>{{ row.fisNo }}</td>
-                  <td>{{ row.cashierName }}</td>
+                  <td><code>{{ row.fisNo }}</code></td>
+                  <td><code>{{ row.orderNo || '-' }}</code></td>
+                  <td><code>{{ row.customerCode || '-' }}</code></td>
+                  <td>{{ row.cashierName || '-' }}</td>
+                  <td>
+                    <span
+                      class="status-pill"
+                      *ngIf="row.transferredToMikro !== null && row.transferredToMikro !== undefined"
+                      [class.status-balanced]="row.transferredToMikro"
+                      [class.status-difference]="!row.transferredToMikro"
+                    >
+                      {{ row.transferredToMikro ? 'Aktarildi' : 'Bekliyor' }}
+                    </span>
+                  </td>
                   <td class="num"><strong>{{ row.tutar | currency:'TRY':'symbol-narrow':'1.2-2' }}</strong></td>
                 </tr>
               </tbody>
@@ -2060,31 +2216,64 @@
 
         <!-- 6. Nakit Raporu Tablosu -->
         <article class="surface-card" *ngIf="activeEkRaporTab() === 'nakit'">
+          <div class="state-card state-card-info" *ngIf="nakitReport()?.shopigoWarning as warn">
+            <p><strong>Uyari:</strong> {{ warn }}</p>
+          </div>
           <div class="summary-cards" *ngIf="nakitReport() as rep">
             <div class="summary-card">
               <span class="label">Sube Sayisi</span>
               <span class="value">{{ rep.totalCount | number }}</span>
             </div>
             <div class="summary-card">
-              <span class="label">Genel Nakit Toplami</span>
+              <span class="label">Eski Kasa Nakit</span>
+              <span class="value">{{ (rep.totalLegacyCash ?? 0) | currency:'TRY':'symbol-narrow':'1.2-2' }}</span>
+            </div>
+            <div class="summary-card">
+              <span class="label">Yeni Kasa Nakit</span>
+              <span class="value">{{ (rep.totalShopigoCash ?? 0) | currency:'TRY':'symbol-narrow':'1.2-2' }}</span>
+            </div>
+            <div class="summary-card">
+              <span class="label">Toplam POS Nakit</span>
+              <span class="value">{{ (rep.totalPosCash ?? 0) | currency:'TRY':'symbol-narrow':'1.2-2' }}</span>
+            </div>
+            <div class="summary-card">
+              <span class="label">Icmal Nakit Toplami</span>
               <span class="value">{{ rep.totalAmount | currency:'TRY':'symbol-narrow':'1.2-2' }}</span>
+            </div>
+            <div class="summary-card">
+              <span class="label">Fark (Icmal - POS)</span>
+              <span class="value" [class.text-danger]="(rep.totalDifference ?? 0) < 0">{{ (rep.totalDifference ?? 0) | currency:'TRY':'symbol-narrow':'1.2-2' }}</span>
             </div>
           </div>
           <div class="table-wrap" *ngIf="nakitReport() as rep">
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>Sube No</th>
-                  <th>Sube Adi</th>
-                  <th class="num">Nakit Toplami</th>
+                  <th>Sube</th>
+                  <th>Kaynak</th>
+                  <th class="num">Eski Kasa Nakit</th>
+                  <th class="num">Yeni Kasa Nakit</th>
+                  <th class="num">Toplam POS Nakit</th>
+                  <th class="num">Icmal Nakit</th>
+                  <th class="num">Fark</th>
                   <th>Aciklama</th>
                 </tr>
               </thead>
               <tbody>
                 <tr *ngFor="let row of rep.rows">
-                  <td>{{ row.branchNo }}</td>
-                  <td>{{ row.branchName }}</td>
+                  <td><strong>{{ row.branchNo }} - {{ row.branchName }}</strong></td>
+                  <td>
+                    <span class="status-pill" [ngClass]="getPosSourceBadgeClass(row.posSource)">
+                      {{ row.posSourceName || '-' }}
+                    </span>
+                  </td>
+                  <td class="num">{{ (row.legacyCashAmount ?? 0) | currency:'TRY':'symbol-narrow':'1.2-2' }}</td>
+                  <td class="num">{{ (row.shopigoCashAmount ?? 0) | currency:'TRY':'symbol-narrow':'1.2-2' }}</td>
+                  <td class="num">{{ (row.totalPosCashAmount ?? 0) | currency:'TRY':'symbol-narrow':'1.2-2' }}</td>
                   <td class="num"><strong>{{ row.nakitTutar | currency:'TRY':'symbol-narrow':'1.2-2' }}</strong></td>
+                  <td class="num" [class.text-danger]="(row.differenceAmount ?? 0) < 0">
+                    <strong>{{ (row.differenceAmount ?? 0) | currency:'TRY':'symbol-narrow':'1.2-2' }}</strong>
+                  </td>
                   <td>{{ row.description }}</td>
                 </tr>
               </tbody>

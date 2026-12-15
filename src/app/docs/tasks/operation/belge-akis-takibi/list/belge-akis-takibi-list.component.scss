@@ -1136,3 +1136,99 @@
 .filters-grid {
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
 }
+
+.warehouse-picker {
+  position: relative;
+}
+
+.warehouse-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.warehouse-input-wrap input {
+  padding-right: 1.75rem;
+}
+
+.warehouse-clear-btn {
+  position: absolute;
+  right: 0.35rem;
+  border: 0;
+  background: transparent;
+  color: var(--flow-muted);
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0.15rem 0.3rem;
+}
+
+.warehouse-clear-btn:hover {
+  color: var(--flow-ink);
+}
+
+.warehouse-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 40;
+  min-width: 240px;
+  max-width: 320px;
+  max-height: 280px;
+  overflow-y: auto;
+  display: grid;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 12px 26px rgba(15, 23, 42, 0.14);
+}
+
+.warehouse-option {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 0.4rem;
+  align-items: center;
+  padding: 0.42rem 0.6rem;
+  border: 0;
+  border-bottom: 1px solid #f1f5f9;
+  background: #fff;
+  text-align: left;
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.warehouse-option strong {
+  color: var(--flow-accent);
+  font-weight: 800;
+}
+
+.warehouse-option span {
+  overflow: hidden;
+  color: var(--flow-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.warehouse-option:hover,
+.warehouse-option.is-selected {
+  background: #f0fdfa;
+}
+
+.warehouse-empty {
+  padding: 0.6rem;
+  color: var(--flow-muted);
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+.field select:disabled {
+  background: #f1f5f9;
+  color: var(--flow-muted);
+  cursor: not-allowed;
+}

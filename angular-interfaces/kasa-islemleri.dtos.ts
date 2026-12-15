@@ -460,12 +460,14 @@ export interface KasaHareketReportHttpRequest {
   date: string;
   branchNo?: number | null;
   cashRegisterNo?: number | null;
+  source?: string | null;
 }
 
 export interface KasaHareketGunlukSatisIadeRaporuHttpRequest {
   startDate: string;
   endDate: string;
   branchNo?: number | null;
+  source?: string | null;
 }
 
 export interface KasaHareketGunlukSatisIadeRaporuRowDto {
@@ -477,6 +479,13 @@ export interface KasaHareketGunlukSatisIadeRaporuRowDto {
   refundCount: number;
   totalRefund: number;
   netSales: number;
+  legacyGrossSales?: number;
+  shopigoGrossSales?: number;
+  trendyolSales?: number;
+  legacyRefund?: number;
+  shopigoRefund?: number;
+  posSource?: string;
+  posSourceName?: string;
 }
 
 export interface KasaHareketSalesComparisonHttpRequest {
@@ -543,6 +552,7 @@ export interface KasaHareketVatMismatchReportHttpRequest {
   endDate: string;
   branchNo?: number | null;
   transferredToMikro?: boolean | null;
+  source?: string | null;
 }
 
 export interface KasaHareketVatMismatchReportDto {
@@ -582,6 +592,9 @@ export interface KasaHareketVatMismatchRowDto {
   currentVatAmount: number;
   expectedVatAmount: number;
   vatDifference: number;
+  posSource?: string;
+  posSourceName?: string;
+  documentId?: string | null;
 }
 
 export interface KasaHareketReportRowDto {
@@ -593,6 +606,9 @@ export interface KasaHareketReportRowDto {
   expense: number;
   checkAmount: number;
   difference: number;
+  posSource?: string;
+  posSourceName?: string;
+  trendyolAmount?: number;
 }
 
 export interface KasaHareketReportSummaryDto {
@@ -604,6 +620,9 @@ export interface KasaHareketReportSummaryDto {
   totalExpense: number;
   totalCheckAmount: number;
   totalDifference: number;
+  totalTrendyolAmount?: number;
+  legacyTotalNetAmount?: number;
+  shopigoTotalNetAmount?: number;
 }
 
 export interface KasaHareketSalesComparisonDto {
@@ -773,10 +792,15 @@ export interface KasaHareketDosyaIcerikDto {
 
 export interface KasaHareketKasaZDetayReportDto {
   date: string;
-  branchNo: number;
+  branchNo: number | null;
   branchName: string;
   totalAmount: number;
   rows: KasaHareketKasaZDetayRowDto[];
+  legacyTotalAmount?: number;
+  shopigoTotalAmount?: number;
+  trendyolTotalAmount?: number;
+  shopigoIncluded?: boolean;
+  shopigoWarning?: string | null;
 }
 
 export interface KasaHareketKasaZDetayRowDto {
@@ -786,6 +810,11 @@ export interface KasaHareketKasaZDetayRowDto {
   documentSeries: string;
   documentSequence: number;
   description: string;
+  branchName?: string;
+  posSource?: string;
+  posSourceName?: string;
+  shopigoDeviceZAmount?: number | null;
+  trendyolAmount?: number;
 }
 
 export interface KasaHareketBirlikKartReportDto {
@@ -794,6 +823,12 @@ export interface KasaHareketBirlikKartReportDto {
   totalAmount: number;
   totalCount: number;
   rows: KasaHareketBirlikKartRowDto[];
+  legacyTotalAmount?: number;
+  legacyCount?: number;
+  shopigoTotalAmount?: number;
+  shopigoCount?: number;
+  shopigoIncluded?: boolean;
+  shopigoWarning?: string | null;
 }
 
 export interface KasaHareketBirlikKartRowDto {
@@ -803,6 +838,9 @@ export interface KasaHareketBirlikKartRowDto {
   cashRegisterNo: number;
   tutar: number;
   cekNumarasi: string;
+  posSource?: string;
+  posSourceName?: string;
+  receiptNo?: string | null;
 }
 
 export interface KasaHareketFisIptalReportDto {
@@ -812,6 +850,12 @@ export interface KasaHareketFisIptalReportDto {
   totalAmount: number;
   totalCount: number;
   rows: KasaHareketFisIptalRowDto[];
+  legacyTotalAmount?: number;
+  legacyCount?: number;
+  shopigoTotalAmount?: number;
+  shopigoCount?: number;
+  shopigoIncluded?: boolean;
+  shopigoWarning?: string | null;
 }
 
 export interface KasaHareketFisIptalRowDto {
@@ -827,6 +871,9 @@ export interface KasaHareketFisIptalRowDto {
   cashierName: string;
   cashierCode: number;
   faturaGuid: string;
+  posSource?: string;
+  posSourceName?: string;
+  documentId?: string | null;
 }
 
 export interface KasaHareketFisIptalDetailDto {
@@ -839,6 +886,9 @@ export interface KasaHareketFisIptalDetailDto {
   cashierName: string;
   toplamTutar: number;
   lines: KasaHareketFisIptalLineDto[];
+  posSource?: string;
+  posSourceName?: string;
+  documentId?: string | null;
 }
 
 export interface KasaHareketFisIptalLineDto {
@@ -856,6 +906,12 @@ export interface KasaHareketGiderPusulasiReportDto {
   totalAmount: number;
   totalCount: number;
   rows: KasaHareketGiderPusulasiRowDto[];
+  legacyTotalAmount?: number;
+  legacyCount?: number;
+  shopigoTotalAmount?: number;
+  shopigoCount?: number;
+  shopigoIncluded?: boolean;
+  shopigoWarning?: string | null;
 }
 
 export interface KasaHareketGiderPusulasiRowDto {
@@ -869,6 +925,10 @@ export interface KasaHareketGiderPusulasiRowDto {
   cashierName: string;
   tutar: number;
   faturaGuid: string;
+  posSource?: string;
+  posSourceName?: string;
+  documentId?: string | null;
+  receiptNumber?: string | null;
 }
 
 export interface KasaHareketGiderPusulasiDetailDto {
@@ -881,6 +941,10 @@ export interface KasaHareketGiderPusulasiDetailDto {
   cashierName: string;
   toplamTutar: number;
   lines: KasaHareketGiderPusulasiLineDto[];
+  posSource?: string;
+  posSourceName?: string;
+  documentId?: string | null;
+  receiptNumber?: string | null;
 }
 
 export interface KasaHareketGiderPusulasiLineDto {
@@ -898,6 +962,15 @@ export interface KasaHareketTrendyolReportDto {
   totalAmount: number;
   totalCount: number;
   rows: KasaHareketTrendyolRowDto[];
+  endDate?: string | null;
+  legacyTotalAmount?: number;
+  legacyCount?: number;
+  shopigoTotalAmount?: number;
+  shopigoCount?: number;
+  mikroOnlTotalAmount?: number;
+  mikroOnlCount?: number;
+  shopigoIncluded?: boolean;
+  shopigoWarning?: string | null;
 }
 
 export interface KasaHareketTrendyolRowDto {
@@ -908,6 +981,13 @@ export interface KasaHareketTrendyolRowDto {
   kasaNo: number;
   cashierName: string;
   tutar: number;
+  posSource?: string;
+  posSourceName?: string;
+  saat?: string | null;
+  orderNo?: string | null;
+  customerCode?: string | null;
+  transferredToMikro?: boolean | null;
+  documentId?: string | null;
 }
 
 export interface KasaHareketNakitReportDto {
@@ -915,6 +995,13 @@ export interface KasaHareketNakitReportDto {
   totalAmount: number;
   totalCount: number;
   rows: KasaHareketNakitRowDto[];
+  branchNo?: number | null;
+  totalLegacyCash?: number;
+  totalShopigoCash?: number;
+  totalPosCash?: number;
+  totalDifference?: number;
+  shopigoIncluded?: boolean;
+  shopigoWarning?: string | null;
 }
 
 export interface KasaHareketNakitRowDto {
@@ -922,6 +1009,12 @@ export interface KasaHareketNakitRowDto {
   branchName: string;
   nakitTutar: number;
   description: string;
+  legacyCashAmount?: number;
+  shopigoCashAmount?: number;
+  totalPosCashAmount?: number;
+  differenceAmount?: number;
+  posSource?: string;
+  posSourceName?: string;
 }
 
 export type KasaHareketCashSummaryComparisonStatus =

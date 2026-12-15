@@ -187,7 +187,8 @@ export class KasaHareketAktarimiListComponent {
     dryRun: new FormControl<boolean>(false, { nonNullable: true })
   });
   protected readonly reportForm = new FormGroup({
-    date: new FormControl<string>(this.today, { nonNullable: true })
+    date: new FormControl<string>(this.today, { nonNullable: true }),
+    source: new FormControl<string>('all', { nonNullable: true })
   });
   protected readonly salesComparisonForm = new FormGroup({
     date: new FormControl<string>(this.today, { nonNullable: true })
@@ -214,7 +215,8 @@ export class KasaHareketAktarimiListComponent {
     date: new FormControl<string>(this.today, { nonNullable: true }),
     startDate: new FormControl<string>(this.today, { nonNullable: true }),
     endDate: new FormControl<string>(this.today, { nonNullable: true }),
-    transferredToMikro: new FormControl<MikroTransferFilter>('all', { nonNullable: true })
+    transferredToMikro: new FormControl<MikroTransferFilter>('all', { nonNullable: true }),
+    source: new FormControl<string>('all', { nonNullable: true })
   });
   protected readonly kasaZDetayReport = signal<KasaHareketKasaZDetayReportDto | null>(null);
   protected readonly kasaZDetayLoading = signal<boolean>(false);
@@ -301,6 +303,10 @@ export class KasaHareketAktarimiListComponent {
   protected readonly reportTotalDifference = computed(() =>
     this.reportSummary()?.totalDifference
     ?? this.reportRows().reduce((total, row) => total + this.toSafeNumber(row.difference), 0)
+  );
+  protected readonly reportTotalTrendyol = computed(() =>
+    this.reportSummary()?.totalTrendyolAmount
+    ?? this.reportRows().reduce((total, row) => total + this.toSafeNumber(row.trendyolAmount), 0)
   );
   protected readonly importIssueRows = computed<ImportIssueRow[]>(() => {
     const result = this.lastImportResult();
@@ -1542,10 +1548,12 @@ export class KasaHareketAktarimiListComponent {
   }
 
   private buildReportRequest(date: string) {
+    const source = this.reportForm.controls.source.value;
     return {
       date,
       branchNo: this.getSelectedBranchNo(),
-      cashRegisterNo: this.getSelectedCashRegisterNo()
+      cashRegisterNo: this.getSelectedCashRegisterNo(),
+      source: source && source !== 'all' ? source : undefined
     };
   }
 
@@ -1860,7 +1868,9 @@ export class KasaHareketAktarimiListComponent {
       { label: 'Sube No', value: 'branchNo', type: 'number' },
       { label: 'Sube', value: 'branchName' },
       { label: 'Kasa', value: 'cashRegisterNo', type: 'number' },
+      { label: 'Kaynak', value: (row) => row.posSourceName || 'Eski Kasa' },
       { label: 'Net', value: 'netAmount', type: 'currency' },
+      { label: 'Trendyol', value: (row) => row.trendyolAmount ?? 0, type: 'currency' },
       { label: 'Gider', value: 'expense', type: 'currency' },
       { label: 'Cek', value: 'checkAmount', type: 'currency' },
       { label: 'Fark', value: 'difference', type: 'currency' }
@@ -2192,26 +2202,33 @@ export class KasaHareketAktarimiListComponent {
     this.activeEkRaporTab.set(subTab);
   }
 
+  protected getPosSourceBadgeClass(posSource: string | null | undefined): string {
+    switch (posSource) {
+      case 'shopigo':
+        return 'status-balanced';
+      case 'mixed':
+        return 'status-warning';
+      case 'trendyol':
+        return 'status-missing-summary';
+      default:
+        return 'status-unknown';
+    }
+  }
+
   protected fetchEkRapor(): void {
     const subTab = this.activeEkRaporTab();
     const branchNo = this.ekRaporFilterForm.controls.branchNo.value || undefined;
     const date = this.ekRaporFilterForm.controls.date.value;
     const startDate = this.ekRaporFilterForm.controls.startDate.value;
     const endDate = this.ekRaporFilterForm.controls.endDate.value;
+    const rawSource = this.ekRaporFilterForm.controls.source.value;
+    const source = rawSource && rawSource !== 'all' ? rawSource : undefined;
 
     switch (subTab) {
       case 'kasa-z-detay':
-        if (!branchNo) {
-          this.feedback.set({
-            tone: 'error',
-            title: 'Sube Seciniz',
-            message: 'Kasa Z Detay raporu icin sube secimi zorunludur.'
-          });
-          return;
-        }
         this.kasaZDetayLoading.set(true);
         this.kasaIslemleriService
-          .getKasaHareketKasaZDetay({ date, branchNo })
+          .getKasaHareketKasaZDetay({ date, branchNo, source })
           .pipe(
             takeUntilDestroyed(this.destroyRef),
             finalize(() => this.kasaZDetayLoading.set(false))
@@ -2229,7 +2246,7 @@ export class KasaHareketAktarimiListComponent {
       case 'birlik-kart':
         this.birlikKartLoading.set(true);
         this.kasaIslemleriService
-          .getKasaHareketBirlikKartRaporu({ date, branchNo })
+          .getKasaHareketBirlikKartRaporu({ date, branchNo, source })
           .pipe(
             takeUntilDestroyed(this.destroyRef),
             finalize(() => this.birlikKartLoading.set(false))
@@ -2245,10 +2262,13 @@ export class KasaHareketAktarimiListComponent {
           });
         break;
       case 'fis-iptal':
+        if (!this.validateDateRange(startDate, endDate, 'Fis iptal raporu tarih araligi hatali.')) {
+          return;
+        }
         this.fisIptalLoading.set(true);
         this.selectedFisIptalDetay.set(null);
         this.kasaIslemleriService
-          .getKasaHareketFisIptalRaporu({ startDate, endDate, branchNo })
+          .getKasaHareketFisIptalRaporu({ startDate, endDate, branchNo, source })
           .pipe(
             takeUntilDestroyed(this.destroyRef),
             finalize(() => this.fisIptalLoading.set(false))
@@ -2264,10 +2284,13 @@ export class KasaHareketAktarimiListComponent {
           });
         break;
       case 'gider-pusulasi':
+        if (!this.validateDateRange(startDate, endDate, 'Gider pusulasi tarih araligi hatali.')) {
+          return;
+        }
         this.giderPusulasiLoading.set(true);
         this.selectedGiderPusulasiDetay.set(null);
         this.kasaIslemleriService
-          .getKasaHareketGiderPusulasiRaporu({ startDate, endDate, branchNo })
+          .getKasaHareketGiderPusulasiRaporu({ startDate, endDate, branchNo, source })
           .pipe(
             takeUntilDestroyed(this.destroyRef),
             finalize(() => this.giderPusulasiLoading.set(false))
@@ -2283,9 +2306,12 @@ export class KasaHareketAktarimiListComponent {
           });
         break;
       case 'trendyol':
+        if (!this.validateDateRange(startDate, endDate, 'Trendyol raporu tarih araligi hatali.')) {
+          return;
+        }
         this.trendyolLoading.set(true);
         this.kasaIslemleriService
-          .getKasaHareketTrendyolRaporu({ date, branchNo })
+          .getKasaHareketTrendyolRaporu({ startDate, endDate, branchNo, source })
           .pipe(
             takeUntilDestroyed(this.destroyRef),
             finalize(() => this.trendyolLoading.set(false))
@@ -2303,7 +2329,7 @@ export class KasaHareketAktarimiListComponent {
       case 'nakit':
         this.nakitLoading.set(true);
         this.kasaIslemleriService
-          .getKasaHareketNakitRaporu({ date })
+          .getKasaHareketNakitRaporu({ date, branchNo, source })
           .pipe(
             takeUntilDestroyed(this.destroyRef),
             finalize(() => this.nakitLoading.set(false))
@@ -2341,12 +2367,13 @@ export class KasaHareketAktarimiListComponent {
   }
 
   protected viewFisIptalDetay(row: KasaHareketFisIptalRowDto): void {
-    if (!row.faturaGuid) {
+    const documentId = row.documentId || row.faturaGuid;
+    if (!documentId) {
       return;
     }
     this.fisIptalDetayLoading.set(true);
     this.kasaIslemleriService
-      .getKasaHareketFisIptalDetay(row.faturaGuid)
+      .getKasaHareketFisIptalDetay(documentId, row.posSource || undefined)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.fisIptalDetayLoading.set(false))
@@ -2367,12 +2394,13 @@ export class KasaHareketAktarimiListComponent {
   }
 
   protected viewGiderPusulasiDetay(row: KasaHareketGiderPusulasiRowDto): void {
-    if (!row.faturaGuid) {
+    const documentId = row.documentId || row.faturaGuid;
+    if (!documentId) {
       return;
     }
     this.giderPusulasiDetayLoading.set(true);
     this.kasaIslemleriService
-      .getKasaHareketGiderPusulasiDetay(row.faturaGuid)
+      .getKasaHareketGiderPusulasiDetay(documentId, row.posSource || undefined)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.giderPusulasiDetayLoading.set(false))
@@ -2398,16 +2426,18 @@ export class KasaHareketAktarimiListComponent {
     const date = this.ekRaporFilterForm.controls.date.value;
     const startDate = this.ekRaporFilterForm.controls.startDate.value;
     const endDate = this.ekRaporFilterForm.controls.endDate.value;
+    const rawSource = this.ekRaporFilterForm.controls.source.value;
+    const source = rawSource && rawSource !== 'all' ? rawSource : undefined;
 
     switch (subTab) {
       case 'birlik-kart':
-        this.kasaIslemleriService.exportKasaHareketBirlikKartRaporu({ date, branchNo }).subscribe({
+        this.kasaIslemleriService.exportKasaHareketBirlikKartRaporu({ date, branchNo, source }).subscribe({
           next: (blob: Blob) => this.downloadBlob(blob, `birlik-kart-rapor-${this.toCompactDate(date)}.csv`),
           error: (err: unknown) => this.excelExportErrorMessage.set(this.getErrorMessage(err, 'Disa aktarilamadi.'))
         });
         break;
       case 'fis-iptal':
-        this.kasaIslemleriService.exportKasaHareketFisIptalRaporu({ startDate, endDate, branchNo }).subscribe({
+        this.kasaIslemleriService.exportKasaHareketFisIptalRaporu({ startDate, endDate, branchNo, source }).subscribe({
           next: (blob: Blob) =>
             this.downloadBlob(
               blob,
@@ -2417,7 +2447,7 @@ export class KasaHareketAktarimiListComponent {
         });
         break;
       case 'gider-pusulasi':
-        this.kasaIslemleriService.exportKasaHareketGiderPusulasiRaporu({ startDate, endDate, branchNo }).subscribe({
+        this.kasaIslemleriService.exportKasaHareketGiderPusulasiRaporu({ startDate, endDate, branchNo, source }).subscribe({
           next: (blob: Blob) =>
             this.downloadBlob(
               blob,
@@ -2427,13 +2457,17 @@ export class KasaHareketAktarimiListComponent {
         });
         break;
       case 'trendyol':
-        this.kasaIslemleriService.exportKasaHareketTrendyolRaporu({ date, branchNo }).subscribe({
-          next: (blob: Blob) => this.downloadBlob(blob, `trendyol-rapor-${this.toCompactDate(date)}.csv`),
+        this.kasaIslemleriService.exportKasaHareketTrendyolRaporu({ startDate, endDate, branchNo, source }).subscribe({
+          next: (blob: Blob) =>
+            this.downloadBlob(
+              blob,
+              `trendyol-rapor-${this.toCompactDate(startDate)}-${this.toCompactDate(endDate)}.csv`
+            ),
           error: (err: unknown) => this.excelExportErrorMessage.set(this.getErrorMessage(err, 'Disa aktarilamadi.'))
         });
         break;
       case 'nakit':
-        this.kasaIslemleriService.exportKasaHareketNakitRaporu({ date }).subscribe({
+        this.kasaIslemleriService.exportKasaHareketNakitRaporu({ date, branchNo, source }).subscribe({
           next: (blob: Blob) => this.downloadBlob(blob, `nakit-rapor-${this.toCompactDate(date)}.csv`),
           error: (err: unknown) => this.excelExportErrorMessage.set(this.getErrorMessage(err, 'Disa aktarilamadi.'))
         });
@@ -2457,26 +2491,10 @@ export class KasaHareketAktarimiListComponent {
           });
         break;
       case 'kasa-z-detay':
-        const rep = this.kasaZDetayReport();
-        if (rep && rep.rows.length) {
-          exportRowsToExcel({
-            fileName: `Kasa-Z-Detay-${this.toCompactDate(date)}`,
-            sheets: [
-              {
-                sheetName: 'Kasa Z Detay',
-                rows: rep.rows,
-                columns: [
-                  { label: 'Sube No', value: 'branchNo', type: 'number' },
-                  { label: 'Kasa No', value: 'kasaNo' },
-                  { label: 'Z Tutari', value: 'zTutari', type: 'currency' },
-                  { label: 'Seri', value: 'documentSeries' },
-                  { label: 'Sira', value: 'documentSequence', type: 'number' },
-                  { label: 'Aciklama', value: 'description' }
-                ]
-              }
-            ]
-          });
-        }
+        this.kasaIslemleriService.exportKasaHareketKasaZDetay({ date, branchNo, source }).subscribe({
+          next: (blob: Blob) => this.downloadBlob(blob, `kasa-z-detay-${this.toCompactDate(date)}.csv`),
+          error: (err: unknown) => this.excelExportErrorMessage.set(this.getErrorMessage(err, 'Disa aktarilamadi.'))
+        });
         break;
     }
   }
@@ -2484,10 +2502,13 @@ export class KasaHareketAktarimiListComponent {
   private buildKdvUyumsuzlukRequest(): KasaHareketVatMismatchReportHttpRequest {
     const form = this.ekRaporFilterForm.controls;
     const transferFilter = form.transferredToMikro.value;
+    const rawSource = form.source.value;
     return {
-      startDate: form.startDate.value, endDate: form.endDate.value,
+      startDate: form.startDate.value,
+      endDate: form.endDate.value,
       branchNo: form.branchNo.value || undefined,
-      transferredToMikro: transferFilter === 'all' ? undefined : transferFilter === 'transferred'
+      transferredToMikro: transferFilter === 'all' ? undefined : transferFilter === 'transferred',
+      source: rawSource && rawSource !== 'all' ? rawSource : undefined
     };
   }
 

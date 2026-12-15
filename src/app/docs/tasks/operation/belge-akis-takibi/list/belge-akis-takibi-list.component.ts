@@ -18,7 +18,8 @@ import type {
   DocumentFlowListHttpRequest,
   DocumentFlowListItemDto,
   DocumentFlowListResponse,
-  DocumentFlowPreset
+  DocumentFlowPreset,
+  DocumentFlowWarehouseOptionDto
 } from '@interfaces';
 
 import { OperasyonIslemleriService } from '../../../../../core/api/module-services/operasyon-islemleri.service';
@@ -72,131 +73,130 @@ const DOCUMENT_FLOW_PAGE_SIZE = 500;
 const MINIMUM_OPERATIONAL_START_DATE = '2026-11-01';
 
 const DIRECTION_OPTIONS: readonly DocumentFlowFilterOption[] = [
-  { value: '', label: 'Giris + Cikis (Tumu)' },
+  { value: '', label: 'Giriş + Çıkış (Tümü)' },
   { value: 'Incoming', label: 'Bana Gelen (Hedef Depo)' },
-  { value: 'Outgoing', label: 'Benden Cikan (Kaynak Depo)' }
+  { value: 'Outgoing', label: 'Benden Çıkan (Kaynak Depo)' }
 ];
 
 const PRESET_OPTIONS: readonly DocumentFlowFilterOption[] = [
-  { value: 'all', label: 'Tum Akislar' },
+  { value: 'all', label: 'Tüm Akışlar' },
   { value: 'action-required', label: 'Aksiyon Bekleyen Eksikler' },
-  { value: 'pending-receiving', label: 'Kabul Bekleyen Gelen Sevk/Iade' },
-  { value: 'unaccepted-outgoing', label: 'Karsi Depoda Kabul Bekleyen Cikis' },
-  { value: 'pending-edespatch', label: 'E-Irsaliye Eksik veya Hatali' },
-  { value: 'failed-edespatch', label: 'Sadece E-Irsaliye Hatasi Alanlar' },
-  { value: 'open-orders', label: 'AXATA Bekleyen Siparisler' },
-  { value: 'failed-only', label: 'Tum Hatali Islemler' },
-  { value: 'other-failed', label: 'E-Irsaliye Disi Hatalar' },
-  { value: 'today-shipments', label: 'Secili Gun Sevkleri' },
-  { value: 'today-returns', label: 'Secili Gun Iadeleri' },
-  { value: 'today-receivings', label: 'Secili Gun Mal Kabulleri' }
+  { value: 'pending-receiving', label: 'Kabul Bekleyen Gelen Sevk/İade' },
+  { value: 'unaccepted-outgoing', label: 'Karşı Depoda Kabul Bekleyen Çıkış' },
+  { value: 'pending-edespatch', label: 'E-İrsaliye Eksik veya Hatalı' },
+  { value: 'failed-edespatch', label: 'Sadece E-İrsaliye Hatası Alanlar' },
+  { value: 'open-orders', label: 'AXATA Bekleyen Siparişler' },
+  { value: 'failed-only', label: 'Tüm Hatalı İşlemler' },
+  { value: 'other-failed', label: 'E-İrsaliye Dışı Hatalar' },
+  { value: 'today-shipments', label: 'Seçili Gün Sevkleri' },
+  { value: 'today-returns', label: 'Seçili Gün İadeleri' },
+  { value: 'today-receivings', label: 'Seçili Gün Mal Kabulleri' }
 ];
 
 const CATEGORY_OPTIONS: readonly DocumentFlowFilterOption[] = [
-  { value: '', label: 'Tum Kategoriler' },
+  { value: '', label: 'Tüm Kategoriler' },
   { value: 'ShipmentsAndReceiving', label: 'Sevk ve Mal Kabul' },
-  { value: 'Returns', label: 'Iade Islemleri' },
-  { value: 'Orders', label: 'Siparis Islemleri' },
-  { value: 'CashAndStore', label: 'Kasa ve Magaza Evraklari' },
-  { value: 'StockAndCounting', label: 'Stok, Sayim ve Kartlar' },
-  { value: 'OperationFiles', label: 'Operasyon Dosyalari' }
+  { value: 'Returns', label: 'İade İşlemleri' },
+  { value: 'Orders', label: 'Sipariş İşlemleri' },
+  { value: 'CashAndStore', label: 'Kasa ve Mağaza Evrakları' },
+  { value: 'StockAndCounting', label: 'Stok, Sayım ve Kartlar' },
+  { value: 'OperationFiles', label: 'Operasyon Dosyaları' }
 ];
 
+const CATEGORY_DOCUMENT_TYPES: Readonly<Record<string, readonly string[]>> = {
+  ShipmentsAndReceiving: ['CompanyShipment', 'InterWarehouseShipment', 'CompanyReceiving'],
+  Returns: ['CompanyReturn', 'WarehouseReturn'],
+  Orders: [
+    'IssuedCompanyOrder',
+    'ReceivedCompanyOrder',
+    'IssuedWarehouseOrder',
+    'ReceivedWarehouseOrder'
+  ],
+  CashAndStore: [
+    'CashSummary',
+    'OutageReceipt',
+    'ExpenseReceipt',
+    'StockMovementDocument',
+    'CustomerMovementDocument'
+  ],
+  StockAndCounting: [
+    'InventoryCount',
+    'Virman',
+    'StockCard',
+    'WarehouseCard',
+    'CustomerCard',
+    'StockSalesPrice'
+  ],
+  OperationFiles: [
+    'ScalesFileExport',
+    'ProductFileExport',
+    'CashierFileExport',
+    'PromoFileExport',
+    'CustomerFileExport',
+    'AuthorizationFileUpdate'
+  ]
+};
+
 const STEP_OPTIONS: readonly DocumentFlowFilterOption[] = [
-  { value: '', label: 'Tum Adimlar' },
-  { value: 'DocumentCreated', label: 'Belge Olustu' },
-  { value: 'OrderCreated', label: 'Siparis Olustu' },
-  { value: 'EDespatchSubmission', label: 'E-Irsaliye Gonderimi' },
+  { value: '', label: 'Tüm Adımlar' },
+  { value: 'DocumentCreated', label: 'Belge Oluştu' },
+  { value: 'OrderCreated', label: 'Sipariş Oluştu' },
+  { value: 'EDespatchSubmission', label: 'E-İrsaliye Gönderimi' },
   { value: 'WarehouseReceivingAccepted', label: 'Depo Kabul Edildi' },
-  { value: 'OperationFileGenerated', label: 'Operasyon Dosyasi Uretildi' },
-  { value: 'MasterDataUpdated', label: 'Tanim / Yetki Guncellendi' },
-  { value: 'AxataOrderSent', label: 'AXATA Siparisi Gonderildi' },
-  { value: 'AxataDocumentImported', label: "AXATA Belgesi Mikro'ya Aktarildi" },
-  { value: 'DocumentUpdated', label: 'Belge Guncellendi' },
+  { value: 'OperationFileGenerated', label: 'Operasyon Dosyası Üretildi' },
+  { value: 'MasterDataUpdated', label: 'Tanım / Yetki Güncellendi' },
+  { value: 'AxataOrderSent', label: 'AXATA Siparişi Gönderildi' },
+  { value: 'AxataDocumentImported', label: "AXATA Belgesi Mikro'ya Aktarıldı" },
+  { value: 'DocumentUpdated', label: 'Belge Güncellendi' },
   { value: 'DocumentDeleted', label: 'Belge Silindi' }
 ];
 
 const DOCUMENT_TYPE_OPTIONS: readonly DocumentFlowFilterOption[] = [
-  { value: '', label: 'Tum Belge Tipleri' },
+  { value: '', label: 'Tüm Belge Tipleri' },
   { value: 'CompanyShipment', label: 'Firma Sevki' },
-  { value: 'InterWarehouseShipment', label: 'Depolar Arasi Sevk' },
-  { value: 'CompanyReturn', label: 'Firma Iadesi' },
-  { value: 'WarehouseReturn', label: 'Depo Iadesi' },
+  { value: 'InterWarehouseShipment', label: 'Depolar Arası Sevk' },
+  { value: 'CompanyReturn', label: 'Firma İadesi' },
+  { value: 'WarehouseReturn', label: 'Depo İadesi' },
   { value: 'CompanyReceiving', label: 'Firma Mal Kabul' },
-  { value: 'IssuedCompanyOrder', label: 'Verilen Firma Siparisi' },
-  { value: 'ReceivedCompanyOrder', label: 'Alinan Firma Siparisi' },
-  { value: 'IssuedWarehouseOrder', label: 'Verilen Depo Siparisi' },
-  { value: 'ReceivedWarehouseOrder', label: 'Alinan Depo Siparisi' },
-  { value: 'StockCard', label: 'Stok Karti' },
-  { value: 'WarehouseCard', label: 'Depo Karti' },
-  { value: 'CustomerCard', label: 'Cari Karti' },
-  { value: 'StockSalesPrice', label: 'Stok Satis Fiyati' },
-  { value: 'StockMovementDocument', label: 'Stok Hareket Evraki' },
-  { value: 'CustomerMovementDocument', label: 'Cari Hareket Evraki' },
-  { value: 'CashSummary', label: 'Kasa Icmali' },
-  { value: 'OutageReceipt', label: 'Zayiat Fisi' },
-  { value: 'ExpenseReceipt', label: 'Masraf Fisi' },
-  { value: 'Virman', label: 'Stok Virmani' },
-  { value: 'InventoryCount', label: 'Stok Sayimi' },
-  { value: 'ProductFileExport', label: 'Urun / Barkod / PLU Dosyasi (URUN.DAT)' },
-  { value: 'CustomerFileExport', label: 'Cari / E-Fatura VKN Dosyasi (EFATVNO.DAT)' },
-  { value: 'ScalesFileExport', label: 'Terazi Dosyasi (ART_STM.txt)' },
-  { value: 'CashierFileExport', label: 'Kasiyer & Yetki Dosyasi (KASIYER.DAT)' },
-  { value: 'PromoFileExport', label: 'Promosyon Dosyasi (PROMO.DAT)' },
-  { value: 'AuthorizationFileUpdate', label: 'Yetki Dosyasi Guncelleme' }
+  { value: 'IssuedCompanyOrder', label: 'Verilen Firma Siparişi' },
+  { value: 'ReceivedCompanyOrder', label: 'Alınan Firma Siparişi' },
+  { value: 'IssuedWarehouseOrder', label: 'Verilen Depo Siparişi' },
+  { value: 'ReceivedWarehouseOrder', label: 'Alınan Depo Siparişi' },
+  { value: 'StockCard', label: 'Stok Kartı' },
+  { value: 'WarehouseCard', label: 'Depo Kartı' },
+  { value: 'CustomerCard', label: 'Cari Kartı' },
+  { value: 'StockSalesPrice', label: 'Stok Satış Fiyatı' },
+  { value: 'StockMovementDocument', label: 'Stok Hareket Evrakı' },
+  { value: 'CustomerMovementDocument', label: 'Cari Hareket Evrakı' },
+  { value: 'CashSummary', label: 'Kasa İcmali' },
+  { value: 'OutageReceipt', label: 'Zayiat Fişi' },
+  { value: 'ExpenseReceipt', label: 'Masraf Fişi' },
+  { value: 'Virman', label: 'Stok Virmanı' },
+  { value: 'InventoryCount', label: 'Stok Sayımı' },
+  { value: 'ProductFileExport', label: 'Ürün / Barkod / PLU Dosyası (URUN.DAT)' },
+  { value: 'CustomerFileExport', label: 'Cari / E-Fatura VKN Dosyası (EFATVNO.DAT)' },
+  { value: 'ScalesFileExport', label: 'Terazi Dosyası (ART_STM.txt)' },
+  { value: 'CashierFileExport', label: 'Kasiyer & Yetki Dosyası (KASIYER.DAT)' },
+  { value: 'PromoFileExport', label: 'Promosyon Dosyası (PROMO.DAT)' },
+  { value: 'AuthorizationFileUpdate', label: 'Yetki Dosyası Güncelleme' }
 ];
 
 const STATUS_OPTIONS: readonly DocumentFlowFilterOption[] = [
-  { value: '', label: 'Tum Durumlar' },
-  { value: 'Succeeded', label: 'Basarili' },
-  { value: 'Failed', label: 'Hatali' }
-];
-
-const LIST_COLUMNS: readonly ApiListTableColumn<DocumentFlowListItemDto>[] = [
-  {
-    key: 'documentType',
-    label: 'Belge Tipi',
-    resolveValue: (row) => resolveDocumentTypeLabel(row.documentType)
-  },
-  { key: 'sourceWarehouseNo', label: 'Kaynak' },
-  {
-    key: 'targetWarehouseNo',
-    label: 'Hedef',
-    resolveValue: (row) => row.targetWarehouseNo ?? '-'
-  },
-  {
-    key: 'documentNo',
-    label: 'Belge No',
-    resolveValue: (row) =>
-      row.documentNo?.trim() || `${row.documentSerie || '-'} / ${row.documentOrderNo || '-'}`
-  },
-  { key: 'externalDocumentNo', label: 'E-Belge', emptyValue: '-' },
-  {
-    key: 'currentStep',
-    label: 'Son Adim',
-    resolveValue: (row) => resolveStepLabel(row.currentStep)
-  },
-  {
-    key: 'status',
-    label: 'Durum',
-    type: 'status',
-    resolveValue: (row) => resolveStatusGridLabel(row.status)
-  },
-  {
-    key: 'lastChangedByUserName',
-    label: 'Islemi Yapan',
-    resolveValue: (row) => row.lastChangedByUserName?.trim() || '-'
-  },
-  {
-    key: 'lastError',
-    label: 'Son Hata',
-    resolveValue: (row) => row.lastError?.trim() || '-'
-  },
-  { key: 'updatedAtUtc', label: 'Guncelleme', type: 'date' }
+  { value: '', label: 'Tüm Durumlar' },
+  { value: 'Succeeded', label: 'Başarılı' },
+  { value: 'Failed', label: 'Hatalı' }
 ];
 
 function normalize(value: string | null | undefined): string {
   return value?.trim().toLocaleLowerCase('tr-TR') ?? '';
+}
+
+function asTrimmedText(value: unknown): string {
+  if (value === null || value === undefined) {
+    return '';
+  }
+
+  return String(value).trim();
 }
 
 function resolveDocumentTypeLabel(value: string | null | undefined): string {
@@ -204,55 +204,55 @@ function resolveDocumentTypeLabel(value: string | null | undefined): string {
     case 'CompanyShipment':
       return 'Firma Sevki';
     case 'InterWarehouseShipment':
-      return 'Depolar Arasi Sevk';
+      return 'Depolar Arası Sevk';
     case 'CompanyReturn':
-      return 'Firma Iadesi';
+      return 'Firma İadesi';
     case 'WarehouseReturn':
-      return 'Depo Iadesi';
+      return 'Depo İadesi';
     case 'CompanyReceiving':
       return 'Firma Mal Kabul';
     case 'IssuedCompanyOrder':
-      return 'Verilen Firma Siparisi';
+      return 'Verilen Firma Siparişi';
     case 'ReceivedCompanyOrder':
-      return 'Alinan Firma Siparisi';
+      return 'Alınan Firma Siparişi';
     case 'IssuedWarehouseOrder':
-      return 'Verilen Depo Siparisi';
+      return 'Verilen Depo Siparişi';
     case 'ReceivedWarehouseOrder':
-      return 'Alinan Depo Siparisi';
+      return 'Alınan Depo Siparişi';
     case 'StockCard':
-      return 'Stok Karti';
+      return 'Stok Kartı';
     case 'WarehouseCard':
-      return 'Depo Karti';
+      return 'Depo Kartı';
     case 'CustomerCard':
-      return 'Cari Karti';
+      return 'Cari Kartı';
     case 'StockSalesPrice':
-      return 'Stok Satis Fiyati';
+      return 'Stok Satış Fiyatı';
     case 'StockMovementDocument':
-      return 'Stok Hareket Evraki';
+      return 'Stok Hareket Evrakı';
     case 'CustomerMovementDocument':
-      return 'Cari Hareket Evraki';
+      return 'Cari Hareket Evrakı';
     case 'CashSummary':
-      return 'Kasa Icmali';
+      return 'Kasa İcmali';
     case 'OutageReceipt':
-      return 'Zayiat Fisi';
+      return 'Zayiat Fişi';
     case 'ExpenseReceipt':
-      return 'Masraf Fisi';
+      return 'Masraf Fişi';
     case 'Virman':
-      return 'Stok Virmani';
+      return 'Stok Virmanı';
     case 'InventoryCount':
-      return 'Stok Sayimi';
+      return 'Stok Sayımı';
     case 'ProductFileExport':
-      return 'Urun / Barkod / PLU Dosyasi';
+      return 'Ürün / Barkod / PLU Dosyası';
     case 'CustomerFileExport':
-      return 'Cari / E-Fatura VKN Dosyasi';
+      return 'Cari / E-Fatura VKN Dosyası';
     case 'ScalesFileExport':
-      return 'Terazi Dosyasi';
+      return 'Terazi Dosyası';
     case 'CashierFileExport':
-      return 'Kasiyer & Yetki Dosyasi';
+      return 'Kasiyer & Yetki Dosyası';
     case 'PromoFileExport':
-      return 'Promosyon Dosyasi';
+      return 'Promosyon Dosyası';
     case 'AuthorizationFileUpdate':
-      return 'Yetki Dosyasi Guncelleme';
+      return 'Yetki Dosyası Güncelleme';
     default:
       return value?.trim() || '-';
   }
@@ -261,36 +261,36 @@ function resolveDocumentTypeLabel(value: string | null | undefined): string {
 function resolveStepLabel(value: string | null | undefined): string {
   switch (value) {
     case 'DocumentCreated':
-      return 'Belge Olustu';
+      return 'Belge Oluştu';
     case 'OrderCreated':
-      return 'Siparis Olustu';
+      return 'Sipariş Oluştu';
     case 'EDespatchSubmission':
-      return 'E-Irsaliye Gonderimi';
+      return 'E-İrsaliye Gönderimi';
     case 'WarehouseReceivingAccepted':
       return 'Depo Kabul Edildi';
     case 'OperationFileGenerated':
-      return 'Operasyon Dosyasi Uretildi';
+      return 'Operasyon Dosyası Üretildi';
     case 'MasterDataUpdated':
-      return 'Tanim / Yetki Guncellendi';
+      return 'Tanım / Yetki Güncellendi';
     case 'DocumentUpdated':
-      return 'Belge Guncellendi';
+      return 'Belge Güncellendi';
     case 'DocumentDeleted':
       return 'Belge Silindi';
     case 'AxataOrderSent':
-      return 'AXATA Siparisi Gonderildi';
+      return 'AXATA Siparişi Gönderildi';
     case 'AxataDocumentImported':
-      return "AXATA Belgesi Mikro'ya Aktarildi";
+      return "AXATA Belgesi Mikro'ya Aktarıldı";
     default:
       return value?.trim() || '-';
   }
 }
 
 function resolveStatusGridLabel(value: string | null | undefined): string {
-  return value === 'Succeeded' ? 'Tamamlandi' : value === 'Failed' ? 'Iptal / Hata' : value || '-';
+  return value === 'Succeeded' ? 'Tamamlandı' : value === 'Failed' ? 'İptal / Hata' : value || '-';
 }
 
 function resolveStatusLabel(value: string | null | undefined): string {
-  return value === 'Succeeded' ? 'Basarili' : value === 'Failed' ? 'Hatali' : value || '-';
+  return value === 'Succeeded' ? 'Başarılı' : value === 'Failed' ? 'Hatalı' : value || '-';
 }
 
 @Component({
@@ -307,9 +307,7 @@ export class BelgeAkisTakibiListComponent implements OnInit {
   protected readonly presetOptions = PRESET_OPTIONS;
   protected readonly categoryOptions = CATEGORY_OPTIONS;
   protected readonly stepOptions = STEP_OPTIONS;
-  protected readonly documentTypeOptions = DOCUMENT_TYPE_OPTIONS;
   protected readonly statusOptions = STATUS_OPTIONS;
-  protected readonly columns = LIST_COLUMNS;
   protected readonly filters: DocumentFlowFilters = {
     warehouseNo: '',
     direction: '',
@@ -325,6 +323,11 @@ export class BelgeAkisTakibiListComponent implements OnInit {
 
   protected readonly listResponse = signal<DocumentFlowListResponse | null>(null);
   protected readonly rows = signal<readonly DocumentFlowListItemDto[]>([]);
+  protected readonly warehouses = signal<readonly DocumentFlowWarehouseOptionDto[]>([]);
+  protected readonly warehouseDropdownOpen = signal(false);
+  protected readonly warehouseSearchText = signal('');
+  protected readonly selectedWarehouseNoSignal = signal<string>('');
+  protected readonly selectedCategorySignal = signal<string>('');
   protected readonly selectedDetail = signal<DocumentFlowDetailDto | null>(null);
   protected readonly selectedId = signal<string | null>(null);
   protected readonly isLoading = signal(false);
@@ -361,9 +364,121 @@ export class BelgeAkisTakibiListComponent implements OnInit {
   protected readonly hasMore = computed(
     () => this.totalCount() > this.rows().length
   );
+
+  protected readonly warehouseNameByNo = computed(() => {
+    const map = new Map<number, string>();
+    for (const item of this.warehouses()) {
+      map.set(item.warehouseNo, item.warehouseName);
+    }
+    return map;
+  });
+
+  protected readonly hasSelectedWarehouse = computed(() => {
+    if (!this.isAdminUser()) {
+      return true;
+    }
+
+    return this.toOptionalPositiveInteger(this.selectedWarehouseNoSignal()) !== null;
+  });
+
+  protected readonly filteredWarehouses = computed(() => {
+    const term = normalize(this.warehouseSearchText());
+    const list = this.warehouses();
+    if (!term) {
+      return list;
+    }
+
+    return list.filter(
+      (item) =>
+        String(item.warehouseNo).includes(term) ||
+        normalize(item.warehouseName).includes(term)
+    );
+  });
+
+  protected readonly filteredDocumentTypeOptions = computed<readonly DocumentFlowFilterOption[]>(() => {
+    const category = this.selectedCategorySignal();
+    if (!category) {
+      return DOCUMENT_TYPE_OPTIONS;
+    }
+
+    const allowed = CATEGORY_DOCUMENT_TYPES[category];
+    if (!allowed) {
+      return DOCUMENT_TYPE_OPTIONS;
+    }
+
+    return DOCUMENT_TYPE_OPTIONS.filter(
+      (option) => option.value === '' || allowed.includes(option.value)
+    );
+  });
+
+  protected readonly tableFilterPlaceholder = computed(() =>
+    this.hasMore()
+      ? `Yüklenen ${this.rows().length} satır içinde süz (tümü için üstteki Arama kutusunu kullan)`
+      : 'Belge tipi, depo, belge no, e-belge veya hata ara'
+  );
+
+  protected readonly columns = computed<readonly ApiListTableColumn<DocumentFlowListItemDto>[]>(() => {
+    const nameMap = this.warehouseNameByNo();
+    const formatWarehouse = (no: number | null | undefined): string => {
+      if (no === null || no === undefined) {
+        return '-';
+      }
+      const name = nameMap.get(no);
+      return name ? `${no} - ${name}` : String(no);
+    };
+
+    return [
+      {
+        key: 'documentType',
+        label: 'Belge Tipi',
+        resolveValue: (row) => resolveDocumentTypeLabel(row.documentType)
+      },
+      {
+        key: 'sourceWarehouseNo',
+        label: 'Kaynak',
+        resolveValue: (row) => formatWarehouse(row.sourceWarehouseNo)
+      },
+      {
+        key: 'targetWarehouseNo',
+        label: 'Hedef',
+        resolveValue: (row) => formatWarehouse(row.targetWarehouseNo)
+      },
+      {
+        key: 'documentNo',
+        label: 'Belge No',
+        resolveValue: (row) =>
+          row.documentNo?.trim() || `${row.documentSerie || '-'} / ${row.documentOrderNo || '-'}`
+      },
+      { key: 'externalDocumentNo', label: 'E-Belge', emptyValue: '-' },
+      {
+        key: 'currentStep',
+        label: 'Son Adım',
+        resolveValue: (row) => resolveStepLabel(row.currentStep)
+      },
+      {
+        key: 'status',
+        label: 'Durum',
+        type: 'status',
+        resolveValue: (row) => resolveStatusGridLabel(row.status)
+      },
+      {
+        key: 'lastChangedByUserName',
+        label: 'İşlemi Yapan',
+        resolveValue: (row) => row.lastChangedByUserName?.trim() || '-'
+      },
+      {
+        key: 'lastError',
+        label: 'Son Hata',
+        resolveValue: (row) => row.lastError?.trim() || '-'
+      },
+      { key: 'updatedAtUtc', label: 'Güncelleme', type: 'date' }
+    ];
+  });
+
   protected readonly presetChips = computed<readonly PresetChip[]>(() => {
     const summary = this.listResponse()?.summary;
     const rows = this.rows();
+    const warehouseSelected = this.hasSelectedWarehouse();
 
     const total = summary?.totalCount ?? this.totalCount();
     const actionRequired = summary?.actionRequiredCount ?? 0;
@@ -373,10 +488,10 @@ export class BelgeAkisTakibiListComponent implements OnInit {
     const openOrders = summary?.openOrderCount ?? 0;
     const failed = summary?.failedCount ?? rows.filter((row) => row.status === 'Failed').length;
 
-    return [
+    const chips: PresetChip[] = [
       {
         value: 'all',
-        label: 'Tum Akislar',
+        label: 'Tüm Akışlar',
         count: total,
         tone: 'neutral',
         icon: 'fa-layer-group'
@@ -390,41 +505,50 @@ export class BelgeAkisTakibiListComponent implements OnInit {
       },
       {
         value: 'pending-receiving',
-        label: 'Bekleyen Kabul (Gelen)',
+        label: warehouseSelected ? 'Bekleyen Kabul (Gelen)' : 'Kabul Bekleyen Sevkler',
         count: pendingReceiving,
         tone: pendingReceiving > 0 ? 'warning' : 'neutral',
         icon: 'fa-hourglass-half'
-      },
-      {
+      }
+    ];
+
+    if (warehouseSelected) {
+      chips.push({
         value: 'unaccepted-outgoing',
-        label: 'Kabul Bekleyen Cikis',
+        label: 'Kabul Bekleyen Çıkış',
         count: unacceptedOutgoing,
         tone: unacceptedOutgoing > 0 ? 'info' : 'neutral',
         icon: 'fa-truck-arrow-right'
-      },
+      });
+    }
+
+    chips.push(
       {
         value: 'pending-edespatch',
-        label: 'E-Irsaliye Eksik / Hata',
+        label: 'E-İrsaliye Eksik / Hata',
         count: pendingEDespatch,
         tone: pendingEDespatch > 0 ? 'danger' : 'neutral',
         icon: 'fa-file-circle-exclamation'
       },
       {
         value: 'open-orders',
-        label: 'AXATA Bekleyen Siparisler',
+        label: 'AXATA Bekleyen Siparişler',
         count: openOrders,
         tone: openOrders > 0 ? 'info' : 'neutral',
         icon: 'fa-cart-flatbed'
       },
       {
         value: 'failed-only',
-        label: 'Hatali Islemler',
+        label: 'Hatalı İşlemler',
         count: failed,
         tone: failed > 0 ? 'danger' : 'neutral',
         icon: 'fa-triangle-exclamation'
       }
-    ];
+    );
+
+    return chips;
   });
+
   protected readonly metrics = computed<readonly DocumentFlowMetric[]>(() => {
     const summary = this.listResponse()?.summary;
     const rows = this.rows();
@@ -435,17 +559,21 @@ export class BelgeAkisTakibiListComponent implements OnInit {
 
     return [
       { label: 'Listelenen', value: String(this.totalCount()) },
-      { label: 'Basarili', value: String(succeededCount), tone: 'success' },
+      { label: 'Son Adım Başarılı', value: String(succeededCount), tone: 'success' },
       {
         label: 'Eksik / Bekleyen',
         value: String(actionRequiredCount),
         tone: actionRequiredCount ? 'warn' : undefined
       },
-      { label: 'Hatali', value: String(failedCount), tone: failedCount ? 'danger' : undefined }
+      { label: 'Hatalı', value: String(failedCount), tone: failedCount ? 'danger' : undefined }
     ];
   });
 
   ngOnInit(): void {
+    if (this.canList()) {
+      this.loadWarehouses();
+    }
+
     this.activatedRoute.queryParamMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
@@ -456,36 +584,116 @@ export class BelgeAkisTakibiListComponent implements OnInit {
       });
   }
 
+  protected openWarehouseDropdown(): void {
+    this.warehouseSearchText.set('');
+    this.warehouseDropdownOpen.set(true);
+  }
+
+  protected closeWarehouseDropdown(): void {
+    this.warehouseDropdownOpen.set(false);
+    this.warehouseSearchText.set('');
+  }
+
+  protected onWarehouseSearchInput(value: string): void {
+    this.warehouseSearchText.set(value);
+    if (!this.warehouseDropdownOpen()) {
+      this.warehouseDropdownOpen.set(true);
+    }
+  }
+
+  protected onWarehouseEnter(): void {
+    const raw = this.warehouseSearchText().trim();
+    if (!raw) {
+      this.selectWarehouseOption(null);
+      return;
+    }
+
+    const exactNo = this.toOptionalPositiveInteger(raw);
+    if (exactNo !== null) {
+      this.selectWarehouseOption(exactNo);
+      return;
+    }
+
+    const matches = this.filteredWarehouses();
+    if (matches.length === 1) {
+      this.selectWarehouseOption(matches[0].warehouseNo);
+    }
+  }
+
+  protected selectWarehouseOption(warehouseNo: number | null): void {
+    const value = warehouseNo !== null && warehouseNo > 0 ? String(warehouseNo) : '';
+    this.filters.warehouseNo = value;
+    this.selectedWarehouseNoSignal.set(value);
+    this.warehouseDropdownOpen.set(false);
+    this.warehouseSearchText.set('');
+
+    if (!value) {
+      this.filters.direction = '';
+      if (this.filters.preset === 'unaccepted-outgoing') {
+        this.filters.preset = 'pending-receiving';
+      }
+    }
+
+    this.loadFlows();
+  }
+
+  protected selectedWarehouseDisplay(): string {
+    if (this.warehouseDropdownOpen()) {
+      return this.warehouseSearchText();
+    }
+
+    const warehouseNo = this.toOptionalPositiveInteger(this.selectedWarehouseNoSignal());
+    if (warehouseNo === null) {
+      return '';
+    }
+
+    const name = this.warehouseNameByNo().get(warehouseNo);
+    return name ? `${warehouseNo} - ${name}` : `Depo ${warehouseNo}`;
+  }
+
+  protected formatWarehouseLabel(warehouseNo: number | null | undefined): string {
+    if (warehouseNo === null || warehouseNo === undefined) {
+      return '-';
+    }
+
+    const name = this.warehouseNameByNo().get(warehouseNo);
+    return name ? `${warehouseNo} - ${name}` : String(warehouseNo);
+  }
+
+  protected onCategoryChange(): void {
+    this.selectedCategorySignal.set(this.filters.category);
+    const allowed = this.filteredDocumentTypeOptions();
+    if (
+      this.filters.documentType &&
+      !allowed.some((option) => option.value === this.filters.documentType)
+    ) {
+      this.filters.documentType = '';
+    }
+  }
+
+  protected onPresetDropdownChange(): void {
+    this.selectPreset(this.filters.preset);
+  }
+
   protected selectPreset(preset: DocumentFlowPreset | string): void {
     this.filters.preset = preset || 'all';
 
-    if (preset === 'pending-receiving' || preset === 'today-receivings') {
-      this.filters.direction = 'Incoming';
-    } else if (
-      preset === 'unaccepted-outgoing' ||
-      preset === 'pending-edespatch' ||
-      preset === 'failed-edespatch' ||
-      preset === 'today-shipments' ||
-      preset === 'today-returns'
-    ) {
-      this.filters.direction = 'Outgoing';
-    } else if (preset === 'all' || preset === 'action-required') {
-      this.filters.direction = '';
-    }
-
-    if (
-      (preset === 'action-required' ||
-        preset === 'pending-receiving' ||
+    if (this.hasSelectedWarehouse()) {
+      if (preset === 'pending-receiving' || preset === 'today-receivings') {
+        this.filters.direction = 'Incoming';
+      } else if (
         preset === 'unaccepted-outgoing' ||
         preset === 'pending-edespatch' ||
         preset === 'failed-edespatch' ||
-        preset === 'open-orders' ||
-        preset === 'failed-only' ||
-        preset === 'other-failed') &&
-      this.filters.startDate === this.filters.endDate &&
-      this.filters.startDate === this.getToday()
-    ) {
-      this.filters.startDate = this.getDefaultStartDate(this.filters.endDate);
+        preset === 'today-shipments' ||
+        preset === 'today-returns'
+      ) {
+        this.filters.direction = 'Outgoing';
+      } else if (preset === 'all' || preset === 'action-required') {
+        this.filters.direction = '';
+      }
+    } else {
+      this.filters.direction = '';
     }
 
     this.loadFlows();
@@ -528,6 +736,20 @@ export class BelgeAkisTakibiListComponent implements OnInit {
     return { startDate, endDate: today };
   }
 
+  private loadWarehouses(): void {
+    this.operasyonIslemleriService
+      .getDocumentFlowWarehouses()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (items: DocumentFlowWarehouseOptionDto[]) => {
+          this.warehouses.set(items ?? []);
+        },
+        error: () => {
+          // Depo adları alınamazsa ekran depo numaralarıyla çalışmaya devam eder.
+        }
+      });
+  }
+
   private applyRouteFilters(): void {
     const query = this.activatedRoute.snapshot.queryParamMap;
     const warehouseNo = query.get('warehouseNo')?.trim() ?? '';
@@ -543,6 +765,7 @@ export class BelgeAkisTakibiListComponent implements OnInit {
 
     if (this.isAdminUser() && /^\d+$/.test(warehouseNo) && Number(warehouseNo) > 0) {
       this.filters.warehouseNo = warehouseNo;
+      this.selectedWarehouseNoSignal.set(warehouseNo);
     }
 
     if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
@@ -562,16 +785,17 @@ export class BelgeAkisTakibiListComponent implements OnInit {
       this.filters.status = status;
     }
 
+    if (CATEGORY_OPTIONS.some((option) => option.value === category)) {
+      this.filters.category = category;
+      this.selectedCategorySignal.set(category);
+    }
+
     if (DOCUMENT_TYPE_OPTIONS.some((option) => option.value === documentType)) {
       this.filters.documentType = documentType;
     }
 
-    if (DIRECTION_OPTIONS.some((option) => option.value === direction)) {
+    if (DIRECTION_OPTIONS.some((option) => option.value === direction) && this.hasSelectedWarehouse()) {
       this.filters.direction = direction;
-    }
-
-    if (CATEGORY_OPTIONS.some((option) => option.value === category)) {
-      this.filters.category = category;
     }
 
     if (STEP_OPTIONS.some((option) => option.value === currentStep)) {
@@ -585,7 +809,7 @@ export class BelgeAkisTakibiListComponent implements OnInit {
 
   protected loadFlows(append = false): void {
     if (!this.canList()) {
-      this.errorMessage.set('Belge akislarini goruntuleme yetkiniz bulunmuyor.');
+      this.errorMessage.set('Belge akışlarını görüntüleme yetkiniz bulunmuyor.');
       return;
     }
 
@@ -645,7 +869,7 @@ export class BelgeAkisTakibiListComponent implements OnInit {
             this.listResponse.set(null);
           }
           this.errorMessage.set(
-            getErrorMessage(error, 'Belge akis kayitlari yuklenemedi.')
+            getErrorMessage(error, 'Belge akış kayıtları yüklenemedi.')
           );
         }
       });
@@ -661,7 +885,7 @@ export class BelgeAkisTakibiListComponent implements OnInit {
 
   protected openDetail(row: DocumentFlowListItemDto): void {
     if (!this.canDetail()) {
-      this.detailErrorMessage.set('Belge akis detayini goruntuleme yetkiniz bulunmuyor.');
+      this.detailErrorMessage.set('Belge akış detayını görüntüleme yetkiniz bulunmuyor.');
       return;
     }
 
@@ -701,7 +925,7 @@ export class BelgeAkisTakibiListComponent implements OnInit {
           }
 
           this.detailErrorMessage.set(
-            getErrorMessage(error, 'Belge akis detayi yuklenemedi.')
+            getErrorMessage(error, 'Belge akış detayı yüklenemedi.')
           );
         }
       });
@@ -717,9 +941,13 @@ export class BelgeAkisTakibiListComponent implements OnInit {
 
   protected clearFilters(): void {
     this.filters.warehouseNo = '';
+    this.selectedWarehouseNoSignal.set('');
+    this.warehouseSearchText.set('');
+    this.warehouseDropdownOpen.set(false);
     this.filters.direction = '';
     this.filters.preset = 'all';
     this.filters.category = '';
+    this.selectedCategorySignal.set('');
     this.filters.startDate = this.getToday();
     this.filters.endDate = this.getToday();
     this.filters.documentType = '';
@@ -744,18 +972,21 @@ export class BelgeAkisTakibiListComponent implements OnInit {
   }
 
   protected flowScopeLabel(): string {
+    const selectedWarehouseNo = this.toOptionalPositiveInteger(this.selectedWarehouseNoSignal());
     const baseLabel = this.isAdminUser()
-      ? this.filters.warehouseNo.trim()
-        ? `Depo ${this.filters.warehouseNo.trim()}`
-        : 'Tum Depolar'
+      ? selectedWarehouseNo !== null
+        ? this.formatWarehouseLabel(selectedWarehouseNo)
+        : 'Tüm Depolar'
       : this.currentWarehouseLabel();
 
-    if (this.filters.direction === 'Incoming') {
-      return `${baseLabel} (Gelen / Hedef)`;
-    }
+    if (this.hasSelectedWarehouse()) {
+      if (this.filters.direction === 'Incoming') {
+        return `${baseLabel} (Gelen / Hedef)`;
+      }
 
-    if (this.filters.direction === 'Outgoing') {
-      return `${baseLabel} (Cikan / Kaynak)`;
+      if (this.filters.direction === 'Outgoing') {
+        return `${baseLabel} (Çıkan / Kaynak)`;
+      }
     }
 
     return baseLabel;
@@ -823,22 +1054,28 @@ export class BelgeAkisTakibiListComponent implements OnInit {
     option: DocumentFlowFilterOption
   ): string => option.value || option.label;
 
+  protected readonly trackByWarehouse = (
+    _index: number,
+    warehouse: DocumentFlowWarehouseOptionDto
+  ): number => warehouse.warehouseNo;
+
   protected readonly trackByEvent = (_index: number, event: DocumentFlowEventDto): string =>
     event.id;
 
   private validateFilters(): boolean {
     if (this.filters.startDate && this.filters.endDate && this.filters.startDate > this.filters.endDate) {
       this.rows.set([]);
-      this.errorMessage.set('Baslangic tarihi bitis tarihinden buyuk olamaz.');
+      this.errorMessage.set('Başlangıç tarihi bitiş tarihinden büyük olamaz.');
       return false;
     }
 
-    if (this.isAdminUser() && this.filters.warehouseNo.trim()) {
-      const warehouseNo = Number(this.filters.warehouseNo);
+    const warehouseText = asTrimmedText(this.filters.warehouseNo);
+    if (this.isAdminUser() && warehouseText) {
+      const warehouseNo = Number(warehouseText);
 
       if (!Number.isInteger(warehouseNo) || warehouseNo <= 0) {
         this.rows.set([]);
-        this.errorMessage.set('Depo filtresi icin gecerli bir depo no girin.');
+        this.errorMessage.set('Depo filtresi için geçerli bir depo no seçin.');
         return false;
       }
     }
@@ -847,9 +1084,13 @@ export class BelgeAkisTakibiListComponent implements OnInit {
   }
 
   private buildRequest(skip = 0): DocumentFlowListHttpRequest {
+    const warehouseNo = this.isAdminUser()
+      ? this.toOptionalPositiveInteger(this.filters.warehouseNo)
+      : null;
+
     return {
-      warehouseNo: this.isAdminUser() ? this.toOptionalPositiveInteger(this.filters.warehouseNo) : null,
-      direction: this.filters.direction || null,
+      warehouseNo,
+      direction: this.hasSelectedWarehouse() ? this.filters.direction || null : null,
       preset: this.filters.preset && this.filters.preset !== 'all' ? this.filters.preset : null,
       category: this.filters.category || null,
       startDate: this.filters.startDate || null,
@@ -857,7 +1098,7 @@ export class BelgeAkisTakibiListComponent implements OnInit {
       documentType: this.filters.documentType || null,
       currentStep: this.filters.currentStep || null,
       status: this.filters.status || null,
-      search: this.filters.search.trim() || null,
+      search: asTrimmedText(this.filters.search) || null,
       skip,
       take: DOCUMENT_FLOW_PAGE_SIZE
     };
@@ -876,8 +1117,13 @@ export class BelgeAkisTakibiListComponent implements OnInit {
     return [...rowsById.values()];
   }
 
-  private toOptionalPositiveInteger(value: string): number | null {
-    const parsedValue = Number(value);
+  private toOptionalPositiveInteger(value: unknown): number | null {
+    const text = asTrimmedText(value);
+    if (!text) {
+      return null;
+    }
+
+    const parsedValue = Number(text);
     return Number.isInteger(parsedValue) && parsedValue > 0 ? parsedValue : null;
   }
 
@@ -895,12 +1141,6 @@ export class BelgeAkisTakibiListComponent implements OnInit {
         permission === normalize(`${PERMISSION_PREFIX}.${action}`) ||
         permission.endsWith(`.${actionKey}`)
     );
-  }
-
-  private getDefaultStartDate(referenceDate = this.getToday()): string {
-    return referenceDate < MINIMUM_OPERATIONAL_START_DATE
-      ? referenceDate
-      : MINIMUM_OPERATIONAL_START_DATE;
   }
 
   private getToday(): string {

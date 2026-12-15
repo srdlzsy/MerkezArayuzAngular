@@ -930,29 +930,43 @@ export class KasaIslemleriService extends BaseApiService {
 
   getKasaHareketKasaZDetay(request: {
     date: string;
-    branchNo: number;
+    branchNo?: number;
+    source?: string;
   }): Observable<KasaHareketKasaZDetayReportDto> {
     return this.getWithQuery<
       KasaHareketKasaZDetayReportDto,
-      { date: string; branchNo: number }
+      { date: string; branchNo?: number; source?: string }
     >('kasa-islemleri/kasa-hareket-aktarimi/kasa-z-detay', request);
+  }
+
+  exportKasaHareketKasaZDetay(request: {
+    date: string;
+    branchNo?: number;
+    source?: string;
+  }): Observable<Blob> {
+    return this.getBlobWithQuery<{ date: string; branchNo?: number; source?: string }>(
+      'kasa-islemleri/kasa-hareket-aktarimi/kasa-z-detay/excel',
+      request
+    );
   }
 
   getKasaHareketBirlikKartRaporu(request: {
     date: string;
     branchNo?: number;
+    source?: string;
   }): Observable<KasaHareketBirlikKartReportDto> {
     return this.getWithQuery<
       KasaHareketBirlikKartReportDto,
-      { date: string; branchNo?: number }
+      { date: string; branchNo?: number; source?: string }
     >('kasa-islemleri/kasa-hareket-aktarimi/birlik-kart-raporu', request);
   }
 
   exportKasaHareketBirlikKartRaporu(request: {
     date: string;
     branchNo?: number;
+    source?: string;
   }): Observable<Blob> {
-    return this.getBlobWithQuery<{ date: string; branchNo?: number }>(
+    return this.getBlobWithQuery<{ date: string; branchNo?: number; source?: string }>(
       'kasa-islemleri/kasa-hareket-aktarimi/birlik-kart-raporu/excel',
       request
     );
@@ -962,10 +976,11 @@ export class KasaIslemleriService extends BaseApiService {
     startDate: string;
     endDate: string;
     branchNo?: number;
+    source?: string;
   }): Observable<KasaHareketFisIptalReportDto> {
     return this.getWithQuery<
       KasaHareketFisIptalReportDto,
-      { startDate: string; endDate: string; branchNo?: number }
+      { startDate: string; endDate: string; branchNo?: number; source?: string }
     >('kasa-islemleri/kasa-hareket-aktarimi/belge-iptal-raporu', request);
   }
 
@@ -973,17 +988,21 @@ export class KasaIslemleriService extends BaseApiService {
     startDate: string;
     endDate: string;
     branchNo?: number;
+    source?: string;
   }): Observable<Blob> {
-    return this.getBlobWithQuery<{ startDate: string; endDate: string; branchNo?: number }>(
+    return this.getBlobWithQuery<{ startDate: string; endDate: string; branchNo?: number; source?: string }>(
       'kasa-islemleri/kasa-hareket-aktarimi/belge-iptal-raporu/excel',
       request
     );
   }
 
-  getKasaHareketFisIptalDetay(faturaGuid: string): Observable<KasaHareketFisIptalDetailDto> {
-    return this.getWithQuery<KasaHareketFisIptalDetailDto, { faturaGuid: string }>(
+  getKasaHareketFisIptalDetay(
+    documentId: string,
+    source?: string
+  ): Observable<KasaHareketFisIptalDetailDto> {
+    return this.getWithQuery<KasaHareketFisIptalDetailDto, { documentId: string; source?: string }>(
       'kasa-islemleri/kasa-hareket-aktarimi/belge-iptal-raporu/detay',
-      { faturaGuid }
+      { documentId, source }
     );
   }
 
@@ -991,10 +1010,11 @@ export class KasaIslemleriService extends BaseApiService {
     startDate: string;
     endDate: string;
     branchNo?: number;
+    source?: string;
   }): Observable<KasaHareketGiderPusulasiReportDto> {
     return this.getWithQuery<
       KasaHareketGiderPusulasiReportDto,
-      { startDate: string; endDate: string; branchNo?: number }
+      { startDate: string; endDate: string; branchNo?: number; source?: string }
     >('kasa-islemleri/kasa-hareket-aktarimi/gider-pusulasi-raporu', request);
   }
 
@@ -1002,35 +1022,45 @@ export class KasaIslemleriService extends BaseApiService {
     startDate: string;
     endDate: string;
     branchNo?: number;
+    source?: string;
   }): Observable<Blob> {
-    return this.getBlobWithQuery<{ startDate: string; endDate: string; branchNo?: number }>(
+    return this.getBlobWithQuery<{ startDate: string; endDate: string; branchNo?: number; source?: string }>(
       'kasa-islemleri/kasa-hareket-aktarimi/gider-pusulasi-raporu/excel',
       request
     );
   }
 
-  getKasaHareketGiderPusulasiDetay(faturaGuid: string): Observable<KasaHareketGiderPusulasiDetailDto> {
-    return this.getWithQuery<KasaHareketGiderPusulasiDetailDto, { faturaGuid: string }>(
+  getKasaHareketGiderPusulasiDetay(
+    documentId: string,
+    source?: string
+  ): Observable<KasaHareketGiderPusulasiDetailDto> {
+    return this.getWithQuery<KasaHareketGiderPusulasiDetailDto, { documentId: string; source?: string }>(
       'kasa-islemleri/kasa-hareket-aktarimi/gider-pusulasi-raporu/detay',
-      { faturaGuid }
+      { documentId, source }
     );
   }
 
   getKasaHareketTrendyolRaporu(request: {
-    date: string;
+    date?: string;
+    startDate?: string;
+    endDate?: string;
     branchNo?: number;
+    source?: string;
   }): Observable<KasaHareketTrendyolReportDto> {
     return this.getWithQuery<
       KasaHareketTrendyolReportDto,
-      { date: string; branchNo?: number }
+      { date?: string; startDate?: string; endDate?: string; branchNo?: number; source?: string }
     >('kasa-islemleri/kasa-hareket-aktarimi/trendyol-raporu', request);
   }
 
   exportKasaHareketTrendyolRaporu(request: {
-    date: string;
+    date?: string;
+    startDate?: string;
+    endDate?: string;
     branchNo?: number;
+    source?: string;
   }): Observable<Blob> {
-    return this.getBlobWithQuery<{ date: string; branchNo?: number }>(
+    return this.getBlobWithQuery<{ date?: string; startDate?: string; endDate?: string; branchNo?: number; source?: string }>(
       'kasa-islemleri/kasa-hareket-aktarimi/trendyol-raporu/excel',
       request
     );
@@ -1038,17 +1068,21 @@ export class KasaIslemleriService extends BaseApiService {
 
   getKasaHareketNakitRaporu(request: {
     date: string;
+    branchNo?: number;
+    source?: string;
   }): Observable<KasaHareketNakitReportDto> {
     return this.getWithQuery<
       KasaHareketNakitReportDto,
-      { date: string }
+      { date: string; branchNo?: number; source?: string }
     >('kasa-islemleri/kasa-hareket-aktarimi/nakit-raporu', request);
   }
 
   exportKasaHareketNakitRaporu(request: {
     date: string;
+    branchNo?: number;
+    source?: string;
   }): Observable<Blob> {
-    return this.getBlobWithQuery<{ date: string }>(
+    return this.getBlobWithQuery<{ date: string; branchNo?: number; source?: string }>(
       'kasa-islemleri/kasa-hareket-aktarimi/nakit-raporu/excel',
       request
     );

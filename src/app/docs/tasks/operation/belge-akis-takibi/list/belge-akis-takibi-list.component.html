@@ -54,14 +54,14 @@
       </div>
 
       <div class="quick-date-actions">
-        <span class="quick-date-label">Tarih Araligi:</span>
+        <span class="quick-date-label">Tarih Aralığı:</span>
         <button
           type="button"
           class="quick-date-btn"
           [class.is-active]="isQuickDateRangeActive(0)"
           (click)="setQuickDateRange(0)"
         >
-          Bugun
+          Bugün
         </button>
         <button
           type="button"
@@ -69,7 +69,7 @@
           [class.is-active]="isQuickDateRangeActive(7)"
           (click)="setQuickDateRange(7)"
         >
-          Son 7 Gun
+          Son 7 Gün
         </button>
         <button
           type="button"
@@ -77,37 +77,79 @@
           [class.is-active]="isQuickDateRangeActive(30)"
           (click)="setQuickDateRange(30)"
         >
-          Son 30 Gun (1 Ay)
+          Son 30 Gün (1 Ay)
         </button>
       </div>
     </section>
 
     <section class="filter-panel">
       <div class="filters-grid">
-        <label class="field" *ngIf="isAdminUser()">
-          <span>Depo No</span>
-          <input
-            type="number"
-            min="1"
-            inputmode="numeric"
-            [(ngModel)]="filters.warehouseNo"
-            [ngModelOptions]="{ standalone: true }"
-            placeholder="Tum depolar"
-            (keyup.enter)="loadFlows()"
-          />
-        </label>
+        <div class="field warehouse-picker" *ngIf="isAdminUser()">
+          <span>Depo</span>
+          <div class="warehouse-input-wrap">
+            <input
+              type="text"
+              autocomplete="off"
+              [value]="selectedWarehouseDisplay()"
+              placeholder="Tüm Depolar (no veya ad ara)"
+              (focus)="openWarehouseDropdown()"
+              (input)="onWarehouseSearchInput($any($event.target).value)"
+              (blur)="closeWarehouseDropdown()"
+              (keyup.enter)="onWarehouseEnter()"
+            />
+            <button
+              type="button"
+              class="warehouse-clear-btn"
+              *ngIf="selectedWarehouseNoSignal()"
+              title="Tüm Depolar"
+              (mousedown)="$event.preventDefault()"
+              (click)="selectWarehouseOption(null)"
+            >
+              ×
+            </button>
+          </div>
+          <div class="warehouse-dropdown" *ngIf="warehouseDropdownOpen()">
+            <button
+              type="button"
+              class="warehouse-option"
+              [class.is-selected]="!selectedWarehouseNoSignal()"
+              (mousedown)="$event.preventDefault()"
+              (click)="selectWarehouseOption(null)"
+            >
+              <strong>Tümü</strong>
+              <span>Tüm Depolar ({{ warehouses().length }})</span>
+            </button>
+            <button
+              type="button"
+              class="warehouse-option"
+              *ngFor="let warehouse of filteredWarehouses(); trackBy: trackByWarehouse"
+              [class.is-selected]="selectedWarehouseNoSignal() === '' + warehouse.warehouseNo"
+              (mousedown)="$event.preventDefault()"
+              (click)="selectWarehouseOption(warehouse.warehouseNo)"
+            >
+              <strong>{{ warehouse.warehouseNo }}</strong>
+              <span>{{ warehouse.warehouseName || 'Depo ' + warehouse.warehouseNo }}</span>
+            </button>
+            <div class="warehouse-empty" *ngIf="warehouses().length && !filteredWarehouses().length">
+              Eşleşen depo bulunamadı.
+            </div>
+          </div>
+        </div>
 
         <div class="scope-readonly" *ngIf="!isAdminUser()">
-          <span>Depo Kapsami</span>
+          <span>Depo Kapsamı</span>
           <strong>{{ currentWarehouseLabel() }}</strong>
         </div>
 
         <label class="field">
-          <span>Depo Yonu</span>
+          <span>Depo Yönü</span>
           <select
             [(ngModel)]="filters.direction"
             [ngModelOptions]="{ standalone: true }"
+            [disabled]="!hasSelectedWarehouse()"
+            [title]="hasSelectedWarehouse() ? '' : 'Depo yönü yalnızca belirli bir depo seçildiğinde aktiftir'"
           >
+            <option *ngIf="!hasSelectedWarehouse()" value="">Depo seçilince aktif</option>
             <option
               *ngFor="let option of directionOptions; trackBy: trackByOption"
               [value]="option.value"
@@ -122,6 +164,7 @@
           <select
             [(ngModel)]="filters.preset"
             [ngModelOptions]="{ standalone: true }"
+            (ngModelChange)="onPresetDropdownChange()"
           >
             <option
               *ngFor="let option of presetOptions; trackBy: trackByOption"
@@ -133,7 +176,7 @@
         </label>
 
         <label class="field">
-          <span>Baslangic</span>
+          <span>Başlangıç</span>
           <input
             type="date"
             [(ngModel)]="filters.startDate"
@@ -142,7 +185,7 @@
         </label>
 
         <label class="field">
-          <span>Bitis</span>
+          <span>Bitiş</span>
           <input
             type="date"
             [(ngModel)]="filters.endDate"
@@ -155,6 +198,7 @@
           <select
             [(ngModel)]="filters.category"
             [ngModelOptions]="{ standalone: true }"
+            (ngModelChange)="onCategoryChange()"
           >
             <option
               *ngFor="let option of categoryOptions; trackBy: trackByOption"
@@ -172,7 +216,7 @@
             [ngModelOptions]="{ standalone: true }"
           >
             <option
-              *ngFor="let option of documentTypeOptions; trackBy: trackByOption"
+              *ngFor="let option of filteredDocumentTypeOptions(); trackBy: trackByOption"
               [value]="option.value"
             >
               {{ option.label }}
@@ -181,7 +225,7 @@
         </label>
 
         <label class="field">
-          <span>Son Adim</span>
+          <span>Son Adım</span>
           <select
             [(ngModel)]="filters.currentStep"
             [ngModelOptions]="{ standalone: true }"
@@ -216,7 +260,7 @@
             type="search"
             [(ngModel)]="filters.search"
             [ngModelOptions]="{ standalone: true }"
-            placeholder="Belge no, e-belge no veya UUID"
+            placeholder="Belge no, seri/sıra, e-belge veya hata"
             (keyup.enter)="loadFlows()"
           />
         </label>
@@ -233,30 +277,30 @@
             [disabled]="isLoading() || !canList()"
           >
             <i class="fa-solid" [ngClass]="isLoading() ? 'fa-circle-notch fa-spin' : 'fa-magnifying-glass'"></i>
-            <span>{{ isLoading() ? 'Yukleniyor...' : 'Listele' }}</span>
+            <span>{{ isLoading() ? 'Yükleniyor...' : 'Listele' }}</span>
           </button>
         </div>
       </div>
     </section>
 
     <article class="state-card state-card-error" *ngIf="errorMessage() as error">
-      <h3>Liste Yuklenemedi</h3>
+      <h3>Liste Yüklenemedi</h3>
       <p>{{ error }}</p>
     </article>
 
     <article class="state-card" *ngIf="isLoading()">
-      <h3>Akislar Yukleniyor</h3>
-      <p>Secilen filtreler icin belge akis kayitlari okunuyor.</p>
+      <h3>Akışlar Yükleniyor</h3>
+      <p>Seçilen filtreler için belge akış kayıtları okunuyor.</p>
     </article>
 
     <div class="table-context" *ngIf="rows().length">
       <span class="record-count compact-count">
-        {{ rows().length }} / {{ totalCount() }} kayit
+        {{ rows().length }} / {{ totalCount() }} kayıt
       </span>
-      <span *ngIf="lastLoadedAt()">Son yukleme: {{ formatDate(lastLoadedAt()) }}</span>
+      <span *ngIf="lastLoadedAt()">Son yükleme: {{ formatDate(lastLoadedAt()) }}</span>
       <span>{{ flowScopeLabel() }}</span>
       <span class="result-limit-note" *ngIf="hasMore()">
-        Daha eski kayitlar sonraki sayfada hazir.
+        Daha eski kayıtlar sonraki sayfada hazır.
       </span>
     </div>
 
@@ -264,10 +308,10 @@
       <app-api-list-table
         *ngIf="!isLoading() && rows().length"
         [rows]="rows()"
-        [columns]="columns"
+        [columns]="columns()"
         actionLabel="Timeline"
-        filterPlaceholder="Belge tipi, depo, belge no, e-belge veya hata ara"
-        printTitle="Belge Akis Takibi"
+        [filterPlaceholder]="tableFilterPlaceholder()"
+        printTitle="Belge Akış Takibi"
         [printSubtitle]="filters.startDate + ' - ' + filters.endDate + ' / ' + flowScopeLabel()"
         (rowAction)="openDetail($event)"
       ></app-api-list-table>
@@ -314,9 +358,9 @@
               <span class="section-kicker">{{ resolveDocumentTypeLabel(detail.documentType) }}</span>
               <h3>{{ detail.documentNo || detail.documentSerie + ' / ' + detail.documentOrderNo }}</h3>
               <p>
-                {{ detail.sourceWarehouseNo }}
+                {{ formatWarehouseLabel(detail.sourceWarehouseNo) }}
                 <ng-container *ngIf="detail.targetWarehouseNo">
-                  -> {{ detail.targetWarehouseNo }}
+                  -> {{ formatWarehouseLabel(detail.targetWarehouseNo) }}
                 </ng-container>
               </p>
             </div>

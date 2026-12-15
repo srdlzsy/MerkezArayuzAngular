@@ -38,7 +38,8 @@ describe('KasaHareketGunlukSatisIadeRaporuComponent', () => {
     component.filterForm.setValue({
       startDate: '2026-12-07',
       endDate: '2026-12-07',
-      branchNo: null
+      branchNo: null,
+      source: 'all'
     });
 
     component.fetchReport();
@@ -53,7 +54,8 @@ describe('KasaHareketGunlukSatisIadeRaporuComponent', () => {
     component.filterForm.setValue({
       startDate: '2026-12-01',
       endDate: '2026-12-08',
-      branchNo: 116
+      branchNo: 116,
+      source: 'all'
     });
 
     component.fetchReport();
@@ -65,5 +67,24 @@ describe('KasaHareketGunlukSatisIadeRaporuComponent', () => {
     });
     expect(component.queried()).toBeTrue();
     expect(component.loading()).toBeFalse();
+  });
+
+  it('passes the selected POS source filter when not all', () => {
+    const { component, getKasaHareketGunlukSatisIadeRaporu } = setup();
+    component.filterForm.setValue({
+      startDate: '2026-12-01',
+      endDate: '2026-12-08',
+      branchNo: 116,
+      source: 'trendyol'
+    });
+
+    component.fetchReport();
+
+    expect(getKasaHareketGunlukSatisIadeRaporu).toHaveBeenCalledOnceWith({
+      startDate: '2026-12-01',
+      endDate: '2026-12-08',
+      branchNo: 116,
+      source: 'trendyol'
+    });
   });
 });

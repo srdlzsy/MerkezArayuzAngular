@@ -2,32 +2,57 @@
   <header class="hero operations-hero">
     <div class="welcome-box">
       <h2>{{ current.title }}</h2>
+      <small class="hero-subtitle">{{ overview()?.warehouseName || 'Manav Depo' }} • {{ pageRangeLabel() }}</small>
     </div>
 
     <div class="hero-actions">
       <span class="scope-pill">{{ warehouseScopeLabel() }}</span>
       <button
         type="button"
+        class="task-action task-action-secondary"
+        (click)="exportCsv()"
+        [disabled]="isLoading() || !sortedItems().length"
+      >
+        Excel / CSV
+      </button>
+      <button
+        type="button"
         class="task-action task-action-primary"
         (click)="openAdjustmentDialog(null)"
         [disabled]="!canCreateAdjustment()"
       >
-        MNV Duzeltme
+        + MNV Düzeltme
       </button>
     </div>
   </header>
 
   <section class="task-block">
     <form class="query-card operations-query" [formGroup]="filtersForm" (ngSubmit)="loadOverview()" novalidate>
-      <div class="query-grid operations-query-grid">
+      <div class="quick-range-bar">
+        <span class="quick-range-label">Hızlı Tarih</span>
+        <div class="quick-range-pills">
+          <button
+            type="button"
+            class="quick-pill"
+            *ngFor="let range of quickRanges; trackBy: trackByOption"
+            [class.quick-pill-active]="activeQuickRange() === range.value"
+            (click)="applyQuickRange(range.value)"
+            [disabled]="isLoading()"
+          >
+            {{ range.label }}
+          </button>
+        </div>
+      </div>
+
+      <div class="query-grid operations-query-grid" [class.no-warehouse-field]="!canUseAllWarehouses()">
         <label class="field date-field">
-          <span>Baslangic</span>
-          <input type="date" formControlName="startDate" [max]="maxDate" />
+          <span>Başlangıç</span>
+          <input type="date" formControlName="startDate" [max]="maxDate" (change)="onManualDateChange()" />
         </label>
 
         <label class="field date-field">
-          <span>Bitis</span>
-          <input type="date" formControlName="endDate" [max]="maxDate" />
+          <span>Bitiş</span>
+          <input type="date" formControlName="endDate" [max]="maxDate" (change)="onManualDateChange()" />
         </label>
 
         <label class="field warehouse-field" *ngIf="canUseAllWarehouses()">
@@ -46,7 +71,7 @@
 
         <label class="field search-field">
           <span>Arama</span>
-          <input type="search" formControlName="search" placeholder="Stok kodu veya urun" />
+          <input type="search" formControlName="search" placeholder="Stok kodu veya ürün adı" />
         </label>
 
         <label class="field take-field">
@@ -56,23 +81,23 @@
 
         <label class="switch-field">
           <input type="checkbox" formControlName="onlyWithActivity" />
-          <span>Aktif satir</span>
+          <span>Aktif satır</span>
         </label>
 
         <button type="submit" class="task-action task-action-primary query-submit" [disabled]="isLoading()">
-          {{ isLoading() ? 'Yukleniyor...' : 'Listele' }}
+          {{ isLoading() ? 'Yükleniyor...' : 'Listele' }}
         </button>
       </div>
     </form>
 
     <article class="state-card state-card-error" *ngIf="!canOpenPage()">
       <h3>Yetki Yok</h3>
-      <p>Bu ekrani acmak icin green-grocer.operations.page yetkisi gerekiyor.</p>
+      <p>Bu ekranı açmak için green-grocer.operations.page yetkisi gerekiyor.</p>
     </article>
 
     <article class="state-card state-card-error" *ngIf="canOpenPage() && !canListOperations()">
       <h3>Liste Yetkisi Yok</h3>
-      <p>Panel verisini almak icin green-grocer.operations.list yetkisi gerekiyor.</p>
+      <p>Panel verisini almak için green-grocer.operations.list yetkisi gerekiyor.</p>
     </article>
 
     <article
@@ -87,62 +112,101 @@
     </article>
 
     <article class="state-card state-card-info" *ngIf="pendingAdjustmentCount() > 0">
-      <h3>{{ pendingAdjustmentCount() }} guvenli MNV kaydi kontrol bekliyor</h3>
-      <p>Bu kayitlar yeni duzeltme acmanizi engellemez.</p>
+      <h3>{{ pendingAdjustmentCount() }} güvenli MNV kaydı kontrol bekliyor</h3>
+      <p>Bu kayıtlar yeni düzeltme açmanızı engellemez.</p>
       <button type="button" class="task-action task-action-secondary" (click)="checkPendingAdjustments()">
-        Durumlari Kontrol Et
+        Durumları Kontrol Et
       </button>
     </article>
 
     <section class="metric-strip" aria-label="Manav operasyon metrikleri">
-      <article class="metric-card" *ngFor="let metric of metricCards(); trackBy: trackByMetric">
+      <article
+        class="metric-card"
+        *ngFor="let metric of metricCards(); trackBy: trackByMetric"
+        [class.metric-card-danger]="metric.tone === 'danger'"
+        [class.metric-card-accent]="metric.tone === 'accent'"
+        [class.metric-card-clickable]="!!metric.filterStatusCode"
+        [class.metric-card-active]="!!metric.filterStatusCode && selectedStatusCode() === metric.filterStatusCode"
+        (click)="metric.filterStatusCode ? toggleStatusFilter(metric.filterStatusCode) : null"
+      >
         <span>{{ metric.label }}</span>
         <strong>{{ metric.value }}</strong>
         <small>{{ metric.hint }}</small>
       </article>
     </section>
 
-    <section class="status-strip" *ngIf="statusSummaries().length">
-      <article class="status-card" *ngFor="let status of statusSummaries(); trackBy: trackByStatus">
+    <section class="status-strip" *ngIf="statusSummaries().length" aria-label="Durum filtreleri">
+      <button
+        type="button"
+        class="status-card status-filter-btn"
+        [class.status-card-active]="selectedStatusCode() === null"
+        (click)="toggleStatusFilter(null)"
+      >
+        <strong>Tümü</strong>
+        <span>{{ allItems().length }} ürün</span>
+        <small>Tüm durumlar</small>
+      </button>
+      <button
+        type="button"
+        class="status-card status-filter-btn"
+        *ngFor="let status of statusSummaries(); trackBy: trackByStatus"
+        [ngClass]="getStatusClass(status.statusCode)"
+        [class.status-card-active]="selectedStatusCode() === status.statusCode"
+        (click)="toggleStatusFilter(status.statusCode)"
+      >
         <strong>{{ status.statusName }}</strong>
-        <span>{{ status.productCount }} urun</span>
+        <span>{{ status.productCount }} ürün</span>
         <small>Stok {{ formatQuantity(status.currentStockQuantity) }}</small>
-      </article>
+      </button>
     </section>
 
     <article class="task-item operations-panel">
       <div class="panel-head">
         <div>
-          <span class="section-kicker">Operasyon Ozeti</span>
+          <span class="section-kicker">Operasyon Özeti</span>
           <h3>{{ overview()?.warehouseName || 'Manav Depo' }}</h3>
         </div>
-        <span class="panel-chip">{{ sortedItems().length }} satir</span>
+        <div class="panel-head-chips">
+          <button
+            type="button"
+            class="panel-chip panel-chip-clear"
+            *ngIf="selectedStatusCode()"
+            (click)="toggleStatusFilter(null)"
+          >
+            Filtreyi Temizle ×
+          </button>
+          <span class="panel-chip">{{ sortedItems().length }} / {{ allItems().length }} satır</span>
+        </div>
       </div>
 
       <article class="state-card compact-state" *ngIf="isLoading()">
-        <h3>Panel Yukleniyor</h3>
+        <h3>Panel Yükleniyor...</h3>
       </article>
 
       <div class="table-shell" *ngIf="!isLoading() && sortedItems().length; else emptyOverview">
         <table class="operations-table">
           <thead>
             <tr>
-              <th><button type="button" (click)="sortBy('stock')">Urun{{ getSortMark('stock') }}</button></th>
-              <th><button type="button" (click)="sortBy('purchase')">Alis{{ getSortMark('purchase') }}</button></th>
-              <th><button type="button" (click)="sortBy('adjustment')">MNV Fark{{ getSortMark('adjustment') }}</button></th>
-              <th><button type="button" (click)="sortBy('order')">Talep{{ getSortMark('order') }}</button></th>
-              <th><button type="button" (click)="sortBy('shipment')">Sevk / Stok{{ getSortMark('shipment') }}</button></th>
-              <th><button type="button" (click)="sortBy('count')">Sayim{{ getSortMark('count') }}</button></th>
-              <th>Islem</th>
+              <th><button type="button" [class.is-sorted]="sortKey() === 'stock'" (click)="sortBy('stock')">Ürün{{ getSortMark('stock') }}</button></th>
+              <th><button type="button" [class.is-sorted]="sortKey() === 'purchase'" (click)="sortBy('purchase')">Alış{{ getSortMark('purchase') }}</button></th>
+              <th><button type="button" [class.is-sorted]="sortKey() === 'adjustment'" (click)="sortBy('adjustment')">MNV Fark{{ getSortMark('adjustment') }}</button></th>
+              <th><button type="button" [class.is-sorted]="sortKey() === 'order'" (click)="sortBy('order')">Talep{{ getSortMark('order') }}</button></th>
+              <th><button type="button" [class.is-sorted]="sortKey() === 'shipment'" (click)="sortBy('shipment')">Sevk{{ getSortMark('shipment') }}</button></th>
+              <th><button type="button" [class.is-sorted]="sortKey() === 'currentStock'" (click)="sortBy('currentStock')">Güncel Stok{{ getSortMark('currentStock') }}</button></th>
+              <th><button type="button" [class.is-sorted]="sortKey() === 'count'" (click)="sortBy('count')">Sayım{{ getSortMark('count') }}</button></th>
+              <th>İşlem</th>
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let item of sortedItems(); trackBy: trackByItem">
-              <td data-label="Urun">
+            <tr
+              *ngFor="let item of sortedItems(); trackBy: trackByItem"
+              [class.row-negative-stock]="item.currentStockQuantity < -0.01"
+            >
+              <td data-label="Ürün">
                 <div class="product-cell">
                   <div class="product-main">
-                    <strong class="product-name">{{ item.stockName }}</strong>
-                    <small>{{ item.stockCode }} / {{ item.unitName || '-' }}</small>
+                    <strong class="product-name" [title]="item.stockName">{{ item.stockName }}</strong>
+                    <small>{{ item.stockCode }} • {{ item.unitName || '-' }}</small>
                   </div>
                   <div class="product-badges">
                     <span class="status-pill" [ngClass]="getStatusClass(item)">{{ item.primaryStatusName || '-' }}</span>
@@ -150,7 +214,7 @@
                   </div>
                 </div>
               </td>
-              <td data-label="Alis" class="number-cell">
+              <td data-label="Alış" class="number-cell">
                 <div class="quantity-card purchase-card">
                   <strong>{{ formatQuantity(item.purchaseQuantity) }}</strong>
                   <small>{{ formatMoney(item.purchaseAmount) }}</small>
@@ -163,7 +227,7 @@
                   [class.negative-card]="item.adjustmentNetQuantity < 0"
                 >
                   <strong>{{ formatSignedQuantity(item.adjustmentNetQuantity) }}</strong>
-                  <small>G {{ formatQuantity(item.adjustmentInQuantity) }} / C {{ formatQuantity(item.adjustmentOutQuantity) }}</small>
+                  <small>G {{ formatQuantity(item.adjustmentInQuantity) }} / Ç {{ formatQuantity(item.adjustmentOutQuantity) }}</small>
                   <em>{{ item.adjustmentDocumentCount }} evrak</em>
                 </div>
               </td>
@@ -177,35 +241,48 @@
                     <b>Tahmin</b>
                     <strong>{{ formatQuantity(item.orderEstimatedQuantity) }}</strong>
                   </span>
-                  <small>{{ item.orderBranchCount }} sube / Mikro {{ formatQuantity(item.orderMicroQuantity) }}</small>
+                  <small>{{ item.orderBranchCount }} şube • Mikro {{ formatQuantity(item.orderMicroQuantity) }}</small>
                 </div>
               </td>
-              <td data-label="Sevk / Stok" class="number-cell">
-                <div class="quantity-flow stock-flow">
+              <td data-label="Sevk" class="number-cell">
+                <div class="quantity-flow">
                   <span>
-                    <b>Sevk</b>
+                    <b>Giden</b>
                     <strong>{{ formatQuantity(item.shipmentQuantity) }}</strong>
                   </span>
-                  <span>
-                    <b>Stok</b>
-                    <strong>{{ formatQuantity(item.currentStockQuantity) }}</strong>
+                  <span *ngIf="(item.incomingTransferQuantity ?? 0) > 0">
+                    <b>İade</b>
+                    <strong class="incoming-value">+{{ formatQuantity(item.incomingTransferQuantity) }}</strong>
                   </span>
-                  <small>{{ item.shipmentBranchCount }} sube / {{ item.shipmentDocumentCount }} evrak</small>
+                  <small>{{ item.shipmentBranchCount }} şube • {{ item.shipmentDocumentCount }} evrak</small>
                 </div>
               </td>
-              <td data-label="Sayim" class="number-cell">
+              <td data-label="Güncel Stok" class="number-cell">
+                <div
+                  class="quantity-card stock-card"
+                  [class.negative-card]="item.currentStockQuantity < -0.01"
+                >
+                  <strong [class.negative-value]="item.currentStockQuantity < -0.01">
+                    {{ formatQuantity(item.currentStockQuantity) }}
+                  </strong>
+                  <small>{{ item.unitName || '-' }}</small>
+                  <em>{{ item.currentStockQuantity < -0.01 ? 'Eksi bakiye' : 'Depo mevcut' }}</em>
+                </div>
+              </td>
+              <td data-label="Sayım" class="number-cell">
                 <div class="count-cell">
-                  <strong>{{ formatQuantity(item.lastCountQuantity) }}</strong>
+                  <strong>{{ item.lastCountQuantity !== null ? formatQuantity(item.lastCountQuantity) : '-' }}</strong>
                   <span
                     class="difference-pill"
-                    [class.negative-difference]="item.countDifferenceAtCountDate !== null && item.countDifferenceAtCountDate < 0"
+                    *ngIf="item.countDifferenceAtCountDate !== null"
+                    [class.negative-difference]="item.countDifferenceAtCountDate < 0"
                   >
                     {{ formatSignedQuantity(item.countDifferenceAtCountDate) }}
                   </span>
                   <small>{{ formatDate(item.lastCountDate) }}</small>
                 </div>
               </td>
-              <td data-label="Islem" class="actions-cell">
+              <td data-label="İşlem" class="actions-cell">
                 <button type="button" class="row-action" (click)="openDetail(item)">Detay</button>
                 <button
                   type="button"
@@ -213,7 +290,7 @@
                   (click)="openAdjustmentDialog(item)"
                   [disabled]="!canCreateAdjustment()"
                 >
-                  Duzelt
+                  Düzelt
                 </button>
               </td>
             </tr>
@@ -223,66 +300,79 @@
 
       <ng-template #emptyOverview>
         <article class="state-card compact-state" *ngIf="!isLoading()">
-          <h3>Kayit Yok</h3>
-          <p>Filtreye uygun manav operasyon satiri bulunamadi.</p>
+          <h3>Kayıt Yok</h3>
+          <p>Filtreye uygun manav operasyon satırı bulunamadı.</p>
         </article>
       </ng-template>
     </article>
   </section>
 
-  <div class="dialog-backdrop" *ngIf="isDetailDialogOpen()"></div>
+  <div class="dialog-backdrop" *ngIf="isDetailDialogOpen()" (click)="closeDetailDialog()"></div>
   <section
     class="dialog-shell detail-dialog"
     *ngIf="isDetailDialogOpen() && selectedDetail() as detail"
     role="dialog"
     aria-modal="true"
-    aria-label="Manav operasyon satir detayi"
+    aria-label="Manav operasyon satır detayı"
   >
     <header class="dialog-head">
       <div>
-        <span class="section-kicker">Satir Detayi</span>
+        <span class="section-kicker">Satır Detayı</span>
         <h3>{{ selectedDetailTitle() }}</h3>
-        <p>{{ detail.stockCode }} / {{ detail.unitName || '-' }}</p>
+        <p>{{ detail.stockCode }} • {{ detail.unitName || '-' }} • {{ getTypeLabel(detail.modelCode, detail.modelName) }}</p>
       </div>
       <button type="button" class="dialog-close" (click)="closeDetailDialog()">Kapat</button>
     </header>
 
     <div class="dialog-body detail-grid">
+      <article class="detail-block" [class.negative-card]="detail.currentStockQuantity < -0.01">
+        <span>Güncel Depo Stoğu</span>
+        <strong [class.negative-value]="detail.currentStockQuantity < -0.01">
+          {{ formatQuantity(detail.currentStockQuantity) }} {{ detail.unitName || '' }}
+        </strong>
+        <small>{{ detail.primaryStatusName || '-' }}</small>
+      </article>
       <article class="detail-block">
-        <span>Alis</span>
+        <span>Alış</span>
         <strong>{{ formatQuantity(detail.purchaseQuantity) }}</strong>
-        <small>{{ formatMoney(detail.purchaseAmount) }} / {{ detail.purchaseDocumentCount }} evrak</small>
-        <small>{{ formatDate(detail.lastPurchaseDate) }} - {{ detail.lastSupplierName || '-' }}</small>
+        <small>{{ formatMoney(detail.purchaseAmount) }} • Ort. {{ formatMoney(detail.purchaseUnitPrice) }}</small>
+        <small>{{ detail.purchaseDocumentCount }} evrak • {{ formatDate(detail.lastPurchaseDate) }}</small>
+        <small>{{ detail.lastSupplierName || '-' }} ({{ detail.lastPurchaseDocument || '-' }})</small>
       </article>
-      <article class="detail-block">
-        <span>MNV Fark</span>
+      <article class="detail-block" [class.negative-card]="detail.adjustmentNetQuantity < 0">
+        <span>MNV Düzeltme</span>
         <strong>{{ formatSignedQuantity(detail.adjustmentNetQuantity) }}</strong>
-        <small>Giris {{ formatQuantity(detail.adjustmentInQuantity) }} / Cikis {{ formatQuantity(detail.adjustmentOutQuantity) }}</small>
-        <small>{{ formatDate(detail.lastAdjustmentDate) }} - {{ detail.lastAdjustmentDocument || '-' }}</small>
+        <small>Giriş {{ formatQuantity(detail.adjustmentInQuantity) }} / Çıkış {{ formatQuantity(detail.adjustmentOutQuantity) }}</small>
+        <small>{{ formatDate(detail.lastAdjustmentDate) }} • {{ detail.lastAdjustmentDocument || '-' }}</small>
+        <small *ngIf="detail.lastAdjustmentReason">{{ detail.lastAdjustmentReason }}</small>
       </article>
       <article class="detail-block">
-        <span>Sube Talep</span>
-        <strong>{{ formatQuantity(detail.orderInputQuantity) }}</strong>
-        <small>{{ detail.orderLineCount }} satir / {{ detail.orderBranchCount }} sube</small>
-        <small>Tahmini {{ formatQuantity(detail.orderEstimatedQuantity) }}</small>
+        <span>Şube Talebi</span>
+        <strong>{{ formatQuantity(detail.orderEstimatedQuantity) }}</strong>
+        <small>Kasa girişi: {{ formatQuantity(detail.orderInputQuantity) }} • Mikro: {{ formatQuantity(detail.orderMicroQuantity) }}</small>
+        <small>{{ detail.orderLineCount }} satır • {{ detail.orderBranchCount }} şube</small>
       </article>
       <article class="detail-block">
-        <span>Sevk</span>
+        <span>Sevk &amp; Şube İadeleri</span>
         <strong>{{ formatQuantity(detail.shipmentQuantity) }}</strong>
-        <small>{{ detail.shipmentDocumentCount }} evrak / {{ detail.shipmentBranchCount }} sube</small>
-        <small>{{ formatDate(detail.lastShipmentDate) }} - {{ detail.lastShipmentDocument || '-' }}</small>
+        <small>{{ detail.shipmentDocumentCount }} evrak • {{ detail.shipmentBranchCount }} şube</small>
+        <small>{{ formatDate(detail.lastShipmentDate) }} • {{ detail.lastShipmentDocument || '-' }}</small>
+        <small *ngIf="(detail.incomingTransferQuantity ?? 0) > 0">
+          Şubeden İade: +{{ formatQuantity(detail.incomingTransferQuantity) }} ({{ detail.incomingTransferDocumentCount ?? 0 }} evrak)
+        </small>
       </article>
       <article class="detail-block">
-        <span>Sayim</span>
-        <strong>{{ formatQuantity(detail.lastCountQuantity) }}</strong>
-        <small>{{ formatDate(detail.lastCountDate) }} / {{ detail.lastCountDocumentNo || '-' }}</small>
-        <small>Fark {{ formatSignedQuantity(detail.countDifferenceAtCountDate) }}</small>
+        <span>Son Sayım</span>
+        <strong>{{ detail.lastCountQuantity !== null ? formatQuantity(detail.lastCountQuantity) : '-' }}</strong>
+        <small>{{ formatDate(detail.lastCountDate) }} • Evrak #{{ detail.lastCountDocumentNo || '-' }}</small>
+        <small *ngIf="detail.systemQuantityAtCountDate !== null">
+          Sistem: {{ formatQuantity(detail.systemQuantityAtCountDate) }} • Fark: {{ formatSignedQuantity(detail.countDifferenceAtCountDate) }}
+        </small>
       </article>
-      <article class="detail-block">
-        <span>Durum</span>
-        <strong>{{ detail.primaryStatusName || '-' }}</strong>
-        <small>{{ getFlagText(detail) }}</small>
-      </article>
+    </div>
+
+    <div class="detail-flags" *ngIf="getFlagLabels(detail).length">
+      <span class="type-pill" *ngFor="let label of getFlagLabels(detail)">{{ label }}</span>
     </div>
 
     <footer class="dialog-actions">
@@ -293,12 +383,12 @@
         (click)="closeDetailDialog(); openAdjustmentDialog(detail)"
         [disabled]="!canCreateAdjustment()"
       >
-        Duzeltme Ac
+        Düzeltme Aç
       </button>
     </footer>
   </section>
 
-  <div class="dialog-backdrop" *ngIf="isAdjustmentDialogOpen()"></div>
+  <div class="dialog-backdrop" *ngIf="isAdjustmentDialogOpen()" (click)="closeAdjustmentDialog()"></div>
   <form
     class="dialog-shell adjustment-dialog"
     *ngIf="isAdjustmentDialogOpen()"
@@ -306,14 +396,16 @@
     (ngSubmit)="previewAdjustment()"
     role="dialog"
     aria-modal="true"
-    aria-label="MNV duzeltme dialogu"
+    aria-label="MNV düzeltme dialogu"
     novalidate
   >
     <header class="dialog-head">
       <div>
-        <span class="section-kicker">MNV Duzeltme</span>
+        <span class="section-kicker">MNV Stok Düzeltme</span>
         <h3>{{ adjustmentDialogTitle() }}</h3>
-        <p>{{ clientRequestId() }}</p>
+        <p *ngIf="selectedAdjustmentItem() as src">
+          {{ src.stockCode }} • Güncel Stok: {{ formatQuantity(src.currentStockQuantity) }} {{ src.unitName || '' }}
+        </p>
       </div>
       <button
         type="button"
@@ -337,19 +429,24 @@
     </article>
 
     <div class="dialog-body adjustment-grid">
-      <label class="field" *ngIf="canUseAllWarehouses()">
-        <span>Depo</span>
-        <input type="number" min="1" formControlName="warehouseNo" />
-      </label>
-
       <label class="field stock-field">
         <span>Stok Kodu</span>
-        <input type="text" formControlName="stockCode" placeholder="001082" />
+        <input
+          type="text"
+          formControlName="stockCode"
+          list="manav-operations-stock-list"
+          placeholder="Örn. 001082 veya ürün adı ara"
+        />
+        <datalist id="manav-operations-stock-list">
+          <option *ngFor="let item of allItems(); trackBy: trackByItem" [value]="item.stockCode">
+            {{ item.stockName }} ({{ formatQuantity(item.currentStockQuantity) }} {{ item.unitName || '' }})
+          </option>
+        </datalist>
       </label>
 
       <label class="field">
-        <span>Yon</span>
-        <select formControlName="direction">
+        <span>İşlem Yönü</span>
+        <select formControlName="direction" (change)="applyDirectionDefaults()">
           <option *ngFor="let option of directionOptions; trackBy: trackByOption" [value]="option.value">
             {{ option.label }}
           </option>
@@ -358,7 +455,25 @@
 
       <label class="field">
         <span>Miktar</span>
-        <input type="number" min="0.0001" step="0.01" formControlName="quantity" />
+        <input type="number" min="0.0001" step="0.01" formControlName="quantity" placeholder="0,00" />
+      </label>
+
+      <label class="field">
+        <span>Evrak Serisi</span>
+        <select formControlName="documentSerie">
+          <option *ngFor="let option of availableSeries(); trackBy: trackByOption" [value]="option.value">
+            {{ option.label }}
+          </option>
+        </select>
+      </label>
+
+      <label class="field">
+        <span>Düzeltme Nedeni</span>
+        <select formControlName="reasonCode">
+          <option *ngFor="let option of reasonOptions; trackBy: trackByOption" [value]="option.value">
+            {{ option.label }}
+          </option>
+        </select>
       </label>
 
       <label class="field">
@@ -366,14 +481,27 @@
         <input type="date" formControlName="movementDate" [max]="maxDate" />
       </label>
 
+      <label class="field" *ngIf="canUseAllWarehouses()">
+        <span>Depo</span>
+        <input type="number" min="1" formControlName="warehouseNo" />
+      </label>
+
+      <label class="field description-field">
+        <span>Açıklama</span>
+        <textarea formControlName="description" rows="2" placeholder="Tartım farkı / fire açıklaması"></textarea>
+      </label>
+    </div>
+
+    <div class="advanced-toggle-row">
+      <button type="button" class="advanced-toggle-btn" (click)="toggleAdvancedAdjustmentFields()">
+        {{ showAdvancedAdjustmentFields() ? 'Gelişmiş Alanları Gizle ▲' : 'Gelişmiş Alanlar (Belge No, Birim Fiyat, Karşı Depo) ▼' }}
+      </button>
+    </div>
+
+    <div class="dialog-body adjustment-grid advanced-grid" *ngIf="showAdvancedAdjustmentFields()">
       <label class="field">
         <span>Belge Tarihi</span>
         <input type="date" formControlName="documentDate" [max]="maxDate" />
-      </label>
-
-      <label class="field">
-        <span>Seri</span>
-        <input type="text" formControlName="documentSerie" />
       </label>
 
       <label class="field">
@@ -382,13 +510,8 @@
       </label>
 
       <label class="field">
-        <span>Karsi Depo</span>
+        <span>Karşı Depo</span>
         <input type="number" min="1" formControlName="counterWarehouseNo" />
-      </label>
-
-      <label class="field">
-        <span>Birim</span>
-        <input type="number" min="1" formControlName="unitPointer" />
       </label>
 
       <label class="field">
@@ -397,12 +520,7 @@
       </label>
 
       <label class="field">
-        <span>Neden</span>
-        <input type="text" formControlName="reasonCode" />
-      </label>
-
-      <label class="field">
-        <span>Olusturan</span>
+        <span>Oluşturan</span>
         <input type="text" formControlName="creator" />
       </label>
 
@@ -410,16 +528,11 @@
         <span>Kabul Eden</span>
         <input type="text" formControlName="acceptor" />
       </label>
-
-      <label class="field description-field">
-        <span>Aciklama</span>
-        <textarea formControlName="description" rows="3"></textarea>
-      </label>
     </div>
 
     <section class="preview-result" *ngIf="adjustmentPreview() as preview">
       <article>
-        <span>Yon</span>
+        <span>Yön</span>
         <strong>{{ preview.directionName }}</strong>
       </article>
       <article>
@@ -446,12 +559,12 @@
         <strong>{{ result.status }}</strong>
       </article>
       <article>
-        <span>Satir</span>
+        <span>Satır</span>
         <strong>{{ result.lineCount }}</strong>
       </article>
       <article>
-        <span>Guid</span>
-        <strong>{{ result.movementGuids.length }}</strong>
+        <span>Miktar</span>
+        <strong>{{ formatQuantity(result.totalQuantity) }}</strong>
       </article>
     </section>
 
@@ -465,7 +578,7 @@
         Kapat
       </button>
       <button type="submit" class="task-action task-action-secondary" [disabled]="isPreviewing() || isSaving()">
-        {{ isPreviewing() ? 'Onizleniyor...' : 'Onizle' }}
+        {{ isPreviewing() ? 'Önizleniyor...' : 'Önizle' }}
       </button>
       <button
         *ngIf="adjustmentFailure()?.allowsNewAttempt"
@@ -474,13 +587,13 @@
         (click)="startNewAdjustmentAttempt()"
         [disabled]="isSaving() || isPreviewing()"
       >
-        Yeni Islem Olarak Kaydet
+        Yeni İşlem Olarak Kaydet
       </button>
       <button
         type="button"
         class="task-action task-action-primary"
         (click)="saveAdjustment()"
-        [disabled]="isSaving() || isPreviewing() || !adjustmentPreview() || !!adjustmentFailure()?.blocksSubmit"
+        [disabled]="isSaving() || isPreviewing() || !isPreviewFresh() || !!adjustmentFailure()?.blocksSubmit"
       >
         {{ isSaving() ? 'Kaydediliyor...' : 'Kaydet' }}
       </button>

@@ -41,6 +41,7 @@ import {
 
 type FeedbackTone = 'error' | 'info' | 'success';
 type SortDirection = 'asc' | 'desc';
+type QuickRangeKey = 'today' | 'yesterday' | 'last3' | 'last7' | 'thisMonth';
 type SortKey =
   | 'status'
   | 'stock'
@@ -67,6 +68,8 @@ interface MetricCard {
   label: string;
   value: string;
   hint: string;
+  tone?: 'default' | 'danger' | 'accent';
+  filterStatusCode?: string | null;
 }
 
 const TASK_ID = 'green-grocer-operations';
@@ -76,17 +79,58 @@ const ALL_WAREHOUSES_PERMISSION = 'green-grocer.operations.all-warehouses';
 const ADJUSTMENT_OPERATION_CODE = 'green-grocer-adjustment.create';
 
 const TYPE_OPTIONS: readonly SelectOption<GreenGrocerOperationsTypeCode>[] = [
-  { value: 'all', label: 'Tum Tipler' },
+  { value: 'all', label: 'Tüm Tipler' },
   { value: '10', label: 'Meyve' },
   { value: '11', label: 'Sebze' },
-  { value: '12', label: 'Yesillik' },
+  { value: '12', label: 'Yeşillik' },
   { value: '23', label: 'Manav Sarf' }
 ];
 
 const DIRECTION_OPTIONS: readonly SelectOption<GreenGrocerOperationsAdjustmentDirection>[] = [
-  { value: 'increase', label: 'Stok Artis' },
-  { value: 'decrease', label: 'Stok Azalis' }
+  { value: 'increase', label: 'Stok Artış (Giriş)' },
+  { value: 'decrease', label: 'Stok Azalış (Çıkış)' }
 ];
+
+const REASON_OPTIONS: readonly SelectOption[] = [
+  { value: 'weighing-difference', label: 'Hal Faturası / İç Tartım Farkı' },
+  { value: 'spoilage', label: 'Fire / Çürük Çıkışı' },
+  { value: 'tare-difference', label: 'Kasa / Dara Farkı' },
+  { value: 'count-review', label: 'Sayım Kontrol Düzeltmesi' },
+  { value: 'manual-correction', label: 'Manuel Stok Düzeltme' }
+];
+
+const INCREASE_SERIE_OPTIONS: readonly SelectOption[] = [
+  { value: 'MNVE', label: 'MNVE (Standart Artış)' },
+  { value: 'MNVİ', label: 'MNVİ (İç Tartım / Giriş)' },
+  { value: 'MNVG', label: 'MNVG (Manav Giriş)' }
+];
+
+const DECREASE_SERIE_OPTIONS: readonly SelectOption[] = [
+  { value: 'MNVF', label: 'MNVF (Fire / Azalış)' }
+];
+
+const QUICK_RANGES: readonly SelectOption<QuickRangeKey>[] = [
+  { value: 'today', label: 'Bugün' },
+  { value: 'yesterday', label: 'Dün' },
+  { value: 'last3', label: 'Son 3 Gün' },
+  { value: 'last7', label: 'Son 7 Gün' },
+  { value: 'thisMonth', label: 'Bu Ay' }
+];
+
+const FLAG_LABELS: Readonly<Record<string, string>> = {
+  'negative-stock': 'Eksi Stok',
+  'current-stock': 'Stok Var',
+  purchase: 'Alış',
+  'adjustment-in': 'MNV Artış',
+  'adjustment-out': 'MNV Azalış',
+  order: 'Şube Siparişi',
+  shipment: 'Şubeye Sevk',
+  'incoming-transfer': 'Şubeden İade',
+  'order-case-snapshot-missing': 'Kasa Snapshot Yok',
+  count: 'Sayım Kaydı',
+  'count-difference': 'Sayım Farkı',
+  'no-activity': 'Hareket Yok'
+};
 
 @Component({
   selector: 'app-manav-operasyon-paneli-list',
@@ -99,6 +143,8 @@ export class ManavOperasyonPaneliListComponent {
   protected readonly page: DocsContentPage = DOCS_PAGES[TASK_ID];
   protected readonly typeOptions = TYPE_OPTIONS;
   protected readonly directionOptions = DIRECTION_OPTIONS;
+  protected readonly reasonOptions = REASON_OPTIONS;
+  protected readonly quickRanges = QUICK_RANGES;
   protected readonly maxDate = this.getToday();
 
   protected readonly filtersForm = new FormGroup({
@@ -155,7 +201,6 @@ export class ManavOperasyonPaneliListComponent {
     description: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(250)] }),
     creator: new FormControl('MANAV', { nonNullable: true, validators: [Validators.maxLength(50)] }),
     acceptor: new FormControl('MERKEZ', { nonNullable: true, validators: [Validators.maxLength(50)] }),
-    unitPointer: new FormControl<number | null>(1, { validators: [Validators.min(1)] }),
     unitPrice: new FormControl<number | null>(0, { validators: [Validators.min(0)] })
   });
 
@@ -180,16 +225,20 @@ export class ManavOperasyonPaneliListComponent {
   protected readonly isLoading = signal(false);
   protected readonly isPreviewing = signal(false);
   protected readonly isSaving = signal(false);
-  protected readonly sortKey = signal<SortKey>('stock');
+  protected readonly sortKey = signal<SortKey>('currentStock');
   protected readonly sortDirection = signal<SortDirection>('asc');
+  protected readonly selectedStatusCode = signal<string | null>(null);
+  protected readonly activeQuickRange = signal<QuickRangeKey | null>('last7');
   protected readonly selectedDetail = signal<GreenGrocerOperationsOverviewItemDto | null>(null);
   protected readonly adjustmentSourceItem = signal<GreenGrocerOperationsOverviewItemDto | null>(null);
   protected readonly isDetailDialogOpen = signal(false);
   protected readonly isAdjustmentDialogOpen = signal(false);
+  protected readonly showAdvancedAdjustmentFields = signal(false);
   protected readonly adjustmentPreview = signal<GreenGrocerOperationsAdjustmentPreviewDto | null>(null);
   protected readonly adjustmentResult = signal<GreenGrocerOperationsAdjustmentApplyDto | null>(null);
   protected readonly clientRequestId = signal('');
   protected readonly forceCreateNew = signal(false);
+  protected readonly adjustmentDirectionSignal = signal<GreenGrocerOperationsAdjustmentDirection>('increase');
   protected readonly adjustmentClientRequestId = computed(() => this.clientRequestId());
   protected readonly pendingAdjustmentCount = computed(() =>
     this.safeCreatePendingStore.findForOperation<GreenGrocerOperationsAdjustmentApplyHttpRequest>(
@@ -199,6 +248,10 @@ export class ManavOperasyonPaneliListComponent {
     ).length
   );
   protected readonly previewSignature = signal('');
+
+  protected readonly availableSeries = computed<readonly SelectOption[]>(() =>
+    this.adjustmentDirectionSignal() === 'decrease' ? DECREASE_SERIE_OPTIONS : INCREASE_SERIE_OPTIONS
+  );
 
   protected readonly permissionCodes = computed(() =>
     this.uniquePermissionCodes(this.authService.getTaskPermissionCodes(TASK_ID))
@@ -212,7 +265,7 @@ export class ManavOperasyonPaneliListComponent {
   );
   protected readonly warehouseScopeLabel = computed(() => {
     if (this.canUseAllWarehouses()) {
-      return 'Depo secilebilir';
+      return 'Depo seçilebilir';
     }
 
     return formatCurrentWarehouseLabel(this.currentUser());
@@ -227,62 +280,84 @@ export class ManavOperasyonPaneliListComponent {
 
     return `${this.formatDate(startDate)} - ${this.formatDate(endDate)}`;
   });
+
   protected readonly metricCards = computed<MetricCard[]>(() => {
     const current = this.overview();
+    const negativeCount = current?.negativeStockProductCount
+      ?? (current?.items ?? []).filter((item) => item.currentStockQuantity < -0.01).length;
+    const incomingTransfer = this.toNumber(current?.totalIncomingTransferQuantity);
 
-    return [
+    const cards: MetricCard[] = [
       {
-        label: 'Urun',
+        label: 'Ürün',
         value: String(current?.productCount ?? 0),
-        hint: 'Aktif satir'
+        hint: 'Aktif satır'
       },
       {
-        label: 'Alis',
+        label: 'Alış',
         value: this.formatQuantity(current?.totalPurchaseQuantity),
         hint: this.formatMoney(current?.totalPurchaseAmount)
       },
       {
         label: 'MNV Net',
-        value: this.formatQuantity(current?.totalAdjustmentNetQuantity),
-        hint: 'Artis - azalis'
+        value: this.formatSignedQuantity(current?.totalAdjustmentNetQuantity),
+        hint: `G ${this.formatQuantity(current?.totalAdjustmentInQuantity)} / Ç ${this.formatQuantity(current?.totalAdjustmentOutQuantity)}`
       },
       {
-        label: 'Talep',
-        value: this.formatQuantity(current?.totalOrderInputQuantity),
-        hint: 'Kasa/adet girisi'
-      },
-      {
-        label: 'Tahmini',
+        label: 'Talep / Tahmin',
         value: this.formatQuantity(current?.totalOrderEstimatedQuantity),
-        hint: 'Mikro miktar'
+        hint: `Kasa girişi: ${this.formatQuantity(current?.totalOrderInputQuantity)}`
       },
       {
         label: 'Sevk',
         value: this.formatQuantity(current?.totalShipmentQuantity),
-        hint: 'Gerceklesen'
+        hint: incomingTransfer > 0 ? `Şubeden iade: +${this.formatQuantity(incomingTransfer)}` : 'Şubelere giden'
       },
       {
-        label: 'Stok',
+        label: 'Güncel Stok',
         value: this.formatQuantity(current?.totalCurrentStockQuantity),
-        hint: current?.warehouseName?.trim() || 'Depo'
+        hint: current?.warehouseName?.trim() || 'Manav Depo',
+        tone: this.toNumber(current?.totalCurrentStockQuantity) < 0 ? 'danger' : 'default'
+      },
+      {
+        label: 'Eksi Stok',
+        value: String(negativeCount),
+        hint: negativeCount > 0 ? 'Filtrelemek için tıkla' : 'Sorun yok',
+        tone: negativeCount > 0 ? 'danger' : 'accent',
+        filterStatusCode: negativeCount > 0 ? 'negative-stock' : null
       }
     ];
+
+    return cards;
   });
+
+  protected readonly allItems = computed(() => this.overview()?.items ?? []);
+
   protected readonly sortedItems = computed(() => {
-    const rows = [...(this.overview()?.items ?? [])];
+    const activeStatus = this.selectedStatusCode();
+    const sourceRows = this.allItems();
+    const filteredRows =
+      activeStatus === 'negative-stock'
+        ? sourceRows.filter(
+            (item) => item.primaryStatusCode === 'negative-stock' || item.currentStockQuantity < -0.01
+          )
+        : activeStatus
+          ? sourceRows.filter((item) => item.primaryStatusCode === activeStatus)
+          : [...sourceRows];
     const key = this.sortKey();
     const directionMultiplier = this.sortDirection() === 'asc' ? 1 : -1;
 
-    return rows.sort((left, right) => this.compareRows(left, right, key) * directionMultiplier);
+    return [...filteredRows].sort((left, right) => this.compareRows(left, right, key) * directionMultiplier);
   });
+
   protected readonly statusSummaries = computed(() => this.overview()?.statusSummaries ?? []);
   protected readonly selectedDetailTitle = computed(() => {
     const item = this.selectedDetail();
-    return item ? this.getProductTitle(item) : 'Satir Detayi';
+    return item ? this.getProductTitle(item) : 'Satır Detayı';
   });
   protected readonly adjustmentDialogTitle = computed(() => {
     const item = this.adjustmentSourceItem();
-    return item ? this.getProductTitle(item) : 'MNV Duzeltme';
+    return item ? this.getProductTitle(item) : 'MNV Düzeltme';
   });
   protected readonly selectedDetailItem = computed(() => this.selectedDetail());
   protected readonly selectedAdjustmentItem = computed(() => this.adjustmentSourceItem());
@@ -301,9 +376,10 @@ export class ManavOperasyonPaneliListComponent {
   constructor() {
     this.adjustmentForm.controls.direction.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((direction: GreenGrocerOperationsAdjustmentDirection) =>
-        this.syncDocumentSerie(direction)
-      );
+      .subscribe((direction: GreenGrocerOperationsAdjustmentDirection) => {
+        this.adjustmentDirectionSignal.set(direction);
+        this.syncDocumentSerie(direction);
+      });
 
     this.adjustmentForm.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -317,12 +393,58 @@ export class ManavOperasyonPaneliListComponent {
     this.checkPendingAdjustments();
   }
 
+  protected applyQuickRange(range: QuickRangeKey): void {
+    const today = this.getToday();
+    let startDate = today;
+    let endDate = today;
+
+    switch (range) {
+      case 'today':
+        startDate = today;
+        endDate = today;
+        break;
+      case 'yesterday':
+        startDate = this.addDays(today, -1);
+        endDate = startDate;
+        break;
+      case 'last3':
+        startDate = this.addDays(today, -2);
+        endDate = today;
+        break;
+      case 'last7':
+        startDate = this.addDays(today, -6);
+        endDate = today;
+        break;
+      case 'thisMonth':
+        startDate = `${today.slice(0, 7)}-01`;
+        endDate = today;
+        break;
+    }
+
+    this.activeQuickRange.set(range);
+    this.filtersForm.patchValue({ startDate, endDate });
+    this.loadOverview();
+  }
+
+  protected onManualDateChange(): void {
+    this.activeQuickRange.set(null);
+  }
+
+  protected toggleStatusFilter(statusCode: string | null | undefined): void {
+    if (!statusCode) {
+      this.selectedStatusCode.set(null);
+      return;
+    }
+
+    this.selectedStatusCode.update((current) => (current === statusCode ? null : statusCode));
+  }
+
   protected loadOverview(successFeedback?: PageFeedback): void {
     if (!this.canListOperations()) {
       this.feedback.set({
         tone: 'error',
         title: 'Yetki Yok',
-        message: 'Manav operasyon ozetini listelemek icin list yetkisi gerekiyor.'
+        message: 'Manav operasyon özetini listelemek için list yetkisi gerekiyor.'
       });
       return;
     }
@@ -332,7 +454,7 @@ export class ManavOperasyonPaneliListComponent {
       this.feedback.set({
         tone: 'error',
         title: 'Filtre Eksik',
-        message: 'Tarih araligi, limit ve depo alanlarini kontrol edin.'
+        message: 'Tarih aralığı, limit ve depo alanlarını kontrol edin.'
       });
       return;
     }
@@ -358,7 +480,19 @@ export class ManavOperasyonPaneliListComponent {
             return;
           }
 
-          this.overview.set(this.normalizeOverview(overview));
+          const normalized = this.normalizeOverview(overview);
+          this.overview.set(normalized);
+
+          const activeStatus = this.selectedStatusCode();
+          const hasActiveStatus =
+            activeStatus === 'negative-stock'
+              ? (normalized.negativeStockProductCount ?? 0) > 0 ||
+                normalized.statusSummaries.some((summary) => summary.statusCode === activeStatus)
+              : normalized.statusSummaries.some((summary) => summary.statusCode === activeStatus);
+          if (activeStatus && !hasActiveStatus) {
+            this.selectedStatusCode.set(null);
+          }
+
           this.feedback.set(successFeedback ?? null);
         },
         error: (error: unknown) => {
@@ -369,11 +503,85 @@ export class ManavOperasyonPaneliListComponent {
           this.overview.set(null);
           this.feedback.set({
             tone: 'error',
-            title: 'Liste Alinamadi',
+            title: 'Liste Alınamadı',
             message: this.getErrorMessage(error)
           });
         }
       });
+  }
+
+  protected exportCsv(): void {
+    const rows = this.sortedItems();
+    if (!rows.length) {
+      return;
+    }
+
+    const headers = [
+      'Stok Kodu',
+      'Ürün Adı',
+      'Tip',
+      'Birim',
+      'Durum',
+      'Alış Miktar',
+      'Alış Tutar (TL)',
+      'Alış Evrak',
+      'MNV Giriş',
+      'MNV Çıkış',
+      'MNV Net',
+      'Şube Talep (Kasa)',
+      'Şube Tahmini',
+      'Şube Mikro Sipariş',
+      'Sevk Miktar',
+      'Şubeden İade',
+      'Güncel Stok',
+      'Son Sayım',
+      'Sayım Farkı',
+      'Son Sayım Tarihi'
+    ];
+
+    const escapeCell = (value: unknown): string => {
+      const text = value === null || value === undefined ? '' : String(value);
+      return `"${text.replace(/"/g, '""')}"`;
+    };
+
+    const csvLines = [
+      headers.map(escapeCell).join(';'),
+      ...rows.map((item) =>
+        [
+          item.stockCode,
+          item.stockName,
+          this.getTypeLabel(item.modelCode, item.modelName),
+          item.unitName || '',
+          item.primaryStatusName || '',
+          this.formatQuantity(item.purchaseQuantity),
+          this.formatQuantity(item.purchaseAmount),
+          item.purchaseDocumentCount,
+          this.formatQuantity(item.adjustmentInQuantity),
+          this.formatQuantity(item.adjustmentOutQuantity),
+          this.formatSignedQuantity(item.adjustmentNetQuantity),
+          this.formatQuantity(item.orderInputQuantity),
+          this.formatQuantity(item.orderEstimatedQuantity),
+          this.formatQuantity(item.orderMicroQuantity),
+          this.formatQuantity(item.shipmentQuantity),
+          this.formatQuantity(item.incomingTransferQuantity),
+          this.formatQuantity(item.currentStockQuantity),
+          item.lastCountQuantity !== null ? this.formatQuantity(item.lastCountQuantity) : '',
+          item.countDifferenceAtCountDate !== null ? this.formatSignedQuantity(item.countDifferenceAtCountDate) : '',
+          this.formatDate(item.lastCountDate)
+        ]
+          .map(escapeCell)
+          .join(';')
+      )
+    ];
+
+    const blob = new Blob([`\uFEFF${csvLines.join('\r\n')}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const raw = this.filtersForm.getRawValue();
+    link.href = url;
+    link.download = `manav-operasyon-depo-${raw.warehouseNo ?? 56}-${raw.startDate}_${raw.endDate}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   protected sortBy(key: SortKey): void {
@@ -383,7 +591,7 @@ export class ManavOperasyonPaneliListComponent {
     }
 
     this.sortKey.set(key);
-    this.sortDirection.set(key === 'stock' || key === 'status' ? 'asc' : 'desc');
+    this.sortDirection.set(key === 'stock' || key === 'status' || key === 'currentStock' ? 'asc' : 'desc');
   }
 
   protected getSortMark(key: SortKey): string {
@@ -391,7 +599,7 @@ export class ManavOperasyonPaneliListComponent {
       return '';
     }
 
-    return this.sortDirection() === 'asc' ? ' ^' : ' v';
+    return this.sortDirection() === 'asc' ? ' ↑' : ' ↓';
   }
 
   protected setSort(key: SortKey): void {
@@ -421,17 +629,19 @@ export class ManavOperasyonPaneliListComponent {
       this.feedback.set({
         tone: 'error',
         title: 'Yetki Yok',
-        message: 'MNV duzeltmesi kaydetmek icin create yetkisi gerekiyor.'
+        message: 'MNV düzeltmesi kaydetmek için create yetkisi gerekiyor.'
       });
       return;
     }
 
-    const suggestedQuantity = this.getSuggestedAdjustmentQuantity(item);
-    const direction: GreenGrocerOperationsAdjustmentDirection = suggestedQuantity < 0 ? 'decrease' : 'increase';
-    const quantity = Math.abs(suggestedQuantity) || null;
+    const suggestion = this.getSuggestedAdjustment(item);
+    const direction = suggestion.direction;
+    const quantity = suggestion.quantity > 0 ? suggestion.quantity : null;
     const warehouseNo = this.getEffectiveWarehouseNo();
 
     this.adjustmentSourceItem.set(item);
+    this.adjustmentDirectionSignal.set(direction);
+    this.showAdvancedAdjustmentFields.set(false);
     this.clientRequestId.set(this.generateClientRequestId());
     this.forceCreateNew.set(false);
     this.adjustmentFailure.set(null);
@@ -449,14 +659,17 @@ export class ManavOperasyonPaneliListComponent {
       documentNo: '',
       documentSerie: this.getDefaultDocumentSerie(direction),
       counterWarehouseNo: 1,
-      reasonCode: 'weighing-difference',
-      description: item ? `${item.stockCode} ic tartim farki` : '',
+      reasonCode: suggestion.reasonCode,
+      description: suggestion.description,
       creator: 'MANAV',
       acceptor: 'MERKEZ',
-      unitPointer: 1,
-      unitPrice: 0
+      unitPrice: item && item.purchaseUnitPrice > 0 ? Number(item.purchaseUnitPrice.toFixed(2)) : 0
     });
     this.isAdjustmentDialogOpen.set(true);
+  }
+
+  protected toggleAdvancedAdjustmentFields(): void {
+    this.showAdvancedAdjustmentFields.update((open) => !open);
   }
 
   protected closeAdjustmentDialog(): void {
@@ -473,7 +686,9 @@ export class ManavOperasyonPaneliListComponent {
   }
 
   protected applyDirectionDefaults(): void {
-    this.syncDocumentSerie(this.adjustmentForm.controls.direction.value);
+    const dir = this.adjustmentForm.controls.direction.value;
+    this.adjustmentDirectionSignal.set(dir);
+    this.syncDocumentSerie(dir);
   }
 
   protected previewAdjustment(): void {
@@ -482,7 +697,7 @@ export class ManavOperasyonPaneliListComponent {
       this.adjustmentFeedback.set({
         tone: 'error',
         title: 'Bilgi Eksik',
-        message: 'Stok kodu, yon, tarih ve miktar alanlarini kontrol edin.'
+        message: 'Stok kodu, yön, tarih ve miktar alanlarını kontrol edin.'
       });
       return;
     }
@@ -504,7 +719,7 @@ export class ManavOperasyonPaneliListComponent {
           this.previewSignature.set(signature);
           this.adjustmentFeedback.set({
             tone: 'success',
-            title: 'Onizleme Hazir',
+            title: 'Önizleme Hazır',
             message: `${preview.directionName} / ${preview.documentSerie} / ${this.formatQuantity(preview.totalQuantity)}`
           });
         },
@@ -513,7 +728,7 @@ export class ManavOperasyonPaneliListComponent {
           this.previewSignature.set('');
           this.adjustmentFeedback.set({
             tone: 'error',
-            title: 'Onizleme Alinamadi',
+            title: 'Önizleme Alınamadı',
             message: this.getErrorMessage(error)
           });
         }
@@ -528,8 +743,8 @@ export class ManavOperasyonPaneliListComponent {
     if (!this.isPreviewFresh()) {
       this.adjustmentFeedback.set({
         tone: 'error',
-        title: 'Onizleme Gerekli',
-        message: 'Kaydetmeden once guncel bilgilerle onizleme alin.'
+        title: 'Önizleme Gerekli',
+        message: 'Kaydetmeden önce güncel bilgilerle önizleme alın.'
       });
       return;
     }
@@ -561,17 +776,17 @@ export class ManavOperasyonPaneliListComponent {
           this.adjustmentResult.set(result);
           this.adjustmentFeedback.set({
             tone: 'success',
-            title: 'Duzeltme Yazildi',
-            message: `${result.documentSerie}/${result.documentOrderNo} olustu.`
+            title: 'Düzeltme Kaydedildi',
+            message: `${result.documentSerie}/${result.documentOrderNo} fişi oluşturuldu.`
           });
           this.loadOverview({
             tone: 'success',
-            title: 'Panel Guncellendi',
-            message: 'MNV duzeltmesi sonrasi operasyon ozeti yenilendi.'
+            title: 'Panel Güncellendi',
+            message: `${result.documentSerie}/${result.documentOrderNo} kaydı sonrası operasyon özeti yenilendi.`
           });
         },
         error: (error: HttpErrorResponse) => {
-          const failure = classifySafeCreateFailure(error, 'MNV duzeltmesi kaydedilemedi.');
+          const failure = classifySafeCreateFailure(error, 'MNV düzeltmesi kaydedilemedi.');
           this.adjustmentFailure.set(failure);
           if (failure.retryable === true || error.status === 409) {
             this.safeCreatePendingStore.markFailure(
@@ -584,7 +799,7 @@ export class ManavOperasyonPaneliListComponent {
           }
           this.adjustmentFeedback.set({
             tone: 'error',
-            title: 'Kayit Basarisiz',
+            title: 'Kayıt Başarısız',
             message: failure.message
           });
         }
@@ -629,8 +844,8 @@ export class ManavOperasyonPaneliListComponent {
             this.safeCreatePendingStore.markFailure(record.scope, clientRequestId, {
               message: status.errorMessage
                 || (normalizedStatus === 'processing'
-                  ? 'MNV duzeltmesi backend tarafinda isleniyor.'
-                  : 'MNV duzeltmesi tamamlanamadi.'),
+                  ? 'MNV düzeltmesi backend tarafında işleniyor.'
+                  : 'MNV düzeltmesi tamamlanamadı.'),
               errorCode: status.errorCode,
               retryable: normalizedStatus === 'processing' ? true : status.retryable,
               recoveryState: status.recoveryState,
@@ -641,7 +856,7 @@ export class ManavOperasyonPaneliListComponent {
             });
           },
           error: () => {
-            // Yerel istek korunur; kullanici yeni bir duzeltme acmaya devam edebilir.
+            // Yerel istek korunur; kullanıcı yeni bir düzeltme açmaya devam edebilir.
           }
         });
     }
@@ -684,7 +899,7 @@ export class ManavOperasyonPaneliListComponent {
       case '11':
         return 'Sebze';
       case '12':
-        return 'Yesillik';
+        return 'Yeşillik';
       case '23':
         return 'Manav Sarf';
       default:
@@ -695,24 +910,50 @@ export class ManavOperasyonPaneliListComponent {
   protected getStatusClass(
     itemOrStatusCode: GreenGrocerOperationsOverviewItemDto | string | null | undefined
   ): string {
-    const status =
+    const status = (
       typeof itemOrStatusCode === 'string'
-        ? itemOrStatusCode.toLowerCase()
-        : itemOrStatusCode?.primaryStatusCode?.toLowerCase() ?? '';
+        ? itemOrStatusCode
+        : itemOrStatusCode?.primaryStatusCode ?? ''
+    ).toLowerCase();
 
-    if (status.includes('risk') || status.includes('negative') || status.includes('problem')) {
+    if (
+      status === 'negative-stock' ||
+      status === 'count-difference' ||
+      status.includes('risk') ||
+      status.includes('negative') ||
+      status.includes('problem')
+    ) {
       return 'status-danger';
     }
 
-    if (status.includes('missing') || status.includes('warning') || status.includes('open')) {
+    if (
+      status === 'order-waiting-shipment' ||
+      status === 'purchase-without-adjustment' ||
+      status.includes('missing') ||
+      status.includes('warning') ||
+      status.includes('open')
+    ) {
       return 'status-warning';
+    }
+
+    if (status === 'watch') {
+      return 'status-neutral';
     }
 
     return 'status-balanced';
   }
 
+  protected getFlagLabels(item: GreenGrocerOperationsOverviewItemDto): string[] {
+    if (!item.flags?.length) {
+      return [];
+    }
+
+    return item.flags.map((flag) => FLAG_LABELS[flag] ?? flag);
+  }
+
   protected getFlagText(item: GreenGrocerOperationsOverviewItemDto): string {
-    return item.flags?.length ? item.flags.join(', ') : '-';
+    const labels = this.getFlagLabels(item);
+    return labels.length ? labels.join(', ') : '-';
   }
 
   private buildOverviewRequest(): GreenGrocerOperationsOverviewHttpRequest {
@@ -800,16 +1041,49 @@ export class ManavOperasyonPaneliListComponent {
     return null;
   }
 
-  private getSuggestedAdjustmentQuantity(
+  private getSuggestedAdjustment(
     item: GreenGrocerOperationsOverviewItemDto | null
-  ): number {
-    const countDifference = this.toNumber(item?.countDifferenceAtCountDate);
-
-    if (countDifference !== 0) {
-      return countDifference;
+  ): {
+    direction: GreenGrocerOperationsAdjustmentDirection;
+    quantity: number;
+    reasonCode: string;
+    description: string;
+  } {
+    if (!item) {
+      return {
+        direction: 'increase',
+        quantity: 0,
+        reasonCode: 'weighing-difference',
+        description: ''
+      };
     }
 
-    return 0;
+    const currentStock = this.toNumber(item.currentStockQuantity);
+    if (currentStock < -0.01) {
+      return {
+        direction: 'increase',
+        quantity: Number(Math.abs(currentStock).toFixed(2)),
+        reasonCode: 'weighing-difference',
+        description: `${item.stockCode} eksi stok düzeltmesi`
+      };
+    }
+
+    const countDifference = this.toNumber(item.countDifferenceAtCountDate);
+    if (Math.abs(countDifference) > 0.01) {
+      return {
+        direction: countDifference < 0 ? 'decrease' : 'increase',
+        quantity: Number(Math.abs(countDifference).toFixed(2)),
+        reasonCode: 'count-review',
+        description: `${item.stockCode} sayım farkı düzeltmesi`
+      };
+    }
+
+    return {
+      direction: 'increase',
+      quantity: 0,
+      reasonCode: 'weighing-difference',
+      description: `${item.stockCode} iç tartım farkı`
+    };
   }
 
   private syncDocumentSerie(direction: GreenGrocerOperationsAdjustmentDirection): void {
@@ -825,12 +1099,19 @@ export class ManavOperasyonPaneliListComponent {
   private normalizeOverview(
     overview: GreenGrocerOperationsOverviewDto | null | undefined
   ): GreenGrocerOperationsOverviewDto {
+    const items = (overview?.items ?? []).map((item) => ({
+      ...item,
+      incomingTransferQuantity: this.toNumber(item.incomingTransferQuantity),
+      incomingTransferDocumentCount: item.incomingTransferDocumentCount ?? 0,
+      lastIncomingTransferDate: item.lastIncomingTransferDate ?? null
+    }));
+
     return {
       warehouseNo: overview?.warehouseNo ?? null,
       warehouseName: overview?.warehouseName ?? null,
       startDate: overview?.startDate ?? this.filtersForm.controls.startDate.value,
       endDate: overview?.endDate ?? this.filtersForm.controls.endDate.value,
-      productCount: overview?.productCount ?? overview?.items?.length ?? 0,
+      productCount: overview?.productCount ?? items.length,
       totalCurrentStockQuantity: this.toNumber(overview?.totalCurrentStockQuantity),
       totalPurchaseQuantity: this.toNumber(overview?.totalPurchaseQuantity),
       totalPurchaseAmount: this.toNumber(overview?.totalPurchaseAmount),
@@ -841,8 +1122,11 @@ export class ManavOperasyonPaneliListComponent {
       totalOrderEstimatedQuantity: this.toNumber(overview?.totalOrderEstimatedQuantity),
       totalShipmentQuantity: this.toNumber(overview?.totalShipmentQuantity),
       totalLatestCountQuantity: this.toNumber(overview?.totalLatestCountQuantity),
+      totalIncomingTransferQuantity: this.toNumber(overview?.totalIncomingTransferQuantity),
+      negativeStockProductCount:
+        overview?.negativeStockProductCount ?? items.filter((item) => item.currentStockQuantity < -0.01).length,
       statusSummaries: overview?.statusSummaries ?? [],
-      items: overview?.items ?? []
+      items
     };
   }
 
@@ -864,7 +1148,7 @@ export class ManavOperasyonPaneliListComponent {
       case 'adjustment':
         return this.toNumber(left.adjustmentNetQuantity) - this.toNumber(right.adjustmentNetQuantity);
       case 'order':
-        return this.toNumber(left.orderInputQuantity) - this.toNumber(right.orderInputQuantity);
+        return this.toNumber(left.orderEstimatedQuantity) - this.toNumber(right.orderEstimatedQuantity);
       case 'estimated':
         return this.toNumber(left.orderEstimatedQuantity) - this.toNumber(right.orderEstimatedQuantity);
       case 'shipment':
@@ -903,10 +1187,10 @@ export class ManavOperasyonPaneliListComponent {
   private getErrorMessage(error: unknown): string {
     if (error instanceof HttpErrorResponse) {
       const message = this.readErrorMessage(error.error);
-      return message || `API hatasi: ${error.status}`;
+      return message || `API hatası: ${error.status}`;
     }
 
-    return error instanceof Error ? error.message : 'Islem tamamlanamadi.';
+    return error instanceof Error ? error.message : 'İşlem tamamlanamadı.';
   }
 
   private readErrorMessage(errorBody: unknown): string {

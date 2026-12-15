@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, input, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, input, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
@@ -29,13 +29,51 @@ export class KasaHareketGunlukSatisIadeRaporuComponent {
   protected readonly filterForm = new FormGroup({
     startDate: new FormControl<string>(this.today, { nonNullable: true }),
     endDate: new FormControl<string>(this.getNextDate(this.today), { nonNullable: true }),
-    branchNo: new FormControl<number | null>(null)
+    branchNo: new FormControl<number | null>(null),
+    source: new FormControl<string>('all', { nonNullable: true })
   });
+  protected readonly totalReceipts = computed(() =>
+    this.rows().reduce((sum, r) => sum + (r.receiptCount ?? 0), 0)
+  );
+  protected readonly totalRefundCount = computed(() =>
+    this.rows().reduce((sum, r) => sum + (r.refundCount ?? 0), 0)
+  );
+  protected readonly totalGrossSales = computed(() =>
+    this.rows().reduce((sum, r) => sum + (r.grossSales ?? 0), 0)
+  );
+  protected readonly totalLegacySales = computed(() =>
+    this.rows().reduce((sum, r) => sum + (r.legacyGrossSales ?? 0), 0)
+  );
+  protected readonly totalShopigoSales = computed(() =>
+    this.rows().reduce((sum, r) => sum + (r.shopigoGrossSales ?? 0), 0)
+  );
+  protected readonly totalTrendyolSales = computed(() =>
+    this.rows().reduce((sum, r) => sum + (r.trendyolSales ?? 0), 0)
+  );
+  protected readonly totalRefunds = computed(() =>
+    this.rows().reduce((sum, r) => sum + (r.totalRefund ?? 0), 0)
+  );
+  protected readonly totalNetSales = computed(() =>
+    this.rows().reduce((sum, r) => sum + (r.netSales ?? 0), 0)
+  );
   private readonly destroyRef = inject(DestroyRef);
   private readonly kasaIslemleriService = inject(KasaIslemleriService);
 
+  protected getPosSourceBadgeClass(posSource: string | null | undefined): string {
+    switch (posSource) {
+      case 'shopigo':
+        return 'source-shopigo';
+      case 'trendyol':
+        return 'source-trendyol';
+      case 'mixed':
+        return 'source-mixed';
+      default:
+        return 'source-legacy';
+    }
+  }
+
   protected fetchReport(): void {
-    const { startDate, endDate, branchNo } = this.filterForm.getRawValue();
+    const { startDate, endDate, branchNo, source } = this.filterForm.getRawValue();
 
     if (!startDate || !endDate || startDate >= endDate) {
       this.rows.set([]);
@@ -54,7 +92,8 @@ export class KasaHareketGunlukSatisIadeRaporuComponent {
       .getKasaHareketGunlukSatisIadeRaporu({
         startDate,
         endDate,
-        branchNo: branchNo ?? undefined
+        branchNo: branchNo ?? undefined,
+        ...(source && source !== 'all' ? { source } : {})
       })
       .pipe(
         takeUntilDestroyed(this.destroyRef),

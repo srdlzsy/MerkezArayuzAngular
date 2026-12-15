@@ -325,6 +325,9 @@ export interface GreenGrocerOperationsOverviewItemDto {
   primaryStatusCode: string;
   primaryStatusName: string;
   flags: string[];
+  incomingTransferQuantity?: number;
+  incomingTransferDocumentCount?: number;
+  lastIncomingTransferDate?: string | null;
 }
 
 export interface GreenGrocerOperationsOverviewDto {
@@ -345,6 +348,8 @@ export interface GreenGrocerOperationsOverviewDto {
   totalLatestCountQuantity: number;
   statusSummaries: GreenGrocerOperationsStatusSummaryDto[];
   items: GreenGrocerOperationsOverviewItemDto[];
+  totalIncomingTransferQuantity?: number;
+  negativeStockProductCount?: number;
 }
 
 export interface GreenGrocerOperationsAdjustmentLineHttpRequest {
