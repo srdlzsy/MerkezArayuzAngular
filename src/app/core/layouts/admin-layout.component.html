@@ -87,7 +87,14 @@
           <span>Duyurular</span>
           <strong>{{ unreadAnnouncementCount() }} okunmamis</strong>
         </div>
-        <button type="button" class="announcement-refresh" (click)="loadAnnouncementInbox()" [disabled]="announcementsLoading()">
+        <button
+          type="button"
+          class="announcement-refresh"
+          title="Duyuruları yenile"
+          aria-label="Duyuruları yenile"
+          (click)="loadAnnouncementInbox()"
+          [disabled]="announcementsLoading()"
+        >
           <i class="fa-solid" [ngClass]="announcementsLoading() ? 'fa-circle-notch fa-spin' : 'fa-rotate'"></i>
         </button>
       </header>

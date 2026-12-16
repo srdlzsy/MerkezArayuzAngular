@@ -5654,6 +5654,18 @@ export class TrendyolGoListComponent {
   }
 
   protected trackByStore = (_index: number, store: TrendyolGoStoreMappingDto): number => store.storeId;
+  protected trackDirectItem = (
+    _index: number,
+    item: ITrendyolGoDirectPriceStockItemApiDto
+  ): string => item.barcode;
+  protected trackCatalogItem = (
+    index: number,
+    item: ITrendyolGoCatalogPreviewItemApiDto
+  ): string => item.barcode || item.stockCode || `catalog-${index}`;
+  protected trackBatchDetailItem = (
+    index: number,
+    item: ITrendyolGoBatchItemRowView
+  ): string => `${item.barcode || item.stockCode || 'row'}-${index}`;
   protected trackByOrder = (index: number, order: JsonRecord): string =>
     this.getPackageId(order) || this.getOrderId(order) || this.getOrderNumber(order) || `${index}`;
 

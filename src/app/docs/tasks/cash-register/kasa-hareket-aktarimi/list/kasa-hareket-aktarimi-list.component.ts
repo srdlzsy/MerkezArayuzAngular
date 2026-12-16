@@ -2224,6 +2224,10 @@ export class KasaHareketAktarimiListComponent {
     const rawSource = this.ekRaporFilterForm.controls.source.value;
     const source = rawSource && rawSource !== 'all' ? rawSource : undefined;
 
+    if (!this.validateEkRaporDates(subTab, date, startDate, endDate)) {
+      return;
+    }
+
     switch (subTab) {
       case 'kasa-z-detay':
         this.kasaZDetayLoading.set(true);
@@ -2262,9 +2266,6 @@ export class KasaHareketAktarimiListComponent {
           });
         break;
       case 'fis-iptal':
-        if (!this.validateDateRange(startDate, endDate, 'Fis iptal raporu tarih araligi hatali.')) {
-          return;
-        }
         this.fisIptalLoading.set(true);
         this.selectedFisIptalDetay.set(null);
         this.kasaIslemleriService
@@ -2284,9 +2285,6 @@ export class KasaHareketAktarimiListComponent {
           });
         break;
       case 'gider-pusulasi':
-        if (!this.validateDateRange(startDate, endDate, 'Gider pusulasi tarih araligi hatali.')) {
-          return;
-        }
         this.giderPusulasiLoading.set(true);
         this.selectedGiderPusulasiDetay.set(null);
         this.kasaIslemleriService
@@ -2306,9 +2304,6 @@ export class KasaHareketAktarimiListComponent {
           });
         break;
       case 'trendyol':
-        if (!this.validateDateRange(startDate, endDate, 'Trendyol raporu tarih araligi hatali.')) {
-          return;
-        }
         this.trendyolLoading.set(true);
         this.kasaIslemleriService
           .getKasaHareketTrendyolRaporu({ startDate, endDate, branchNo, source })
@@ -2345,9 +2340,6 @@ export class KasaHareketAktarimiListComponent {
           });
         break;
       case 'kdv-uyumsuzluk':
-        if (!this.validateDateRange(startDate, endDate, 'KDV raporu tarih araligi eksik veya hatali.')) {
-          return;
-        }
         this.kdvUyumsuzlukLoading.set(true);
         this.kasaIslemleriService
           .getKasaHareketKdvUyumsuzlukRaporu(this.buildKdvUyumsuzlukRequest())
@@ -2421,6 +2413,10 @@ export class KasaHareketAktarimiListComponent {
   }
 
   protected exportEkRaporExcel(): void {
+    if (this.ekRaporExporting()) {
+      return;
+    }
+
     const subTab = this.activeEkRaporTab();
     const branchNo = this.ekRaporFilterForm.controls.branchNo.value || undefined;
     const date = this.ekRaporFilterForm.controls.date.value;
@@ -2429,74 +2425,126 @@ export class KasaHareketAktarimiListComponent {
     const rawSource = this.ekRaporFilterForm.controls.source.value;
     const source = rawSource && rawSource !== 'all' ? rawSource : undefined;
 
+    if (!this.validateEkRaporDates(subTab, date, startDate, endDate)) {
+      return;
+    }
+
+    let request$: Observable<Blob> | null = null;
+    let fileName = '';
+    let errorMessage = 'Disa aktarilamadi.';
+
     switch (subTab) {
       case 'birlik-kart':
-        this.kasaIslemleriService.exportKasaHareketBirlikKartRaporu({ date, branchNo, source }).subscribe({
-          next: (blob: Blob) => this.downloadBlob(blob, `birlik-kart-rapor-${this.toCompactDate(date)}.csv`),
-          error: (err: unknown) => this.excelExportErrorMessage.set(this.getErrorMessage(err, 'Disa aktarilamadi.'))
+        request$ = this.kasaIslemleriService.exportKasaHareketBirlikKartRaporu({
+          date,
+          branchNo,
+          source
         });
+        fileName = `birlik-kart-rapor-${this.toCompactDate(date)}.csv`;
         break;
       case 'fis-iptal':
-        this.kasaIslemleriService.exportKasaHareketFisIptalRaporu({ startDate, endDate, branchNo, source }).subscribe({
-          next: (blob: Blob) =>
-            this.downloadBlob(
-              blob,
-              `fis-iptal-rapor-${this.toCompactDate(startDate)}-${this.toCompactDate(endDate)}.csv`
-            ),
-          error: (err: unknown) => this.excelExportErrorMessage.set(this.getErrorMessage(err, 'Disa aktarilamadi.'))
+        request$ = this.kasaIslemleriService.exportKasaHareketFisIptalRaporu({
+          startDate,
+          endDate,
+          branchNo,
+          source
         });
+        fileName =
+          `fis-iptal-rapor-${this.toCompactDate(startDate)}-${this.toCompactDate(endDate)}.csv`;
         break;
       case 'gider-pusulasi':
-        this.kasaIslemleriService.exportKasaHareketGiderPusulasiRaporu({ startDate, endDate, branchNo, source }).subscribe({
-          next: (blob: Blob) =>
-            this.downloadBlob(
-              blob,
-              `gider-pusulasi-rapor-${this.toCompactDate(startDate)}-${this.toCompactDate(endDate)}.csv`
-            ),
-          error: (err: unknown) => this.excelExportErrorMessage.set(this.getErrorMessage(err, 'Disa aktarilamadi.'))
+        request$ = this.kasaIslemleriService.exportKasaHareketGiderPusulasiRaporu({
+          startDate,
+          endDate,
+          branchNo,
+          source
         });
+        fileName =
+          `gider-pusulasi-rapor-${this.toCompactDate(startDate)}-${this.toCompactDate(endDate)}.csv`;
         break;
       case 'trendyol':
-        this.kasaIslemleriService.exportKasaHareketTrendyolRaporu({ startDate, endDate, branchNo, source }).subscribe({
-          next: (blob: Blob) =>
-            this.downloadBlob(
-              blob,
-              `trendyol-rapor-${this.toCompactDate(startDate)}-${this.toCompactDate(endDate)}.csv`
-            ),
-          error: (err: unknown) => this.excelExportErrorMessage.set(this.getErrorMessage(err, 'Disa aktarilamadi.'))
+        request$ = this.kasaIslemleriService.exportKasaHareketTrendyolRaporu({
+          startDate,
+          endDate,
+          branchNo,
+          source
         });
+        fileName =
+          `trendyol-rapor-${this.toCompactDate(startDate)}-${this.toCompactDate(endDate)}.csv`;
         break;
       case 'nakit':
-        this.kasaIslemleriService.exportKasaHareketNakitRaporu({ date, branchNo, source }).subscribe({
-          next: (blob: Blob) => this.downloadBlob(blob, `nakit-rapor-${this.toCompactDate(date)}.csv`),
-          error: (err: unknown) => this.excelExportErrorMessage.set(this.getErrorMessage(err, 'Disa aktarilamadi.'))
+        request$ = this.kasaIslemleriService.exportKasaHareketNakitRaporu({
+          date,
+          branchNo,
+          source
         });
+        fileName = `nakit-rapor-${this.toCompactDate(date)}.csv`;
         break;
       case 'kdv-uyumsuzluk':
-        if (this.ekRaporExporting()) {
-          return;
-        }
-        this.ekRaporExporting.set(true);
-        this.kasaIslemleriService
-          .exportKasaHareketKdvUyumsuzlukRaporu(this.buildKdvUyumsuzlukRequest())
-          .pipe(
-            takeUntilDestroyed(this.destroyRef),
-            finalize(() => this.ekRaporExporting.set(false))
-          )
-          .subscribe({
-            next: (blob: Blob) => this.downloadBlob(blob,
-              `fatura-kdv-uyumsuzluk-${this.toCompactDate(startDate)}-${this.toCompactDate(endDate)}.csv`),
-            error: (err: unknown) => this.excelExportErrorMessage.set(
-              this.getErrorMessage(err, 'KDV raporu indirilemedi.'))
-          });
+        request$ = this.kasaIslemleriService.exportKasaHareketKdvUyumsuzlukRaporu(
+          this.buildKdvUyumsuzlukRequest()
+        );
+        fileName =
+          `fatura-kdv-uyumsuzluk-${this.toCompactDate(startDate)}-${this.toCompactDate(endDate)}.csv`;
+        errorMessage = 'KDV raporu indirilemedi.';
         break;
       case 'kasa-z-detay':
-        this.kasaIslemleriService.exportKasaHareketKasaZDetay({ date, branchNo, source }).subscribe({
-          next: (blob: Blob) => this.downloadBlob(blob, `kasa-z-detay-${this.toCompactDate(date)}.csv`),
-          error: (err: unknown) => this.excelExportErrorMessage.set(this.getErrorMessage(err, 'Disa aktarilamadi.'))
+        request$ = this.kasaIslemleriService.exportKasaHareketKasaZDetay({
+          date,
+          branchNo,
+          source
         });
+        fileName = `kasa-z-detay-${this.toCompactDate(date)}.csv`;
         break;
     }
+
+    if (!request$) {
+      return;
+    }
+
+    this.excelExportErrorMessage.set(null);
+    this.ekRaporExporting.set(true);
+    request$
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.ekRaporExporting.set(false))
+      )
+      .subscribe({
+        next: (blob: Blob) => this.downloadBlob(blob, fileName),
+        error: (err: unknown) =>
+          this.excelExportErrorMessage.set(this.getErrorMessage(err, errorMessage))
+      });
+  }
+
+  private validateEkRaporDates(
+    subTab: EkRaporSubTab,
+    date: string,
+    startDate: string,
+    endDate: string
+  ): boolean {
+    if (
+      subTab === 'fis-iptal' ||
+      subTab === 'gider-pusulasi' ||
+      subTab === 'trendyol' ||
+      subTab === 'kdv-uyumsuzluk'
+    ) {
+      return this.validateDateRange(
+        startDate,
+        endDate,
+        'Rapor baslangic ve bitis tarihlerini kontrol edin.'
+      );
+    }
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      this.feedback.set({
+        tone: 'error',
+        title: 'Tarih hatali',
+        message: 'Rapor tarihini secin.'
+      });
+      return false;
+    }
+
+    return true;
   }
 
   private buildKdvUyumsuzlukRequest(): KasaHareketVatMismatchReportHttpRequest {

@@ -1730,7 +1730,11 @@
               [disabled]="ekRaporExporting()"
               (click)="exportEkRaporExcel()"
             >
-              <i class="fa-solid fa-file-excel"></i> Excel / CSV Indir
+              <i
+                class="fa-solid"
+                [ngClass]="ekRaporExporting() ? 'fa-circle-notch fa-spin' : 'fa-file-excel'"
+              ></i>
+              {{ ekRaporExporting() ? 'Hazirlaniyor...' : 'Excel / CSV Indir' }}
             </button>
           </div>
         </form>

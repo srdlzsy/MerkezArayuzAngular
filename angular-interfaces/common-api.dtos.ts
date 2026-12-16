@@ -54,6 +54,10 @@ export type ISafeWriteRecommendedActionApiDto =
   | 'WaitAndCheck'
   | 'RetrySameRequest'
   | 'RecheckExisting'
+  | 'EditAndRetry'
+  | 'RefreshList'
+  | 'RefineFilters'
+  | 'ReviewVatReport'
   | 'RestoreOriginalRequest'
   | 'NeedsReview'
   | 'ClearCancelled';

@@ -648,18 +648,34 @@ export abstract class ApiTaskListPageBase<
     const retryDelay = response.retryAfterSeconds
       ? ` ${response.retryAfterSeconds} saniye sonra tekrar kontrol edin.`
       : '';
-    const failure = {
-      message: response.errorMessage
-        || (status === 'processing'
-          ? `Kayit backend tarafinda isleniyor.${retryDelay}`
-          : `Kayit tamamlanamadi.${retryDelay}`),
-      errorCode: response.errorCode,
-      retryable: status === 'processing' ? true : response.retryable,
-      recoveryState: response.recoveryState,
-      recommendedAction: recommendedAction || (status === 'processing' ? 'WaitAndCheck' : 'NeedsReview'),
-      blocksSubmit: recommendedAction !== 'RetrySameRequest',
-      allowsNewAttempt: false
-    };
+    const detail = response.errorMessage
+      || (status === 'processing'
+        ? `Kayit backend tarafinda isleniyor.${retryDelay}`
+        : `Kayit tamamlanamadi.${retryDelay}`);
+    const failure = classifySafeCreateFailure(
+      new HttpErrorResponse({
+        status: 409,
+        error: {
+          detail,
+          errorCode: response.errorCode,
+          retryable: status === 'processing' ? true : response.retryable,
+          recoveryState: response.recoveryState,
+          recommendedAction:
+            recommendedAction || (status === 'processing' ? 'WaitAndCheck' : 'NeedsReview')
+        }
+      }),
+      detail
+    );
+
+    if (failure.allowsNewAttempt) {
+      this.scheduledSafeCreateChecks.delete(clientRequestId);
+      this.safeCreatePendingStore.remove(pending.scope, clientRequestId);
+      this.errorMessage.set(failure.message);
+      if (failure.recommendedAction === 'RefreshList') {
+        this.loadRows();
+      }
+      return;
+    }
 
     this.safeCreatePendingStore.markFailure(pending.scope, clientRequestId, failure);
     this.errorMessage.set(failure.message);

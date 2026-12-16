@@ -573,6 +573,7 @@
                 type="button"
                 class="icon-button order-expand-btn"
                 [title]="isOrderCardExpanded(card.key) ? 'Daralt' : 'Kalemleri Göster'"
+                [attr.aria-label]="isOrderCardExpanded(card.key) ? 'Sipariş kalemlerini daralt' : 'Sipariş kalemlerini göster'"
                 (click)="toggleOrderCard(card.key)"
               >
                 <i
@@ -1028,11 +1029,23 @@
     <div class="preview-table-pager" *ngIf="claimsTotalPages() > 1">
       <span>Toplam {{ claimsTotalElements() }} iade</span>
       <div class="pager">
-        <button type="button" (click)="loadClaims(claimsPage() - 1)" [disabled]="claimsPage() === 0 || claimsLoading()">
+        <button
+          type="button"
+          title="Önceki iade sayfası"
+          aria-label="Önceki iade sayfası"
+          (click)="loadClaims(claimsPage() - 1)"
+          [disabled]="claimsPage() === 0 || claimsLoading()"
+        >
           <i class="fa-solid fa-chevron-left"></i>
         </button>
         <strong>{{ claimsPage() + 1 }} / {{ claimsTotalPages() }}</strong>
-        <button type="button" (click)="loadClaims(claimsPage() + 1)" [disabled]="claimsPage() + 1 >= claimsTotalPages() || claimsLoading()">
+        <button
+          type="button"
+          title="Sonraki iade sayfası"
+          aria-label="Sonraki iade sayfası"
+          (click)="loadClaims(claimsPage() + 1)"
+          [disabled]="claimsPage() + 1 >= claimsTotalPages() || claimsLoading()"
+        >
           <i class="fa-solid fa-chevron-right"></i>
         </button>
       </div>
@@ -1216,11 +1229,23 @@
     <div class="preview-table-pager" *ngIf="storeProductsTotalPages() > 1">
       <span>Toplam {{ storeProductsTotalElements() }} ürün</span>
       <div class="pager">
-        <button type="button" (click)="loadStoreProducts(storeProductsPage() - 1)" [disabled]="storeProductsPage() === 0 || storeProductsLoading()">
+        <button
+          type="button"
+          title="Önceki ürün sayfası"
+          aria-label="Önceki ürün sayfası"
+          (click)="loadStoreProducts(storeProductsPage() - 1)"
+          [disabled]="storeProductsPage() === 0 || storeProductsLoading()"
+        >
           <i class="fa-solid fa-chevron-left"></i>
         </button>
         <strong>{{ storeProductsPage() + 1 }} / {{ storeProductsTotalPages() }}</strong>
-        <button type="button" (click)="loadStoreProducts(storeProductsPage() + 1)" [disabled]="storeProductsPage() + 1 >= storeProductsTotalPages() || storeProductsLoading()">
+        <button
+          type="button"
+          title="Sonraki ürün sayfası"
+          aria-label="Sonraki ürün sayfası"
+          (click)="loadStoreProducts(storeProductsPage() + 1)"
+          [disabled]="storeProductsPage() + 1 >= storeProductsTotalPages() || storeProductsLoading()"
+        >
           <i class="fa-solid fa-chevron-right"></i>
         </button>
       </div>
@@ -1418,6 +1443,7 @@
                 (click)="previewDirectStore(store.storeId)"
                 [disabled]="loadingDirectPreview()"
                 [title]="store.storeName + ' ürün listesini göster'"
+                [attr.aria-label]="store.storeName + ' ürün listesini göster'"
               >
                 <i class="fa-solid fa-eye"></i>
               </button>
@@ -1700,7 +1726,7 @@
             </thead>
             <tbody>
               <tr
-                *ngFor="let item of visibleDirectItems()"
+                *ngFor="let item of visibleDirectItems(); trackBy: trackDirectItem"
                 [class.is-selected]="selectedDirectBarcodes().has(item.barcode)"
                 (click)="toggleDirectItem(item.barcode)"
               >
@@ -2231,7 +2257,7 @@
           </thead>
           <tbody>
             <tr
-              *ngFor="let item of visibleCatalogItems()"
+              *ngFor="let item of visibleCatalogItems(); trackBy: trackCatalogItem"
               [class.is-selected]="isCatalogItemSelected(item)"
             >
               <td>
@@ -4682,7 +4708,10 @@
                 </tr>
               </thead>
               <tbody>
-                <tr *ngFor="let row of filteredBatchDetailItems()" [class.is-issue-row]="row.isFailed">
+                <tr
+                  *ngFor="let row of filteredBatchDetailItems(); trackBy: trackBatchDetailItem"
+                  [class.is-issue-row]="row.isFailed"
+                >
                   <td>
                     <button
                       type="button"

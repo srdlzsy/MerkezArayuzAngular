@@ -25,6 +25,10 @@ export type SafeCreateConflictCode =
   | 'WAREHOUSE_ORDER_LINE_CLOSED'
   | 'CREATE_REFERENCE_NOT_FOUND'
   | 'MIKRO_BUSINESS_RULE_REJECTED'
+  | 'SAFE_WRITE_VALIDATION_REJECTED'
+  | 'MIKRO_DOCUMENT_AMBIGUOUS'
+  | 'MIKRO_POS_DOCUMENT_SEQUENCE_CONFLICT'
+  | 'POS_LEGACY_VAT_RATE_CONFLICT'
   | 'SAFE_WRITE_RETRY_ALLOWED'
   | 'SAFE_WRITE_CANCELLED'
   | 'CLIENT_REQUEST_PAYLOAD_MISMATCH';
@@ -36,6 +40,8 @@ export type SafeCreateRecommendedAction =
   | 'RecheckExisting'
   | 'EditAndRetry'
   | 'RefreshList'
+  | 'RefineFilters'
+  | 'ReviewVatReport'
   | 'RestoreOriginalRequest'
   | 'NeedsReview'
   | 'ClearCancelled';
@@ -110,7 +116,8 @@ export function classifySafeCreateFailure(
     recommendedAction === 'EditAndRetry' ||
     errorCode === 'MIKRO_DOCUMENT_IDENTITY_CONFLICT' ||
     errorCode === 'CREATE_REFERENCE_NOT_FOUND' ||
-    errorCode === 'MIKRO_BUSINESS_RULE_REJECTED'
+    errorCode === 'MIKRO_BUSINESS_RULE_REJECTED' ||
+    errorCode === 'SAFE_WRITE_VALIDATION_REJECTED'
   ) {
     return {
       message: `${message} Bilgileri duzeltip yeniden kaydedebilirsiniz.`,
@@ -136,6 +143,37 @@ export function classifySafeCreateFailure(
       recommendedAction: 'RefreshList',
       blocksSubmit: false,
       allowsNewAttempt: true,
+    };
+  }
+
+  if (
+    recommendedAction === 'RefineFilters' ||
+    errorCode === 'MIKRO_DOCUMENT_AMBIGUOUS'
+  ) {
+    return {
+      message: `${message} Belgeyi ayirt etmek icin filtreleri daraltin.`,
+      errorCode,
+      retryable: false,
+      recoveryState,
+      recommendedAction: 'RefineFilters',
+      blocksSubmit: true,
+      allowsNewAttempt: false,
+    };
+  }
+
+  if (
+    recommendedAction === 'ReviewVatReport' ||
+    errorCode === 'POS_LEGACY_VAT_RATE_CONFLICT' ||
+    errorCode === 'MIKRO_POS_DOCUMENT_SEQUENCE_CONFLICT'
+  ) {
+    return {
+      message: `${message} Kaynak veriyi ve ilgili kontrol raporunu inceleyin.`,
+      errorCode,
+      retryable: false,
+      recoveryState,
+      recommendedAction: recommendedAction || 'NeedsReview',
+      blocksSubmit: true,
+      allowsNewAttempt: false,
     };
   }
 

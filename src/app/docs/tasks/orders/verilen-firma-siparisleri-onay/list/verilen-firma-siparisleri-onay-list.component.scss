@@ -33,6 +33,7 @@
   .head-summary {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 0.75rem;
 
     .scope-chip {
@@ -82,6 +83,12 @@
   font-size: 0.9rem;
 }
 
+.batch-result.alert-danger {
+  border-color: #fecaca;
+  background: #fff1f2;
+  color: #991b1b;
+}
+
 .filter-panel {
   background: var(--surface-card, #ffffff);
   border: 1px solid var(--surface-border, #e2e8f0);
@@ -118,6 +125,10 @@
       min-width: 240px;
     }
 
+    .date-field input {
+      min-width: 148px;
+    }
+
     .btn-refresh {
       background: var(--primary, #0066cc);
       color: #fff;
@@ -143,12 +154,45 @@
   }
 }
 
+.filter-error {
+  margin: 0.65rem 0 0;
+  color: #b91c1c;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
 .table-section {
   background: var(--surface-card, #fff);
   border: 1px solid var(--surface-border, #e2e8f0);
   border-radius: 0.75rem;
   padding: 1.25rem;
   overflow-x: auto;
+}
+
+.error-state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid #fecaca;
+  border-radius: 0.5rem;
+  background: #fff1f2;
+  color: #991b1b;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.btn-retry {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid #fca5a5;
+  border-radius: 0.375rem;
+  background: #fff;
+  color: #991b1b;
+  font: inherit;
+  cursor: pointer;
 }
 
 .approval-table {
@@ -219,3 +263,183 @@
 }
 
 .text-muted { color: #94a3b8; }
+
+@media (max-width: 900px) {
+  .order-approval-page {
+    padding: 0.75rem;
+  }
+
+  .order-approval-workspace {
+    gap: 0.75rem;
+  }
+
+  .workspace-head {
+    align-items: flex-start;
+
+    .head-summary {
+      width: 100%;
+      justify-content: space-between;
+    }
+  }
+
+  .filter-panel {
+    padding: 0.75rem;
+
+    .filter-controls {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.65rem;
+
+      .field,
+      .field input,
+      .search-field input,
+      .date-field input {
+        width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+      }
+
+      .search-field {
+        grid-column: 1 / -1;
+      }
+
+      .btn-refresh {
+        justify-content: center;
+      }
+    }
+  }
+
+  .table-section {
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+
+  .approval-table,
+  .approval-table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .approval-table thead {
+    display: none;
+  }
+
+  .approval-table tbody {
+    display: grid;
+    gap: 0.65rem;
+  }
+
+  .approval-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: hidden;
+    border: 1px solid #dbe4ee;
+    border-radius: 8px;
+    background: #fff;
+  }
+
+  .approval-table tbody tr.selected {
+    border-color: #86efac;
+    background: #f0fdf4;
+  }
+
+  .approval-table td {
+    display: grid;
+    gap: 0.2rem;
+    min-width: 0;
+    padding: 0.55rem 0.65rem;
+    border-right: 1px solid #eef2f7;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .approval-table td::before {
+    content: attr(data-label);
+    color: #64748b;
+    font-size: 0.7rem;
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+
+  .approval-table .col-checkbox,
+  .approval-table .col-action {
+    grid-column: 1 / -1;
+    width: auto;
+    text-align: left;
+    border-right: 0;
+  }
+
+  .approval-table .col-checkbox {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #f8fafc;
+  }
+
+  .approval-table .col-checkbox::before {
+    order: 0;
+  }
+
+  .approval-table .col-checkbox input {
+    order: 1;
+    width: 20px;
+    height: 20px;
+  }
+
+  .approval-table .col-action {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #f8fafc;
+  }
+
+  .approval-table .btn-approve {
+    min-height: 38px;
+    padding-inline: 0.9rem;
+  }
+}
+
+@media (max-width: 560px) {
+  .workspace-head {
+    h2 {
+      font-size: 1.2rem;
+    }
+
+    .head-summary {
+      display: grid;
+      grid-template-columns: 1fr;
+    }
+
+    .btn-approve-batch {
+      justify-content: center;
+      min-height: 40px;
+    }
+  }
+
+  .filter-panel .filter-controls {
+    grid-template-columns: 1fr;
+
+    .search-field {
+      grid-column: auto;
+    }
+  }
+
+  .approval-table tbody tr {
+    grid-template-columns: 1fr;
+  }
+
+  .approval-table td {
+    border-right: 0;
+  }
+
+  .error-state {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .btn-retry {
+    width: 100%;
+  }
+}

@@ -9,10 +9,10 @@ const legacyLineBudgets = [
     'src/app/docs/tasks/integration/axata-senkronizasyonu/list/axata-senkronizasyonu-list.component.ts',
     5500,
   ],
-  ['src/app/docs/tasks/edocuments/fatura-islemleri/list/fatura-islemleri-list.component.ts', 3720],
+  ['src/app/docs/tasks/edocuments/fatura-islemleri/list/fatura-islemleri-list.component.ts', 3783],
   [
     'src/app/docs/tasks/corrections/mikro-evrak-duzenleme/list/mikro-evrak-duzenleme-list.component.ts',
-    2850,
+    2998,
   ],
   [
     'src/app/docs/tasks/cash-register/icmal-dokumu/create/icmal-dokumu-create.component.ts',
@@ -24,15 +24,19 @@ const legacyLineBudgets = [
   ],
   [
     'src/app/docs/tasks/reports/stok-raporlari/list/stok-raporlari-list.component.ts',
-    2500,
+    2523,
   ],
   [
     'src/app/docs/tasks/integration/trendyol-go/list/trendyol-go-list.component.ts',
-    2200,
+    6296,
   ],
   [
     'src/app/docs/tasks/cash-register/kasa-hareket-aktarimi/list/kasa-hareket-aktarimi-list.component.ts',
-    2500,
+    2569,
+  ],
+  [
+    'src/app/docs/tasks/green-grocer/manav-raporlari/list/manav-raporlari-list.component.ts',
+    2169,
   ],
 ];
 

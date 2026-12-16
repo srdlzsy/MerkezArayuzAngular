@@ -92,7 +92,7 @@ const contracts = [
     file: 'src/app/docs/tasks/green-grocer/manav-raporlari/list/manav-raporlari-list.component.ts',
     checks: [
       ['A4 portrait report page', /@page\s*\{[\s\S]*?size:\s*A4 portrait/i],
-      ['compact portrait margins', /@page\s*\{[\s\S]*?margin:\s*10mm 9mm 12mm/i],
+      ['compact portrait margins', /@page\s*\{[\s\S]*?margin:\s*6mm 7mm 7mm/i],
       ['repeating report table header', /thead\s*\{\s*display:\s*table-header-group/i],
       ['report row fragmentation guard', /tr\s*\{[\s\S]*?break-inside:\s*avoid/i],
     ],

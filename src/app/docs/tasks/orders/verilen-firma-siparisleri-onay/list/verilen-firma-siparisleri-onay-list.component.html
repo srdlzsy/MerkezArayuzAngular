@@ -26,6 +26,11 @@
       <span *ngIf="res.failedDocumentKeys?.length"> ({{ res.failedDocumentKeys.length }} adet sipariş onaylanamadı)</span>
     </div>
 
+    <div class="batch-result alert alert-danger" *ngIf="approvalError() as message" role="alert">
+      <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+      <strong>{{ message }}</strong>
+    </div>
+
     <!-- Filtre Paneli -->
     <section class="filter-panel">
       <div class="filter-controls">
@@ -59,6 +64,24 @@
           />
         </label>
 
+        <label class="field date-field">
+          <span>Başlangıç</span>
+          <input
+            type="date"
+            [ngModel]="startDate()"
+            (ngModelChange)="startDate.set($event)"
+          />
+        </label>
+
+        <label class="field date-field">
+          <span>Bitiş</span>
+          <input
+            type="date"
+            [ngModel]="endDate()"
+            (ngModelChange)="endDate.set($event)"
+          />
+        </label>
+
         <label class="field search-field">
           <span>Tabloda Ara</span>
           <input
@@ -69,10 +92,18 @@
           />
         </label>
 
-        <button type="button" class="btn-refresh" (click)="loadOrders()" [disabled]="loading()">
+        <button
+          type="button"
+          class="btn-refresh"
+          (click)="loadOrders()"
+          [disabled]="loading() || dateRangeInvalid()"
+        >
           <i class="fa-solid fa-sync" [class.fa-spin]="loading()"></i> Yenile
         </button>
       </div>
+      <p class="filter-error" *ngIf="dateRangeInvalid()" role="alert">
+        Başlangıç tarihi bitiş tarihinden sonra olamaz.
+      </p>
     </section>
 
     <!-- Tablo -->
@@ -81,11 +112,16 @@
         <i class="fa-solid fa-spinner fa-spin"></i> Onay bekleyen siparişler yükleniyor...
       </div>
 
-      <div *ngIf="!loading() && filteredOrders().length === 0" class="empty-state">
+      <div *ngIf="!loading() && loadError() as message" class="error-state" role="alert">
+        <span>{{ message }}</span>
+        <button type="button" class="btn-retry" (click)="loadOrders()">Tekrar Dene</button>
+      </div>
+
+      <div *ngIf="!loading() && !loadError() && filteredOrders().length === 0" class="empty-state">
         Onay bekleyen firma siparişi bulunamadı.
       </div>
 
-      <table class="approval-table" *ngIf="!loading() && filteredOrders().length > 0">
+      <table class="approval-table" *ngIf="!loading() && !loadError() && filteredOrders().length > 0">
         <thead>
           <tr>
             <th class="col-checkbox">
@@ -93,6 +129,7 @@
                 type="checkbox"
                 [checked]="isAllSelected()"
                 (change)="toggleSelectAll()"
+                aria-label="Görünen siparişlerin tamamını seç"
               />
             </th>
             <th>Evrak No</th>
@@ -107,30 +144,34 @@
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let o of filteredOrders()" [class.selected]="selectedKeys().has(getOrderKey(o))">
-            <td class="col-checkbox">
+          <tr
+            *ngFor="let o of filteredOrders(); trackBy: trackByOrder"
+            [class.selected]="selectedKeys().has(getOrderKey(o))"
+          >
+            <td class="col-checkbox" data-label="Seçim">
               <input
                 type="checkbox"
                 [checked]="selectedKeys().has(getOrderKey(o))"
                 (change)="toggleSelect(o)"
+                [attr.aria-label]="o.documentSerie + ' - ' + o.documentOrderNo + ' siparişini seç'"
               />
             </td>
-            <td><strong>{{ o.documentSerie }} - {{ o.documentOrderNo }}</strong></td>
-            <td>{{ formatDate(o.orderDate) }}</td>
-            <td>{{ o.branchNo }} - {{ o.branchName }}</td>
-            <td>
+            <td data-label="Evrak No"><strong>{{ o.documentSerie }} - {{ o.documentOrderNo }}</strong></td>
+            <td data-label="Tarih">{{ formatDate(o.orderDate) }}</td>
+            <td data-label="Şube">{{ o.branchNo }} - {{ o.branchName }}</td>
+            <td data-label="Tedarikçi">
               <div><strong>{{ o.customerName }}</strong></div>
               <small class="text-muted">{{ o.customerCode }}</small>
             </td>
-            <td>{{ o.lineCount }} Kalem</td>
-            <td><strong>{{ formatCurrency(o.totalAmount) }}</strong></td>
-            <td>{{ o.purchasingPersonName || o.purchasingPersonCode || '-' }}</td>
-            <td>
+            <td data-label="Satır Sayısı">{{ o.lineCount }} Kalem</td>
+            <td data-label="Toplam Tutar"><strong>{{ formatCurrency(o.totalAmount) }}</strong></td>
+            <td data-label="Satın Alma Sorumlusu">{{ o.purchasingPersonName || o.purchasingPersonCode || '-' }}</td>
+            <td data-label="Durum">
               <span class="badge-pending">
                 <i class="fa-solid fa-hourglass-half"></i> Onay Bekliyor
               </span>
             </td>
-            <td class="col-action">
+            <td class="col-action" data-label="İşlem">
               <button
                 type="button"
                 class="btn-approve"

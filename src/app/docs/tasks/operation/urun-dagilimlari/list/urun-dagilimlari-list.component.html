@@ -713,6 +713,7 @@
                           [class.is-locked]="line.isLocked"
                           [disabled]="!canCreate()"
                           [title]="line.isLocked ? 'Kilidi ac' : 'Satiri kilitle'"
+                          [attr.aria-label]="line.isLocked ? 'Satır kilidini aç' : 'Satırı kilitle'"
                           (click)="toggleProposalLineLock(i)"
                         >
                           <i class="fa-solid" [ngClass]="line.isLocked ? 'fa-lock' : 'fa-lock-open'"></i>
@@ -907,6 +908,7 @@
                   [class.is-locked]="line.isLocked"
                   [disabled]="!canEditSelectedDetail()"
                   [title]="line.isLocked ? 'Kilidi ac' : 'Satiri kilitle'"
+                  [attr.aria-label]="line.isLocked ? 'Satır kilidini aç' : 'Satırı kilitle'"
                   (click)="toggleDetailLineLock(i)"
                 >
                   <i class="fa-solid" [ngClass]="line.isLocked ? 'fa-lock' : 'fa-lock-open'"></i>

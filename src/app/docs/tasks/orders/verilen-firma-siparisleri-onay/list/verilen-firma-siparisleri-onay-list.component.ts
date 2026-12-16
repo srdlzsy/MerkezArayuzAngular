@@ -55,6 +55,8 @@ export class VerilenFirmaSiparisleriOnayListComponent implements OnInit {
   protected readonly orders = signal<PendingApprovalCompanyOrderItemDto[]>([]);
   protected readonly selectedKeys = signal<Set<string>>(new Set<string>());
   protected readonly lastBatchResult = signal<BatchApproveCompanyOrdersResultDto | null>(null);
+  protected readonly loadError = signal<string | null>(null);
+  protected readonly approvalError = signal<string | null>(null);
 
   // Filtrelenmiş Liste
   protected readonly filteredOrders = computed<PendingApprovalCompanyOrderItemDto[]>(() => {
@@ -83,6 +85,11 @@ export class VerilenFirmaSiparisleriOnayListComponent implements OnInit {
   });
 
   protected readonly selectedCount = computed<number>(() => this.selectedKeys().size);
+  protected readonly dateRangeInvalid = computed<boolean>(() => {
+    const startDate = this.startDate();
+    const endDate = this.endDate();
+    return Boolean(startDate && endDate && startDate > endDate);
+  });
 
   protected getOrderKey(o: PendingApprovalCompanyOrderItemDto): string {
     return `${o.branchNo}-${o.documentSerie}-${o.documentOrderNo}`;
@@ -93,6 +100,11 @@ export class VerilenFirmaSiparisleriOnayListComponent implements OnInit {
   }
 
   loadOrders(): void {
+    if (this.dateRangeInvalid()) {
+      return;
+    }
+
+    this.loadError.set(null);
     this.loading.set(true);
     this.siparisService
       .getOnayBekleyenVerilenFirmaSiparisleri({
@@ -112,7 +124,11 @@ export class VerilenFirmaSiparisleriOnayListComponent implements OnInit {
           this.orders.set(res ?? []);
           this.selectedKeys.set(new Set<string>());
         },
-        error: () => this.orders.set([])
+        error: () => {
+          this.orders.set([]);
+          this.selectedKeys.set(new Set<string>());
+          this.loadError.set('Siparişler yüklenemedi. Bağlantıyı kontrol edip yeniden deneyin.');
+        }
       });
   }
 
@@ -165,6 +181,7 @@ export class VerilenFirmaSiparisleriOnayListComponent implements OnInit {
   ): void {
     this.approving.set(true);
     this.lastBatchResult.set(null);
+    this.approvalError.set(null);
 
     this.siparisService
       .batchApproveCompanyOrders({ orders: items })
@@ -179,6 +196,7 @@ export class VerilenFirmaSiparisleriOnayListComponent implements OnInit {
         },
         error: () => {
           this.lastBatchResult.set(null);
+          this.approvalError.set('Sipariş onaylanamadı. Listeyi yenileyip tekrar deneyin.');
         }
       });
   }
@@ -186,6 +204,11 @@ export class VerilenFirmaSiparisleriOnayListComponent implements OnInit {
   updateSearch(q: string): void {
     this.searchTerm.set(q);
   }
+
+  protected trackByOrder = (
+    _index: number,
+    order: PendingApprovalCompanyOrderItemDto
+  ): string => this.getOrderKey(order);
 
   protected formatCurrency(value: number | null | undefined): string {
     if (value === null || value === undefined || Number.isNaN(value)) return '₺0,00';

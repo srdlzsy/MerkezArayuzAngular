@@ -146,20 +146,20 @@
 
 /* Keep list headers readable in narrow columns instead of shortening them with ellipses. */
 .operational-shell :where(.task-page, .lookup-page) :where(table:not(.print-table)) thead th {
-  overflow-wrap: normal !important;
-  text-overflow: clip !important;
-  white-space: normal !important;
-  word-break: normal !important;
+  overflow-wrap: normal;
+  text-overflow: clip;
+  white-space: normal;
+  word-break: normal;
 }
 
 .operational-shell :where(.task-page, .lookup-page) :where(table:not(.print-table)) thead th .sort-label {
   min-width: 0;
-  overflow: visible !important;
+  overflow: visible;
   line-height: 1.2;
-  overflow-wrap: normal !important;
-  text-overflow: clip !important;
-  white-space: normal !important;
-  word-break: normal !important;
+  overflow-wrap: normal;
+  text-overflow: clip;
+  white-space: normal;
+  word-break: normal;
 }
 
 .operational-shell .task-page .query-grid > .query-cancel {

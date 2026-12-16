@@ -13,7 +13,7 @@ export const SHIPMENT_TASK_SOURCE = {
         'Liste',
         'Detay',
         'Create requestinde guvenli retry icin clientRequestId uretilir',
-        'Retry sonucu ayri durum endpointi olmadan ayni clientRequestId ile tekrar POST edilerek toparlanir',
+        'Belirsiz sonuc once offline-sync durum endpointinden kontrol edilir; yalniz RetrySameRequest karari ayni clientRequestId ile tek guvenli POST hakki verir',
         'E-irsaliye gonderim ve PDF alias route ailesi aktif',
         'Firma e-irsaliye alici aliasini backend VKN/TCKN ile Uyumsofttan cozer; UI alias secmez ve request bodyye Mikro aliasi yazmaz',
         'E-irsaliye gonderiminde 409 Conflict donerse liste yenilenir ve eski dialogdan tekrar gonderim engellenir',
@@ -80,7 +80,7 @@ export const SHIPMENT_TASK_SOURCE = {
         'Sevk',
         'Depo operasyonu',
         'Create requestinde guvenli retry icin clientRequestId uretilir',
-        'Retry sonucu ayri durum endpointi olmadan ayni clientRequestId ile tekrar POST edilerek toparlanir'
+        'Belirsiz sonuc once offline-sync durum endpointinden kontrol edilir; yalniz RetrySameRequest karari ayni clientRequestId ile tek guvenli POST hakki verir'
       ],
       listTitle: 'Controller',
       items: [
@@ -108,7 +108,7 @@ export const SHIPMENT_TASK_SOURCE = {
         'Sevk',
         'Yazma yolu MikroWriteRouting:InterWarehouseShipment ile Database veya MikroApi olur',
         'Create requestinde guvenli retry icin clientRequestId uretilir',
-        'Retry sonucu ayri durum endpointi olmadan ayni clientRequestId ile tekrar POST edilerek toparlanir',
+        'Belirsiz sonuc once offline-sync durum endpointinden kontrol edilir; yalniz RetrySameRequest karari ayni clientRequestId ile tek guvenli POST hakki verir',
         'MIKRO_WRITE_QUEUE_BUSY durumunda Mikro yazimi baslamamistir; form korunur ve kisa bir beklemeden sonra ayni payload ile ayni clientRequestId yeniden gonderilir',
         'Timeout/belirsiz sonuc sonrasi ayni sevki yeni clientRequestId ile gondermek ikinci evrak olusturabilir',
         'Sonuclanmamis create istegi kullanici, istemci, kaynak depo ve islem bazinda yerelde korunur; ekran yeniden acildiginda ayni payload ve clientRequestId ile guvenli recovery yapilir',

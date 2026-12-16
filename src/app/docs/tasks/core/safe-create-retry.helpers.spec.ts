@@ -266,6 +266,29 @@ describe('classifySafeCreateFailure', () => {
     expect(failure.recommendedAction).toBe('EditAndRetry');
   });
 
+  it('allows correction when persisted validation was rejected before Mikro write', () => {
+    const failure = classifySafeCreateFailure(
+      createConflict('SAFE_WRITE_VALIDATION_REJECTED', false, 'EditAndRetry'),
+      'Kayit basarisiz.',
+    );
+
+    expect(failure.blocksSubmit).toBeFalse();
+    expect(failure.allowsNewAttempt).toBeTrue();
+    expect(failure.recommendedAction).toBe('EditAndRetry');
+    expect(failure.message).toContain('duzeltip yeniden kaydedebilirsiniz');
+  });
+
+  it('keeps ambiguous Mikro documents blocked until filters are refined', () => {
+    const failure = classifySafeCreateFailure(
+      createConflict('MIKRO_DOCUMENT_AMBIGUOUS', false, 'RefineFilters'),
+      'Kayit basarisiz.',
+    );
+
+    expect(failure.blocksSubmit).toBeTrue();
+    expect(failure.allowsNewAttempt).toBeFalse();
+    expect(failure.recommendedAction).toBe('RefineFilters');
+  });
+
   it('allows list refresh when the referenced order line is already closed', () => {
     const failure = classifySafeCreateFailure(
       createConflict('WAREHOUSE_ORDER_LINE_CLOSED', false, 'RefreshList'),
