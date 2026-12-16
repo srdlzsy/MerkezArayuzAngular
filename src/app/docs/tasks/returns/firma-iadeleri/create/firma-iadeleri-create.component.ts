@@ -313,7 +313,7 @@ export class FirmaIadeleriCreateComponent extends DocsTaskDialogBase {
     this.stockLoading.set(true);
 
     this.aramaService
-      .searchStockByCustomerCode(query, this.selectedCustomer()?.customerCode ?? '', 20, this.resolveIncludeDelisted())
+      .searchStockByCustomerCode(query, this.selectedCustomer()?.customerCode ?? '', 20, this.resolveIncludeDelisted(), 'return')
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => requestId === this.stockRequestId && this.stockLoading.set(false))
