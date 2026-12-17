@@ -7,6 +7,22 @@ export interface PromoHeadlinePreset {
   readonly value: string;
 }
 
+export interface PromoHeadlineDisplay {
+  readonly eyebrow: string;
+  readonly lines: readonly string[];
+  readonly sizeClass: '' | 'is-medium' | 'is-long' | 'is-extra-long';
+}
+
+export const PROMO_TOP_FOLD_OPTIONS: readonly number[] = [0, 20, 25, 30, 35];
+export const DEFAULT_PROMO_TOP_FOLD_MM = 25;
+
+export const PROMO_TEXT_LIMITS = {
+  bannerTitle: 60,
+  headline: 48,
+  subtext: 64,
+  dateRange: 36
+} as const;
+
 export const PROMO_HEADLINE_PRESETS: readonly PromoHeadlinePreset[] = [
   { label: '1 Alana 1 Bedava', value: '1 ALANA 1 BEDAVA' },
   { label: 'Aynı Üründen 1+1', value: 'AYNI ÜRÜNDEN 1 ALANA 1 BEDAVA' },
@@ -17,13 +33,6 @@ export const PROMO_HEADLINE_PRESETS: readonly PromoHeadlinePreset[] = [
 ];
 
 export const DEFAULT_PROMO_HEADLINE = '1 ALANA 1 BEDAVA';
-
-export const PROMO_TEXT_LIMITS = {
-  bannerTitle: 80,
-  headline: 60,
-  subtext: 100,
-  dateRange: 50
-} as const;
 
 export function createPromoSampleProduct(
   overrides: Partial<IEtiketBasimProduct> = {}
@@ -63,10 +72,38 @@ export function createPromoSampleProduct(
     deliveredQuantity: 0,
     documentOrderNo: 0,
     categoryCode: '',
-    promotionPrice: 0,
-    expirationDate: '',
+    promotionPrice: 49.5,
+    expirationDate: '03.01.2027',
+    promotion: {
+      isActive: true,
+      promotionCode: 'ORNEK-1+1',
+      promotionType: 'BuyXGetY',
+      promotionName: '1 Alana 1 Bedava',
+      description: '',
+      campaignText: '1 ALANA 1 BEDAVA',
+      requiredQuantity: 2,
+      discountedQuantity: 1,
+      discountType: 'Percentage',
+      discountValue: 100,
+      normalPrice: 99,
+      promotionPrice: 99,
+      effectiveUnitPrice: 49.5,
+      discountRate: 50,
+      discountAmount: 49.5,
+      startDate: '2026-12-16',
+      expirationDate: '2027-01-03'
+    },
     ...overrides
   };
+}
+
+export function normalizePromoTopFoldMm(value: number | string | null | undefined): number {
+  const numeric = typeof value === 'number' ? value : Number.parseInt(String(value ?? ''), 10);
+  if (!Number.isFinite(numeric)) {
+    return DEFAULT_PROMO_TOP_FOLD_MM;
+  }
+
+  return Math.min(45, Math.max(0, Math.round(numeric)));
 }
 
 export function formatPromoPrice(value: number | null | undefined): string {
@@ -107,6 +144,11 @@ export function formatPromoShortDate(value: string | null | undefined): string {
     return '';
   }
 
+  const trDateMatch = /^(\d{2})\.(\d{2})\.(\d{4})/.exec(normalized);
+  if (trDateMatch) {
+    return `${trDateMatch[1]}.${trDateMatch[2]}.${trDateMatch[3]}`;
+  }
+
   const isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(normalized);
   if (isoMatch) {
     return `${isoMatch[3]}.${isoMatch[2]}.${isoMatch[1]}`;
@@ -131,20 +173,95 @@ export function resolvePromoHeadline(
 ): string {
   const custom = customHeadline?.trim();
   if (custom) {
-    return custom;
+    return custom.slice(0, PROMO_TEXT_LIMITS.headline);
   }
 
   const fromCampaignText = product?.promotion?.campaignText?.trim();
   if (fromCampaignText) {
-    return fromCampaignText;
+    return fromCampaignText.slice(0, PROMO_TEXT_LIMITS.headline);
   }
 
   const fromPromotionName = product?.promotion?.promotionName?.trim();
   if (fromPromotionName) {
-    return fromPromotionName;
+    return fromPromotionName.slice(0, PROMO_TEXT_LIMITS.headline);
   }
 
-  return fallback;
+  return fallback.slice(0, PROMO_TEXT_LIMITS.headline);
+}
+
+export function buildPromoHeadlineDisplay(rawHeadline: string): PromoHeadlineDisplay {
+  const cleaned = rawHeadline.trim().replace(/\s+/g, ' ');
+  const upper = cleaned.toLocaleUpperCase('tr-TR');
+
+  if (!upper) {
+    return {
+      eyebrow: 'FIRSAT KAMPANYASI',
+      lines: ['1 ALANA', '1 BEDAVA'],
+      sizeClass: ''
+    };
+  }
+
+  let eyebrow = 'FIRSAT KAMPANYASI';
+  let core = upper;
+
+  if (core.startsWith('AYNI ÜRÜNDEN ')) {
+    eyebrow = 'AYNI ÜRÜNDEN';
+    core = core.slice('AYNI ÜRÜNDEN '.length).trim();
+  } else if (core.startsWith('AYNI URUNDEN ')) {
+    eyebrow = 'AYNI ÜRÜNDEN';
+    core = core.slice('AYNI URUNDEN '.length).trim();
+  }
+
+  const buyGetMatch = /^(\d+\s*ALANA)\s+(\d+\s*BEDAVA)$/.exec(core);
+  if (buyGetMatch) {
+    return {
+      eyebrow,
+      lines: [buyGetMatch[1], buyGetMatch[2]],
+      sizeClass: ''
+    };
+  }
+
+  const buyPayMatch = /^(\d+\s*AL)\s+(\d+\s*(?:ÖDE|ODE))$/.exec(core);
+  if (buyPayMatch) {
+    return {
+      eyebrow,
+      lines: [buyPayMatch[1], buyPayMatch[2]],
+      sizeClass: ''
+    };
+  }
+
+  const secondItemMatch = /^(2\.\s*(?:ÜRÜN|URUN))\s+(.+)$/.exec(core);
+  if (secondItemMatch) {
+    return {
+      eyebrow,
+      lines: [secondItemMatch[1], secondItemMatch[2]],
+      sizeClass: 'is-medium'
+    };
+  }
+
+  const words = core.split(' ');
+  if (words.length === 2 && core.length <= 18) {
+    return {
+      eyebrow,
+      lines: [words[0], words[1]],
+      sizeClass: core.length > 14 ? 'is-medium' : ''
+    };
+  }
+
+  const sizeClass: PromoHeadlineDisplay['sizeClass'] =
+    core.length > 38
+      ? 'is-extra-long'
+      : core.length > 26
+        ? 'is-long'
+        : core.length > 16
+          ? 'is-medium'
+          : '';
+
+  return {
+    eyebrow,
+    lines: [core],
+    sizeClass
+  };
 }
 
 export function resolvePromoSubtext(
@@ -153,7 +270,7 @@ export function resolvePromoSubtext(
 ): string {
   const custom = customSubtext?.trim();
   if (custom) {
-    return custom;
+    return custom.slice(0, PROMO_TEXT_LIMITS.subtext);
   }
 
   const effectiveUnitPrice = Number(product?.promotion?.effectiveUnitPrice ?? 0);
@@ -177,7 +294,7 @@ export function resolvePromoDateRange(
 ): string {
   const custom = customDateRange?.trim();
   if (custom) {
-    return custom;
+    return custom.slice(0, PROMO_TEXT_LIMITS.dateRange);
   }
 
   const startDate = formatPromoShortDate(product?.promotion?.startDate);

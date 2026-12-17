@@ -24,25 +24,27 @@ describe('A5GrupKampanyaEtiketiComponent', () => {
     }).compileComponents();
   });
 
-  it('renders standalone group banner copies without requiring products', () => {
+  it('renders standalone group banner copies with top fold zone and bold date badge', () => {
     const fixture = TestBed.createComponent(A5GrupKampanyaEtiketiComponent);
     fixture.componentInstance.promoBannerTitle = 'ZÜBER Hİ BAR ÇEŞİTLERİNDE';
     fixture.componentInstance.promoHeadline = '1 ALANA 1 BEDAVA';
     fixture.componentInstance.promoSubtext = 'AYNI ÜRÜNDE GEÇERLİDİR';
     fixture.componentInstance.promoDateRange = '16 ARALIK - 03 OCAK';
     fixture.componentInstance.promoBannerCopies = 3;
+    fixture.componentInstance.promoTopFoldMm = 25;
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
     const pages = host.querySelectorAll('.a5-promo-page');
     expect(pages.length).toBe(3);
+    expect(pages[0].querySelector('.a5-promo-fold-zone')).not.toBeNull();
     expect(pages[0].querySelector('.a5-banner-title')?.textContent?.trim()).toBe(
       'ZÜBER Hİ BAR ÇEŞİTLERİNDE'
     );
     expect(pages[0].querySelector('.a5-banner-headline')?.textContent?.trim()).toBe(
       '1 ALANA 1 BEDAVA'
     );
-    expect(pages[0].querySelector('.a5-banner-date')?.textContent?.trim()).toBe(
+    expect(pages[0].querySelector('.a5-banner-date-value')?.textContent?.trim()).toBe(
       '16 ARALIK - 03 OCAK'
     );
     expect(pages[0].querySelector('.a5-banner-subtext')?.textContent?.trim()).toBe(
@@ -58,11 +60,13 @@ describe('A5GrupKampanyaEtiketiComponent', () => {
     ];
     fixture.componentInstance.promoHeadline = 'AYNI ÜRÜNDEN 1 ALANA 1 BEDAVA';
     fixture.componentInstance.promoCardStyle = 'solid';
+    fixture.componentInstance.promoTopFoldMm = 0;
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
     const pages = host.querySelectorAll('.a5-promo-page');
     expect(pages.length).toBe(2);
+    expect(pages[0].querySelector('.a5-promo-fold-zone')).toBeNull();
     expect(pages[0].querySelector('.a5-banner-title')?.textContent?.trim()).toBe(
       'AİR WİCK ODA SPREYİ'
     );
@@ -72,14 +76,16 @@ describe('A5GrupKampanyaEtiketiComponent', () => {
     expect(pages[0].querySelector('.a5-banner-headline-box')?.classList.contains('is-solid')).toBeTrue();
   });
 
-  it('uses extra compact typography for long group and campaign titles', () => {
+  it('limits long API product titles and applies compact banner typography', () => {
     const fixture = TestBed.createComponent(A5GrupKampanyaEtiketiComponent);
-    fixture.componentInstance.promoBannerTitle = 'UZUN GRUP VE ÜRÜN BAŞLIĞI '.repeat(4);
-    fixture.componentInstance.promoHeadline = 'UZUN KAMPANYA AÇIKLAMASI '.repeat(3);
+    fixture.componentInstance.productsToPrint = [
+      createSampleProduct({ productName: 'ÇOK UZUN GRUP VE ÜRÜN BAŞLIĞI '.repeat(5) })
+    ];
     fixture.detectChanges();
 
-    const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('.a5-banner-title')?.classList).toContain('is-extra-long');
-    expect(host.querySelector('.a5-banner-headline')?.classList).toContain('is-extra-long');
+    const title = fixture.nativeElement.querySelector('.a5-banner-title') as HTMLElement;
+    expect(title.textContent?.trim().length).toBeLessThanOrEqual(60);
+    expect(title.textContent?.trim().length).toBeGreaterThan(50);
+    expect(title.classList).toContain('is-extra-long');
   });
 });

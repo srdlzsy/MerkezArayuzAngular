@@ -1,46 +1,58 @@
 <div
   *ngFor="let card of bannerCards; trackBy: trackByCard"
   class="a5-promo-page"
+  [class.has-no-fold]="resolvedTopFoldMm === 0"
 >
-  <article class="a5-banner-frame">
-    <header
-      class="a5-banner-header"
-      [class.is-centered]="!card.dateRange"
-    >
-      <img
-        class="a5-banner-logo"
-        src="/assets/furpa-600.png"
-        alt="FURPA"
-      />
-      <span class="a5-banner-date" *ngIf="card.dateRange">
-        {{ card.dateRange }}
-      </span>
-    </header>
+  <div
+    class="a5-promo-fold-zone"
+    *ngIf="resolvedTopFoldMm > 0"
+    [style.height.mm]="resolvedTopFoldMm"
+  >
+    <span class="a5-promo-fold-label">Üst Katlama Payı ({{ resolvedTopFoldMm }} mm)</span>
+  </div>
 
-    <div class="a5-banner-body">
-      <h2
-        class="a5-banner-title"
-        [class.is-long]="isLongTitle(card.title)"
-        [class.is-extra-long]="isExtraLongTitle(card.title)"
+  <div class="a5-promo-content">
+    <article class="a5-banner-frame">
+      <header
+        class="a5-banner-header"
+        [class.is-centered]="!card.dateRange"
       >
-        {{ card.title }}
-      </h2>
+        <img
+          class="a5-banner-logo"
+          src="/assets/furpa-600.png"
+          alt="FURPA"
+        />
+        <span class="a5-banner-date" *ngIf="card.dateRange">
+          <span class="a5-banner-date-tag">GEÇERLİLİK</span>
+          <span class="a5-banner-date-value">{{ card.dateRange }}</span>
+        </span>
+      </header>
 
-      <div
-        class="a5-banner-headline-box"
-        [class.is-solid]="promoCardStyle === 'solid'"
-      >
-        <p
-          class="a5-banner-headline"
-          [ngClass]="getHeadlineSizeClass(card.headline)"
+      <div class="a5-banner-body">
+        <h2
+          class="a5-banner-title"
+          [class.is-long]="isLongTitle(card.title)"
+          [class.is-extra-long]="isExtraLongTitle(card.title)"
         >
-          {{ card.headline }}
-        </p>
-      </div>
-    </div>
+          {{ card.title }}
+        </h2>
 
-    <p class="a5-banner-subtext" *ngIf="card.subtext">
-      {{ card.subtext }}
-    </p>
-  </article>
+        <div
+          class="a5-banner-headline-box"
+          [class.is-solid]="promoCardStyle === 'solid'"
+        >
+          <p
+            class="a5-banner-headline"
+            [ngClass]="getHeadlineSizeClass(card.headline)"
+          >
+            {{ card.headline }}
+          </p>
+        </div>
+      </div>
+
+      <p class="a5-banner-subtext" *ngIf="card.subtext">
+        {{ card.subtext }}
+      </p>
+    </article>
+  </div>
 </div>

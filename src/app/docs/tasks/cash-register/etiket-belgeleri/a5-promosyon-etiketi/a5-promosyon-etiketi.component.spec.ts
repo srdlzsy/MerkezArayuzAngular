@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import type { IEtiketBasimProduct } from '@interfaces';
 
-import { createPromoSampleProduct } from '../etiket-promo.util';
+import { createPromoSampleProduct, formatPromoShortDate } from '../etiket-promo.util';
 import { A5PromosyonEtiketiComponent } from './a5-promosyon-etiketi.component';
 
 function createSampleProduct(overrides: Partial<IEtiketBasimProduct> = {}): IEtiketBasimProduct {
@@ -15,7 +15,7 @@ describe('A5PromosyonEtiketiComponent', () => {
     }).compileComponents();
   });
 
-  it('renders legal price fields, domestic logo, barcode, and product promotion campaign text', () => {
+  it('renders legal price fields, top fold zone, stacked hero campaign, and bold date badge', () => {
     const fixture = TestBed.createComponent(A5PromosyonEtiketiComponent);
     fixture.componentInstance.productsToPrint = [
       createSampleProduct({
@@ -43,13 +43,16 @@ describe('A5PromosyonEtiketiComponent', () => {
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.a5-promo-fold-zone')).not.toBeNull();
     expect(host.querySelector('.a5-promo-product-name')?.textContent).toContain('GLİNT BİTKİSEL');
     expect(host.querySelector('.a5-promo-price-value')?.textContent?.trim()).toBe('99,00');
-    expect(host.querySelector('.a5-promo-headline')?.textContent?.trim()).toBe(
-      'AYNI ÜRÜNDEN 1 ALANA 1 BEDAVA'
+    expect(host.querySelector('.a5-promo-callout-ribbon')?.textContent).toContain('AYNI ÜRÜNDEN');
+    const lines = [...host.querySelectorAll('.a5-promo-headline-line')].map((el) =>
+      el.textContent?.trim()
     );
+    expect(lines).toEqual(['1 ALANA', '1 BEDAVA']);
     expect(host.querySelector('.a5-promo-subtext')?.textContent?.trim()).toContain('49,50 TL');
-    expect(host.querySelector('.a5-promo-date-strip')?.textContent?.trim()).toBe(
+    expect(host.querySelector('.a5-promo-date-value')?.textContent?.trim()).toBe(
       '16.12.2026 - 03.01.2027'
     );
     expect(host.querySelector('.a5-promo-domestic-logo')).not.toBeNull();
@@ -58,24 +61,34 @@ describe('A5PromosyonEtiketiComponent', () => {
     );
   });
 
-  it('prefers custom headline, subtext, date range, and solid card style when provided', () => {
+  it('prefers custom headline, subtext, date range, solid card style, and zero fold when configured', () => {
     const fixture = TestBed.createComponent(A5PromosyonEtiketiComponent);
     fixture.componentInstance.productsToPrint = [createSampleProduct()];
     fixture.componentInstance.promoHeadline = '2 ALANA 1 BEDAVA';
     fixture.componentInstance.promoSubtext = 'AYNI ÜRÜNDE GEÇERLİDİR';
     fixture.componentInstance.promoDateRange = '16 ARALIK - 03 OCAK';
     fixture.componentInstance.promoCardStyle = 'solid';
+    fixture.componentInstance.promoTopFoldMm = 0;
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('.a5-promo-headline')?.textContent?.trim()).toBe('2 ALANA 1 BEDAVA');
+    expect(host.querySelector('.a5-promo-fold-zone')).toBeNull();
+    const lines = [...host.querySelectorAll('.a5-promo-headline-line')].map((el) =>
+      el.textContent?.trim()
+    );
+    expect(lines).toEqual(['2 ALANA', '1 BEDAVA']);
     expect(host.querySelector('.a5-promo-subtext')?.textContent?.trim()).toBe(
       'AYNI ÜRÜNDE GEÇERLİDİR'
     );
-    expect(host.querySelector('.a5-promo-date-strip')?.textContent?.trim()).toBe(
+    expect(host.querySelector('.a5-promo-date-value')?.textContent?.trim()).toBe(
       '16 ARALIK - 03 OCAK'
     );
     expect(host.querySelector('.a5-promo-callout')?.classList.contains('is-solid')).toBeTrue();
+  });
+
+  it('preserves DD.MM.YYYY Turkish dates without swapping day and month', () => {
+    expect(formatPromoShortDate('03.01.2027')).toBe('03.01.2027');
+    expect(formatPromoShortDate('2027-01-03T00:00:00')).toBe('03.01.2027');
   });
 
   it('falls back to a valid promotion price and base unit when API price fields are empty', () => {
@@ -98,7 +111,7 @@ describe('A5PromosyonEtiketiComponent', () => {
     );
   });
 
-  it('uses extra compact typography for unusually long printable text', () => {
+  it('uses extra compact typography for long API product and campaign text', () => {
     const fixture = TestBed.createComponent(A5PromosyonEtiketiComponent);
     fixture.componentInstance.productsToPrint = [
       createSampleProduct({ productName: 'ÇOK UZUN ÜRÜN ADI '.repeat(5) })

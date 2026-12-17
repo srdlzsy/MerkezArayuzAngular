@@ -4,7 +4,10 @@ import type { IEtiketBasimProduct } from '@interfaces';
 
 import {
   DEFAULT_PROMO_HEADLINE,
+  DEFAULT_PROMO_TOP_FOLD_MM,
+  PROMO_TEXT_LIMITS,
   type PromoCardStyle,
+  normalizePromoTopFoldMm,
   resolvePromoDateRange,
   resolvePromoHeadline,
   resolvePromoSubtext
@@ -33,15 +36,21 @@ export class A5GrupKampanyaEtiketiComponent {
   @Input() promoDateRange = '';
   @Input() promoCardStyle: PromoCardStyle = 'framed';
   @Input() promoBannerCopies = 1;
+  @Input() promoTopFoldMm = DEFAULT_PROMO_TOP_FOLD_MM;
+
+  protected get resolvedTopFoldMm(): number {
+    return normalizePromoTopFoldMm(this.promoTopFoldMm);
+  }
 
   protected get bannerCards(): readonly BannerCardViewModel[] {
-    const customTitle = this.promoBannerTitle?.trim();
+    const customTitle = this.promoBannerTitle?.trim().slice(0, PROMO_TEXT_LIMITS.bannerTitle);
 
     if (customTitle) {
       const copies = Math.min(20, Math.max(1, Math.floor(Number(this.promoBannerCopies) || 1)));
       const headline = this.promoHeadline?.trim() || DEFAULT_PROMO_HEADLINE;
       const subtext = this.promoSubtext?.trim() || '';
-      const dateRange = this.promoDateRange?.trim() || '';
+      const dateRange =
+        this.promoDateRange?.trim() || resolvePromoDateRange(this.productsToPrint[0], '');
 
       return Array.from({ length: copies }, (_, index) => ({
         key: `banner-custom-${index}`,
@@ -55,7 +64,10 @@ export class A5GrupKampanyaEtiketiComponent {
     if (this.productsToPrint.length > 0) {
       return this.productsToPrint.map((product, index) => ({
         key: `${product.productCode}-${product.barcode}-${index}`,
-        title: product.productName?.trim() || 'KAMPANYALI ÜRÜN',
+        title: (product.productName?.trim() || 'KAMPANYALI ÜRÜN').slice(
+          0,
+          PROMO_TEXT_LIMITS.bannerTitle
+        ),
         headline: resolvePromoHeadline(product, this.promoHeadline),
         subtext: resolvePromoSubtext(product, this.promoSubtext),
         dateRange: resolvePromoDateRange(product, this.promoDateRange)
@@ -65,10 +77,10 @@ export class A5GrupKampanyaEtiketiComponent {
     return [
       {
         key: 'banner-fallback-0',
-        title: 'SEÇİLİ ÜRÜN ÇEŞİTLERİNDE',
+        title: 'ZÜBER Hİ BAR ÇEŞİTLERİNDE',
         headline: this.promoHeadline?.trim() || DEFAULT_PROMO_HEADLINE,
         subtext: this.promoSubtext?.trim() || '',
-        dateRange: this.promoDateRange?.trim() || ''
+        dateRange: this.promoDateRange?.trim() || '16.12.2026 - 03.01.2027'
       }
     ];
   }
@@ -78,12 +90,12 @@ export class A5GrupKampanyaEtiketiComponent {
   }
 
   protected isExtraLongTitle(title: string): boolean {
-    return title.length > 70;
+    return title.length > 50;
   }
 
   protected getHeadlineSizeClass(headline: string): string {
     if (headline.length > 26) {
-      return headline.length > 44 ? 'is-extra-long' : 'is-long';
+      return 'is-long';
     }
     if (headline.length > 17) {
       return 'is-medium';

@@ -29,10 +29,13 @@ import { renderBarcodeSvg, type BarcodeRenderOptions } from '../etiket-barcode.u
 import { ETIKET_TIPLERI, IEtiketTipiConfig } from '../etiket-belgeleri.config';
 import { resolveEtiketPrintCalibration } from '../etiket-print-calibration';
 import {
+  DEFAULT_PROMO_TOP_FOLD_MM,
   PROMO_HEADLINE_PRESETS,
   PROMO_TEXT_LIMITS,
+  PROMO_TOP_FOLD_OPTIONS,
   type PromoCardStyle,
-  createPromoSampleProduct
+  createPromoSampleProduct,
+  normalizePromoTopFoldMm
 } from '../etiket-promo.util';
 import {
   type LabelPriceChangeStatus,
@@ -263,12 +266,14 @@ export class EtiketBelgeleriListComponent {
   });
   protected readonly promoHeadlinePresets = PROMO_HEADLINE_PRESETS;
   protected readonly promoTextLimits = PROMO_TEXT_LIMITS;
+  protected readonly promoTopFoldOptions = PROMO_TOP_FOLD_OPTIONS;
   protected readonly promoHeadline = signal('');
   protected readonly promoSubtext = signal('');
   protected readonly promoDateRange = signal('');
   protected readonly promoBannerTitle = signal('');
   protected readonly promoBannerCopies = signal(1);
   protected readonly promoCardStyle = signal<PromoCardStyle>('framed');
+  protected readonly promoTopFoldMm = signal<number>(DEFAULT_PROMO_TOP_FOLD_MM);
   protected readonly isPromoPreviewVisible = signal(true);
   protected readonly isPromoPriceLabelSelected = computed(
     () => this.selectedEtiket()?.etiketTipi === 'a5_promo_pricelabel'
@@ -312,7 +317,8 @@ export class EtiketBelgeleriListComponent {
         promoHeadline: this.promoHeadline(),
         promoSubtext: this.promoSubtext(),
         promoDateRange: this.promoDateRange(),
-        promoCardStyle: this.promoCardStyle()
+        promoCardStyle: this.promoCardStyle(),
+        promoTopFoldMm: this.promoTopFoldMm()
       };
     }
 
@@ -324,7 +330,8 @@ export class EtiketBelgeleriListComponent {
         promoSubtext: this.promoSubtext(),
         promoDateRange: this.promoDateRange(),
         promoCardStyle: this.promoCardStyle(),
-        promoBannerCopies: this.promoBannerCopies()
+        promoBannerCopies: this.promoBannerCopies(),
+        promoTopFoldMm: this.promoTopFoldMm()
       };
     }
 
@@ -887,6 +894,10 @@ export class EtiketBelgeleriListComponent {
     this.promoCardStyle.set(style);
   }
 
+  protected setPromoTopFoldMm(rawValue: string | number): void {
+    this.promoTopFoldMm.set(normalizePromoTopFoldMm(rawValue));
+  }
+
   protected togglePromoPreview(): void {
     this.isPromoPreviewVisible.update((visible) => !visible);
   }
@@ -919,7 +930,9 @@ export class EtiketBelgeleriListComponent {
       return;
     }
 
-    const productsToPrint = isStandaloneBanner ? [] : this.labelPrintProducts();
+    const productsToPrint = isStandaloneBanner
+      ? (this.labelPrintProducts()[0] ? [this.labelPrintProducts()[0]] : [])
+      : this.labelPrintProducts();
 
     this.printPreviewMode.set('labels');
     this.printPreviewLabelConfig.set(selectedEtiket);

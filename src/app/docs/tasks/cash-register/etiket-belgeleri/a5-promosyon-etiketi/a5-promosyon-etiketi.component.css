@@ -5,12 +5,59 @@
 .a5-promo-page {
   width: 210mm;
   height: 148mm;
-  padding: 8mm 9mm;
+  padding: 0;
   box-sizing: border-box;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
   background: #ffffff;
   color: #0f172a;
   font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
+}
+
+.a5-promo-fold-zone {
+  position: relative;
+  flex: 0 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.a5-promo-fold-zone::before,
+.a5-promo-fold-zone::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 5.5mm;
+  border-bottom: 0.75pt dashed #94a3b8;
+}
+
+.a5-promo-fold-zone::before {
+  left: 2mm;
+}
+
+.a5-promo-fold-zone::after {
+  right: 2mm;
+}
+
+.a5-promo-fold-label {
+  display: none;
+}
+
+.a5-promo-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  padding: 3.5mm 8mm 5.5mm;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.a5-promo-page.has-no-fold .a5-promo-content {
+  padding-top: 7mm;
 }
 
 .a5-promo-split {
@@ -18,34 +65,36 @@
   align-items: stretch;
   width: 100%;
   height: 100%;
-  gap: 6mm;
+  gap: 5.5mm;
   box-sizing: border-box;
+  min-height: 0;
 }
 
 .a5-promo-left {
-  flex: 0 0 107mm;
-  width: 107mm;
+  flex: 0 0 92mm;
+  width: 92mm;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding-right: 5mm;
+  padding-right: 4.5mm;
   border-right: 1.5pt solid #cbd5e1;
   box-sizing: border-box;
   min-width: 0;
+  min-height: 0;
 }
 
 .a5-promo-product-name {
   margin: 0;
-  font-size: 16.5pt;
+  font-size: 14pt;
   font-weight: 800;
-  line-height: 1.15;
+  line-height: 1.13;
   color: #0f172a;
   text-transform: uppercase;
   text-align: center;
   letter-spacing: -0.01em;
   overflow-wrap: break-word;
   word-break: break-word;
-  max-height: 22mm;
+  max-height: 19mm;
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -53,27 +102,27 @@
 }
 
 .a5-promo-product-name.is-long {
-  font-size: 13.5pt;
-  line-height: 1.12;
+  font-size: 12pt;
+  line-height: 1.1;
 }
 
 .a5-promo-product-name.is-extra-long {
-  font-size: 11pt;
-  line-height: 1.1;
+  font-size: 10.5pt;
+  line-height: 1.08;
 }
 
 .a5-promo-price-block {
   display: flex;
   align-items: baseline;
   justify-content: center;
-  gap: 2.5mm;
-  margin: 2mm 0 1mm;
-  line-height: 0.95;
+  gap: 2mm;
+  margin: 1mm 0;
+  line-height: 0.92;
 }
 
 .a5-promo-price-value {
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 56pt;
+  font-size: 46pt;
   font-weight: 700;
   color: #0f172a;
   letter-spacing: -0.03em;
@@ -81,12 +130,12 @@
 }
 
 .a5-promo-price-value.is-compact {
-  font-size: 46pt;
+  font-size: 38pt;
 }
 
 .a5-promo-price-currency {
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 22pt;
+  font-size: 18pt;
   font-weight: 700;
   color: #0f172a;
 }
@@ -95,16 +144,16 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 1.2mm;
-  font-size: 9.5pt;
-  line-height: 1.28;
+  gap: 0.9mm;
+  font-size: 8.5pt;
+  line-height: 1.24;
   color: #1e293b;
 }
 
 .a5-promo-meta-row {
   display: flex;
   align-items: baseline;
-  gap: 1.5mm;
+  gap: 1.2mm;
 }
 
 .a5-promo-meta-row dt {
@@ -132,15 +181,15 @@
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 4mm;
-  min-height: 18mm;
-  margin-top: 2mm;
+  gap: 3mm;
+  min-height: 14mm;
+  margin-top: 1.5mm;
 }
 
 .a5-promo-domestic-logo {
   display: block;
-  width: 28mm;
-  height: 14mm;
+  width: 24mm;
+  height: 12mm;
   object-fit: contain;
   flex-shrink: 0;
 }
@@ -155,8 +204,8 @@
 
 .a5-promo-barcode-holder svg.a5-promo-barcode {
   display: block;
-  max-width: 58mm;
-  height: 15mm;
+  max-width: 52mm;
+  height: 13mm;
 }
 
 .a5-promo-right {
@@ -165,8 +214,10 @@
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  gap: 4mm;
+  gap: 3.2mm;
   min-width: 0;
+  min-height: 0;
+  padding-right: 2mm;
   box-sizing: border-box;
 }
 
@@ -175,13 +226,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 20mm;
+  min-height: 14mm;
 }
 
 .a5-promo-brand-logo {
   display: block;
-  max-width: 68mm;
-  max-height: 20mm;
+  max-width: 60mm;
+  max-height: 15mm;
   width: auto;
   height: auto;
   object-fit: contain;
@@ -190,96 +241,144 @@
 .a5-promo-callout {
   width: 100%;
   flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 5mm 4mm;
-  border: 2.5pt solid #0f172a;
-  border-radius: 3mm;
+  align-items: stretch;
+  justify-content: space-between;
+  border: 3pt solid #0f172a;
+  border-radius: 3.5mm;
   background: #ffffff;
   color: #0f172a;
   text-align: center;
   box-sizing: border-box;
-  position: relative;
+  box-shadow: 2.2mm 2.2mm 0 #0f172a;
   overflow: hidden;
 }
 
-.a5-promo-callout::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3.2mm;
+.a5-promo-callout-ribbon {
+  flex: 0 0 auto;
+  padding: 1.6mm 3mm;
   background: #0f172a;
+  color: #ffffff;
+  font-size: 9.5pt;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+
+.a5-promo-callout-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3mm 3.5mm;
 }
 
 .a5-promo-callout.is-solid {
   background: #0f172a;
   color: #ffffff;
   border-color: #0f172a;
+  box-shadow: none;
 }
 
-.a5-promo-callout.is-solid::before {
-  display: none;
+.a5-promo-callout.is-solid .a5-promo-callout-ribbon {
+  background: #ffffff;
+  color: #0f172a;
+  border-bottom: 2pt solid #0f172a;
 }
 
 .a5-promo-headline {
   margin: 0;
-  font-size: 29pt;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8mm;
+  font-size: 36pt;
   font-weight: 900;
-  line-height: 1.04;
-  letter-spacing: -0.02em;
+  line-height: 0.96;
+  letter-spacing: -0.025em;
   text-transform: uppercase;
   overflow-wrap: break-word;
   word-break: break-word;
 }
 
+.a5-promo-headline-line {
+  display: block;
+}
+
 .a5-promo-headline.is-medium {
-  font-size: 23pt;
-  line-height: 1.08;
+  font-size: 27pt;
+  line-height: 1.02;
 }
 
 .a5-promo-headline.is-long {
-  font-size: 18pt;
-  line-height: 1.12;
+  font-size: 20pt;
+  line-height: 1.08;
 }
 
 .a5-promo-headline.is-extra-long {
-  font-size: 14pt;
-  line-height: 1.12;
+  font-size: 15pt;
+  line-height: 1.08;
 }
 
 .a5-promo-subtext {
-  margin: 3.5mm 0 0;
-  padding-top: 2.5mm;
+  margin: 2.5mm 0 0;
+  padding-top: 2mm;
   width: 100%;
-  border-top: 1pt solid #94a3b8;
-  font-size: 9.5pt;
-  font-weight: 700;
-  line-height: 1.25;
+  border-top: 1.2pt solid #94a3b8;
+  font-size: 10.5pt;
+  font-weight: 800;
+  line-height: 1.2;
   text-transform: uppercase;
-  color: #334155;
-  max-height: 14mm;
-  overflow: hidden;
+  color: #1e293b;
 }
 
 .a5-promo-callout.is-solid .a5-promo-subtext {
-  border-top-color: rgba(255, 255, 255, 0.35);
-  color: #f1f5f9;
+  border-top-color: rgba(255, 255, 255, 0.4);
+  color: #f8fafc;
 }
 
 .a5-promo-date-strip {
   width: 100%;
-  padding: 2mm 3mm;
-  border: 1.2pt solid #334155;
-  border-radius: 2mm;
-  text-align: center;
-  font-size: 9pt;
-  font-weight: 700;
-  letter-spacing: 0.03em;
+  display: flex;
+  align-items: stretch;
+  border: 2pt solid #0f172a;
+  border-radius: 2.2mm;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: #ffffff;
+}
+
+.a5-promo-date-tag {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  padding: 1.6mm 2.8mm;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 8.5pt;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.a5-promo-date-value {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.6mm 2.5mm;
+  font-size: 12.5pt;
+  font-weight: 900;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   color: #0f172a;
-  box-sizing: border-box;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }

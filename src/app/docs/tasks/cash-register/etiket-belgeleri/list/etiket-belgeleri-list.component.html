@@ -201,6 +201,18 @@
         </div>
 
         <div class="promo-config-header-actions">
+          <label class="promo-fold-control" title="A5 kağıdı üstten rafa katlama payı">
+            <span>Katlama payı</span>
+            <select
+              [value]="promoTopFoldMm()"
+              (change)="setPromoTopFoldMm($any($event.target).value)"
+            >
+              <option *ngFor="let mm of promoTopFoldOptions" [value]="mm">
+                {{ mm === 0 ? 'Yok (0 mm)' : mm + ' mm' }}
+              </option>
+            </select>
+          </label>
+
           <div class="promo-style-toggle" role="group" aria-label="Baskı stili">
             <button
               type="button"
@@ -344,6 +356,7 @@
             [promoSubtext]="promoSubtext()"
             [promoDateRange]="promoDateRange()"
             [promoCardStyle]="promoCardStyle()"
+            [promoTopFoldMm]="promoTopFoldMm()"
           ></app-a5-promosyon-etiketi>
 
           <app-a5-grup-kampanya-etiketi
@@ -355,6 +368,7 @@
             [promoDateRange]="promoDateRange()"
             [promoCardStyle]="promoCardStyle()"
             [promoBannerCopies]="1"
+            [promoTopFoldMm]="promoTopFoldMm()"
           ></app-a5-grup-kampanya-etiketi>
         </div>
       </div>

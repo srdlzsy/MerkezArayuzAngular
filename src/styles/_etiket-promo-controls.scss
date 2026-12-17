@@ -62,8 +62,36 @@ app-etiket-belgeleri-list {
 
   .promo-config-header-actions {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.45rem;
+  }
+
+  .promo-fold-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.14rem 0.45rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #ffffff;
+    font-size: 0.73rem;
+    font-weight: 700;
+    color: #334155;
+  }
+
+  .promo-fold-control select {
+    border: 0;
+    background: transparent;
+    color: #0f172a;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 0.14rem 0.15rem;
+    cursor: pointer;
+  }
+
+  .promo-fold-control select:focus {
+    outline: none;
   }
 
   .promo-style-toggle {
@@ -208,6 +236,31 @@ app-etiket-belgeleri-list {
     transform: scale(0.428);
     transform-origin: top left;
     pointer-events: none;
+  }
+
+  .promo-live-preview-stage .a5-promo-fold-zone {
+    background: repeating-linear-gradient(
+      -45deg,
+      rgba(15, 118, 110, 0.06),
+      rgba(15, 118, 110, 0.06) 4mm,
+      rgba(15, 118, 110, 0.015) 4mm,
+      rgba(15, 118, 110, 0.015) 8mm
+    );
+    border-bottom: 1.4pt dashed #0f766e;
+  }
+
+  .promo-live-preview-stage .a5-promo-fold-label {
+    display: inline-flex;
+    align-items: center;
+    padding: 1mm 4mm;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.92);
+    border: 1pt solid #0f766e;
+    color: #0f766e;
+    font-size: 10pt;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
   }
 
   .promo-preview-toggle-btn {

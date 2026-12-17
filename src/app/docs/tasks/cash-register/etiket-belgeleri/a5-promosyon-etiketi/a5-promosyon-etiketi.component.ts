@@ -14,9 +14,13 @@ import type { IEtiketBasimProduct } from '@interfaces';
 
 import { isDomesticOrigin, renderBarcodeSvg } from '../etiket-barcode.util';
 import {
+  DEFAULT_PROMO_TOP_FOLD_MM,
+  type PromoCardStyle,
+  type PromoHeadlineDisplay,
+  buildPromoHeadlineDisplay,
   formatPromoPrice,
   formatPromoPriceChangeDate,
-  type PromoCardStyle,
+  normalizePromoTopFoldMm,
   resolvePromoDateRange,
   resolvePromoDisplayPrice,
   resolvePromoHeadline,
@@ -38,6 +42,7 @@ export class A5PromosyonEtiketiComponent
   @Input() promoSubtext = '';
   @Input() promoDateRange = '';
   @Input() promoCardStyle: PromoCardStyle = 'framed';
+  @Input() promoTopFoldMm = DEFAULT_PROMO_TOP_FOLD_MM;
 
   private readonly hostRef: ElementRef<HTMLElement> = inject(ElementRef);
 
@@ -48,6 +53,10 @@ export class A5PromosyonEtiketiComponent
   }).format(new Date());
 
   private readonly beforePrintHandler = () => this.renderBarcodesSafe();
+
+  protected get resolvedTopFoldMm(): number {
+    return normalizePromoTopFoldMm(this.promoTopFoldMm);
+  }
 
   ngOnInit(): void {
     window.addEventListener('beforeprint', this.beforePrintHandler);
@@ -94,8 +103,8 @@ export class A5PromosyonEtiketiComponent
     return formatPromoPriceChangeDate(value);
   }
 
-  protected getHeadline(product: IEtiketBasimProduct): string {
-    return resolvePromoHeadline(product, this.promoHeadline);
+  protected getHeadlineDisplay(product: IEtiketBasimProduct): PromoHeadlineDisplay {
+    return buildPromoHeadlineDisplay(resolvePromoHeadline(product, this.promoHeadline));
   }
 
   protected getSubtext(product: IEtiketBasimProduct): string {
@@ -107,7 +116,7 @@ export class A5PromosyonEtiketiComponent
   }
 
   protected isLongProductName(product: IEtiketBasimProduct): boolean {
-    return (product.productName?.trim().length ?? 0) > 42;
+    return (product.productName?.trim().length ?? 0) > 40;
   }
 
   protected isExtraLongProductName(product: IEtiketBasimProduct): boolean {
@@ -116,17 +125,6 @@ export class A5PromosyonEtiketiComponent
 
   protected isCompactPrice(product: IEtiketBasimProduct): boolean {
     return this.displayPrice(product) >= 1000;
-  }
-
-  protected getHeadlineSizeClass(product: IEtiketBasimProduct): string {
-    const len = this.getHeadline(product).length;
-    if (len > 28) {
-      return len > 44 ? 'is-extra-long' : 'is-long';
-    }
-    if (len > 18) {
-      return 'is-medium';
-    }
-    return '';
   }
 
   protected readonly trackByProduct = (
