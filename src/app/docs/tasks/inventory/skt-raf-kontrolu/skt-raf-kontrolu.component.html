@@ -1,288 +1,545 @@
 <section class="skt-page">
   <header class="page-head">
-    <div>
-      <span>Stok Islemleri</span>
-      <h1>SKT Raf Kontrolu</h1>
-      <p>Son raf gozlemleri ve alinan aksiyonlar</p>
+    <div class="head-copy">
+      <span class="kicker">Stok İşlemleri</span>
+      <div class="title-row">
+        <h1>SKT Raf Kontrolü</h1>
+        <span class="count-pill" *ngIf="response() as result">
+          {{ result.items.length }} kayıt
+        </span>
+      </div>
+      <p>Raftaki son kullanma tarihi gözlemleri, kritik uyarılar ve alınan aksiyonlar</p>
     </div>
     <div class="head-actions">
       <button
         type="button"
         class="icon-button"
-        title="Yenile"
+        title="Listeyi yenile"
+        aria-label="Listeyi yenile"
         [disabled]="loading()"
         (click)="load()"
       >
         <i class="fa-solid fa-rotate" [class.fa-spin]="loading()"></i>
       </button>
       <button type="button" class="primary-button" *ngIf="canCreate()" (click)="openCreate()">
-        <i class="fa-solid fa-plus"></i> Yeni Kontrol
+        <i class="fa-solid fa-plus"></i>
+        <span>Yeni Kontrol</span>
       </button>
     </div>
   </header>
 
-  <div class="alert error" *ngIf="error() as message">
-    <i class="fa-solid fa-circle-exclamation"></i>{{ message
-    }}<button type="button" title="Kapat" (click)="error.set(null)">
+  <div class="alert error" *ngIf="error() as message" role="alert">
+    <i class="fa-solid fa-circle-exclamation"></i>
+    <span>{{ message }}</span>
+    <button type="button" title="Kapat" (click)="error.set(null)">
       <i class="fa-solid fa-xmark"></i>
     </button>
   </div>
   <div class="alert info" *ngIf="info() as message">
-    <i class="fa-solid fa-circle-check"></i>{{ message
-    }}<button type="button" title="Kapat" (click)="info.set(null)">
+    <i class="fa-solid fa-circle-check"></i>
+    <span>{{ message }}</span>
+    <button type="button" title="Kapat" (click)="info.set(null)">
       <i class="fa-solid fa-xmark"></i>
     </button>
   </div>
 
-  <section class="filters">
-    <label *ngIf="canUseAllWarehouses()"
-      ><span>Depo</span
-      ><input
-        type="number"
-        min="1"
-        placeholder="Tum depolar"
-        [ngModel]="warehouseNo()"
-        (ngModelChange)="setWarehouse($event)"
-    /></label>
-    <label
-      ><span>Durum</span
-      ><select [ngModel]="status()" (ngModelChange)="setStatus($event)">
-        <option value="">Tum durumlar</option>
-        <option *ngFor="let item of statuses" [value]="item">{{ statusLabel(item) }}</option>
-      </select></label
+  <section class="summary" *ngIf="response() as result" aria-label="SKT durum özeti">
+    <button
+      type="button"
+      class="metric danger"
+      [class.is-active]="status() === 'Expired'"
+      (click)="toggleStatusFilter('Expired')"
     >
-    <label
-      ><span>SKT en gec</span
-      ><input type="date" [ngModel]="expiryTo()" (ngModelChange)="setExpiryTo($event)"
-    /></label>
-    <label class="search"
-      ><span>Urun ara</span
-      ><input
-        type="search"
-        placeholder="Stok kodu, urun veya barkod"
-        [ngModel]="search()"
-        (ngModelChange)="setSearch($event)"
-    /></label>
-    <button type="button" class="secondary-button" (click)="load()">
-      <i class="fa-solid fa-magnifying-glass"></i> Listele
+      <span class="metric-head">
+        <span>Süresi geçti</span>
+        <i class="fa-solid fa-circle-xmark"></i>
+      </span>
+      <strong>{{ result.summary.expired }}</strong>
+    </button>
+
+    <button
+      type="button"
+      class="metric critical"
+      [class.is-active]="status() === 'Critical'"
+      (click)="toggleStatusFilter('Critical')"
+    >
+      <span class="metric-head">
+        <span>Kritik (0-3g)</span>
+        <i class="fa-solid fa-triangle-exclamation"></i>
+      </span>
+      <strong>{{ result.summary.critical }}</strong>
+    </button>
+
+    <button
+      type="button"
+      class="metric warning"
+      [class.is-active]="status() === 'Approaching'"
+      (click)="toggleStatusFilter('Approaching')"
+    >
+      <span class="metric-head">
+        <span>Yaklaşıyor (4-7g)</span>
+        <i class="fa-solid fa-clock"></i>
+      </span>
+      <strong>{{ result.summary.approaching }}</strong>
+    </button>
+
+    <button
+      type="button"
+      class="metric neutral"
+      [class.is-active]="status() === 'RecheckDue'"
+      (click)="toggleStatusFilter('RecheckDue')"
+    >
+      <span class="metric-head">
+        <span>Tekrar kontrol</span>
+        <i class="fa-solid fa-rotate"></i>
+      </span>
+      <strong>{{ result.summary.recheckDue }}</strong>
+    </button>
+
+    <button
+      type="button"
+      class="metric tracked"
+      [class.is-active]="status() === 'Tracked'"
+      (click)="toggleStatusFilter('Tracked')"
+    >
+      <span class="metric-head">
+        <span>Takipte</span>
+        <i class="fa-solid fa-eye"></i>
+      </span>
+      <strong>{{ result.summary.tracked }}</strong>
+    </button>
+
+    <button
+      type="button"
+      class="metric success"
+      [class.is-active]="status() === 'Safe'"
+      (click)="toggleStatusFilter('Safe')"
+    >
+      <span class="metric-head">
+        <span>Güvenli</span>
+        <i class="fa-solid fa-shield-check"></i>
+      </span>
+      <strong>{{ result.summary.safe }}</strong>
     </button>
   </section>
 
-  <section class="summary" *ngIf="response() as result">
-    <div class="metric danger">
-      <span>Suresi gecti</span><strong>{{ result.summary.expired }}</strong>
-    </div>
-    <div class="metric critical">
-      <span>Kritik</span><strong>{{ result.summary.critical }}</strong>
-    </div>
-    <div class="metric warning">
-      <span>Yaklasiyor</span><strong>{{ result.summary.approaching }}</strong>
-    </div>
-    <div class="metric neutral">
-      <span>Tekrar kontrol</span><strong>{{ result.summary.recheckDue }}</strong>
-    </div>
-    <div class="metric">
-      <span>Takipte</span><strong>{{ result.summary.tracked }}</strong>
-    </div>
-    <div class="metric success">
-      <span>Guvenli</span><strong>{{ result.summary.safe }}</strong>
+  <section class="filter-card">
+    <div class="filters">
+      <label class="field-sm" *ngIf="canUseAllWarehouses()">
+        <span>Depo No</span>
+        <input
+          type="number"
+          min="1"
+          placeholder="Tüm depolar"
+          [ngModel]="warehouseNo()"
+          (ngModelChange)="setWarehouse($event)"
+          (keyup.enter)="load()"
+        />
+      </label>
+
+      <label class="field-md">
+        <span>Durum</span>
+        <select [ngModel]="status()" (ngModelChange)="setStatus($event); load()">
+          <option value="">Tüm durumlar</option>
+          <option *ngFor="let item of statuses" [value]="item">{{ statusLabel(item) }}</option>
+        </select>
+      </label>
+
+      <label class="field-md">
+        <span>SKT En Geç</span>
+        <input
+          type="date"
+          [ngModel]="expiryTo()"
+          (ngModelChange)="setExpiryTo($event); load()"
+        />
+      </label>
+
+      <label class="search">
+        <span>Ürün / Barkod Ara</span>
+        <input
+          type="search"
+          placeholder="Stok kodu, ürün adı veya barkod..."
+          [ngModel]="search()"
+          (ngModelChange)="setSearch($event)"
+          (keyup.enter)="load()"
+        />
+      </label>
+
+      <div class="filter-actions">
+        <button type="button" class="primary-button" [disabled]="loading()" (click)="load()">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <span>Listele</span>
+        </button>
+        <button
+          type="button"
+          class="secondary-button"
+          *ngIf="hasActiveFilters()"
+          [disabled]="loading()"
+          (click)="clearFilters()"
+        >
+          <i class="fa-solid fa-rotate-left"></i>
+          <span>Temizle</span>
+        </button>
+      </div>
     </div>
   </section>
+
+  <div class="loading-bar" *ngIf="loading() && !response()">
+    <i class="fa-solid fa-spinner fa-spin"></i>
+    <span>SKT raf kontrol kayıtları yükleniyor...</span>
+  </div>
 
   <div class="table-wrap" *ngIf="response() as result">
     <table>
       <thead>
         <tr>
-          <th>Depo</th>
-          <th>Urun</th>
-          <th>SKT</th>
-          <th>Miktar</th>
-          <th>Durum</th>
-          <th>Son kontrol</th>
-          <th>Aksiyon</th>
-          <th></th>
+          <th class="col-depo">Depo</th>
+          <th>Ürün</th>
+          <th class="col-skt">SKT</th>
+          <th class="col-qty">Miktar</th>
+          <th class="col-status">Durum</th>
+          <th class="col-check">Son Kontrol</th>
+          <th class="col-action-lbl">Son Aksiyon</th>
+          <th class="col-ops" *ngIf="canUpdate()">İşlem</th>
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let row of result.items; trackBy: trackRow">
-          <td>{{ row.warehouseNo }}</td>
-          <td>
-            <strong>{{ row.stockName }}</strong><small
-              >{{ row.stockCode
-              }}<ng-container *ngIf="row.barcode"> · {{ row.barcode }}</ng-container></small
-            >
-          </td>
-          <td>{{ row.expiryDate | date: 'dd.MM.yyyy' }}</td>
-          <td>{{ row.quantity | number: '1.0-3' }} {{ row.unitName }}</td>
-          <td>
-            <span class="status" [attr.data-status]="row.status"
-              >{{ statusLabel(row.status) }}<small>{{ row.daysRemaining }} gun</small></span
-            >
+        <tr
+          *ngFor="let row of result.items; trackBy: trackRow"
+          [attr.data-row-status]="row.status"
+        >
+          <td class="col-depo">
+            <span class="depo-chip">#{{ row.warehouseNo }}</span>
           </td>
           <td>
-            {{ formatDate(row.checkedAtUtc) }}<small>{{ row.checkedByName }}</small>
+            <div class="product-cell">
+              <strong>{{ row.stockName }}</strong>
+              <div class="product-meta">
+                <code>{{ row.stockCode }}</code>
+                <span class="barcode-meta" *ngIf="row.barcode">{{ row.barcode }}</span>
+              </div>
+            </div>
           </td>
-          <td>{{ actionLabel(row.latestAction) }}</td>
-          <td>
+          <td class="col-skt">
+            <strong class="date-val">{{ row.expiryDate | date: 'dd.MM.yyyy' }}</strong>
+            <small class="days-text" [attr.data-status]="row.status">
+              {{ formatDaysRemaining(row.daysRemaining) }}
+            </small>
+          </td>
+          <td class="col-qty">
+            <strong class="qty-val">{{ row.quantity | number: '1.0-3' }}</strong>
+            <span class="unit-tag">{{ row.unitName }}</span>
+          </td>
+          <td class="col-status">
+            <span class="status-pill" [attr.data-status]="row.status">
+              {{ statusShortLabel(row.status) }}
+            </span>
+          </td>
+          <td class="col-check">
+            <span class="check-date">{{ formatDate(row.checkedAtUtc) }}</span>
+            <small>{{ row.checkedByName }}</small>
+          </td>
+          <td class="col-action-lbl">
+            <span class="action-pill" *ngIf="row.latestAction; else noAction" [attr.data-action]="row.latestAction">
+              <i class="fa-solid" [ngClass]="actionIcon(row.latestAction)"></i>
+              {{ actionLabel(row.latestAction) }}
+            </span>
+            <ng-template #noAction>
+              <span class="muted-dash">—</span>
+            </ng-template>
+          </td>
+          <td class="col-ops" *ngIf="canUpdate()">
             <button
               type="button"
-              class="icon-button"
+              class="row-action-btn"
               title="Aksiyon ekle"
-              *ngIf="canUpdate()"
               (click)="openAction(row)"
             >
               <i class="fa-solid fa-list-check"></i>
+              <span>Aksiyon</span>
             </button>
           </td>
         </tr>
         <tr *ngIf="result.items.length === 0">
-          <td colspan="8" class="empty">Bu filtrelerde SKT kaydi yok.</td>
+          <td [attr.colspan]="canUpdate() ? 8 : 7" class="empty-cell">
+            <div class="empty-box">
+              <i class="fa-regular fa-calendar-check"></i>
+              <strong>Bu filtrelerde SKT kaydı bulunamadı</strong>
+              <span>Filtreleri temizleyebilir veya yeni raf kontrolü başlatabilirsiniz.</span>
+              <div class="empty-actions">
+                <button type="button" class="secondary-button" *ngIf="hasActiveFilters()" (click)="clearFilters()">
+                  Filtreleri Temizle
+                </button>
+                <button type="button" class="primary-button" *ngIf="canCreate()" (click)="openCreate()">
+                  <i class="fa-solid fa-plus"></i> Yeni Kontrol Ekle
+                </button>
+              </div>
+            </div>
+          </td>
         </tr>
       </tbody>
     </table>
   </div>
 </section>
 
+<!-- YENİ RAF KONTROLÜ MODALI -->
 <div class="modal-backdrop" *ngIf="createOpen()" (click)="closeCreate()">
-  <section class="modal" (click)="$event.stopPropagation()">
-    <header>
+  <section class="modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+    <header class="modal-head">
       <div>
-        <h2>Yeni Raf Kontrolu</h2>
-        <p>Urunu secin, raftaki her SKT tarihini ayri girin.</p>
+        <span class="modal-kicker">SKT Girişi</span>
+        <h2>Yeni Raf Kontrolü</h2>
+        <p>Ürünü seçin ve raftaki her SKT partisini ayrı satırda girin.</p>
       </div>
       <button type="button" class="icon-button" title="Kapat" (click)="closeCreate()">
         <i class="fa-solid fa-xmark"></i>
       </button>
     </header>
-    <div class="product-search" *ngIf="!selectedProduct()">
-      <label
-        ><span>Urun ara</span>
-        <div>
-          <input
-            autofocus
-            type="search"
-            placeholder="Stok kodu, ad veya barkod"
-            [ngModel]="suggestionSearch()"
-            (ngModelChange)="setSuggestionSearch($event)"
-            (keyup.enter)="searchSuggestions()"
-          /><button type="button" class="icon-button" title="Ara" (click)="searchSuggestions()">
-            <i class="fa-solid fa-magnifying-glass"></i>
-          </button></div
-      ></label>
-      <button
-        type="button"
-        class="product-row"
-        *ngFor="let product of suggestions(); trackBy: trackSuggestion"
-        (click)="selectProduct(product)"
-      >
-        <span
-          ><strong>{{ product.stockName }}</strong
-          ><small
-            >{{ product.stockCode }} · {{ product.unitName
-            }}<ng-container *ngIf="product.barcode"> · {{ product.barcode }}</ng-container></small
-          ></span
-        ><i class="fa-solid fa-chevron-right"></i>
+
+    <div class="alert error modal-alert" *ngIf="modalError() as msg" role="alert">
+      <i class="fa-solid fa-circle-exclamation"></i>
+      <span>{{ msg }}</span>
+      <button type="button" title="Kapat" (click)="modalError.set(null)">
+        <i class="fa-solid fa-xmark"></i>
       </button>
-      <p class="empty" *ngIf="!suggestionLoading() && suggestions().length === 0">Urun arayin.</p>
     </div>
-    <ng-container *ngIf="selectedProduct() as product">
-      <div class="selected-product">
-        <span
-          ><strong>{{ product.stockName }}</strong
-          ><small>{{ product.stockCode }} · {{ product.unitName }}</small></span
-        ><button type="button" class="secondary-button" (click)="selectedProduct.set(null)">
-          Degistir
-        </button>
-      </div>
-      <div class="batch-list">
-        <div class="batch-row" *ngFor="let batch of batches(); let i = index">
-          <label
-            ><span>Son kullanma tarihi</span
-            ><input
-              type="date"
-              [ngModel]="batch.expiryDate"
-              (ngModelChange)="updateBatch(i, 'expiryDate', $event)"
-          /></label>
-          <label
-            ><span>Miktar ({{ product.unitName }})</span
-            ><input
-              type="number"
-              min="0.001"
-              [step]="product.requiresIntegerQuantity ? 1 : 0.001"
-              [ngModel]="batch.quantity"
-              (ngModelChange)="updateBatch(i, 'quantity', $event)"
-          /></label>
+
+    <div class="modal-body">
+      <div class="product-search" *ngIf="!selectedProduct()">
+        <label>
+          <span>Ürün Ara</span>
+          <div class="search-input-row">
+            <input
+              autofocus
+              type="search"
+              placeholder="Stok kodu, ürün adı veya barkod..."
+              [ngModel]="suggestionSearch()"
+              (ngModelChange)="setSuggestionSearch($event)"
+              (keyup.enter)="searchSuggestions()"
+            />
+            <button
+              type="button"
+              class="primary-button"
+              [disabled]="suggestionLoading()"
+              (click)="searchSuggestions()"
+            >
+              <i
+                class="fa-solid"
+                [class.fa-spinner]="suggestionLoading()"
+                [class.fa-spin]="suggestionLoading()"
+                [class.fa-magnifying-glass]="!suggestionLoading()"
+              ></i>
+              <span>Ara</span>
+            </button>
+          </div>
+        </label>
+
+        <div class="suggestion-list" *ngIf="!suggestionLoading() && suggestions().length > 0">
           <button
             type="button"
-            class="icon-button danger-button"
-            title="Satiri sil"
-            [disabled]="batches().length === 1"
-            (click)="removeBatch(i)"
+            class="product-row"
+            *ngFor="let product of suggestions(); trackBy: trackSuggestion"
+            (click)="selectProduct(product)"
           >
-            <i class="fa-solid fa-trash"></i>
+            <div class="product-row-main">
+              <strong>{{ product.stockName }}</strong>
+              <div class="product-meta">
+                <code>{{ product.stockCode }}</code>
+                <span class="unit-tag">{{ product.unitName }}</span>
+                <span class="barcode-meta" *ngIf="product.barcode">{{ product.barcode }}</span>
+                <span class="flagged-pill" *ngIf="product.isExpiryFlagged">SKT Takipli</span>
+                <span class="shelf-meta" *ngIf="product.shelfLifeDays">Raf ömrü: {{ product.shelfLifeDays }}g</span>
+              </div>
+            </div>
+            <i class="fa-solid fa-chevron-right"></i>
           </button>
         </div>
-        <button type="button" class="secondary-button" (click)="addBatch()">
-          <i class="fa-solid fa-plus"></i> Baska SKT Ekle
-        </button>
+
+        <div class="loading-bar is-compact" *ngIf="suggestionLoading()">
+          <i class="fa-solid fa-spinner fa-spin"></i>
+          <span>Ürünler aranıyor...</span>
+        </div>
+
+        <p class="empty" *ngIf="!suggestionLoading() && suggestions().length === 0">
+          Ürün bulmak için stok kodu, ad veya barkod yazıp arayın.
+        </p>
       </div>
-      <label class="note"
-        ><span>Not</span
-        ><textarea
-          rows="2"
-          maxlength="500"
-          [ngModel]="note()"
-          (ngModelChange)="setNote($event)"
-        ></textarea>
-      </label>
-      <footer>
-        <button type="button" class="secondary-button" (click)="closeCreate()">Vazgec</button
-        ><button type="button" class="primary-button" [disabled]="saving()" (click)="save()">
-          <i class="fa-solid fa-floppy-disk"></i> Kaydet
-        </button>
-      </footer>
-    </ng-container>
+
+      <ng-container *ngIf="selectedProduct() as product">
+        <div class="selected-product">
+          <div class="selected-product-copy">
+            <strong>{{ product.stockName }}</strong>
+            <div class="product-meta">
+              <code>{{ product.stockCode }}</code>
+              <span class="unit-tag">{{ product.unitName }}</span>
+              <span class="barcode-meta" *ngIf="product.barcode">{{ product.barcode }}</span>
+              <span class="int-hint" *ngIf="product.requiresIntegerQuantity">Tam sayı miktar</span>
+            </div>
+          </div>
+          <button type="button" class="secondary-button" (click)="selectedProduct.set(null)">
+            <i class="fa-solid fa-arrows-rotate"></i>
+            <span>Değiştir</span>
+          </button>
+        </div>
+
+        <div class="batch-section">
+          <div class="batch-section-head">
+            <span>Raftaki SKT Partileri ({{ batches().length }})</span>
+            <button type="button" class="add-batch-btn" (click)="addBatch()">
+              <i class="fa-solid fa-plus"></i>
+              <span>Başka SKT Ekle</span>
+            </button>
+          </div>
+
+          <div class="batch-list">
+            <div class="batch-row" *ngFor="let batch of batches(); let i = index">
+              <span class="batch-index">#{{ i + 1 }}</span>
+              <label>
+                <span>Son Kullanma Tarihi</span>
+                <input
+                  type="date"
+                  [ngModel]="batch.expiryDate"
+                  (ngModelChange)="updateBatch(i, 'expiryDate', $event)"
+                />
+              </label>
+              <label>
+                <span>Miktar ({{ product.unitName }})</span>
+                <input
+                  type="number"
+                  [min]="product.requiresIntegerQuantity ? 1 : 0.001"
+                  [step]="product.requiresIntegerQuantity ? 1 : 0.001"
+                  [attr.inputmode]="product.requiresIntegerQuantity ? 'numeric' : 'decimal'"
+                  [placeholder]="product.requiresIntegerQuantity ? 'Örn. 12' : 'Örn. 2,5'"
+                  [ngModel]="batch.quantity"
+                  (ngModelChange)="updateBatch(i, 'quantity', $event)"
+                />
+              </label>
+              <button
+                type="button"
+                class="icon-button danger-button"
+                title="Satırı sil"
+                [disabled]="batches().length === 1"
+                (click)="removeBatch(i)"
+              >
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <label class="note">
+          <span>Not (isteğe bağlı)</span>
+          <textarea
+            rows="2"
+            maxlength="500"
+            placeholder="Raf konumu veya özel gözlem notu..."
+            [ngModel]="note()"
+            (ngModelChange)="setNote($event)"
+          ></textarea>
+        </label>
+      </ng-container>
+    </div>
+
+    <footer class="modal-foot" *ngIf="selectedProduct()">
+      <button type="button" class="secondary-button" [disabled]="saving()" (click)="closeCreate()">
+        Vazgeç
+      </button>
+      <button type="button" class="primary-button" [disabled]="saving()" (click)="save()">
+        <i
+          class="fa-solid"
+          [class.fa-spinner]="saving()"
+          [class.fa-spin]="saving()"
+          [class.fa-floppy-disk]="!saving()"
+        ></i>
+        <span>{{ saving() ? 'Kaydediliyor...' : 'Kontrolü Kaydet' }}</span>
+      </button>
+    </footer>
   </section>
 </div>
 
-<div class="modal-backdrop" *ngIf="actionRow() as row" (click)="actionRow.set(null)">
-  <section class="modal compact" (click)="$event.stopPropagation()">
-    <header>
+<!-- AKSİYON KAYDI MODALI -->
+<div class="modal-backdrop" *ngIf="actionRow() as row" (click)="closeAction()">
+  <section class="modal compact" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+    <header class="modal-head">
       <div>
-        <h2>Aksiyon Kaydi</h2>
-        <p>{{ row.stockName }} · {{ row.expiryDate | date: 'dd.MM.yyyy' }}</p>
+        <span class="modal-kicker">Aksiyon Kaydı</span>
+        <h2>{{ row.stockName }}</h2>
+        <div class="product-meta modal-row-meta">
+          <span class="depo-chip">#{{ row.warehouseNo }}</span>
+          <code>{{ row.stockCode }}</code>
+          <span>SKT: <strong>{{ row.expiryDate | date: 'dd.MM.yyyy' }}</strong></span>
+          <span class="status-pill" [attr.data-status]="row.status">
+            {{ statusShortLabel(row.status) }} · {{ formatDaysRemaining(row.daysRemaining) }}
+          </span>
+        </div>
       </div>
-      <button type="button" class="icon-button" title="Kapat" (click)="actionRow.set(null)">
+      <button type="button" class="icon-button" title="Kapat" (click)="closeAction()">
         <i class="fa-solid fa-xmark"></i>
       </button>
     </header>
-    <label
-      ><span>Aksiyon</span
-      ><select [ngModel]="actionType()" (ngModelChange)="setActionType($event)">
-        <option *ngFor="let item of actions" [value]="item">{{ actionLabel(item) }}</option>
-      </select></label
-    >
-    <label
-      ><span>Miktar (istege bagli)</span
-      ><input
-        type="number"
-        min="0.001"
-        [ngModel]="actionQuantity()"
-        (ngModelChange)="setActionQuantity($event)"
-    /></label>
-    <label
-      ><span>Aciklama</span
-      ><textarea
-        rows="3"
-        maxlength="500"
-        [ngModel]="actionNote()"
-        (ngModelChange)="setActionNote($event)"
-      ></textarea>
-    </label>
-    <footer>
-      <button type="button" class="secondary-button" (click)="actionRow.set(null)">Vazgec</button
-      ><button type="button" class="primary-button" [disabled]="saving()" (click)="saveAction()">
-        Kaydet
+
+    <div class="alert error modal-alert" *ngIf="modalError() as msg" role="alert">
+      <i class="fa-solid fa-circle-exclamation"></i>
+      <span>{{ msg }}</span>
+      <button type="button" title="Kapat" (click)="modalError.set(null)">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <div class="action-choice-block">
+        <span class="field-caption">Alınan Aksiyon</span>
+        <div class="action-choice-grid">
+          <button
+            type="button"
+            class="action-choice-btn"
+            *ngFor="let item of actions"
+            [class.is-picked]="actionType() === item"
+            [attr.data-action]="item"
+            (click)="setActionType(item)"
+          >
+            <i class="fa-solid" [ngClass]="actionIcon(item)"></i>
+            <span>{{ actionLabel(item) }}</span>
+          </button>
+        </div>
+      </div>
+
+      <label>
+        <span>Miktar — {{ row.unitName }} (isteğe bağlı, mevcut: {{ row.quantity | number: '1.0-3' }})</span>
+        <input
+          type="number"
+          min="0.001"
+          step="any"
+          placeholder="Boş bırakılabilir"
+          [ngModel]="actionQuantity()"
+          (ngModelChange)="setActionQuantity($event)"
+        />
+      </label>
+
+      <label>
+        <span>Açıklama (isteğe bağlı)</span>
+        <textarea
+          rows="3"
+          maxlength="500"
+          placeholder="Yapılan işlemle ilgili not..."
+          [ngModel]="actionNote()"
+          (ngModelChange)="setActionNote($event)"
+        ></textarea>
+      </label>
+    </div>
+
+    <footer class="modal-foot">
+      <button type="button" class="secondary-button" [disabled]="saving()" (click)="closeAction()">
+        Vazgeç
+      </button>
+      <button type="button" class="primary-button" [disabled]="saving()" (click)="saveAction()">
+        <i
+          class="fa-solid"
+          [class.fa-spinner]="saving()"
+          [class.fa-spin]="saving()"
+          [class.fa-check]="!saving()"
+        ></i>
+        <span>{{ saving() ? 'Kaydediliyor...' : 'Aksiyonu Kaydet' }}</span>
       </button>
     </footer>
   </section>

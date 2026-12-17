@@ -65,6 +65,7 @@ export class SktRafKontroluComponent implements OnInit {
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly info = signal<string | null>(null);
+  protected readonly modalError = signal<string | null>(null);
   protected readonly warehouseNo = signal('');
   protected readonly status = signal<ExpiryShelfStatus | ''>('');
   protected readonly search = signal('');
@@ -92,6 +93,13 @@ export class SktRafKontroluComponent implements OnInit {
   );
   protected readonly canCreate = computed(() => this.hasPermission(`${PERMISSION_PREFIX}.create`));
   protected readonly canUpdate = computed(() => this.hasPermission(`${PERMISSION_PREFIX}.update`));
+  protected readonly hasActiveFilters = computed(
+    () =>
+      !!this.status() ||
+      !!this.search().trim() ||
+      !!this.expiryTo() ||
+      (this.canUseAllWarehouses() && !!this.warehouseNo().trim()),
+  );
 
   ngOnInit(): void {
     this.load();
@@ -114,18 +122,33 @@ export class SktRafKontroluComponent implements OnInit {
       )
       .subscribe({
         next: (value: ExpiryShelfListResponse) => this.response.set(value),
-        error: (e: unknown) => this.error.set(getErrorMessage(e, 'SKT kayitlari yuklenemedi.')),
+        error: (e: unknown) => this.error.set(getErrorMessage(e, 'SKT kayıtları yüklenemedi.')),
       });
+  }
+
+  protected toggleStatusFilter(target: ExpiryShelfStatus): void {
+    this.status.update((current) => (current === target ? '' : target));
+    this.load();
+  }
+
+  protected clearFilters(): void {
+    this.warehouseNo.set('');
+    this.status.set('');
+    this.search.set('');
+    this.expiryTo.set('');
+    this.load();
   }
 
   protected openCreate(): void {
     this.resetCreate();
+    this.modalError.set(null);
     this.createOpen.set(true);
     this.searchSuggestions();
   }
 
   protected searchSuggestions(): void {
     this.suggestionLoading.set(true);
+    this.modalError.set(null);
     this.service
       .searchExpiryShelfSuggestions({
         warehouseNo: this.resolveWarehouseNo() ?? this.currentWarehouseNo(),
@@ -139,23 +162,30 @@ export class SktRafKontroluComponent implements OnInit {
       )
       .subscribe({
         next: (items: ExpiryShelfSuggestionDto[]) => this.suggestions.set(items),
-        error: (e: unknown) => this.error.set(getErrorMessage(e, 'Urunler getirilemedi.')),
+        error: (e: unknown) => this.modalError.set(getErrorMessage(e, 'Ürünler getirilemedi.')),
       });
   }
 
   protected selectProduct(product: ExpiryShelfSuggestionDto): void {
     this.selectedProduct.set(product);
+    this.modalError.set(null);
   }
+
   protected addBatch(): void {
     this.batches.update((items) => [...items, { expiryDate: '', quantity: null }]);
+    this.modalError.set(null);
   }
+
   protected removeBatch(index: number): void {
     this.batches.update((items) => items.filter((_, i) => i !== index));
+    this.modalError.set(null);
   }
+
   protected updateBatch(index: number, key: keyof DraftBatch, value: string | number | null): void {
     this.batches.update((items) =>
       items.map((item, i) => (i === index ? { ...item, [key]: value } : item)),
     );
+    this.modalError.set(null);
   }
 
   protected save(): void {
@@ -165,18 +195,18 @@ export class SktRafKontroluComponent implements OnInit {
       !product ||
       batches.some((item) => !item.expiryDate || !item.quantity || item.quantity <= 0)
     ) {
-      this.error.set('Urun, SKT ve sifirdan buyuk miktar zorunludur.');
+      this.modalError.set('Ürün, SKT ve sıfırdan büyük miktar zorunludur.');
       return;
     }
     if (new Set(batches.map((item) => item.expiryDate)).size !== batches.length) {
-      this.error.set('Ayni SKT tarihi iki kez girilemez.');
+      this.modalError.set('Aynı SKT tarihi iki kez girilemez.');
       return;
     }
     if (
       product.requiresIntegerQuantity &&
       batches.some((item) => !Number.isInteger(Number(item.quantity)))
     ) {
-      this.error.set(`${product.unitName} birimli urunlerde kusuratli miktar girilemez.`);
+      this.modalError.set(`${product.unitName} birimli ürünlerde küsuratlı miktar girilemez.`);
       return;
     }
     const request: ExpiryShelfCreateHttpRequest = {
@@ -191,6 +221,7 @@ export class SktRafKontroluComponent implements OnInit {
       })),
     };
     this.saving.set(true);
+    this.modalError.set(null);
     this.error.set(null);
     this.service
       .createExpiryShelfCheck(request)
@@ -201,24 +232,34 @@ export class SktRafKontroluComponent implements OnInit {
       .subscribe({
         next: () => {
           this.createOpen.set(false);
-          this.info.set(`${product.stockName} raf kontrolu kaydedildi.`);
+          this.info.set(`${product.stockName} raf kontrolü kaydedildi.`);
           this.load();
         },
-        error: (e: unknown) => this.error.set(getErrorMessage(e, 'Raf kontrolu kaydedilemedi.')),
+        error: (e: unknown) =>
+          this.modalError.set(getErrorMessage(e, 'Raf kontrolü kaydedilemedi.')),
       });
   }
 
   protected openAction(row: ExpiryShelfListItemDto): void {
+    this.modalError.set(null);
     this.actionRow.set(row);
     this.actionType.set('CheckedNoIssue');
     this.actionQuantity.set(null);
     this.actionNote.set('');
   }
 
+  protected closeAction(): void {
+    if (!this.saving()) {
+      this.actionRow.set(null);
+      this.modalError.set(null);
+    }
+  }
+
   protected saveAction(): void {
     const row = this.actionRow();
     if (!row) return;
     this.saving.set(true);
+    this.modalError.set(null);
     this.service
       .addExpiryShelfAction(row.checkId, {
         batchId: row.batchId,
@@ -233,42 +274,80 @@ export class SktRafKontroluComponent implements OnInit {
       .subscribe({
         next: () => {
           this.actionRow.set(null);
-          this.info.set('Aksiyon kaydedildi.');
+          this.info.set(`${row.stockName} için aksiyon kaydedildi.`);
           this.load();
         },
-        error: (e: unknown) => this.error.set(getErrorMessage(e, 'Aksiyon kaydedilemedi.')),
+        error: (e: unknown) => this.modalError.set(getErrorMessage(e, 'Aksiyon kaydedilemedi.')),
       });
   }
 
   protected statusLabel(value: ExpiryShelfStatus): string {
     return {
-      Expired: 'Suresi gecti',
-      Critical: 'Kritik (0-3 gun)',
-      Approaching: 'Yaklasiyor (4-7 gun)',
+      Expired: 'Süresi geçti',
+      Critical: 'Kritik (0-3 gün)',
+      Approaching: 'Yaklaşıyor (4-7 gün)',
       RecheckDue: 'Tekrar kontrol',
       Tracked: 'Takipte',
-      Safe: 'Guvenli',
+      Safe: 'Güvenli',
     }[value];
   }
+
+  protected statusShortLabel(value: ExpiryShelfStatus): string {
+    return {
+      Expired: 'Süresi geçti',
+      Critical: 'Kritik',
+      Approaching: 'Yaklaşıyor',
+      RecheckDue: 'Tekrar kontrol',
+      Tracked: 'Takipte',
+      Safe: 'Güvenli',
+    }[value];
+  }
+
+  protected formatDaysRemaining(days: number): string {
+    if (days < 0) return `${Math.abs(days)} gün geçti`;
+    if (days === 0) return 'Bugün son gün';
+    return `${days} gün kaldı`;
+  }
+
   protected actionLabel(value: ExpiryShelfActionType | null): string {
-    if (!value) return '-';
+    if (!value) return '—';
     return {
       CheckedNoIssue: 'Kontrol edildi',
-      BroughtForward: 'One alindi',
-      Discounted: 'Indirim yapildi',
-      SupplierReturn: 'Tedarikci iadesi',
-      RemovedFromShelf: 'Raftan kaldirildi',
+      BroughtForward: 'Öne alındı',
+      Discounted: 'İndirim yapıldı',
+      SupplierReturn: 'Tedarikçi iadesi',
+      RemovedFromShelf: 'Raftan kaldırıldı',
       Disposed: 'Zayiat',
     }[value];
   }
-  protected formatDate(value: string): string {
+
+  protected actionIcon(value: ExpiryShelfActionType): string {
+    return {
+      CheckedNoIssue: 'fa-circle-check',
+      BroughtForward: 'fa-angles-right',
+      Discounted: 'fa-tag',
+      SupplierReturn: 'fa-rotate-left',
+      RemovedFromShelf: 'fa-box-archive',
+      Disposed: 'fa-trash-can',
+    }[value];
+  }
+
+  protected formatDate(value: string | null | undefined): string {
+    if (!value) return '—';
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) return value;
     return new Intl.DateTimeFormat('tr-TR', { dateStyle: 'short', timeStyle: 'short' }).format(
-      new Date(value),
+      parsed,
     );
   }
+
   protected closeCreate(): void {
-    if (!this.saving()) this.createOpen.set(false);
+    if (!this.saving()) {
+      this.createOpen.set(false);
+      this.modalError.set(null);
+    }
   }
+
   protected setWarehouse(value: string): void {
     this.warehouseNo.set(value);
   }
@@ -296,6 +375,7 @@ export class SktRafKontroluComponent implements OnInit {
   protected setActionNote(value: string): void {
     this.actionNote.set(value);
   }
+
   protected trackRow = (_: number, item: ExpiryShelfListItemDto): string => item.batchId;
   protected trackSuggestion = (_: number, item: ExpiryShelfSuggestionDto): string => item.stockCode;
 
@@ -304,6 +384,7 @@ export class SktRafKontroluComponent implements OnInit {
     const parsed = Number(this.warehouseNo());
     return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
   }
+
   private hasPermission(code: string): boolean {
     const normalized = code.trim().toLowerCase();
     return (
@@ -312,6 +393,7 @@ export class SktRafKontroluComponent implements OnInit {
         ?.permissions.some((item) => item.trim().toLowerCase() === normalized) ?? false
     );
   }
+
   private resetCreate(): void {
     this.createRequestId = this.newId();
     this.selectedProduct.set(null);
@@ -320,6 +402,7 @@ export class SktRafKontroluComponent implements OnInit {
     this.note.set('');
     this.batches.set([{ expiryDate: '', quantity: null }]);
   }
+
   private newId(): string {
     return (
       globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`
