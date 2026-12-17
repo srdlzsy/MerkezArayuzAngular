@@ -4501,6 +4501,35 @@ export class TrendyolGoListComponent {
       });
   }
 
+  protected retryBranchPosSyncTask(task: ITrendyolGoBranchPosSyncTaskApiDto): void {
+    if (task.status !== 'Failed' || !this.canUpdate() || !this.isBranchPosSyncEnabled() || this.busyAction()) return;
+
+    const actionKey = `branch-pos-retry:${task.id}`;
+    this.busyAction.set(actionKey);
+    this.service.retryTrendyolGoBranchPosSyncTask(task.id)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.busyAction.set(null))
+      )
+      .subscribe({
+        next: (updated: ITrendyolGoBranchPosSyncTaskApiDto) => {
+          this.branchPosSyncTasks.update(tasks =>
+            tasks.map(item => item.id === updated.id ? updated : item)
+          );
+          this.setFeedback('success', `${updated.warehouseNo} numarali subenin ${updated.itemCount} urunu yeniden kasa aktarim kuyruguna alindi.`);
+          this.loadBatchWorkflows();
+        },
+        error: (error: unknown) =>
+          this.setFeedback('error', getErrorMessage(error, 'Sube kasa aktarimi yeniden baslatilamadi.'))
+      });
+  }
+
+  protected isBranchPosSyncEnabled(): boolean {
+    return this.workflowBranchPosSyncEnabled() ??
+      this.managementOverview()?.runtimeSettings?.branchPosPriceSyncEnabled ??
+      false;
+  }
+
   protected batchWorkflowLabel(item: ITrendyolGoBatchWorkflowApiDto): string {
     return formatTrendyolGoBatchWorkflowLabel(item);
   }
@@ -4608,7 +4637,7 @@ export class TrendyolGoListComponent {
           this.catalogSyncPreview.set(preview);
           this.catalogPreviewPage.set(0);
           this.keepSelectableCatalogBarcodes(preview);
-          if (preview.snapshotStatus === 'Preparing' && this.catalogPreviewPollAttempt < 20) {
+          if ((preview.snapshotStatus === 'Preparing' || preview.snapshotStatus === 'Refreshing') && this.catalogPreviewPollAttempt < 20) {
             this.catalogPreviewPollAttempt++;
             this.setFeedback('info', 'Trendyol mağaza kataloğu hazırlanıyor. Ekran otomatik yenilenecek.');
             this.catalogPreviewPollTimer = window.setTimeout(() => {
@@ -4626,6 +4655,27 @@ export class TrendyolGoListComponent {
           this.catalogPreviewPollAttempt = 0;
           this.setFeedback('error', getErrorMessage(error, 'Katalog aktarim onizlemesi alinamadi.'));
         }
+      });
+  }
+
+  protected refreshCatalogSyncSnapshot(): void {
+    const storeId = this.selectedStoreId();
+    if (!storeId || !this.canList() || this.busyAction()) return;
+
+    this.catalogPreviewPollAttempt = 0;
+    this.busyAction.set('catalog-sync-refresh');
+    this.service.refreshTrendyolGoPriceStockPreview(storeId)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.busyAction.set(null))
+      )
+      .subscribe({
+        next: (result: TrendyolGoPriceStockRefreshStatusDto) => {
+          this.setFeedback('info', result.message?.trim() || 'Trendyol magaza katalogu canli olarak yenileniyor.');
+          this.loadCatalogSyncPreview();
+        },
+        error: (error: unknown) =>
+          this.setFeedback('error', getErrorMessage(error, 'Trendyol katalog yenilemesi baslatilamadi.'))
       });
   }
 

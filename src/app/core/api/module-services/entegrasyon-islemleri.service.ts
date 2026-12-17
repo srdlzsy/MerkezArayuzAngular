@@ -113,6 +113,7 @@ import type {
   ITrendyolGoAutoCreateCatalogHttpRequestApiDto,
   ITrendyolGoCatalogAutoCreateResultApiDto,
   ITrendyolGoBatchWorkflowApiDto,
+  ITrendyolGoBranchPosSyncTaskApiDto,
   ITrendyolGoWorkflowStatusApiDto,
   ITrendyolGoBatchItemsRequestApiDto,
   ITrendyolGoBrandsQueryApiDto,
@@ -1091,6 +1092,13 @@ export class EntegrasyonIslemleriService extends BaseApiService {
     return this.getWithQuery<ITrendyolGoWorkflowStatusApiDto>(
       'entegrasyon-islemleri/trendyol-go/workflow-status',
       { take }
+    );
+  }
+
+  retryTrendyolGoBranchPosSyncTask(taskId: string) {
+    return this.post<ITrendyolGoBranchPosSyncTaskApiDto, Record<string, never>>(
+      `entegrasyon-islemleri/trendyol-go/branch-pos-sync-tasks/${encodeURIComponent(taskId)}/retry`,
+      {}
     );
   }
 

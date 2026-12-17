@@ -2161,12 +2161,24 @@
         <i class="fa-solid fa-arrows-rotate" [class.is-spinning]="loadingCatalogSync()"></i>
         <span>{{ loadingCatalogSync() ? 'Yükleniyor...' : 'Önizlemeyi Getir' }}</span>
       </button>
+      <button
+        type="button"
+        class="secondary-button"
+        (click)="refreshCatalogSyncSnapshot()"
+        [disabled]="!selectedStore() || !canList() || busyAction() !== null"
+      >
+        <i class="fa-solid fa-cloud-arrow-down" [class.is-spinning]="busyAction() === 'catalog-sync-refresh'"></i>
+        <span>{{ busyAction() === 'catalog-sync-refresh' ? 'Yenileniyor...' : 'Trendyol Listesini Yenile' }}</span>
+      </button>
     </div>
 
     <ng-container *ngIf="catalogSyncPreview() as preview; else catalogSyncEmpty">
       <div class="price-stock-summary">
         <div class="summary-metrics">
           <span class="metric-pill">Mevcut: <strong>{{ preview.existingCount }}</strong></span>
+          <span class="metric-pill" *ngIf="preview.existingStockCodeCount">
+            Farklı Barkodla Mevcut: <strong>{{ preview.existingStockCodeCount }}</strong>
+          </span>
           <span class="metric-pill is-highlight">Hazır: <strong>{{ preview.readyCount }}</strong></span>
           <button
             type="button"
@@ -2178,6 +2190,9 @@
           </button>
           <span class="metric-pill">Atlanan: <strong>{{ preview.skippedCount }}</strong></span>
           <span class="metric-pill is-selected-pill">Gönderilecek: <strong>{{ selectedCatalogReadyCount() }}</strong></span>
+          <span class="metric-pill" *ngIf="preview.snapshotGeneratedAtUtc">
+            Son Trendyol Okuması: <strong>{{ preview.snapshotGeneratedAtUtc | date:'dd.MM.yyyy HH:mm:ss' }}</strong>
+          </span>
           <span class="metric-pill is-warn-pill" *ngIf="selectedCatalogMappingCount() > 0">
             Eşlenecek: <strong>{{ selectedCatalogMappingCount() }}</strong>
           </span>
@@ -2511,6 +2526,7 @@
               <th>Tekrar</th>
               <th>Açıklama / Sonraki Deneme</th>
               <th>Tarih</th>
+              <th>İşlem</th>
             </tr>
           </thead>
           <tbody>
@@ -2539,6 +2555,19 @@
                 <small *ngIf="task.status === 'Failed'">Otomatik deneme limiti doldu.</small>
               </td>
               <td>{{ task.createdAtUtc | date:'dd.MM.yyyy HH:mm' }}</td>
+              <td>
+                <button
+                  type="button"
+                  class="icon-button"
+                  *ngIf="task.status === 'Failed'"
+                  (click)="retryBranchPosSyncTask(task)"
+                  [disabled]="!canUpdate() || !isBranchPosSyncEnabled() || busyAction() !== null"
+                  title="Kasa aktarımını yeniden dene"
+                  aria-label="Kasa aktarımını yeniden dene"
+                >
+                  <i class="fa-solid fa-rotate-right" [class.fa-spin]="busyAction() === 'branch-pos-retry:' + task.id"></i>
+                </button>
+              </td>
             </tr>
           </tbody>
         </table>
@@ -3843,7 +3872,7 @@
 
           <div class="management-table-wrap is-scrollable-table">
             <table class="management-table">
-              <thead><tr><th>Depo / Mağaza</th><th>Ürün</th><th>Kapalı</th><th>Durum</th><th>Tekrar</th><th>Son Hata / Sonraki Deneme</th><th>Tarih</th></tr></thead>
+              <thead><tr><th>Depo / Mağaza</th><th>Ürün</th><th>Kapalı</th><th>Durum</th><th>Tekrar</th><th>Son Hata / Sonraki Deneme</th><th>Tarih</th><th>İşlem</th></tr></thead>
               <tbody>
                 <tr *ngFor="let task of filteredManagementPosTasks() | slice:0:80; trackBy: trackBranchPosTask" [class.sync-row-error]="task.status !== 'Succeeded' && !!task.lastError">
                   <td><strong>{{ task.warehouseNo }} - {{ task.storeName }}</strong><small>Mağaza #{{ task.storeId }}</small></td>
@@ -3862,8 +3891,21 @@
                     <span *ngIf="task.status === 'Succeeded'">-</span>
                   </td>
                   <td>{{ task.createdAtUtc | date:'dd.MM.yyyy HH:mm' }}</td>
+                  <td>
+                    <button
+                      type="button"
+                      class="icon-button"
+                      *ngIf="task.status === 'Failed'"
+                      (click)="retryBranchPosSyncTask(task)"
+                      [disabled]="!canUpdate() || !isBranchPosSyncEnabled() || busyAction() !== null"
+                      title="Kasa aktarımını yeniden dene"
+                      aria-label="Kasa aktarımını yeniden dene"
+                    >
+                      <i class="fa-solid fa-rotate-right" [class.fa-spin]="busyAction() === 'branch-pos-retry:' + task.id"></i>
+                    </button>
+                  </td>
                 </tr>
-                <tr *ngIf="!filteredManagementPosTasks().length"><td colspan="7" class="empty-state">Seçili filtrede kasa aktarım kaydı yok.</td></tr>
+                <tr *ngIf="!filteredManagementPosTasks().length"><td colspan="8" class="empty-state">Seçili filtrede kasa aktarım kaydı yok.</td></tr>
               </tbody>
             </table>
           </div>

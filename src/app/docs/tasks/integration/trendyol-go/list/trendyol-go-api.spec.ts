@@ -169,6 +169,20 @@ describe('Trendyol Go price/stock API', () => {
     request.flush([]);
   });
 
+  it('requeues a stopped branch POS synchronization task', () => {
+    const taskId = '11111111-2222-3333-4444-555555555555';
+    service.retryTrendyolGoBranchPosSyncTask(taskId).subscribe();
+
+    const request = http.expectOne((candidate) =>
+      candidate.url.endsWith(
+        `/entegrasyon-islemleri/trendyol-go/branch-pos-sync-tasks/${taskId}/retry`
+      )
+    );
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({});
+    request.flush({ id: taskId, status: 'Pending', attemptCount: 0, itemCount: 67 });
+  });
+
   it('saves and removes a Mikro to Trendyol brand mapping', () => {
     const body = {
       id: null,

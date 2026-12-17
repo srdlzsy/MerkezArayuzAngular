@@ -1733,6 +1733,8 @@ export interface ITrendyolGoCatalogPreviewApiDto {
   items: ITrendyolGoCatalogPreviewItemApiDto[] | null;
   snapshotStatus?: 'Preparing' | 'Ready' | 'Failed' | string;
   refreshError?: string | null;
+  existingStockCodeCount?: number;
+  snapshotGeneratedAtUtc?: string | null;
 }
 
 export interface ITrendyolGoCatalogDispatchHttpRequestApiDto {
