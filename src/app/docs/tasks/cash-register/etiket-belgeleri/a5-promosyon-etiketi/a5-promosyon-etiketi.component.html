@@ -1,0 +1,100 @@
+<div
+  *ngFor="let product of productsToPrint; trackBy: trackByProduct"
+  class="a5-promo-page"
+>
+  <article class="a5-promo-split">
+    <section class="a5-promo-left">
+      <h2
+        class="a5-promo-product-name"
+        [class.is-long]="isLongProductName(product)"
+        [class.is-extra-long]="isExtraLongProductName(product)"
+      >
+        {{ product.productName }}
+      </h2>
+
+      <div class="a5-promo-price-block">
+        <span
+          class="a5-promo-price-value"
+          [class.is-compact]="isCompactPrice(product)"
+        >
+          {{ formatPrice(displayPrice(product)) }}
+        </span>
+        <span class="a5-promo-price-currency">TL</span>
+      </div>
+
+      <dl class="a5-promo-meta">
+        <div class="a5-promo-meta-row">
+          <dt>Ürün Kodu</dt>
+          <dd>{{ product.productCode || '-' }}</dd>
+        </div>
+        <div class="a5-promo-meta-row">
+          <dt>Üretim Yeri</dt>
+          <dd>{{ product.origin || '-' }}</dd>
+        </div>
+        <div class="a5-promo-meta-row">
+          <dt>Fiyat Değişiklik Tarihi</dt>
+          <dd>{{ formatPriceChangeDate(product.priceChangeDate) }}</dd>
+        </div>
+        <div class="a5-promo-meta-row">
+          <dt>Etiket Basım Tarihi</dt>
+          <dd>{{ labelPrintDate }}</dd>
+        </div>
+        <div class="a5-promo-meta-row">
+          <dt>KDV Dahil Birim Fiyat</dt>
+          <dd>{{ formatUnitPrice(product) }}</dd>
+        </div>
+      </dl>
+
+      <footer class="a5-promo-footer">
+        <img
+          *ngIf="isDomestic(product.origin)"
+          class="a5-promo-domestic-logo"
+          src="/assets/YerliUretim.jpg"
+          alt="Yerli Üretim"
+        />
+        <div class="a5-promo-barcode-holder">
+          <svg
+            class="a5-promo-barcode"
+            [attr.data-code]="product.barcode"
+          ></svg>
+        </div>
+      </footer>
+    </section>
+
+    <aside class="a5-promo-right">
+      <header class="a5-promo-brand-header">
+        <img
+          class="a5-promo-brand-logo"
+          src="/assets/furpa-600.png"
+          alt="FURPA"
+        />
+      </header>
+
+      <div
+        class="a5-promo-callout"
+        [class.is-solid]="promoCardStyle === 'solid'"
+      >
+        <p
+          class="a5-promo-headline"
+          [ngClass]="getHeadlineSizeClass(product)"
+        >
+          {{ getHeadline(product) }}
+        </p>
+
+        <p
+          class="a5-promo-subtext"
+          *ngIf="getSubtext(product) as subtext"
+        >
+          {{ subtext }}
+        </p>
+      </div>
+
+      <div
+        class="a5-promo-date-strip"
+        *ngIf="getDateRange(product) as dateRange"
+      >
+        {{ dateRange }}
+      </div>
+    </aside>
+  </article>
+</div>

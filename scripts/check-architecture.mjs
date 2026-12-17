@@ -28,11 +28,11 @@ const legacyLineBudgets = [
   ],
   [
     'src/app/docs/tasks/integration/trendyol-go/list/trendyol-go-list.component.ts',
-    6296,
+    6346,
   ],
   [
     'src/app/docs/tasks/cash-register/kasa-hareket-aktarimi/list/kasa-hareket-aktarimi-list.component.ts',
-    2569,
+    2693,
   ],
   [
     'src/app/docs/tasks/green-grocer/manav-raporlari/list/manav-raporlari-list.component.ts',

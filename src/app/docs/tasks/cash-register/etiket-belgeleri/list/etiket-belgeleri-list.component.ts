@@ -22,15 +22,25 @@ import { AuthService } from '../../../../../core/auth/services/auth.service';
 import { DOCS_PAGES } from '../../../../config/docs-pages.config';
 import { DocsContentPage } from '../../../../models/docs.models';
 import { InPlacePrintService } from '../../../core/document-print/in-place-print.service';
+import { A5GrupKampanyaEtiketiComponent } from '../a5-grup-kampanya-etiketi/a5-grup-kampanya-etiketi.component';
+import { A5PromosyonEtiketiComponent } from '../a5-promosyon-etiketi/a5-promosyon-etiketi.component';
 import { AddLabel } from '../add-label/add-label';
 import { renderBarcodeSvg, type BarcodeRenderOptions } from '../etiket-barcode.util';
 import { ETIKET_TIPLERI, IEtiketTipiConfig } from '../etiket-belgeleri.config';
 import { resolveEtiketPrintCalibration } from '../etiket-print-calibration';
 import {
+  PROMO_HEADLINE_PRESETS,
+  PROMO_TEXT_LIMITS,
+  type PromoCardStyle,
+  createPromoSampleProduct
+} from '../etiket-promo.util';
+import {
   type LabelPriceChangeStatus,
   resolveLabelPriceChangeStatus
 } from '../price-change-status';
 import { PrintChangePrice } from '../print-change-price/print-change-price';
+
+const SAMPLE_PROMO_PREVIEW_PRODUCT: IEtiketBasimProduct = createPromoSampleProduct();
 
 type PreviewMode = 'labels' | 'price-changes';
 
@@ -72,7 +82,13 @@ interface ProductSortOption {
 @Component({
   selector: 'app-etiket-belgeleri-list',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, PrintChangePrice],
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    PrintChangePrice,
+    A5PromosyonEtiketiComponent,
+    A5GrupKampanyaEtiketiComponent
+  ],
   templateUrl: './etiket-belgeleri-list.component.html',
   styleUrl: './etiket-belgeleri-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -245,16 +261,75 @@ export class EtiketBelgeleriListComponent {
 
     return searchTerm ? `${scope} · Arama: ${searchTerm}` : scope;
   });
+  protected readonly promoHeadlinePresets = PROMO_HEADLINE_PRESETS;
+  protected readonly promoTextLimits = PROMO_TEXT_LIMITS;
+  protected readonly promoHeadline = signal('');
+  protected readonly promoSubtext = signal('');
+  protected readonly promoDateRange = signal('');
+  protected readonly promoBannerTitle = signal('');
+  protected readonly promoBannerCopies = signal(1);
+  protected readonly promoCardStyle = signal<PromoCardStyle>('framed');
+  protected readonly isPromoPreviewVisible = signal(true);
+  protected readonly isPromoPriceLabelSelected = computed(
+    () => this.selectedEtiket()?.etiketTipi === 'a5_promo_pricelabel'
+  );
+  protected readonly isPromoBannerSelected = computed(
+    () => this.selectedEtiket()?.etiketTipi === 'a5_promo_banner'
+  );
+  protected readonly isAnyPromoLabelSelected = computed(
+    () => this.isPromoPriceLabelSelected() || this.isPromoBannerSelected()
+  );
+  protected readonly isStandalonePromoBannerReady = computed(
+    () => this.isPromoBannerSelected() && this.promoBannerTitle().trim().length > 0
+  );
+  protected readonly promoPreviewProducts = computed<readonly IEtiketBasimProduct[]>(() => {
+    const firstProduct = this.labelPrintProducts()[0];
+    return firstProduct ? [firstProduct] : [SAMPLE_PROMO_PREVIEW_PRODUCT];
+  });
+  protected readonly isUsingPromoPreviewSample = computed(
+    () => this.labelPrintProducts().length === 0
+  );
   protected readonly printPageCount = computed(() => {
+    if (this.isStandalonePromoBannerReady()) {
+      return this.promoBannerCopies();
+    }
+
     const capacity = Math.max(1, this.selectedEtiket()?.sayfaKapasitesi ?? 1);
     return Math.ceil(this.labelPrintProducts().length / capacity);
   });
   protected readonly printMissingBarcodeCount = computed(
     () => this.applyProductTools(this.previewProducts()).filter((product) => !product.barcode.trim()).length
   );
-  protected readonly labelPreviewInputs = computed<Record<string, unknown>>(() => ({
-    productsToPrint: this.printPreviewProducts()
-  }));
+  protected readonly labelPreviewInputs = computed<Record<string, unknown>>(() => {
+    const previewEtiketType = this.printPreviewLabelConfig()?.etiketTipi;
+    const baseInputs: Record<string, unknown> = {
+      productsToPrint: this.printPreviewProducts()
+    };
+
+    if (previewEtiketType === 'a5_promo_pricelabel') {
+      return {
+        ...baseInputs,
+        promoHeadline: this.promoHeadline(),
+        promoSubtext: this.promoSubtext(),
+        promoDateRange: this.promoDateRange(),
+        promoCardStyle: this.promoCardStyle()
+      };
+    }
+
+    if (previewEtiketType === 'a5_promo_banner') {
+      return {
+        ...baseInputs,
+        promoBannerTitle: this.promoBannerTitle(),
+        promoHeadline: this.promoHeadline(),
+        promoSubtext: this.promoSubtext(),
+        promoDateRange: this.promoDateRange(),
+        promoCardStyle: this.promoCardStyle(),
+        promoBannerCopies: this.promoBannerCopies()
+      };
+    }
+
+    return baseInputs;
+  });
   protected readonly visibleProducts = computed(() => {
     return this.applyProductTools(this.activeProducts());
   });
@@ -297,7 +372,15 @@ export class EtiketBelgeleriListComponent {
   protected readonly canPrintLabels = computed(() => {
     const selectedEtiket = this.selectedEtiket();
 
-    return !!selectedEtiket?.kullanimaHazir && this.labelPrintProducts().length > 0;
+    if (!selectedEtiket?.kullanimaHazir) {
+      return false;
+    }
+
+    if (this.isStandalonePromoBannerReady()) {
+      return true;
+    }
+
+    return this.labelPrintProducts().length > 0;
   });
   protected readonly canPrintPriceChanges = computed(
     () => this.priceChangePrintProducts().length > 0
@@ -778,6 +861,36 @@ export class EtiketBelgeleriListComponent {
     return `${columnLabel}: azalan sıralı. Sıralamayı kaldırmak için tıklayın.`;
   }
 
+  protected setPromoHeadline(value: string): void {
+    this.promoHeadline.set(value.slice(0, PROMO_TEXT_LIMITS.headline));
+  }
+
+  protected setPromoSubtext(value: string): void {
+    this.promoSubtext.set(value.slice(0, PROMO_TEXT_LIMITS.subtext));
+  }
+
+  protected setPromoDateRange(value: string): void {
+    this.promoDateRange.set(value.slice(0, PROMO_TEXT_LIMITS.dateRange));
+  }
+
+  protected setPromoBannerTitle(value: string): void {
+    this.promoBannerTitle.set(value.slice(0, PROMO_TEXT_LIMITS.bannerTitle));
+  }
+
+  protected setPromoBannerCopies(rawValue: string | number): void {
+    const parsed = typeof rawValue === 'number' ? rawValue : Number.parseInt(rawValue, 10);
+    const normalized = Number.isFinite(parsed) ? Math.min(20, Math.max(1, Math.floor(parsed))) : 1;
+    this.promoBannerCopies.set(normalized);
+  }
+
+  protected setPromoCardStyle(style: PromoCardStyle): void {
+    this.promoCardStyle.set(style);
+  }
+
+  protected togglePromoPreview(): void {
+    this.isPromoPreviewVisible.update((visible) => !visible);
+  }
+
   protected printLabels(): void {
     if (this.printState() === 'preparing') {
       return;
@@ -794,7 +907,10 @@ export class EtiketBelgeleriListComponent {
       return;
     }
 
-    if (!this.labelPrintProducts().length) {
+    const isStandaloneBanner =
+      selectedEtiket.etiketTipi === 'a5_promo_banner' && this.promoBannerTitle().trim().length > 0;
+
+    if (!isStandaloneBanner && !this.labelPrintProducts().length) {
       this.setFeedback(
         'error',
         'Yazdirilacak urun yok',
@@ -803,7 +919,7 @@ export class EtiketBelgeleriListComponent {
       return;
     }
 
-    const productsToPrint = this.labelPrintProducts();
+    const productsToPrint = isStandaloneBanner ? [] : this.labelPrintProducts();
 
     this.printPreviewMode.set('labels');
     this.printPreviewLabelConfig.set(selectedEtiket);
@@ -1327,7 +1443,9 @@ export class EtiketBelgeleriListComponent {
         .etiket-print-root,
         .preview-stage,
         app-a5-dortlu-fiyat-etiketi,
-        app-a5-ikili-ayin-urunu-fiyat-etiketi {
+        app-a5-ikili-ayin-urunu-fiyat-etiketi,
+        app-a5-promosyon-etiketi,
+        app-a5-grup-kampanya-etiketi {
           width: auto !important;
           max-width: none !important;
           height: auto !important;
@@ -1527,6 +1645,16 @@ export class EtiketBelgeleriListComponent {
         barWidth: 1,
         barHeight: 30,
         fontSize: 11,
+        marginX: 0,
+        marginTop: 0
+      };
+    }
+
+    if (svg.classList.contains('a5-promo-barcode')) {
+      return {
+        barWidth: 1,
+        barHeight: 34,
+        fontSize: 12,
         marginX: 0,
         marginTop: 0
       };

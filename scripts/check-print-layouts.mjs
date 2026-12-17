@@ -79,6 +79,16 @@ const contracts = [
     ],
   },
   {
+    file: 'src/assets/a5-promo-label-print.css',
+    checks: [
+      ['A5 landscape page', /size:\s*A5 landscape/i],
+      ['zero page margin', /@page\s*\{[\s\S]*?margin:\s*0mm/i],
+      ['210mm page width', /\.a5-promo-page\s*\{[\s\S]*?width:\s*210mm/i],
+      ['148mm page height', /\.a5-promo-page\s*\{[\s\S]*?height:\s*148mm/i],
+      ['page fragmentation guard', /\.a5-promo-page\s*\{[\s\S]*?break-inside:\s*avoid-page/i],
+    ],
+  },
+  {
     file: 'src/assets/manav-kunye-a5.css',
     checks: [
       ['A4 portrait page', /size:\s*A4 portrait/i],

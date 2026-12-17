@@ -1,0 +1,151 @@
+:host {
+  display: block;
+}
+
+.a5-promo-page {
+  width: 210mm;
+  height: 148mm;
+  padding: 8mm 9mm;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
+}
+
+.a5-banner-frame {
+  width: 100%;
+  height: 100%;
+  padding: 5.5mm 7mm;
+  border: 2.4pt solid #0f172a;
+  border-radius: 3mm;
+  outline: 1pt solid #475569;
+  outline-offset: -3.2mm;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.a5-banner-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6mm;
+  padding-bottom: 3mm;
+  border-bottom: 1.2pt solid #cbd5e1;
+}
+
+.a5-banner-header.is-centered {
+  justify-content: center;
+}
+
+.a5-banner-logo {
+  display: block;
+  height: 16mm;
+  width: auto;
+  max-width: 64mm;
+  object-fit: contain;
+}
+
+.a5-banner-date {
+  padding: 2mm 4mm;
+  border: 1.5pt solid #0f172a;
+  border-radius: 2mm;
+  font-size: 10.5pt;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #0f172a;
+}
+
+.a5-banner-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5mm;
+  padding: 3mm 2mm;
+  text-align: center;
+  min-height: 0;
+}
+
+.a5-banner-title {
+  margin: 0;
+  font-size: 28pt;
+  font-weight: 900;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  color: #0f172a;
+  max-width: 100%;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.a5-banner-title.is-long {
+  font-size: 22pt;
+  line-height: 1.15;
+}
+
+.a5-banner-title.is-extra-long {
+  font-size: 17pt;
+  line-height: 1.12;
+}
+
+.a5-banner-headline-box {
+  width: 100%;
+  padding: 4.5mm 6mm;
+  border: 2.8pt solid #0f172a;
+  border-radius: 2.5mm;
+  background: #ffffff;
+  color: #0f172a;
+  box-sizing: border-box;
+}
+
+.a5-banner-headline-box.is-solid {
+  background: #0f172a;
+  color: #ffffff;
+}
+
+.a5-banner-headline {
+  margin: 0;
+  font-size: 40pt;
+  font-weight: 900;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.a5-banner-headline.is-medium {
+  font-size: 32pt;
+}
+
+.a5-banner-headline.is-long {
+  font-size: 24pt;
+  line-height: 1.1;
+}
+
+.a5-banner-headline.is-extra-long {
+  font-size: 18pt;
+  line-height: 1.1;
+}
+
+.a5-banner-subtext {
+  margin: 0;
+  padding-top: 2mm;
+  font-size: 11.5pt;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #334155;
+  text-align: center;
+  max-height: 14mm;
+  overflow: hidden;
+}

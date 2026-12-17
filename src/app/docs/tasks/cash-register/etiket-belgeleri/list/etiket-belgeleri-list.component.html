@@ -186,6 +186,181 @@
     </div>
   </section>
 
+  <section class="promo-config-panel etiket-print-hidden" *ngIf="isAnyPromoLabelSelected()">
+    <div class="promo-config-main">
+      <header class="promo-config-header">
+        <div class="promo-config-title-group">
+          <span class="promo-config-badge">Promosyon Şablonu</span>
+          <h3>
+            {{
+              isPromoBannerSelected()
+                ? 'A5 Yatay Grup Kampanya Kartı Ayarları'
+                : 'A5 Yatay Promosyon Etiketi Ayarları'
+            }}
+          </h3>
+        </div>
+
+        <div class="promo-config-header-actions">
+          <div class="promo-style-toggle" role="group" aria-label="Baskı stili">
+            <button
+              type="button"
+              class="promo-style-btn"
+              [class.is-active]="promoCardStyle() === 'framed'"
+              [attr.aria-pressed]="promoCardStyle() === 'framed'"
+              (click)="setPromoCardStyle('framed')"
+            >
+              Toner Tasarruflu
+            </button>
+            <button
+              type="button"
+              class="promo-style-btn"
+              [class.is-active]="promoCardStyle() === 'solid'"
+              [attr.aria-pressed]="promoCardStyle() === 'solid'"
+              (click)="setPromoCardStyle('solid')"
+            >
+              Koyu Şerit
+            </button>
+          </div>
+
+          <button
+            type="button"
+            class="promo-preview-toggle-btn"
+            [attr.aria-pressed]="isPromoPreviewVisible()"
+            (click)="togglePromoPreview()"
+          >
+            {{ isPromoPreviewVisible() ? 'Önizlemeyi Gizle' : 'Canlı Önizleme' }}
+          </button>
+        </div>
+
+        <p *ngIf="isPromoPriceLabelSelected()">
+          Kampanya metni boş bırakılırsa ürünün aktif promosyon bilgisi otomatik yazılır; hızlı kalıp veya özel metin seçebilirsiniz.
+        </p>
+        <p *ngIf="isPromoBannerSelected()">
+          Grup başlığı girdiğinizde ürün yüklemeden doğrudan basabilirsiniz; boş bırakırsanız listedeki her ürün için ayrı kart üretilir.
+        </p>
+      </header>
+
+      <div class="promo-presets" role="group" aria-label="Hazır kampanya metinleri">
+        <span class="promo-presets-label">Hızlı kalıp:</span>
+        <button
+          type="button"
+          class="promo-preset-chip"
+          *ngIf="isPromoPriceLabelSelected()"
+          [class.is-active]="!promoHeadline().trim()"
+          (click)="setPromoHeadline('')"
+        >
+          Otomatik (Üründen)
+        </button>
+        <button
+          type="button"
+          class="promo-preset-chip"
+          *ngFor="let preset of promoHeadlinePresets"
+          [class.is-active]="promoHeadline().trim().toLocaleUpperCase('tr-TR') === preset.value"
+          (click)="setPromoHeadline(preset.value)"
+        >
+          {{ preset.label }}
+        </button>
+      </div>
+
+      <div class="promo-fields-grid" [class.is-banner]="isPromoBannerSelected()">
+        <label class="promo-field" *ngIf="isPromoBannerSelected()">
+          <span>Grup / Ürün Başlığı</span>
+          <input
+            type="text"
+            [value]="promoBannerTitle()"
+            [attr.maxlength]="promoTextLimits.bannerTitle"
+            (input)="setPromoBannerTitle($any($event.target).value)"
+            placeholder="Örn. ZÜBER Hİ BAR ÇEŞİTLERİNDE"
+          />
+        </label>
+
+        <label class="promo-field">
+          <span>Kampanya Başlığı</span>
+          <input
+            type="text"
+            [value]="promoHeadline()"
+            [attr.maxlength]="promoTextLimits.headline"
+            (input)="setPromoHeadline($any($event.target).value)"
+            [placeholder]="isPromoPriceLabelSelected() ? 'Boş = üründen otomatik (1 ALANA 1 BEDAVA)' : 'Örn. 1 ALANA 1 BEDAVA'"
+          />
+        </label>
+
+        <label class="promo-field">
+          <span>Alt Not (Opsiyonel)</span>
+          <input
+            type="text"
+            [value]="promoSubtext()"
+            [attr.maxlength]="promoTextLimits.subtext"
+            (input)="setPromoSubtext($any($event.target).value)"
+            placeholder="Örn. AYNI ÜRÜNDE GEÇERLİDİR"
+          />
+        </label>
+
+        <label class="promo-field">
+          <span>Geçerlilik Tarihi (Opsiyonel)</span>
+          <input
+            type="text"
+            [value]="promoDateRange()"
+            [attr.maxlength]="promoTextLimits.dateRange"
+            (input)="setPromoDateRange($any($event.target).value)"
+            placeholder="Örn. 16 ARALIK - 03 OCAK"
+          />
+        </label>
+
+        <label class="promo-field" *ngIf="isPromoBannerSelected()">
+          <span>Kopya</span>
+          <input
+            type="number"
+            min="1"
+            max="20"
+            [value]="promoBannerCopies()"
+            (input)="setPromoBannerCopies($any($event.target).value)"
+            [disabled]="!promoBannerTitle().trim()"
+          />
+        </label>
+      </div>
+    </div>
+
+    <div class="promo-live-preview" *ngIf="isPromoPreviewVisible()">
+      <div class="promo-live-preview-caption">
+        <span>Canlı A5 Yatay Önizleme</span>
+        <small *ngIf="isPromoPriceLabelSelected() && isUsingPromoPreviewSample()">
+          Örnek ürün
+        </small>
+        <small *ngIf="isPromoPriceLabelSelected() && !isUsingPromoPreviewSample()">
+          İlk listedeki ürün
+        </small>
+        <small *ngIf="isPromoBannerSelected() && isStandalonePromoBannerReady()">
+          {{ promoBannerCopies() }} sayfa baskı
+        </small>
+      </div>
+
+      <div class="promo-live-preview-frame" aria-label="Promosyon etiketi canlı önizleme">
+        <div class="promo-live-preview-stage">
+          <app-a5-promosyon-etiketi
+            *ngIf="isPromoPriceLabelSelected()"
+            [productsToPrint]="promoPreviewProducts()"
+            [promoHeadline]="promoHeadline()"
+            [promoSubtext]="promoSubtext()"
+            [promoDateRange]="promoDateRange()"
+            [promoCardStyle]="promoCardStyle()"
+          ></app-a5-promosyon-etiketi>
+
+          <app-a5-grup-kampanya-etiketi
+            *ngIf="isPromoBannerSelected()"
+            [productsToPrint]="labelPrintProducts().length ? [labelPrintProducts()[0]] : []"
+            [promoBannerTitle]="promoBannerTitle()"
+            [promoHeadline]="promoHeadline()"
+            [promoSubtext]="promoSubtext()"
+            [promoDateRange]="promoDateRange()"
+            [promoCardStyle]="promoCardStyle()"
+            [promoBannerCopies]="1"
+          ></app-a5-grup-kampanya-etiketi>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <article
     class="feedback etiket-print-hidden"
     *ngIf="feedback() as currentFeedback"
@@ -555,7 +730,11 @@
       <ng-container *ngIf="printPreviewMode() === 'labels'; else priceChangePreview">
         <ng-container *ngIf="printPreviewLabelConfig() as previewEtiket">
           <ng-container
-            *ngIf="previewEtiket.kullanimaHazir && previewEtiket.component && printPreviewProducts().length"
+            *ngIf="
+              previewEtiket.kullanimaHazir &&
+              previewEtiket.component &&
+              (printPreviewProducts().length || previewEtiket.etiketTipi === 'a5_promo_banner')
+            "
           >
             <ng-container
               *ngComponentOutlet="previewEtiket.component; inputs: labelPreviewInputs()"

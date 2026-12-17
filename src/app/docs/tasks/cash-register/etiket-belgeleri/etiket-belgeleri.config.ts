@@ -2,9 +2,11 @@ import type { Type } from '@angular/core';
 
 import { FiyatetiketComponent } from './a4-fiyat-etiketi/fiyatetiket.component';
 import { A5DortluFiyatEtiketiComponent } from './a5-dortlu-fiyat-etiketi/a5-dortlu-fiyat-etiketi.component';
+import { A5GrupKampanyaEtiketiComponent } from './a5-grup-kampanya-etiketi/a5-grup-kampanya-etiketi.component';
 import { A5IkiliFurparaKartEtiketiComponent } from './a5-ikili-furpara-kart-etiketi/a5-ikili-furpara-kart-etiketi.component';
 import { A5IkiliAyinUrunuFiyatEtiketi } from './a5-ikili-ayin-urunu-fiyat-etiketi/a5-ikili-ayin-urunu-fiyat-etiketi';
 import { A5IkiliFiyatEtiketiComponent } from './a5-ikili-fiyat-etiketi/a5-ikili-fiyat-etiketi.component';
+import { A5PromosyonEtiketiComponent } from './a5-promosyon-etiketi/a5-promosyon-etiketi.component';
 import { A5TekliFiyatEtiketiComponent } from './a5-tekli-fiyat-etiketi/a5-tekli-fiyat-etiketi.component';
 import { RafEtiketA5Component } from './raf-etiket-a5/raf-etiket-a5.component';
 import { RafetiketiComponent } from './raf-etiketi/rafetiketi.component';
@@ -24,6 +26,8 @@ export interface IEtiketTipiConfig {
     | 'a5_single_pricelabel'
     | 'a5_pricelabel_advantage'
     | 'a5_pricelabel_advantage_product'
+    | 'a5_promo_pricelabel'
+    | 'a5_promo_banner'
     | 'unsupported';
   veriKumesi?: 'tum-urunler' | 'promosyonlu-urunler';
   kullanimaHazir: boolean;
@@ -153,5 +157,27 @@ export const ETIKET_TIPLERI: readonly IEtiketTipiConfig[] = [
     component: null,
     sayfaKapasitesi: 1,
     aciklama: 'Bu tip icin tekli kart etiketi componenti henuz eklenmedi.'
+  },
+  {
+    etiketIsmi: 'A5 Yatay Promosyon Etiketi',
+    etiketTipi: 'a5_promo_pricelabel',
+    ozelCss: '/assets/a5-promo-label-print.css',
+    sunumTipi: 'a5_promo_pricelabel',
+    veriKumesi: 'tum-urunler',
+    kullanimaHazir: true,
+    component: A5PromosyonEtiketiComponent,
+    sayfaKapasitesi: 1,
+    aciklama: 'Sol tarafta fiyat ve yasal bilgiler, sag tarafta FURPA logosu ve kampanya mesaji.'
+  },
+  {
+    etiketIsmi: 'A5 Yatay Grup Kampanya Karti',
+    etiketTipi: 'a5_promo_banner',
+    ozelCss: '/assets/a5-promo-label-print.css',
+    sunumTipi: 'a5_promo_banner',
+    veriKumesi: 'tum-urunler',
+    kullanimaHazir: true,
+    component: A5GrupKampanyaEtiketiComponent,
+    sayfaKapasitesi: 1,
+    aciklama: 'Ayni urun grubu veya cesitleri icin raf onu A5 yatay kampanya baslik karti.'
   }
 ];

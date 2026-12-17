@@ -1,0 +1,46 @@
+<div
+  *ngFor="let card of bannerCards; trackBy: trackByCard"
+  class="a5-promo-page"
+>
+  <article class="a5-banner-frame">
+    <header
+      class="a5-banner-header"
+      [class.is-centered]="!card.dateRange"
+    >
+      <img
+        class="a5-banner-logo"
+        src="/assets/furpa-600.png"
+        alt="FURPA"
+      />
+      <span class="a5-banner-date" *ngIf="card.dateRange">
+        {{ card.dateRange }}
+      </span>
+    </header>
+
+    <div class="a5-banner-body">
+      <h2
+        class="a5-banner-title"
+        [class.is-long]="isLongTitle(card.title)"
+        [class.is-extra-long]="isExtraLongTitle(card.title)"
+      >
+        {{ card.title }}
+      </h2>
+
+      <div
+        class="a5-banner-headline-box"
+        [class.is-solid]="promoCardStyle === 'solid'"
+      >
+        <p
+          class="a5-banner-headline"
+          [ngClass]="getHeadlineSizeClass(card.headline)"
+        >
+          {{ card.headline }}
+        </p>
+      </div>
+    </div>
+
+    <p class="a5-banner-subtext" *ngIf="card.subtext">
+      {{ card.subtext }}
+    </p>
+  </article>
+</div>
