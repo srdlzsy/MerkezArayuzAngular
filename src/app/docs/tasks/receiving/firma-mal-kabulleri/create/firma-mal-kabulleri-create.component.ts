@@ -48,6 +48,11 @@ import {
   toPositiveWarehouseNo
 } from '../../../core/admin-warehouse.helpers';
 import { CreateWorkflowBarComponent } from '../../../core/create-form/create-workflow-bar.component';
+import {
+  companyReceivingProductSourceDetails,
+  companyReceivingProductTypeLabel,
+  hasCompanyReceivingOperationWarning
+} from './company-receiving-product-view.helpers';
 
 interface KalemFormValue {
   taslakGuid: string;
@@ -1512,6 +1517,18 @@ export class FirmaMalKabulleriCreateComponent extends DocsTaskDialogBase {
 
   protected stockRequiresZeroAcceptance(stock: IFurpaProductSearchItemApiDto): boolean {
     return stock.operationDecisionCode?.trim().toUpperCase() === ZERO_ACCEPTANCE_REQUIRED_CODE;
+  }
+
+  protected productTypeLabel(stock: IFurpaProductSearchItemApiDto): string {
+    return companyReceivingProductTypeLabel(stock);
+  }
+
+  protected productSourceDetails(stock: IFurpaProductSearchItemApiDto): string[] {
+    return companyReceivingProductSourceDetails(stock);
+  }
+
+  protected hasOperationWarning(stock: IFurpaProductSearchItemApiDto): boolean {
+    return hasCompanyReceivingOperationWarning(stock);
   }
 
   protected requiresZeroAcceptance(control: KalemFormGroup): boolean {

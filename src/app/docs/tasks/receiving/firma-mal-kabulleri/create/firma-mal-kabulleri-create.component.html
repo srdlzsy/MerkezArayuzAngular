@@ -347,6 +347,10 @@
               <div>
                 <strong>{{ stock.stockName }}</strong>
                 <span class="stock-code">{{ stock.stockCode }}</span>
+                <span class="product-source-badge" [class.warehouse-product]="productTypeLabel(stock) === 'Depo urunu'">
+                  {{ productTypeLabel(stock) }}
+                </span>
+                <span class="product-source-detail" *ngFor="let detail of productSourceDetails(stock)">{{ detail }}</span>
                 <span class="package-note" *ngIf="stock.purchasePrice !== null && stock.purchasePrice !== undefined">
                   Net alis: {{ stock.purchasePrice | number: '1.2-4' }} TL
                   <ng-container *ngIf="stock.purchaseGrossPrice !== null && stock.purchaseGrossPrice !== undefined && stock.purchaseGrossPrice !== stock.purchasePrice">
@@ -359,6 +363,9 @@
                 </span>
                 <span class="operation-decision" *ngIf="stockRequiresZeroAcceptance(stock)">
                   {{ stock.operationDecision || 'Depo urunu: irsaliye miktari girilir, fiili kabul 0 olur ve tam iade olusur.' }}
+                </span>
+                <span class="operation-warning" *ngIf="hasOperationWarning(stock)">
+                  {{ stock.operationDecision }}
                 </span>
               </div>
               <button type="button" class="add-mini" [disabled]="isOperationBlocked(stock)" [attr.aria-label]="isOperationBlocked(stock) ? 'Urun bu depoda kullanilamaz' : 'Urunu ekle'">+</button>
