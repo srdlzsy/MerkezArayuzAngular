@@ -333,7 +333,13 @@
                 Kapat
               </button>
             </div>
-            <div class="result-item stock-result" *ngFor="let stock of stockResults(); trackBy: trackByStock" (click)="addKalem(stock)">
+            <div
+              class="result-item stock-result"
+              *ngFor="let stock of stockResults(); trackBy: trackByStock"
+              [class.operation-blocked]="isOperationBlocked(stock)"
+              [attr.aria-disabled]="isOperationBlocked(stock)"
+              (click)="addKalem(stock)"
+            >
               <div>
                 <strong>{{ stock.stockName }}</strong>
                 <span class="stock-code">{{ stock.stockCode }}</span>
@@ -344,8 +350,11 @@
                   </ng-container>
                 </span>
                 <span class="package-note" *ngIf="(stock.unitMultiplier ?? 0) > 1">Koli ici: {{ stock.unitMultiplier }} {{ stock.unitName || 'birim' }}</span>
+                <span class="operation-decision" *ngIf="isOperationBlocked(stock)">
+                  {{ stock.operationDecision || 'Bu depoda firma mal kabul yapilamaz.' }}
+                </span>
               </div>
-              <button type="button" class="add-mini">+</button>
+              <button type="button" class="add-mini" [disabled]="isOperationBlocked(stock)" [attr.aria-label]="isOperationBlocked(stock) ? 'Urun bu depoda kullanilamaz' : 'Urunu ekle'">+</button>
             </div>
           </div>
         </div>

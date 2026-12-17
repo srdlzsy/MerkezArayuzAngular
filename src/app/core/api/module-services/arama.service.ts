@@ -337,11 +337,12 @@ export class AramaService extends BaseApiService {
     take: number = 20,
     includeDelisted?: boolean,
     operationType?: string,
+    warehouseNo?: number,
   ): Observable<ProductLookupItemDto[]> {
     const filters = this.buildProductSearchQuery(searchText);
 
     return this.searchProducts(
-      undefined,
+      warehouseNo,
       filters.barcode,
       filters.stockCode,
       filters.stockName,
@@ -360,6 +361,7 @@ export class AramaService extends BaseApiService {
     take: number = 20,
     includeDelisted?: boolean,
     operationType?: string,
+    warehouseNo?: number,
   ): Observable<ProductLookupItemDto[]> {
     return this.searchProductsByCustomer(
       customerCode,
@@ -367,6 +369,7 @@ export class AramaService extends BaseApiService {
       take,
       includeDelisted,
       operationType,
+      warehouseNo,
     );
   }
 

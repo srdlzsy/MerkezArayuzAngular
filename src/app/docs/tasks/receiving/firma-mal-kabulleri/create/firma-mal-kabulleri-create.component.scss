@@ -366,6 +366,15 @@
   background: #f8fafc;
 }
 
+.result-item.operation-blocked {
+  cursor: not-allowed;
+  background: #fff7ed;
+}
+
+.result-item.operation-blocked:hover {
+  background: #ffedd5;
+}
+
 .result-item strong {
   font-size: 0.85rem;
   color: var(--text);
@@ -392,6 +401,16 @@
   color: #1d4ed8;
   font-size: 0.58rem;
   font-weight: 700;
+}
+
+.result-item .operation-decision {
+  display: block;
+  max-width: 64rem;
+  margin-top: 0.25rem;
+  color: #9a3412;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.35;
 }
 
 

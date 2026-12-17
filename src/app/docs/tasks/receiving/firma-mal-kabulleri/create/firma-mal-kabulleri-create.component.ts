@@ -667,7 +667,14 @@ export class FirmaMalKabulleriCreateComponent extends DocsTaskDialogBase {
     this.stockLoading.set(true);
 
     this.aramaService
-      .searchStockByCustomerCode(query, this.selectedCustomer()?.customerCode ?? '', 20, this.resolveIncludeDelisted())
+      .searchStockByCustomerCode(
+        query,
+        this.selectedCustomer()?.customerCode ?? '',
+        20,
+        this.resolveIncludeDelisted(),
+        'firma-mal-kabulleri',
+        this.resolveRequestWarehouseNo()
+      )
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => requestId === this.stockRequestId && this.stockLoading.set(false))
@@ -696,6 +703,14 @@ export class FirmaMalKabulleriCreateComponent extends DocsTaskDialogBase {
   }
 
   protected addKalem(stock: IFurpaProductSearchItemApiDto): void {
+    if (this.isOperationBlocked(stock)) {
+      this.stockError.set(
+        stock.operationDecision?.trim() ||
+        `Bu urun secili depoda firma mal kabul isleminde kullanilamaz: ${stock.stockCode}`
+      );
+      return;
+    }
+
     if (this.isUnavailableProduct(stock)) {
       this.stockError.set(
         `Bu urun pasif veya DLS durumunda oldugu icin mal kabule eklenemez: ${stock.stockCode}`
@@ -1440,6 +1455,10 @@ export class FirmaMalKabulleriCreateComponent extends DocsTaskDialogBase {
 
   private isUnavailableProduct(stock: IFurpaProductSearchItemApiDto): boolean {
     return stock.isPassive === true || stock.isDelisted === true || this.startsWithDls(stock.stockName);
+  }
+
+  protected isOperationBlocked(stock: IFurpaProductSearchItemApiDto): boolean {
+    return stock.isUsableInOperation === false;
   }
 
   private startsWithDls(stockName: string | null | undefined): boolean {
