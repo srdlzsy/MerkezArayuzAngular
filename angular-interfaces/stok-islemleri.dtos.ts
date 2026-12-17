@@ -607,3 +607,115 @@ export interface StockAnomalyStatusUpdateHttpRequest {
   status: Exclude<StockAnomalyStatus, 'Open'>;
   note?: string | null;
 }
+
+// SKT Raf Kontrolu
+export type ExpiryShelfStatus =
+  'Expired' | 'Critical' | 'Approaching' | 'RecheckDue' | 'Tracked' | 'Safe';
+export type ExpiryShelfActionType =
+  | 'CheckedNoIssue'
+  | 'BroughtForward'
+  | 'Discounted'
+  | 'SupplierReturn'
+  | 'RemovedFromShelf'
+  | 'Disposed';
+
+export interface ExpiryShelfSummaryDto {
+  expired: number;
+  critical: number;
+  approaching: number;
+  recheckDue: number;
+  tracked: number;
+  safe: number;
+}
+
+export interface ExpiryShelfListItemDto {
+  checkId: string;
+  batchId: string;
+  warehouseNo: number;
+  stockCode: string;
+  stockName: string;
+  unitName: string;
+  barcode: string | null;
+  expiryDate: string;
+  quantity: number;
+  daysRemaining: number;
+  status: ExpiryShelfStatus;
+  checkedByName: string;
+  checkedAtUtc: string;
+  note: string | null;
+  latestAction: ExpiryShelfActionType | null;
+  latestActionAtUtc: string | null;
+}
+
+export interface ExpiryShelfListResponse {
+  totalCount: number;
+  summary: ExpiryShelfSummaryDto;
+  items: ExpiryShelfListItemDto[];
+}
+
+export interface ExpiryShelfListHttpRequest {
+  warehouseNo?: number | null;
+  status?: ExpiryShelfStatus | null;
+  search?: string | null;
+  expiryFrom?: string | null;
+  expiryTo?: string | null;
+  take?: number;
+}
+
+export interface ExpiryShelfSuggestionDto {
+  stockCode: string;
+  stockName: string;
+  unitName: string;
+  requiresIntegerQuantity: boolean;
+  barcode: string | null;
+  isExpiryFlagged: boolean;
+  shelfLifeDays: number | null;
+  lastCheckedAtUtc: string | null;
+}
+
+export interface ExpiryShelfCreateHttpRequest {
+  clientRequestId: string;
+  warehouseNo?: number | null;
+  stockCode: string;
+  barcode?: string | null;
+  note?: string | null;
+  batches: Array<{ expiryDate: string; quantity: number }>;
+}
+
+export interface ExpiryShelfActionHttpRequest {
+  batchId?: string | null;
+  type: ExpiryShelfActionType;
+  quantity?: number | null;
+  note?: string | null;
+}
+
+export interface ExpiryShelfCheckDto {
+  id: string;
+  clientRequestId: string;
+  warehouseNo: number;
+  stockCode: string;
+  stockName: string;
+  unitName: string;
+  requiresIntegerQuantity: boolean;
+  barcode: string | null;
+  note: string | null;
+  checkedByUserId: string;
+  checkedByName: string;
+  checkedAtUtc: string;
+  batches: Array<{
+    id: string;
+    expiryDate: string;
+    quantity: number;
+    daysRemaining: number;
+    status: ExpiryShelfStatus;
+  }>;
+  actions: Array<{
+    id: string;
+    batchId: string | null;
+    type: ExpiryShelfActionType;
+    quantity: number | null;
+    note: string | null;
+    performedByName: string;
+    performedAtUtc: string;
+  }>;
+}

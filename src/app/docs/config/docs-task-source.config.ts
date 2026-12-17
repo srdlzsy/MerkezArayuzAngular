@@ -39,7 +39,7 @@ const DOCS_DOMAIN_TASK_SOURCES: ReadonlyArray<Record<string, DocsTaskSource>> = 
   MUHASEBE_ISLEMLERI_TASK_SOURCE,
   USER_TASK_SOURCE,
   SEARCH_TASK_SOURCE,
-  COMMON_TASK_SOURCE
+  COMMON_TASK_SOURCE,
 ];
 
 const DOCS_TASK_ROUTE_PERMISSION_CODES: Readonly<Record<string, readonly string[]>> = {
@@ -61,7 +61,10 @@ const DOCS_TASK_ROUTE_PERMISSION_CODES: Readonly<Record<string, readonly string[
   soforler: ['ayar-islemleri.soforler.manage'],
   'b2b-ayarlari': ['ayar-islemleri.b2b-ayarlari.manage'],
   'api-ayarlari': ['ayar-islemleri.api-ayarlari.list'],
-  'yeni-kasa-yonetimi': ['ayar-islemleri.yeni-kasa-yonetimi.page', 'ayar-islemleri.yeni-kasa-yonetimi.list'],
+  'yeni-kasa-yonetimi': [
+    'ayar-islemleri.yeni-kasa-yonetimi.page',
+    'ayar-islemleri.yeni-kasa-yonetimi.list',
+  ],
   'alinan-depo-siparisleri': ['siparis-islemleri.alinan-depo-siparisleri.page'],
   'verilen-depo-siparisleri': ['siparis-islemleri.verilen-depo-siparisleri.page'],
   'alinan-firma-siparisleri': ['siparis-islemleri.alinan-firma-siparisleri.page'],
@@ -83,6 +86,7 @@ const DOCS_TASK_ROUTE_PERMISSION_CODES: Readonly<Record<string, readonly string[
   'sayim-sonuclari': ['stok-islemleri.sayim-sonuclari.page'],
   virmanlar: ['stok-islemleri.virmanlar.page'],
   'stok-anomali-merkezi': ['stok-islemleri.stok-anomali-merkezi.page'],
+  'skt-raf-kontrolu': ['stok-islemleri.skt-raf-kontrolu.page'],
   'satis-analizleri': ['rapor-islemleri.satis-analizleri.page'],
   'stok-raporlari': ['rapor-islemleri.stok-raporlari.page'],
   'promosyon-raporlari': ['rapor-islemleri.promosyon-raporlari.page'],
@@ -117,30 +121,30 @@ const DOCS_TASK_ROUTE_PERMISSION_CODES: Readonly<Record<string, readonly string[
   'kunye-etiket-yazdirma': ['kasa-islemleri.kunye-etiket-yazdirma.page'],
   'manav-kunye-etiket-yazdirma': ['kasa-islemleri.manav-kunye-etiket-yazdirma.page'],
   'birlik-kart-sorgulama': ['kasa-islemleri.birlik-kart-sorgulama.page'],
-  'banknot-takipleri': ['kasa-islemleri.banknot-takipleri.page']
+  'banknot-takipleri': ['kasa-islemleri.banknot-takipleri.page'],
 };
 
 export const DOCS_TASK_SOURCE: Record<string, DocsTaskSource> = Object.assign(
   {},
-  ...DOCS_DOMAIN_TASK_SOURCES
+  ...DOCS_DOMAIN_TASK_SOURCES,
 ) as Record<string, DocsTaskSource>;
 
 export function getDocsTaskSourceEntries(
-  source: Record<string, DocsTaskSource> = DOCS_TASK_SOURCE
+  source: Record<string, DocsTaskSource> = DOCS_TASK_SOURCE,
 ): Array<[string, DocsTaskSource]> {
   return Object.entries(source);
 }
 
 export function buildDocsPagesFromSource(
-  source: Record<string, DocsTaskSource> = DOCS_TASK_SOURCE
+  source: Record<string, DocsTaskSource> = DOCS_TASK_SOURCE,
 ): Record<string, DocsContentPage> {
   return Object.fromEntries(
-    getDocsTaskSourceEntries(source).map(([taskId, definition]) => [taskId, definition.page])
+    getDocsTaskSourceEntries(source).map(([taskId, definition]) => [taskId, definition.page]),
   ) as Record<string, DocsContentPage>;
 }
 
 export function buildTaskRoutesFromSource(
-  source: Record<string, DocsTaskSource> = DOCS_TASK_SOURCE
+  source: Record<string, DocsTaskSource> = DOCS_TASK_SOURCE,
 ): Routes {
   return getDocsTaskSourceEntries(source).flatMap(([taskId, definition]) =>
     definition.routes.map((taskRoute) => ({
@@ -148,15 +152,15 @@ export function buildTaskRoutesFromSource(
       loadComponent: taskRoute.loadComponent,
       data: {
         taskId,
-        ...(taskRoute.data ?? {})
-      }
-    }))
+        ...(taskRoute.data ?? {}),
+      },
+    })),
   );
 }
 
 export function getPrimaryTaskRoutePath(
   taskId: string,
-  source: Record<string, DocsTaskSource> = DOCS_TASK_SOURCE
+  source: Record<string, DocsTaskSource> = DOCS_TASK_SOURCE,
 ): string {
   const task = source[taskId];
   const primaryRoute = task?.routes.find((route) => route.isPrimary) ?? task?.routes[0];
@@ -166,18 +170,18 @@ export function getPrimaryTaskRoutePath(
 
 export function getTaskAccessKeyAliases(
   taskId: string,
-  source: Record<string, DocsTaskSource> = DOCS_TASK_SOURCE
+  source: Record<string, DocsTaskSource> = DOCS_TASK_SOURCE,
 ): readonly string[] {
   return source[taskId]?.accessKeyAliases ?? [];
 }
 
 export function getTaskRequiredPermissionCodes(
   taskId: string,
-  source: Record<string, DocsTaskSource> = DOCS_TASK_SOURCE
+  source: Record<string, DocsTaskSource> = DOCS_TASK_SOURCE,
 ): readonly string[] {
   const explicitPermissionCodes = source[taskId]?.requiredPermissionCodes;
 
   return explicitPermissionCodes?.length
     ? explicitPermissionCodes
-    : DOCS_TASK_ROUTE_PERMISSION_CODES[taskId] ?? [];
+    : (DOCS_TASK_ROUTE_PERMISSION_CODES[taskId] ?? []);
 }

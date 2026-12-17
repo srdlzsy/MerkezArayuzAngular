@@ -33,7 +33,13 @@ import {
   StockAnomalyProductManagerLookupHttpRequest,
   StockAnomalyScanHttpRequest,
   StockAnomalyScanResponse,
-  StockAnomalyStatusUpdateHttpRequest
+  StockAnomalyStatusUpdateHttpRequest,
+  ExpiryShelfListHttpRequest,
+  ExpiryShelfListResponse,
+  ExpiryShelfSuggestionDto,
+  ExpiryShelfCreateHttpRequest,
+  ExpiryShelfActionHttpRequest,
+  ExpiryShelfCheckDto,
 } from '@interfaces';
 
 import {
@@ -44,19 +50,21 @@ import {
 import { BaseApiService } from '../base-api.service';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class StokIslemleriService extends BaseApiService {
   getSubeIciListe(
     controllerName: string,
     zamanlama: string,
-    warehouseNo?: number
+    warehouseNo?: number,
   ): Observable<IFurpaStockReceiptListItemApiDto[]> {
     const endpoint = this.resolveSubeIciEndpoint(controllerName);
 
     if (!endpoint) {
       return throwError(() =>
-        buildProblemError(`${controllerName} icin dokumanda desteklenen stok endpointi bulunamadi.`)
+        buildProblemError(
+          `${controllerName} icin dokumanda desteklenen stok endpointi bulunamadi.`,
+        ),
       );
     }
 
@@ -65,7 +73,7 @@ export class StokIslemleriService extends BaseApiService {
     return this.getWithQuery<IFurpaStockReceiptListItemApiDto[]>(endpoint, {
       WarehouseNo: warehouseNo,
       StartDate: range.startDate,
-      EndDate: range.endDate
+      EndDate: range.endDate,
     });
   }
 
@@ -73,51 +81,53 @@ export class StokIslemleriService extends BaseApiService {
     controllerName: string,
     seri: string,
     sira: number,
-    warehouseNo?: number
+    warehouseNo?: number,
   ): Observable<IFurpaStockReceiptDetailApiDto> {
     const endpoint = this.resolveSubeIciEndpoint(controllerName);
 
     if (!endpoint) {
       return throwError(() =>
-        buildProblemError(`${controllerName} icin dokumanda desteklenen stok detay endpointi bulunamadi.`)
+        buildProblemError(
+          `${controllerName} icin dokumanda desteklenen stok detay endpointi bulunamadi.`,
+        ),
       );
     }
 
     return this.getWithQuery<IFurpaStockReceiptDetailApiDto>(
       `${endpoint}/${encodeURIComponent(seri)}/${sira}`,
-      { warehouseNo }
+      { warehouseNo },
     );
   }
 
   createSubeIci(
     controllerName: string,
-    request: IFurpaCreateStockReceiptRequestApiDto
+    request: IFurpaCreateStockReceiptRequestApiDto,
   ): Observable<IFurpaCreateStockReceiptResponseApiDto> {
     const endpoint = this.resolveSubeIciEndpoint(controllerName);
 
     if (!endpoint) {
       return throwError(() =>
-        buildProblemError(`${controllerName} icin create endpointi dokumanda desteklenmiyor.`)
+        buildProblemError(`${controllerName} icin create endpointi dokumanda desteklenmiyor.`),
       );
     }
 
     return this.post<IFurpaCreateStockReceiptResponseApiDto, IFurpaCreateStockReceiptRequestApiDto>(
       endpoint,
-      request
+      request,
     );
   }
 
   getVirmanListe(
     _controllerName: string,
     zamanlama: string,
-    warehouseNo?: number
+    warehouseNo?: number,
   ): Observable<IFurpaVirmanListItemApiDto[]> {
     const range = parseDateRangeToken(zamanlama) ?? getDefaultDateRange();
 
     return this.getWithQuery<IFurpaVirmanListItemApiDto[]>('stok-islemleri/virmanlar', {
       WarehouseNo: warehouseNo,
       StartDate: range.startDate,
-      EndDate: range.endDate
+      EndDate: range.endDate,
     });
   }
 
@@ -125,63 +135,69 @@ export class StokIslemleriService extends BaseApiService {
     _controllerName: string,
     seri: string,
     sira: number,
-    warehouseNo?: number
+    warehouseNo?: number,
   ): Observable<IFurpaVirmanDetailApiDto> {
     return this.getWithQuery<IFurpaVirmanDetailApiDto>(
       `stok-islemleri/virmanlar/${encodeURIComponent(seri)}/${sira}`,
-      { warehouseNo }
+      { warehouseNo },
     );
   }
 
   getVirmanConversionSuggestion(
     sourceStockCode: string,
-    sourceQuantity: number
+    sourceQuantity: number,
   ): Observable<VirmanConversionSuggestionDto> {
     return this.getWithQuery<VirmanConversionSuggestionDto>(
       'stok-islemleri/virmanlar/donusum-onerisi',
       {
         SourceStockCode: sourceStockCode,
-        SourceQuantity: sourceQuantity
-      }
+        SourceQuantity: sourceQuantity,
+      },
     );
   }
 
   createVirman(
     _controllerName: string,
-    request: IFurpaCreateVirmanRequestApiDto
+    request: IFurpaCreateVirmanRequestApiDto,
   ): Observable<IFurpaCreateVirmanResponseApiDto> {
     return this.post<IFurpaCreateVirmanResponseApiDto, IFurpaCreateVirmanRequestApiDto>(
       'stok-islemleri/virmanlar',
-      request
+      request,
     );
   }
 
   getSayimSonuclari(
     zamanlama: string,
-    warehouseNo?: number
+    warehouseNo?: number,
   ): Observable<IFurpaInventoryCountListItemApiDto[]> {
     const range = parseDateRangeToken(zamanlama) ?? getDefaultDateRange();
 
-    return this.getWithQuery<IFurpaInventoryCountListItemApiDto[]>('stok-islemleri/sayim-sonuclari', {
-      WarehouseNo: warehouseNo,
-      StartDate: range.startDate,
-      EndDate: range.endDate
-    });
+    return this.getWithQuery<IFurpaInventoryCountListItemApiDto[]>(
+      'stok-islemleri/sayim-sonuclari',
+      {
+        WarehouseNo: warehouseNo,
+        StartDate: range.startDate,
+        EndDate: range.endDate,
+      },
+    );
   }
 
   getSayimSonucuDetay(
     evrakNo: number,
     tarih: string,
-    warehouseNo?: number
+    warehouseNo?: number,
   ): Observable<IFurpaInventoryCountDetailApiDto> {
-    return this.getWithQuery<IFurpaInventoryCountDetailApiDto>('stok-islemleri/sayim-sonuclari/' + evrakNo, {
-      documentDate: tarih,
-      warehouseNo
-    });
+    return this.getWithQuery<IFurpaInventoryCountDetailApiDto>(
+      'stok-islemleri/sayim-sonuclari/' + evrakNo,
+      {
+        documentDate: tarih,
+        warehouseNo,
+      },
+    );
   }
 
   createSayimSonucu(
-    request: IFurpaCreateInventoryCountRequestApiDto
+    request: IFurpaCreateInventoryCountRequestApiDto,
   ): Observable<IFurpaCreateInventoryCountResponseApiDto> {
     return this.post<
       IFurpaCreateInventoryCountResponseApiDto,
@@ -190,39 +206,41 @@ export class StokIslemleriService extends BaseApiService {
   }
 
   getSayimSonucuOfflineStatus(
-    clientRequestId: string
+    clientRequestId: string,
   ): Observable<IOfflineOperationResponseApiDto<IFurpaCreateInventoryCountResponseApiDto>> {
-    return this.get<
-      IOfflineOperationResponseApiDto<IFurpaCreateInventoryCountResponseApiDto>
-    >(`stok-islemleri/sayim-sonuclari/offline-sync/${encodeURIComponent(clientRequestId)}`);
+    return this.get<IOfflineOperationResponseApiDto<IFurpaCreateInventoryCountResponseApiDto>>(
+      `stok-islemleri/sayim-sonuclari/offline-sync/${encodeURIComponent(clientRequestId)}`,
+    );
   }
 
   getZayiatFisiOfflineStatus(
-    clientRequestId: string
+    clientRequestId: string,
   ): Observable<IOfflineOperationResponseApiDto<IFurpaCreateStockReceiptResponseApiDto>> {
     return this.get<IOfflineOperationResponseApiDto<IFurpaCreateStockReceiptResponseApiDto>>(
-      `stok-islemleri/zayiat-fisleri/offline-sync/${encodeURIComponent(clientRequestId)}`
+      `stok-islemleri/zayiat-fisleri/offline-sync/${encodeURIComponent(clientRequestId)}`,
     );
   }
 
   getMasrafFisiOfflineStatus(
-    clientRequestId: string
+    clientRequestId: string,
   ): Observable<IOfflineOperationResponseApiDto<IFurpaCreateStockReceiptResponseApiDto>> {
     return this.get<IOfflineOperationResponseApiDto<IFurpaCreateStockReceiptResponseApiDto>>(
-      `stok-islemleri/masraf-fisleri/offline-sync/${encodeURIComponent(clientRequestId)}`
+      `stok-islemleri/masraf-fisleri/offline-sync/${encodeURIComponent(clientRequestId)}`,
     );
   }
 
   getVirmanOfflineStatus(
-    clientRequestId: string
+    clientRequestId: string,
   ): Observable<IOfflineOperationResponseApiDto<IFurpaCreateVirmanResponseApiDto>> {
     return this.get<IOfflineOperationResponseApiDto<IFurpaCreateVirmanResponseApiDto>>(
-      `stok-islemleri/virmanlar/offline-sync/${encodeURIComponent(clientRequestId)}`
+      `stok-islemleri/virmanlar/offline-sync/${encodeURIComponent(clientRequestId)}`,
     );
   }
 
   getStokRaporlari<TResponse = unknown>(_queryPath = ''): Observable<TResponse> {
-    return throwError(() => buildProblemError('Stok raporlari endpointi bu dokumanda tanimli degil.'));
+    return throwError(() =>
+      buildProblemError('Stok raporlari endpointi bu dokumanda tanimli degil.'),
+    );
   }
 
   private resolveSubeIciEndpoint(controllerName: string): string | null {
@@ -249,12 +267,13 @@ export class StokIslemleriService extends BaseApiService {
   getZayiatFisleri(
     warehouseNo: number,
     startDate: string,
-    endDate: string
+    endDate: string,
   ): Observable<StockReceiptListItemDto[]> {
-    return this.getWithQuery<StockReceiptListItemDto[]>(
-      'stok-islemleri/zayiat-fisleri',
-      { WarehouseNo: warehouseNo, StartDate: startDate, EndDate: endDate }
-    );
+    return this.getWithQuery<StockReceiptListItemDto[]>('stok-islemleri/zayiat-fisleri', {
+      WarehouseNo: warehouseNo,
+      StartDate: startDate,
+      EndDate: endDate,
+    });
   }
 
   /**
@@ -262,11 +281,11 @@ export class StokIslemleriService extends BaseApiService {
    * @param request Zayiat fişi oluşturma isteği
    */
   createZayiatFisi(
-    request: IFurpaCreateStockReceiptRequestApiDto
+    request: IFurpaCreateStockReceiptRequestApiDto,
   ): Observable<IFurpaCreateStockReceiptResponseApiDto> {
     return this.post<IFurpaCreateStockReceiptResponseApiDto, IFurpaCreateStockReceiptRequestApiDto>(
       'stok-islemleri/zayiat-fisleri',
-      request
+      request,
     );
   }
 
@@ -279,12 +298,13 @@ export class StokIslemleriService extends BaseApiService {
   getSayimSonucları(
     warehouseNo: number,
     startDate: string,
-    endDate: string
+    endDate: string,
   ): Observable<InventoryCountListItemDto[]> {
-    return this.getWithQuery<InventoryCountListItemDto[]>(
-      'stok-islemleri/sayim-sonuclari',
-      { WarehouseNo: warehouseNo, StartDate: startDate, EndDate: endDate }
-    );
+    return this.getWithQuery<InventoryCountListItemDto[]>('stok-islemleri/sayim-sonuclari', {
+      WarehouseNo: warehouseNo,
+      StartDate: startDate,
+      EndDate: endDate,
+    });
   }
 
   /**
@@ -292,11 +312,11 @@ export class StokIslemleriService extends BaseApiService {
    * @param request Sayım sonucu oluşturma isteği
    */
   createSayimSonucuV2(
-    request: CreateInventoryCountHttpRequest
+    request: CreateInventoryCountHttpRequest,
   ): Observable<IFurpaCreateInventoryCountResponseApiDto> {
     return this.post<IFurpaCreateInventoryCountResponseApiDto, CreateInventoryCountHttpRequest>(
       'stok-islemleri/sayim-sonuclari',
-      request
+      request,
     );
   }
 
@@ -307,12 +327,12 @@ export class StokIslemleriService extends BaseApiService {
    */
   getEtiketBelgeleri(
     warehouseNo: number,
-    take: number = 10
+    take: number = 10,
   ): Observable<LabelDocumentListItemDto[]> {
-    return this.getWithQuery<LabelDocumentListItemDto[]>(
-      'kasa-islemleri/etiket-belgeleri',
-      { warehouseNo, take: Math.min(take, 100) }
-    );
+    return this.getWithQuery<LabelDocumentListItemDto[]>('kasa-islemleri/etiket-belgeleri', {
+      warehouseNo,
+      take: Math.min(take, 100),
+    });
   }
 
   /**
@@ -324,38 +344,35 @@ export class StokIslemleriService extends BaseApiService {
   getVirmanFisleri(
     warehouseNo: number,
     startDate: string,
-    endDate: string
+    endDate: string,
   ): Observable<VirmanListItemDto[]> {
-    return this.getWithQuery<VirmanListItemDto[]>(
-      'stok-islemleri/virmanlar',
-      { WarehouseNo: warehouseNo, StartDate: startDate, EndDate: endDate }
-    );
+    return this.getWithQuery<VirmanListItemDto[]>('stok-islemleri/virmanlar', {
+      WarehouseNo: warehouseNo,
+      StartDate: startDate,
+      EndDate: endDate,
+    });
   }
 
   /**
    * Yeni Virman Fişi Oluştur
    * @param request Virman fişi oluşturma isteği
    */
-  createVirmanFisi(
-    request: CreateVirmanHttpRequest
-  ): Observable<IFurpaCreateVirmanResponseApiDto> {
+  createVirmanFisi(request: CreateVirmanHttpRequest): Observable<IFurpaCreateVirmanResponseApiDto> {
     return this.post<IFurpaCreateVirmanResponseApiDto, CreateVirmanHttpRequest>(
       'stok-islemleri/virmanlar',
-      request
+      request,
     );
   }
 
-  getStockAnomalies(
-    request: StockAnomalyListHttpRequest
-  ): Observable<StockAnomalyListResponse> {
+  getStockAnomalies(request: StockAnomalyListHttpRequest): Observable<StockAnomalyListResponse> {
     return this.getWithQuery<StockAnomalyListResponse, StockAnomalyListHttpRequest>(
       'stok-islemleri/stok-anomali-merkezi',
-      request
+      request,
     );
   }
 
   getStockAnomalyProductManagers(
-    request: StockAnomalyProductManagerLookupHttpRequest
+    request: StockAnomalyProductManagerLookupHttpRequest,
   ): Observable<StockAnomalyProductManagerLookupDto[]> {
     return this.getWithQuery<
       StockAnomalyProductManagerLookupDto[],
@@ -365,27 +382,60 @@ export class StokIslemleriService extends BaseApiService {
 
   getStockAnomalyDetail(id: string): Observable<StockAnomalyDetailDto> {
     return this.get<StockAnomalyDetailDto>(
-      `stok-islemleri/stok-anomali-merkezi/${encodeURIComponent(id)}`
+      `stok-islemleri/stok-anomali-merkezi/${encodeURIComponent(id)}`,
     );
   }
 
-  scanStockAnomalies(
-    request: StockAnomalyScanHttpRequest
-  ): Observable<StockAnomalyScanResponse> {
+  scanStockAnomalies(request: StockAnomalyScanHttpRequest): Observable<StockAnomalyScanResponse> {
     return this.post<StockAnomalyScanResponse, StockAnomalyScanHttpRequest>(
       'stok-islemleri/stok-anomali-merkezi/tara',
-      request
+      request,
     );
   }
 
   updateStockAnomalyStatus(
     id: string,
-    request: StockAnomalyStatusUpdateHttpRequest
+    request: StockAnomalyStatusUpdateHttpRequest,
   ): Observable<StockAnomalyDetailDto> {
     return this.post<StockAnomalyDetailDto, StockAnomalyStatusUpdateHttpRequest>(
       `stok-islemleri/stok-anomali-merkezi/${encodeURIComponent(id)}/durum`,
-      request
+      request,
     );
   }
 
+  getExpiryShelfChecks(request: ExpiryShelfListHttpRequest): Observable<ExpiryShelfListResponse> {
+    return this.getWithQuery<ExpiryShelfListResponse, ExpiryShelfListHttpRequest>(
+      'stok-islemleri/skt-raf-kontrolu',
+      request,
+    );
+  }
+
+  searchExpiryShelfSuggestions(request: {
+    warehouseNo?: number | null;
+    search?: string | null;
+    onlyExpiryFlagged?: boolean;
+    take?: number;
+  }): Observable<ExpiryShelfSuggestionDto[]> {
+    return this.getWithQuery<ExpiryShelfSuggestionDto[], typeof request>(
+      'stok-islemleri/skt-raf-kontrolu/oneriler',
+      request,
+    );
+  }
+
+  createExpiryShelfCheck(request: ExpiryShelfCreateHttpRequest): Observable<ExpiryShelfCheckDto> {
+    return this.post<ExpiryShelfCheckDto, ExpiryShelfCreateHttpRequest>(
+      'stok-islemleri/skt-raf-kontrolu',
+      request,
+    );
+  }
+
+  addExpiryShelfAction(
+    checkId: string,
+    request: ExpiryShelfActionHttpRequest,
+  ): Observable<ExpiryShelfCheckDto> {
+    return this.post<ExpiryShelfCheckDto, ExpiryShelfActionHttpRequest>(
+      `stok-islemleri/skt-raf-kontrolu/${encodeURIComponent(checkId)}/aksiyonlar`,
+      request,
+    );
+  }
 }

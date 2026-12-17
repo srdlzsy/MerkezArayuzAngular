@@ -75,6 +75,8 @@ import {
   KasaHareketTrendyolReportDto,
   KasaHareketNakitReportDto,
   KasaHareketScheduledImportHttpRequest,
+  KasaHareketMagazaGiderleriHttpRequest,
+  KasaHareketMagazaGiderleriReportDto,
   KasaHareketTransferStatusDto,
   KasaHareketTransferStatusHttpRequest,
   KasaHareketVatMismatchReportDto,
@@ -1084,6 +1086,24 @@ export class KasaIslemleriService extends BaseApiService {
   }): Observable<Blob> {
     return this.getBlobWithQuery<{ date: string; branchNo?: number; source?: string }>(
       'kasa-islemleri/kasa-hareket-aktarimi/nakit-raporu/excel',
+      request
+    );
+  }
+
+  getKasaHareketMagazaGiderleriRaporu(
+    request: KasaHareketMagazaGiderleriHttpRequest
+  ): Observable<KasaHareketMagazaGiderleriReportDto> {
+    return this.getWithQuery<
+      KasaHareketMagazaGiderleriReportDto,
+      KasaHareketMagazaGiderleriHttpRequest
+    >('kasa-islemleri/kasa-hareket-aktarimi/magaza-giderleri-raporu', request);
+  }
+
+  exportKasaHareketMagazaGiderleriRaporu(
+    request: KasaHareketMagazaGiderleriHttpRequest
+  ): Observable<Blob> {
+    return this.getBlobWithQuery<KasaHareketMagazaGiderleriHttpRequest>(
+      'kasa-islemleri/kasa-hareket-aktarimi/magaza-giderleri-raporu/excel',
       request
     );
   }

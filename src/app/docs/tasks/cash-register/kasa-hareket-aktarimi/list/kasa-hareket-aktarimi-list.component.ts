@@ -43,7 +43,11 @@ import type {
   KasaHareketTrendyolReportDto,
   KasaHareketTrendyolRowDto,
   KasaHareketNakitReportDto,
-  KasaHareketNakitRowDto
+  KasaHareketNakitRowDto,
+  KasaHareketMagazaGiderleriHttpRequest,
+  KasaHareketMagazaGiderleriReportDto,
+  KasaHareketMagazaGideriRowDto,
+  KasaHareketMagazaGideriTypeOptionDto
 } from '@interfaces';
 
 import { KasaIslemleriService } from '../../../../../core/api/module-services/kasa-islemleri.service';
@@ -74,7 +78,7 @@ type KasaHareketTab =
   | 'mikro'
   | 'dosya-kopyala'
   | 'ek-raporlar';
-type EkRaporSubTab = 'kasa-z-detay' | 'birlik-kart' | 'fis-iptal' | 'gider-pusulasi' | 'trendyol' | 'nakit' | 'kdv-uyumsuzluk';
+type EkRaporSubTab = 'kasa-z-detay' | 'birlik-kart' | 'fis-iptal' | 'gider-pusulasi' | 'trendyol' | 'nakit' | 'kdv-uyumsuzluk' | 'magaza-giderleri';
 type MikroTransferFilter = 'all' | 'transferred' | 'pending';
 type KasaHareketDetailTab =
   | 'cashiers'
@@ -216,7 +220,10 @@ export class KasaHareketAktarimiListComponent {
     startDate: new FormControl<string>(this.today, { nonNullable: true }),
     endDate: new FormControl<string>(this.today, { nonNullable: true }),
     transferredToMikro: new FormControl<MikroTransferFilter>('all', { nonNullable: true }),
-    source: new FormControl<string>('all', { nonNullable: true })
+    source: new FormControl<string>('all', { nonNullable: true }),
+    paymentTypeId: new FormControl<number | null>(null),
+    searchText: new FormControl<string>('', { nonNullable: true }),
+    minAmount: new FormControl<number | null>(null)
   });
   protected readonly kasaZDetayReport = signal<KasaHareketKasaZDetayReportDto | null>(null);
   protected readonly kasaZDetayLoading = signal<boolean>(false);
@@ -236,6 +243,33 @@ export class KasaHareketAktarimiListComponent {
   protected readonly nakitLoading = signal<boolean>(false);
   protected readonly kdvUyumsuzlukReport = signal<KasaHareketVatMismatchReportDto | null>(null);
   protected readonly kdvUyumsuzlukLoading = signal<boolean>(false);
+  protected readonly magazaGiderleriReport = signal<KasaHareketMagazaGiderleriReportDto | null>(null);
+  protected readonly magazaGiderleriLoading = signal<boolean>(false);
+  protected readonly magazaGideriQuickTypeId = signal<number | null>(null);
+  protected readonly magazaGideriQuickBranchNo = signal<number | null>(null);
+  protected readonly magazaGideriDefaultTypes: readonly KasaHareketMagazaGideriTypeOptionDto[] = [
+    { paymentTypeId: 110, typeName: 'Kasadan Nakit Çıkış' },
+    { paymentTypeId: 111, typeName: 'Mağaza İçi Gider' },
+    { paymentTypeId: 112, typeName: 'Dışarıdan Alınan' },
+    { paymentTypeId: 113, typeName: 'Diğer Giderler' }
+  ];
+  protected readonly magazaGideriTypeOptions = computed<readonly KasaHareketMagazaGideriTypeOptionDto[]>(() => {
+    const types = this.magazaGiderleriReport()?.availableTypes;
+    return types && types.length > 0 ? types : this.magazaGideriDefaultTypes;
+  });
+  protected readonly magazaGideriFilteredRows = computed<KasaHareketMagazaGideriRowDto[]>(() => {
+    const rows = this.magazaGiderleriReport()?.rows ?? [];
+    const quickType = this.magazaGideriQuickTypeId();
+    const quickBranch = this.magazaGideriQuickBranchNo();
+    return rows.filter(
+      (row) =>
+        (quickType === null || row.paymentTypeId === quickType) &&
+        (quickBranch === null || row.branchNo === quickBranch)
+    );
+  });
+  protected readonly magazaGideriFilteredTotal = computed(() =>
+    this.magazaGideriFilteredRows().reduce((sum, row) => sum + (row.amount ?? 0), 0)
+  );
   protected readonly ekRaporExporting = signal<boolean>(false);
 
   protected readonly comparisonForm = new FormGroup({
@@ -2355,6 +2389,71 @@ export class KasaHareketAktarimiListComponent {
             })
           });
         break;
+      case 'magaza-giderleri':
+        this.magazaGiderleriLoading.set(true);
+        this.clearMagazaGideriQuickFilters();
+        this.kasaIslemleriService
+          .getKasaHareketMagazaGiderleriRaporu(this.buildMagazaGiderleriRequest())
+          .pipe(
+            takeUntilDestroyed(this.destroyRef),
+            finalize(() => this.magazaGiderleriLoading.set(false))
+          )
+          .subscribe({
+            next: (res: KasaHareketMagazaGiderleriReportDto) => this.magazaGiderleriReport.set(res),
+            error: (err: unknown) =>
+              this.feedback.set({
+                tone: 'error',
+                title: 'Hata',
+                message: this.getErrorMessage(err, 'Magaza giderleri raporu alinamadi.')
+              })
+          });
+        break;
+    }
+  }
+
+  protected toggleMagazaGideriTypeFilter(paymentTypeId: number): void {
+    this.magazaGideriQuickTypeId.update((current) => (current === paymentTypeId ? null : paymentTypeId));
+  }
+
+  protected toggleMagazaGideriBranchFilter(branchNo: number): void {
+    this.magazaGideriQuickBranchNo.update((current) => (current === branchNo ? null : branchNo));
+  }
+
+  protected clearMagazaGideriQuickFilters(): void {
+    this.magazaGideriQuickTypeId.set(null);
+    this.magazaGideriQuickBranchNo.set(null);
+  }
+
+  protected getMagazaGideriQuickTypeLabel(): string {
+    const id = this.magazaGideriQuickTypeId();
+    if (id === null) {
+      return '';
+    }
+    const found = this.magazaGideriTypeOptions().find((t) => t.paymentTypeId === id);
+    return found ? `${found.paymentTypeId} - ${found.typeName}` : `#${id}`;
+  }
+
+  protected getMagazaGideriQuickBranchLabel(): string {
+    const branchNo = this.magazaGideriQuickBranchNo();
+    if (branchNo === null) {
+      return '';
+    }
+    const found = this.magazaGiderleriReport()?.branchSummaries.find((b) => b.branchNo === branchNo);
+    return found ? `${found.branchNo} - ${found.branchName}` : `${branchNo}`;
+  }
+
+  protected getMagazaGideriTypeBadgeClass(paymentTypeId: number): string {
+    switch (paymentTypeId) {
+      case 110:
+        return 'type-110';
+      case 111:
+        return 'type-111';
+      case 112:
+        return 'type-112';
+      case 113:
+        return 'type-113';
+      default:
+        return '';
     }
   }
 
@@ -2496,6 +2595,14 @@ export class KasaHareketAktarimiListComponent {
         });
         fileName = `kasa-z-detay-${this.toCompactDate(date)}.csv`;
         break;
+      case 'magaza-giderleri':
+        request$ = this.kasaIslemleriService.exportKasaHareketMagazaGiderleriRaporu(
+          this.buildMagazaGiderleriRequest()
+        );
+        fileName =
+          `magaza-giderleri-${this.toCompactDate(startDate)}-${this.toCompactDate(endDate)}.csv`;
+        errorMessage = 'Magaza giderleri raporu indirilemedi.';
+        break;
     }
 
     if (!request$) {
@@ -2526,7 +2633,8 @@ export class KasaHareketAktarimiListComponent {
       subTab === 'fis-iptal' ||
       subTab === 'gider-pusulasi' ||
       subTab === 'trendyol' ||
-      subTab === 'kdv-uyumsuzluk'
+      subTab === 'kdv-uyumsuzluk' ||
+      subTab === 'magaza-giderleri'
     ) {
       return this.validateDateRange(
         startDate,
@@ -2557,6 +2665,22 @@ export class KasaHareketAktarimiListComponent {
       branchNo: form.branchNo.value || undefined,
       transferredToMikro: transferFilter === 'all' ? undefined : transferFilter === 'transferred',
       source: rawSource && rawSource !== 'all' ? rawSource : undefined
+    };
+  }
+
+  private buildMagazaGiderleriRequest(): KasaHareketMagazaGiderleriHttpRequest {
+    const form = this.ekRaporFilterForm.controls;
+    const trimmedSearch = form.searchText.value.trim();
+    const minAmount = form.minAmount.value;
+    return {
+      startDate: form.startDate.value,
+      endDate: form.endDate.value,
+      branchNo: form.branchNo.value || undefined,
+      paymentTypeId: form.paymentTypeId.value || undefined,
+      searchText: trimmedSearch.length > 0 ? trimmedSearch : undefined,
+      minAmount: minAmount !== null && minAmount !== undefined && !Number.isNaN(Number(minAmount))
+        ? Number(minAmount)
+        : undefined
     };
   }
 

@@ -1017,6 +1017,72 @@ export interface KasaHareketNakitRowDto {
   posSourceName?: string;
 }
 
+export interface KasaHareketMagazaGiderleriHttpRequest {
+  startDate: string;
+  endDate: string;
+  branchNo?: number;
+  paymentTypeId?: number;
+  searchText?: string;
+  minAmount?: number;
+}
+
+export interface KasaHareketMagazaGideriTypeOptionDto {
+  paymentTypeId: number;
+  typeName: string;
+}
+
+export interface KasaHareketMagazaGideriTypeSummaryDto {
+  paymentTypeId: number;
+  typeName: string;
+  count: number;
+  totalAmount: number;
+  sharePercent: number;
+}
+
+export interface KasaHareketMagazaGideriBranchSummaryDto {
+  branchNo: number;
+  branchName: string;
+  count: number;
+  totalAmount: number;
+  sharePercent: number;
+  topTypeName: string;
+}
+
+export interface KasaHareketMagazaGideriRowDto {
+  summaryDate: string;
+  branchNo: number;
+  branchName: string;
+  cashNo: number;
+  documentSerie: string;
+  documentOrderNo: number;
+  zReportNo: number;
+  cashierNo: number;
+  cashierName: string;
+  managerNo: number;
+  managerName: string;
+  paymentTypeId: number;
+  typeName: string;
+  description: string;
+  amount: number;
+}
+
+export interface KasaHareketMagazaGiderleriReportDto {
+  startDate: string;
+  endDate: string;
+  branchNo?: number | null;
+  paymentTypeId?: number | null;
+  searchText?: string | null;
+  minAmount?: number | null;
+  totalAmount: number;
+  totalCount: number;
+  branchCount: number;
+  maxAmount: number;
+  availableTypes: KasaHareketMagazaGideriTypeOptionDto[];
+  typeSummaries: KasaHareketMagazaGideriTypeSummaryDto[];
+  branchSummaries: KasaHareketMagazaGideriBranchSummaryDto[];
+  rows: KasaHareketMagazaGideriRowDto[];
+}
+
 export type KasaHareketCashSummaryComparisonStatus =
   | 'balanced'
   | 'difference'

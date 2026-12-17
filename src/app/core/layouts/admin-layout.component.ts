@@ -3,6 +3,7 @@ import { Component, DestroyRef, ElementRef, HostListener, ViewChild, computed, e
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter, finalize } from 'rxjs';
+import { buildMandatoryAnnouncementQueue } from './admin-layout-announcement.util';
 import type { AnnouncementDto, AnnouncementSummaryDto } from '@interfaces';
 
 import { DOCS_PAGES } from '../../docs/config/docs-pages.config';
@@ -71,6 +72,15 @@ export class AdminLayoutComponent {
   protected readonly announcementsMessage = signal<string | null>(null);
   protected readonly unreadAnnouncementCount = computed(() => this.announcementSummary()?.unreadCount ?? 0);
   protected readonly canOpenAnnouncementManagement = computed(() => this.authService.hasTaskAccess('duyurular'));
+  protected readonly mandatoryAnnouncementQueue = signal<AnnouncementDto[]>([]);
+  protected readonly activeMandatoryAnnouncement = computed(() => this.mandatoryAnnouncementQueue()[0] ?? null);
+  protected readonly acknowledgingAnnouncement = signal(false);
+  protected readonly announcementModalError = signal<string | null>(null);
+  private readonly announcementPollIntervalMs = 60_000;
+  private readonly announcementVisibilityThrottleMs = 15_000;
+  private lastCheckedUnreadSignature = '';
+  private lastAnnouncementCheckAt = 0;
+  private mandatoryAnnouncementsLoading = false;
 
   constructor() {
     effect(() => {
@@ -113,6 +123,15 @@ export class AdminLayoutComponent {
         this.closeRailMenu();
         this.closeAnnouncementInbox();
       });
+
+    if (typeof window !== 'undefined') {
+      const pollTimer = window.setInterval(() => {
+        if (this.isDocumentVisible()) {
+          this.loadAnnouncementSummary();
+        }
+      }, this.announcementPollIntervalMs);
+      this.destroyRef.onDestroy(() => window.clearInterval(pollTimer));
+    }
   }
 
   protected toggleAnnouncementInbox(): void {
@@ -128,16 +147,33 @@ export class AdminLayoutComponent {
     this.announcementInboxOpen.set(false);
   }
 
-  protected loadAnnouncementSummary(): void {
+  protected loadAnnouncementSummary(forceModalRefresh = false): void {
     if (!this.authService.isAuthenticated()) {
       return;
     }
 
+    this.lastAnnouncementCheckAt = Date.now();
     this.ortakIslemlerService
       .getAnnouncementSummary()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (summary: AnnouncementSummaryDto) => this.announcementSummary.set(summary),
+        next: (summary: AnnouncementSummaryDto) => {
+          this.announcementSummary.set(summary);
+          const unreadCount = summary?.unreadCount ?? 0;
+
+          if (unreadCount <= 0) {
+            this.lastCheckedUnreadSignature = '0';
+            this.mandatoryAnnouncementQueue.set([]);
+            this.announcementModalError.set(null);
+            return;
+          }
+
+          const signature = `${unreadCount}|${summary.latestAnnouncementId ?? ''}|${summary.latestPublishedAtUtc ?? ''}`;
+          if (forceModalRefresh || signature !== this.lastCheckedUnreadSignature) {
+            this.lastCheckedUnreadSignature = signature;
+            this.loadMandatoryAnnouncements();
+          }
+        },
         error: () => this.announcementSummary.set(null)
       });
   }
@@ -154,8 +190,10 @@ export class AdminLayoutComponent {
       )
       .subscribe({
         next: (items: AnnouncementDto[]) => {
-          this.announcementItems.set((items ?? []).map((item) => ({ ...item, targets: item.targets ?? [] })));
-          this.announcementsMessage.set(items?.length ? null : 'Okunmamis aktif duyuru yok.');
+          const normalized = (items ?? []).map((item) => ({ ...item, targets: item.targets ?? [] }));
+          this.announcementItems.set(normalized);
+          this.announcementsMessage.set(normalized.length ? null : 'Okunmamis aktif duyuru yok.');
+          this.syncMandatoryAnnouncementQueue(normalized);
         },
         error: () => {
           this.announcementItems.set([]);
@@ -173,7 +211,36 @@ export class AdminLayoutComponent {
       .subscribe({
         next: () => {
           this.announcementItems.update((items) => items.filter((current) => current.id !== item.id));
+          this.mandatoryAnnouncementQueue.update((items) => items.filter((current) => current.id !== item.id));
+          this.decrementUnreadAnnouncementSummary();
           this.loadAnnouncementSummary();
+        }
+      });
+  }
+
+  protected acknowledgeMandatoryAnnouncement(item: AnnouncementDto): void {
+    if (this.acknowledgingAnnouncement()) {
+      return;
+    }
+
+    this.acknowledgingAnnouncement.set(true);
+    this.announcementModalError.set(null);
+
+    this.ortakIslemlerService
+      .markAnnouncementAsRead(item.id)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.acknowledgingAnnouncement.set(false))
+      )
+      .subscribe({
+        next: () => {
+          this.mandatoryAnnouncementQueue.update((items) => items.filter((current) => current.id !== item.id));
+          this.announcementItems.update((items) => items.filter((current) => current.id !== item.id));
+          this.decrementUnreadAnnouncementSummary();
+          this.loadAnnouncementSummary();
+        },
+        error: () => {
+          this.announcementModalError.set('Okundu bilgisi kaydedilemedi. Lütfen tekrar deneyin.');
         }
       });
   }
@@ -195,6 +262,28 @@ export class AdminLayoutComponent {
         return 'announcement-important';
       default:
         return 'announcement-normal';
+    }
+  }
+
+  protected getAnnouncementPriorityIcon(priority: string | null | undefined): string {
+    switch (priority) {
+      case 'Urgent':
+        return 'fa-triangle-exclamation';
+      case 'Important':
+        return 'fa-circle-exclamation';
+      default:
+        return 'fa-bullhorn';
+    }
+  }
+
+  protected getAnnouncementPriorityLabel(item: AnnouncementDto): string {
+    switch (item.priority) {
+      case 'Urgent':
+        return 'Acil Duyuru';
+      case 'Important':
+        return 'Önemli Duyuru';
+      default:
+        return item.priorityName?.trim() || 'Duyuru';
     }
   }
 
@@ -220,8 +309,77 @@ export class AdminLayoutComponent {
   protected readonly trackAnnouncement = (_index: number, item: AnnouncementDto): string => item.id;
 
   protected logout(): void {
+    this.mandatoryAnnouncementQueue.set([]);
+    this.announcementItems.set([]);
+    this.announcementSummary.set(null);
+    this.announcementModalError.set(null);
+    this.lastCheckedUnreadSignature = '';
     this.authService.logout();
     void this.router.navigateByUrl('/login');
+  }
+
+  @HostListener('document:visibilitychange')
+  protected handleVisibilityChange(): void {
+    if (!this.isDocumentVisible()) {
+      return;
+    }
+
+    if (Date.now() - this.lastAnnouncementCheckAt >= this.announcementVisibilityThrottleMs) {
+      this.loadAnnouncementSummary();
+    }
+  }
+
+  private loadMandatoryAnnouncements(): void {
+    if (!this.authService.isAuthenticated() || this.mandatoryAnnouncementsLoading) {
+      return;
+    }
+
+    this.mandatoryAnnouncementsLoading = true;
+    this.ortakIslemlerService
+      .getAnnouncementsInbox({ includeRead: false, take: 20 })
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.mandatoryAnnouncementsLoading = false;
+        })
+      )
+      .subscribe({
+        next: (items: AnnouncementDto[]) => {
+          const normalized = (items ?? []).map((item) => ({ ...item, targets: item.targets ?? [] }));
+          this.announcementItems.set(normalized);
+          this.announcementsMessage.set(normalized.length ? null : 'Okunmamis aktif duyuru yok.');
+          this.syncMandatoryAnnouncementQueue(normalized);
+        },
+        error: () => undefined
+      });
+  }
+
+  private syncMandatoryAnnouncementQueue(items: readonly AnnouncementDto[]): void {
+    const queue = buildMandatoryAnnouncementQueue(
+      items,
+      this.currentUser(),
+      this.activeMandatoryAnnouncement()?.id ?? null
+    );
+    this.mandatoryAnnouncementQueue.set(queue);
+
+    if (queue.length > 0) {
+      this.closeAnnouncementInbox();
+    }
+  }
+
+  private decrementUnreadAnnouncementSummary(): void {
+    this.announcementSummary.update((summary) =>
+      summary
+        ? {
+            ...summary,
+            unreadCount: Math.max(0, (summary.unreadCount ?? 0) - 1)
+          }
+        : summary
+    );
+  }
+
+  private isDocumentVisible(): boolean {
+    return typeof document === 'undefined' || document.visibilityState === 'visible';
   }
 
   protected toggleSidebar(): void {

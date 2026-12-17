@@ -66,6 +66,88 @@
   </main>
 </div>
 
+<div
+  class="announcement-modal-backdrop"
+  *ngIf="activeMandatoryAnnouncement() as activeAnnouncement"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="mandatory-announcement-title"
+>
+  <section
+    class="announcement-modal"
+    [ngClass]="getAnnouncementPriorityClass(activeAnnouncement.priority)"
+  >
+    <header class="announcement-modal-head">
+      <div class="announcement-modal-heading">
+        <span class="announcement-modal-icon" aria-hidden="true">
+          <i class="fa-solid" [ngClass]="getAnnouncementPriorityIcon(activeAnnouncement.priority)"></i>
+        </span>
+        <div class="announcement-modal-title-group">
+          <div class="announcement-modal-badges">
+            <span class="announcement-modal-priority">
+              {{ getAnnouncementPriorityLabel(activeAnnouncement) }}
+            </span>
+            <span
+              class="announcement-modal-counter"
+              *ngIf="mandatoryAnnouncementQueue().length > 1"
+            >
+              {{ mandatoryAnnouncementQueue().length }} okunmamış duyuru bekliyor
+            </span>
+          </div>
+          <h2 id="mandatory-announcement-title">{{ activeAnnouncement.title }}</h2>
+        </div>
+      </div>
+    </header>
+
+    <div class="announcement-modal-meta">
+      <span *ngIf="activeAnnouncement.createdByFullName || activeAnnouncement.createdByUsername">
+        <i class="fa-solid fa-user-tie" aria-hidden="true"></i>
+        {{ activeAnnouncement.createdByFullName || activeAnnouncement.createdByUsername }}
+      </span>
+      <span>
+        <i class="fa-regular fa-clock" aria-hidden="true"></i>
+        {{ formatAnnouncementDate(activeAnnouncement.publishedAtUtc) }}
+      </span>
+    </div>
+
+    <div class="announcement-modal-body">
+      <p class="announcement-modal-message">{{ activeAnnouncement.message }}</p>
+    </div>
+
+    <p class="announcement-modal-error" *ngIf="announcementModalError() as modalError" role="alert">
+      <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+      <span>{{ modalError }}</span>
+    </p>
+
+    <footer class="announcement-modal-foot">
+      <span class="announcement-modal-hint">
+        Devam etmek için duyuruyu okuduğunuzu onaylayın.
+      </span>
+      <button
+        type="button"
+        class="announcement-modal-confirm"
+        [disabled]="acknowledgingAnnouncement()"
+        (click)="acknowledgeMandatoryAnnouncement(activeAnnouncement)"
+      >
+        <i
+          class="fa-solid"
+          [ngClass]="acknowledgingAnnouncement() ? 'fa-circle-notch fa-spin' : 'fa-check'"
+          aria-hidden="true"
+        ></i>
+        <span>
+          {{
+            acknowledgingAnnouncement()
+              ? 'Kaydediliyor...'
+              : mandatoryAnnouncementQueue().length > 1
+                ? 'Okudum, Sonraki (' + (mandatoryAnnouncementQueue().length - 1) + ')'
+                : 'Okudum, Anladım'
+          }}
+        </span>
+      </button>
+    </footer>
+  </section>
+</div>
+
 <ng-template #announcementMenu>
   <div class="announcement-wrap">
     <button

@@ -1662,6 +1662,14 @@
           >
             <i class="fa-solid fa-money-bill-wave"></i> Nakit Raporu
           </button>
+          <button
+            type="button"
+            class="sub-tab-btn"
+            [class.is-active]="activeEkRaporTab() === 'magaza-giderleri'"
+            (click)="selectEkRaporTab('magaza-giderleri')"
+          >
+            <i class="fa-solid fa-store"></i> Magaza Giderleri
+          </button>
         </div>
 
         <!-- Filtre Cubugu -->
@@ -1677,7 +1685,7 @@
               </select>
             </div>
 
-            <div class="field-group">
+            <div class="field-group" *ngIf="activeEkRaporTab() !== 'magaza-giderleri'">
               <label for="ekRaporSourceSelect">Kasa Kaynagi</label>
               <select id="ekRaporSourceSelect" formControlName="source">
                 <option value="all">Tumu (Eski + Yeni)</option>
@@ -1693,8 +1701,8 @@
               <input id="ekRaporDate" type="date" formControlName="date" />
             </div>
 
-            <!-- Tarih Araligi (Fis Iptal, Gider Pusulasi, KDV Kontrolu, Trendyol) -->
-            <ng-container *ngIf="activeEkRaporTab() === 'fis-iptal' || activeEkRaporTab() === 'gider-pusulasi' || activeEkRaporTab() === 'kdv-uyumsuzluk' || activeEkRaporTab() === 'trendyol'">
+            <!-- Tarih Araligi (Fis Iptal, Gider Pusulasi, KDV Kontrolu, Trendyol, Magaza Giderleri) -->
+            <ng-container *ngIf="activeEkRaporTab() === 'fis-iptal' || activeEkRaporTab() === 'gider-pusulasi' || activeEkRaporTab() === 'kdv-uyumsuzluk' || activeEkRaporTab() === 'trendyol' || activeEkRaporTab() === 'magaza-giderleri'">
               <div class="field-group">
                 <label for="ekRaporStartDate">Baslangic Tarihi</label>
                 <input id="ekRaporStartDate" type="date" formControlName="startDate" />
@@ -1713,13 +1721,47 @@
                 <option value="pending">Mikro'ya Aktarilmadi</option>
               </select>
             </div>
+
+            <ng-container *ngIf="activeEkRaporTab() === 'magaza-giderleri'">
+              <div class="field-group">
+                <label for="ekRaporExpenseType">Gider Turu</label>
+                <select id="ekRaporExpenseType" formControlName="paymentTypeId">
+                  <option [ngValue]="null">Tum Gider Turleri</option>
+                  <option *ngFor="let item of magazaGideriTypeOptions()" [ngValue]="item.paymentTypeId">
+                    {{ item.paymentTypeId }} - {{ item.typeName }}
+                  </option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="ekRaporExpenseSearch">Aciklama / Metin Ara</label>
+                <input
+                  id="ekRaporExpenseSearch"
+                  type="text"
+                  formControlName="searchText"
+                  placeholder="Orn. insert, mutfak, temizlik, tamir..."
+                  (keyup.enter)="fetchEkRapor()"
+                />
+              </div>
+              <div class="field-group">
+                <label for="ekRaporExpenseMinAmount">Min. Tutar (TL)</label>
+                <input
+                  id="ekRaporExpenseMinAmount"
+                  type="number"
+                  min="0"
+                  step="50"
+                  formControlName="minAmount"
+                  placeholder="Orn. 500"
+                  (keyup.enter)="fetchEkRapor()"
+                />
+              </div>
+            </ng-container>
           </div>
 
           <div class="filter-actions">
             <button
               type="button"
               class="btn btn-primary"
-              [disabled]="kasaZDetayLoading() || birlikKartLoading() || fisIptalLoading() || giderPusulasiLoading() || trendyolLoading() || nakitLoading() || kdvUyumsuzlukLoading()"
+              [disabled]="kasaZDetayLoading() || birlikKartLoading() || fisIptalLoading() || giderPusulasiLoading() || trendyolLoading() || nakitLoading() || kdvUyumsuzlukLoading() || magazaGiderleriLoading()"
               (click)="fetchEkRapor()"
             >
               <i class="fa-solid fa-magnifying-glass"></i> Sorgula
@@ -2283,6 +2325,175 @@
               </tbody>
             </table>
           </div>
+        </article>
+
+        <!-- 7. Magaza Giderleri Raporu -->
+        <article class="surface-card" *ngIf="activeEkRaporTab() === 'magaza-giderleri'">
+          <ng-container *ngIf="magazaGiderleriReport() as rep">
+            <!-- Ust Ozet Kartlari -->
+            <div class="summary-cards">
+              <div class="summary-card">
+                <span class="label">Toplam Magaza Gideri</span>
+                <span class="value">{{ rep.totalAmount | currency:'TRY':'symbol-narrow':'1.2-2' }}</span>
+              </div>
+              <div class="summary-card">
+                <span class="label">Toplam Kayit</span>
+                <span class="value">{{ rep.totalCount | number }}</span>
+              </div>
+              <div class="summary-card">
+                <span class="label">Harcama Yapan Sube</span>
+                <span class="value">{{ rep.branchCount | number }}</span>
+              </div>
+              <div class="summary-card">
+                <span class="label">En Yuksek Tek Kalem</span>
+                <span class="value">{{ rep.maxAmount | currency:'TRY':'symbol-narrow':'1.2-2' }}</span>
+              </div>
+            </div>
+
+            <!-- Tur Bazli Kirilim -->
+            <div class="expense-section-block" *ngIf="rep.typeSummaries.length > 0">
+              <div class="expense-section-head">
+                <h4><i class="fa-solid fa-layer-group"></i> Gider Turu Kirilimi</h4>
+                <span class="expense-section-hint">Detay tablosunu suzmek icin bir ture tiklayin</span>
+              </div>
+              <div class="expense-type-grid">
+                <button
+                  type="button"
+                  class="expense-type-card"
+                  *ngFor="let typeItem of rep.typeSummaries"
+                  [class.is-selected]="magazaGideriQuickTypeId() === typeItem.paymentTypeId"
+                  (click)="toggleMagazaGideriTypeFilter(typeItem.paymentTypeId)"
+                >
+                  <div class="expense-type-card-top">
+                    <span class="expense-type-code">{{ typeItem.paymentTypeId }}</span>
+                    <span class="expense-type-share">%{{ typeItem.sharePercent | number:'1.1-1' }}</span>
+                  </div>
+                  <span class="expense-type-name">{{ typeItem.typeName }}</span>
+                  <div class="expense-type-metrics">
+                    <strong>{{ typeItem.totalAmount | currency:'TRY':'symbol-narrow':'1.2-2' }}</strong>
+                    <span>{{ typeItem.count | number }} kayit</span>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Sube Bazli Ozet -->
+            <div class="expense-section-block" *ngIf="rep.branchSummaries.length > 1">
+              <div class="expense-section-head">
+                <h4><i class="fa-solid fa-building"></i> Sube Bazli Ozet (En Cok Harcayanlar Ustte)</h4>
+                <span class="expense-section-hint">Subenin satirlarini suzmek icin satira tiklayin</span>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table expense-branch-table">
+                  <thead>
+                    <tr>
+                      <th>Sube</th>
+                      <th class="num">Kayit</th>
+                      <th>Baskin Gider Turu</th>
+                      <th class="num">Pay</th>
+                      <th class="num">Toplam Tutar</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      *ngFor="let branchRow of rep.branchSummaries"
+                      [class.is-selected]="magazaGideriQuickBranchNo() === branchRow.branchNo"
+                      (click)="toggleMagazaGideriBranchFilter(branchRow.branchNo)"
+                    >
+                      <td><strong>{{ branchRow.branchNo }} - {{ branchRow.branchName }}</strong></td>
+                      <td class="num">{{ branchRow.count | number }}</td>
+                      <td>{{ branchRow.topTypeName || '-' }}</td>
+                      <td class="num">%{{ branchRow.sharePercent | number:'1.1-1' }}</td>
+                      <td class="num"><strong>{{ branchRow.totalAmount | currency:'TRY':'symbol-narrow':'1.2-2' }}</strong></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Hizli Filtre Cubugu -->
+            <div
+              class="expense-quick-filter-bar"
+              *ngIf="magazaGideriQuickTypeId() !== null || magazaGideriQuickBranchNo() !== null"
+            >
+              <span>Aktif Hizli Filtre:</span>
+              <span class="status-pill status-balanced" *ngIf="magazaGideriQuickBranchNo() !== null">
+                Sube: {{ getMagazaGideriQuickBranchLabel() }}
+              </span>
+              <span class="status-pill status-warning" *ngIf="magazaGideriQuickTypeId() !== null">
+                Tur: {{ getMagazaGideriQuickTypeLabel() }}
+              </span>
+              <span>
+                ({{ magazaGideriFilteredRows().length | number }} kayit •
+                {{ magazaGideriFilteredTotal() | currency:'TRY':'symbol-narrow':'1.2-2' }})
+              </span>
+              <button type="button" class="mini-action" (click)="clearMagazaGideriQuickFilters()">
+                Filtreyi Temizle
+              </button>
+            </div>
+
+            <!-- Detay Satir Listesi -->
+            <div class="expense-section-block">
+              <div class="expense-section-head">
+                <h4>
+                  <i class="fa-solid fa-list-ul"></i>
+                  Gider Detay Satirlari ({{ magazaGideriFilteredRows().length | number }} kayit)
+                </h4>
+                <span class="expense-section-hint">
+                  Goruntulenen Toplam:
+                  <strong>{{ magazaGideriFilteredTotal() | currency:'TRY':'symbol-narrow':'1.2-2' }}</strong>
+                </span>
+              </div>
+
+              <div class="table-wrap" *ngIf="magazaGideriFilteredRows().length > 0; else noMagazaGideriRows">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Tarih</th>
+                      <th>Sube</th>
+                      <th>Kasa / Belge</th>
+                      <th>Z No</th>
+                      <th>Kasiyer / Duzenleyen</th>
+                      <th>Gider Turu</th>
+                      <th>Aciklama</th>
+                      <th class="num">Tutar</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr *ngFor="let row of magazaGideriFilteredRows()">
+                      <td>{{ row.summaryDate | date:'dd.MM.yyyy' }}</td>
+                      <td><strong>{{ row.branchNo }} - {{ row.branchName }}</strong></td>
+                      <td>
+                        <span class="badge-kasa">Kasa {{ row.cashNo }}</span>
+                        <div class="table-meta">{{ row.documentSerie }} / {{ row.documentOrderNo }}</div>
+                      </td>
+                      <td><code>{{ row.zReportNo }}</code></td>
+                      <td>
+                        <strong>{{ row.cashierNo }}{{ row.cashierName ? (' - ' + row.cashierName) : '' }}</strong>
+                        <div class="table-meta" *ngIf="row.managerNo > 0">
+                          Duz: {{ row.managerNo }}{{ row.managerName ? (' - ' + row.managerName) : '' }}
+                        </div>
+                      </td>
+                      <td>
+                        <span class="expense-type-pill" [ngClass]="getMagazaGideriTypeBadgeClass(row.paymentTypeId)">
+                          {{ row.paymentTypeId }} • {{ row.typeName }}
+                        </span>
+                      </td>
+                      <td class="expense-desc-cell">{{ row.description || '-' }}</td>
+                      <td class="num"><strong>{{ row.amount | currency:'TRY':'symbol-narrow':'1.2-2' }}</strong></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <ng-template #noMagazaGideriRows>
+                <div class="state-card state-card-info">
+                  <div class="state-card-header"><strong>Kayit bulunamadi</strong></div>
+                  <p>Secilen tarih araligi ve filtrelere uygun magaza gideri kaydi yok.</p>
+                </div>
+              </ng-template>
+            </div>
+          </ng-container>
         </article>
       </section>
 
