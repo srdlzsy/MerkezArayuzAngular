@@ -148,6 +148,7 @@ export interface BarcodeResolutionDto {
   isPassive: boolean;
   isUsableInOperation: boolean;
   operationDecision: string | null;
+  operationDecisionCode?: string | null;
   warnings: string[];
   errors: string[];
 }

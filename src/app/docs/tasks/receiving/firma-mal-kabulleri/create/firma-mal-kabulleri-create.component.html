@@ -168,7 +168,11 @@
                 <span>Siparis kalanini asan kabule izin ver</span>
               </label>
               <label class="create-checkbox-option">
-                <input type="checkbox" formControlName="autoCreateReturnForPartialAcceptance" />
+                <input
+                  type="checkbox"
+                  formControlName="autoCreateReturnForPartialAcceptance"
+                  [attr.disabled]="hasZeroAcceptanceRequiredLine() ? '' : null"
+                />
                 <span>Eksik kabul farki icin firma iadesi olustur</span>
               </label>
             </div>
@@ -353,6 +357,9 @@
                 <span class="operation-decision" *ngIf="isOperationBlocked(stock)">
                   {{ stock.operationDecision || 'Bu depoda firma mal kabul yapilamaz.' }}
                 </span>
+                <span class="operation-decision" *ngIf="stockRequiresZeroAcceptance(stock)">
+                  {{ stock.operationDecision || 'Depo urunu: irsaliye miktari girilir, fiili kabul 0 olur ve tam iade olusur.' }}
+                </span>
               </div>
               <button type="button" class="add-mini" [disabled]="isOperationBlocked(stock)" [attr.aria-label]="isOperationBlocked(stock) ? 'Urun bu depoda kullanilamaz' : 'Urunu ekle'">+</button>
             </div>
@@ -389,6 +396,9 @@
                   </ng-container>
                 </span>
                 <span class="package-note" *ngIf="(kalem.controls.birimKatsayisi.value ?? 0) > 1">Koli ici: {{ kalem.controls.birimKatsayisi.value }} {{ kalem.controls.birim.value || 'birim' }}</span>
+                <span class="operation-decision" *ngIf="requiresZeroAcceptance(kalem)">
+                  Depo urunu: fiili kabul 0, irsaliye miktarinin tamami firma iadesi.
+                </span>
               </div>
             </div>
             <div class="col-siparis quantity-cell">
@@ -420,6 +430,7 @@
                 max="100000"
                 [attr.step]="kalem.controls.birimKatsayisi.value ?? 1"
                 formControlName="fiiliKabulMiktari"
+                [readOnly]="requiresZeroAcceptance(kalem)"
                 placeholder="Fiili"
                 [class.error]="isAcceptedQuantityInvalid(kalem)"
               />

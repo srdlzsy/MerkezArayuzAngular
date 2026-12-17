@@ -67,6 +67,8 @@ interface KalemFormValue {
   aciklama: string;
   skt: string;
   modelKodu: string;
+  kabulKararKodu: string;
+  kabulKarari: string;
 }
 
 type KalemFormGroup = FormGroup<{
@@ -87,7 +89,11 @@ type KalemFormGroup = FormGroup<{
   aciklama: FormControl<string>;
   skt: FormControl<string>;
   modelKodu: FormControl<string>;
+  kabulKararKodu: FormControl<string>;
+  kabulKarari: FormControl<string>;
 }>;
+
+const ZERO_ACCEPTANCE_REQUIRED_CODE = 'COMPANY_RECEIVING_ZERO_ACCEPTANCE_REQUIRED';
 
 const acceptedQuantityValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
   const maximumQuantity = 100000;
@@ -97,6 +103,13 @@ const acceptedQuantityValidator: ValidatorFn = (control: AbstractControl): Valid
 
   if (dispatchQuantity > maximumQuantity || acceptedQuantity > maximumQuantity) {
     return { quantityExceedsMaximum: true };
+  }
+
+  if (
+    group.controls.kabulKararKodu.value.trim().toUpperCase() === ZERO_ACCEPTANCE_REQUIRED_CODE &&
+    acceptedQuantity !== 0
+  ) {
+    return { zeroAcceptanceRequired: true };
   }
 
   return acceptedQuantity > dispatchQuantity ? { acceptedGreaterThanDispatch: true } : null;
@@ -730,7 +743,9 @@ export class FirmaMalKabulleriCreateComponent extends DocsTaskDialogBase {
       const currentDispatch = Number(existingControl.controls.irsaliyeMiktari.value ?? 0);
       const currentAccepted = Number(existingControl.controls.fiiliKabulMiktari.value ?? 0);
       existingControl.controls.irsaliyeMiktari.setValue(currentDispatch + step);
-      existingControl.controls.fiiliKabulMiktari.setValue(currentAccepted + step);
+      existingControl.controls.fiiliKabulMiktari.setValue(
+        this.requiresZeroAcceptance(existingControl) ? 0 : currentAccepted + step
+      );
       this.patchLineUnitPriceIfEmpty(existingControl, this.resolvePurchaseUnitPrice(stock));
       existingControl.controls.irsaliyeMiktari.markAsDirty();
       existingControl.controls.fiiliKabulMiktari.markAsDirty();
@@ -870,7 +885,11 @@ export class FirmaMalKabulleriCreateComponent extends DocsTaskDialogBase {
 
   protected isAcceptedQuantityInvalid(control: KalemFormGroup): boolean {
     return (
-      (control.controls.fiiliKabulMiktari.invalid || control.hasError('acceptedGreaterThanDispatch')) &&
+      (
+        control.controls.fiiliKabulMiktari.invalid ||
+        control.hasError('acceptedGreaterThanDispatch') ||
+        control.hasError('zeroAcceptanceRequired')
+      ) &&
       (control.controls.fiiliKabulMiktari.touched || control.controls.fiiliKabulMiktari.dirty)
     );
   }
@@ -882,6 +901,10 @@ export class FirmaMalKabulleriCreateComponent extends DocsTaskDialogBase {
   }
 
   protected getAcceptedQuantityError(control: KalemFormGroup): string {
+    if (control.hasError('zeroAcceptanceRequired')) {
+      return 'Depo urununde fiili kabul 0 olmalidir';
+    }
+
     if (control.controls.fiiliKabulMiktari.hasError('max') || control.hasError('quantityExceedsMaximum')) {
       return 'En fazla 100000 olabilir';
     }
@@ -915,6 +938,11 @@ export class FirmaMalKabulleriCreateComponent extends DocsTaskDialogBase {
     this.getOrderKey(order);
 
   private createKalemFormGroup(stock: IFurpaProductSearchItemApiDto): KalemFormGroup {
+    const requiresZeroAcceptance = this.stockRequiresZeroAcceptance(stock);
+    if (requiresZeroAcceptance) {
+      this.controls.autoCreateReturnForPartialAcceptance.setValue(true);
+    }
+
     return new FormGroup({
       taslakGuid: new FormControl('', { nonNullable: true }),
       siparisGuid: new FormControl('', { nonNullable: true }),
@@ -936,12 +964,17 @@ export class FirmaMalKabulleriCreateComponent extends DocsTaskDialogBase {
       irsaliyeMiktari: new FormControl<number | null>(1, {
         validators: [Validators.required, Validators.min(0.01), Validators.max(100000)]
       }),
-      fiiliKabulMiktari: new FormControl<number | null>(1, {
+      fiiliKabulMiktari: new FormControl<number | null>(requiresZeroAcceptance ? 0 : 1, {
         validators: [Validators.required, Validators.min(0), Validators.max(100000)]
       }),
       aciklama: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(50)] }),
       skt: new FormControl('', { nonNullable: true }),
-      modelKodu: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(25)] })
+      modelKodu: new FormControl(stock.modelCode?.trim() ?? '', {
+        nonNullable: true,
+        validators: [Validators.maxLength(25)]
+      }),
+      kabulKararKodu: new FormControl(stock.operationDecisionCode?.trim() ?? '', { nonNullable: true }),
+      kabulKarari: new FormControl(stock.operationDecision?.trim() ?? '', { nonNullable: true })
     }, { validators: [acceptedQuantityValidator] });
   }
 
@@ -1006,7 +1039,9 @@ export class FirmaMalKabulleriCreateComponent extends DocsTaskDialogBase {
         }),
         aciklama: new FormControl(trimToMaxLength(kalem.description, 50), { nonNullable: true, validators: [Validators.maxLength(50)] }),
         skt: new FormControl('', { nonNullable: true }),
-        modelKodu: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(25)] })
+        modelKodu: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(25)] }),
+        kabulKararKodu: new FormControl('', { nonNullable: true }),
+        kabulKarari: new FormControl('', { nonNullable: true })
       }, { validators: [acceptedQuantityValidator] })
     );
   }
@@ -1111,7 +1146,9 @@ export class FirmaMalKabulleriCreateComponent extends DocsTaskDialogBase {
         }),
         aciklama: new FormControl(this.buildOfficialDocumentLineDescription(line, preview), { nonNullable: true }),
         skt: new FormControl('', { nonNullable: true }),
-        modelKodu: new FormControl(line.sellerItemCode?.trim() ?? '', { nonNullable: true })
+        modelKodu: new FormControl(line.sellerItemCode?.trim() ?? '', { nonNullable: true }),
+        kabulKararKodu: new FormControl('', { nonNullable: true }),
+        kabulKarari: new FormControl('', { nonNullable: true })
       }, { validators: [acceptedQuantityValidator] })
     );
   }
@@ -1159,6 +1196,12 @@ export class FirmaMalKabulleriCreateComponent extends DocsTaskDialogBase {
   }
 
   private createKalemFormGroupFromValue(value: KalemDraftValue): KalemFormGroup {
+    const requiresZeroAcceptance =
+      (value.kabulKararKodu ?? '').trim().toUpperCase() === ZERO_ACCEPTANCE_REQUIRED_CODE;
+    if (requiresZeroAcceptance) {
+      this.controls.autoCreateReturnForPartialAcceptance.setValue(true, { emitEvent: false });
+    }
+
     return new FormGroup({
       taslakGuid: new FormControl(value.taslakGuid ?? '', { nonNullable: true }),
       siparisGuid: new FormControl(value.siparisGuid ?? '', { nonNullable: true }),
@@ -1180,9 +1223,12 @@ export class FirmaMalKabulleriCreateComponent extends DocsTaskDialogBase {
       irsaliyeMiktari: new FormControl<number | null>(value.irsaliyeMiktari ?? 1, {
         validators: [Validators.required, Validators.min(0.01), Validators.max(100000)]
       }),
-      fiiliKabulMiktari: new FormControl<number | null>(value.fiiliKabulMiktari ?? 1, {
+      fiiliKabulMiktari: new FormControl<number | null>(
+        requiresZeroAcceptance ? 0 : value.fiiliKabulMiktari ?? 1,
+        {
         validators: [Validators.required, Validators.min(0), Validators.max(100000)]
-      }),
+        }
+      ),
       aciklama: new FormControl(value.aciklama ?? '', {
         nonNullable: true,
         validators: [Validators.maxLength(50)]
@@ -1191,7 +1237,9 @@ export class FirmaMalKabulleriCreateComponent extends DocsTaskDialogBase {
       modelKodu: new FormControl(value.modelKodu ?? '', {
         nonNullable: true,
         validators: [Validators.maxLength(25)]
-      })
+      }),
+      kabulKararKodu: new FormControl(value.kabulKararKodu ?? '', { nonNullable: true }),
+      kabulKarari: new FormControl(value.kabulKarari ?? '', { nonNullable: true })
     }, { validators: [acceptedQuantityValidator] });
   }
 
@@ -1276,7 +1324,8 @@ export class FirmaMalKabulleriCreateComponent extends DocsTaskDialogBase {
       receiver: trimToMaxLength(rawValue.receiver, 25),
       description: trimToMaxLength(rawValue.description, 50),
       allowOrderOverReceiving: rawValue.allowOrderOverReceiving,
-      autoCreateReturnForPartialAcceptance: rawValue.autoCreateReturnForPartialAcceptance,
+      autoCreateReturnForPartialAcceptance:
+        rawValue.autoCreateReturnForPartialAcceptance || this.hasZeroAcceptanceRequiredLine(),
       lines: rawValue.kalemler.map((kalem) => this.mapKalem(kalem))
     });
   }
@@ -1459,6 +1508,18 @@ export class FirmaMalKabulleriCreateComponent extends DocsTaskDialogBase {
 
   protected isOperationBlocked(stock: IFurpaProductSearchItemApiDto): boolean {
     return stock.isUsableInOperation === false;
+  }
+
+  protected stockRequiresZeroAcceptance(stock: IFurpaProductSearchItemApiDto): boolean {
+    return stock.operationDecisionCode?.trim().toUpperCase() === ZERO_ACCEPTANCE_REQUIRED_CODE;
+  }
+
+  protected requiresZeroAcceptance(control: KalemFormGroup): boolean {
+    return control.controls.kabulKararKodu.value.trim().toUpperCase() === ZERO_ACCEPTANCE_REQUIRED_CODE;
+  }
+
+  protected hasZeroAcceptanceRequiredLine(): boolean {
+    return this.kalemler.controls.some((control) => this.requiresZeroAcceptance(control));
   }
 
   private startsWithDls(stockName: string | null | undefined): boolean {
