@@ -46,6 +46,7 @@ import { PrintChangePrice } from '../print-change-price/print-change-price';
 const SAMPLE_PROMO_PREVIEW_PRODUCT: IEtiketBasimProduct = createPromoSampleProduct();
 
 type PreviewMode = 'labels' | 'price-changes';
+type LabelTemplateCategory = 'all' | 'raf' | 'fiyat' | 'kampanya';
 
 interface ActionFeedback {
   tone: 'success' | 'error' | 'info';
@@ -82,6 +83,8 @@ interface ProductSortOption {
   label: string;
 }
 
+const PRICE_DISCOUNT_RATE_OPTIONS = [10, 20, 30, 40, 50] as const;
+
 @Component({
   selector: 'app-etiket-belgeleri-list',
   standalone: true,
@@ -99,6 +102,16 @@ interface ProductSortOption {
 export class EtiketBelgeleriListComponent {
   protected readonly page: DocsContentPage = DOCS_PAGES['etiket-belgeleri'];
   protected readonly etiketTipleri = ETIKET_TIPLERI;
+  protected readonly readyEtiketTipleri = ETIKET_TIPLERI.filter((tip) => tip.kullanimaHazir);
+  protected readonly labelTemplateCategories: readonly {
+    value: LabelTemplateCategory;
+    label: string;
+  }[] = [
+    { value: 'all', label: 'Tümü' },
+    { value: 'raf', label: 'Raf' },
+    { value: 'fiyat', label: 'Fiyat' },
+    { value: 'kampanya', label: 'Kampanya' }
+  ];
   protected readonly filtersForm = new FormGroup({
     labelType: new FormControl<string>(ETIKET_TIPLERI[0]?.etiketTipi ?? '', {
       nonNullable: true,
@@ -152,7 +165,17 @@ export class EtiketBelgeleriListComponent {
   private readonly selectedLabelType = signal<string>(
     ETIKET_TIPLERI[0]?.etiketTipi ?? ''
   );
+  protected readonly isLabelGalleryOpen = signal(true);
+  protected readonly labelTemplateCategory = signal<LabelTemplateCategory>('all');
+  protected readonly filteredEtiketTipleri = computed(() => {
+    const category = this.labelTemplateCategory();
+    return category === 'all'
+      ? this.readyEtiketTipleri
+      : this.readyEtiketTipleri.filter((tip) => tip.kategori === category);
+  });
   protected readonly productTableFilter = signal<ProductListFilter>('all');
+  protected readonly minimumPriceDiscountRate = signal<number | null>(null);
+  protected readonly priceDiscountRateOptions = PRICE_DISCOUNT_RATE_OPTIONS;
   protected readonly productSortKey = signal<ProductSortKey | null>(null);
   protected readonly productSortDirection = signal<SortDirection>('asc');
   protected readonly productSortSelection = computed(() => {
@@ -259,10 +282,19 @@ export class EtiketBelgeleriListComponent {
       'price-unchanged': 'Yalnızca fiyatı aynı kalan ürünler',
       'missing-barcode': 'Barkodu eksik ürünler'
     };
+    const parts = [filterLabels[this.productTableFilter()]];
+    const minimumDiscountRate = this.minimumPriceDiscountRate();
     const searchTerm = this.productSearchTerm();
-    const scope = filterLabels[this.productTableFilter()];
 
-    return searchTerm ? `${scope} · Arama: ${searchTerm}` : scope;
+    if (minimumDiscountRate !== null) {
+      parts.push(`En az %${minimumDiscountRate} indirim`);
+    }
+
+    if (searchTerm) {
+      parts.push(`Arama: ${searchTerm}`);
+    }
+
+    return parts.join(' · ');
   });
   protected readonly promoHeadlinePresets = PROMO_HEADLINE_PRESETS;
   protected readonly promoTextLimits = PROMO_TEXT_LIMITS;
@@ -274,12 +306,19 @@ export class EtiketBelgeleriListComponent {
   protected readonly promoBannerCopies = signal(1);
   protected readonly promoCardStyle = signal<PromoCardStyle>('framed');
   protected readonly promoTopFoldMm = signal<number>(DEFAULT_PROMO_TOP_FOLD_MM);
+  protected readonly promoShowBrandLogo = signal(true);
   protected readonly isPromoPreviewVisible = signal(true);
   protected readonly isPromoPriceLabelSelected = computed(
     () => this.selectedEtiket()?.etiketTipi === 'a5_promo_pricelabel'
   );
   protected readonly isPromoBannerSelected = computed(
-    () => this.selectedEtiket()?.etiketTipi === 'a5_promo_banner'
+    () => {
+      const labelType = this.selectedEtiket()?.etiketTipi;
+      return labelType === 'a5_promo_banner' || labelType === 'a4_promo_banner';
+    }
+  );
+  protected readonly isA4PromoBannerSelected = computed(
+    () => this.selectedEtiket()?.etiketTipi === 'a4_promo_banner'
   );
   protected readonly isAnyPromoLabelSelected = computed(
     () => this.isPromoPriceLabelSelected() || this.isPromoBannerSelected()
@@ -311,6 +350,13 @@ export class EtiketBelgeleriListComponent {
       productsToPrint: this.printPreviewProducts()
     };
 
+    if (previewEtiketType === 'a5_six_pricelabel' || previewEtiketType === 'a4_eight_pricelabel') {
+      return {
+        ...baseInputs,
+        layout: previewEtiketType === 'a4_eight_pricelabel' ? 'a4-eight' : 'a5-six'
+      };
+    }
+
     if (previewEtiketType === 'a5_promo_pricelabel') {
       return {
         ...baseInputs,
@@ -322,7 +368,7 @@ export class EtiketBelgeleriListComponent {
       };
     }
 
-    if (previewEtiketType === 'a5_promo_banner') {
+    if (previewEtiketType === 'a5_promo_banner' || previewEtiketType === 'a4_promo_banner') {
       return {
         ...baseInputs,
         promoBannerTitle: this.promoBannerTitle(),
@@ -331,7 +377,9 @@ export class EtiketBelgeleriListComponent {
         promoDateRange: this.promoDateRange(),
         promoCardStyle: this.promoCardStyle(),
         promoBannerCopies: this.promoBannerCopies(),
-        promoTopFoldMm: this.promoTopFoldMm()
+        promoTopFoldMm: this.promoTopFoldMm(),
+        pageFormat: previewEtiketType === 'a4_promo_banner' ? 'a4' : 'a5',
+        showBrandLogo: this.promoShowBrandLogo()
       };
     }
 
@@ -343,6 +391,7 @@ export class EtiketBelgeleriListComponent {
   protected readonly hasActiveTableTools = computed(
     () =>
       this.productTableFilter() !== 'all' ||
+      this.minimumPriceDiscountRate() !== null ||
       !!this.productSearchTerm() ||
       this.productSortKey() !== null
   );
@@ -448,6 +497,11 @@ export class EtiketBelgeleriListComponent {
         const nextLabelType = labelType?.trim() || ETIKET_TIPLERI[0]?.etiketTipi || '';
 
         this.selectedLabelType.set(nextLabelType);
+        if (nextLabelType === 'a4_promo_banner') {
+          this.promoShowBrandLogo.set(false);
+        } else if (nextLabelType === 'a5_promo_banner') {
+          this.promoShowBrandLogo.set(true);
+        }
         this.currentPage.set(1);
       });
 
@@ -753,12 +807,41 @@ export class EtiketBelgeleriListComponent {
     this.currentPage.set(1);
   }
 
+  protected setMinimumPriceDiscountRate(rawValue: string | number): void {
+    const parsed = typeof rawValue === 'number' ? rawValue : Number.parseInt(rawValue, 10);
+    const rate = PRICE_DISCOUNT_RATE_OPTIONS.find((option) => option === parsed) ?? null;
+
+    this.minimumPriceDiscountRate.set(rate);
+    if (rate !== null) {
+      this.productTableFilter.set('price-decreased');
+    }
+    this.currentPage.set(1);
+  }
+
+  protected getPriceDiscountRate(product: IEtiketBasimProduct): number | null {
+    const oldPrice = Number(product.oldPrice ?? 0);
+    const currentPrice = Number(product.price ?? 0);
+
+    if (
+      !Number.isFinite(oldPrice) ||
+      !Number.isFinite(currentPrice) ||
+      oldPrice <= 0 ||
+      currentPrice < 0 ||
+      currentPrice >= oldPrice
+    ) {
+      return null;
+    }
+
+    return ((oldPrice - currentPrice) / oldPrice) * 100;
+  }
+
   protected dismissFeedback(): void {
     this.feedback.set(null);
   }
 
   protected clearProductTableTools(): void {
     this.productTableFilter.set('all');
+    this.minimumPriceDiscountRate.set(null);
     this.productSortKey.set(null);
     this.productSortDirection.set('asc');
     this.lastProductSearchQuery = '';
@@ -868,6 +951,23 @@ export class EtiketBelgeleriListComponent {
     return `${columnLabel}: azalan sıralı. Sıralamayı kaldırmak için tıklayın.`;
   }
 
+  protected toggleLabelGallery(): void {
+    this.isLabelGalleryOpen.update((isOpen) => !isOpen);
+  }
+
+  protected setLabelTemplateCategory(category: LabelTemplateCategory): void {
+    this.labelTemplateCategory.set(category);
+  }
+
+  protected selectLabelTemplate(labelType: string): void {
+    const template = this.readyEtiketTipleri.find((tip) => tip.etiketTipi === labelType);
+    if (!template) {
+      return;
+    }
+
+    this.filtersForm.controls.labelType.setValue(template.etiketTipi);
+  }
+
   protected setPromoHeadline(value: string): void {
     this.promoHeadline.set(value.slice(0, PROMO_TEXT_LIMITS.headline));
   }
@@ -898,6 +998,10 @@ export class EtiketBelgeleriListComponent {
     this.promoTopFoldMm.set(normalizePromoTopFoldMm(rawValue));
   }
 
+  protected setPromoShowBrandLogo(visible: boolean): void {
+    this.promoShowBrandLogo.set(visible);
+  }
+
   protected togglePromoPreview(): void {
     this.isPromoPreviewVisible.update((visible) => !visible);
   }
@@ -919,7 +1023,9 @@ export class EtiketBelgeleriListComponent {
     }
 
     const isStandaloneBanner =
-      selectedEtiket.etiketTipi === 'a5_promo_banner' && this.promoBannerTitle().trim().length > 0;
+      (selectedEtiket.etiketTipi === 'a5_promo_banner' ||
+        selectedEtiket.etiketTipi === 'a4_promo_banner') &&
+      this.promoBannerTitle().trim().length > 0;
 
     if (!isStandaloneBanner && !this.labelPrintProducts().length) {
       this.setFeedback(
@@ -1268,6 +1374,14 @@ export class EtiketBelgeleriListComponent {
       items = items.filter((product) => !product.barcode.trim());
     }
 
+    const minimumDiscountRate = this.minimumPriceDiscountRate();
+    if (minimumDiscountRate !== null) {
+      items = items.filter((product) => {
+        const discountRate = this.getPriceDiscountRate(product);
+        return discountRate !== null && discountRate + 0.0001 >= minimumDiscountRate;
+      });
+    }
+
     if (query) {
       items = items.filter((product) =>
         [
@@ -1458,7 +1572,8 @@ export class EtiketBelgeleriListComponent {
         app-a5-dortlu-fiyat-etiketi,
         app-a5-ikili-ayin-urunu-fiyat-etiketi,
         app-a5-promosyon-etiketi,
-        app-a5-grup-kampanya-etiketi {
+        app-a5-grup-kampanya-etiketi,
+        app-kompakt-fiyat-etiketi {
           width: auto !important;
           max-width: none !important;
           height: auto !important;

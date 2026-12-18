@@ -83,15 +83,26 @@
       <div class="form-layout form-layout-source">
         <label class="field filter-field-label-type">
           <span>Etiket türü</span>
-          <select formControlName="labelType">
-            <option
-              *ngFor="let tip of etiketTipleri"
-              [value]="tip.etiketTipi"
-              [disabled]="!tip.kullanimaHazir"
+          <div class="label-select-row">
+            <select formControlName="labelType">
+              <option
+                *ngFor="let tip of etiketTipleri"
+                [value]="tip.etiketTipi"
+                [disabled]="!tip.kullanimaHazir"
+              >
+                {{ tip.etiketIsmi }}{{ tip.kullanimaHazir ? '' : ' - Hazır değil' }}
+              </option>
+            </select>
+            <button
+              type="button"
+              class="label-gallery-toggle"
+              [attr.aria-expanded]="isLabelGalleryOpen()"
+              [attr.aria-label]="isLabelGalleryOpen() ? 'Şablon galerisini gizle' : 'Şablon galerisini göster'"
+              (click)="toggleLabelGallery()"
             >
-              {{ tip.etiketIsmi }}{{ tip.kullanimaHazir ? '' : ' - Hazır değil' }}
-            </option>
-          </select>
+              {{ isLabelGalleryOpen() ? 'Gizle' : 'Şablonlar' }}
+            </button>
+          </div>
         </label>
 
         <label class="field filter-field-start-date">
@@ -186,7 +197,73 @@
     </div>
   </section>
 
-  <section class="promo-config-panel etiket-print-hidden" *ngIf="isAnyPromoLabelSelected()">
+  <section class="label-template-gallery etiket-print-hidden" *ngIf="isLabelGalleryOpen()">
+    <header class="label-template-gallery-header">
+      <div>
+        <span class="label-template-kicker">Şablon galerisi</span>
+        <strong>{{ selectedEtiket()?.etiketIsmi }}</strong>
+        <small>{{ selectedEtiket()?.formatEtiketi }}</small>
+      </div>
+
+      <div class="label-template-categories" role="group" aria-label="Şablon kategorileri">
+        <button
+          type="button"
+          *ngFor="let category of labelTemplateCategories"
+          [class.is-active]="labelTemplateCategory() === category.value"
+          [attr.aria-pressed]="labelTemplateCategory() === category.value"
+          (click)="setLabelTemplateCategory(category.value)"
+        >
+          {{ category.label }}
+        </button>
+      </div>
+    </header>
+
+    <div class="label-template-strip">
+      <button
+        type="button"
+        class="label-template-card"
+        *ngFor="let tip of filteredEtiketTipleri()"
+        [class.is-selected]="selectedEtiket()?.etiketTipi === tip.etiketTipi"
+        [attr.aria-pressed]="selectedEtiket()?.etiketTipi === tip.etiketTipi"
+        (click)="selectLabelTemplate(tip.etiketTipi)"
+      >
+        <span
+          class="label-template-preview"
+          aria-hidden="true"
+          [class.is-campaign]="tip.kategori === 'kampanya'"
+          [class.is-price]="tip.kategori === 'fiyat'"
+          [class.is-rack]="tip.kategori === 'raf'"
+          [class.is-a4]="tip.formatEtiketi.startsWith('A4')"
+        >
+          <ng-container [ngSwitch]="tip.kategori">
+            <span *ngSwitchCase="'kampanya'" class="template-campaign-copy">
+              <i>KAMPANYA</i><b>%40</b><em>İNDİRİM</em>
+            </span>
+            <span *ngSwitchCase="'fiyat'" class="template-price-copy">
+              <i>ÜRÜN ADI</i><b>49<small>,90</small></b><em>TL</em>
+            </span>
+            <span *ngSwitchDefault class="template-rack-copy">
+              <i>ÜRÜN ADI</i><b>49,90 TL</b><em></em>
+            </span>
+          </ng-container>
+        </span>
+
+        <span class="label-template-card-copy">
+          <span>
+            <b>{{ tip.etiketIsmi }}</b>
+            <em *ngIf="tip.manuelTasarim">Manuel</em>
+          </span>
+          <small>{{ tip.formatEtiketi }}</small>
+        </span>
+      </button>
+    </div>
+  </section>
+
+  <section
+    class="promo-config-panel etiket-print-hidden"
+    [class.is-a4]="isA4PromoBannerSelected()"
+    *ngIf="isAnyPromoLabelSelected()"
+  >
     <div class="promo-config-main">
       <header class="promo-config-header">
         <div class="promo-config-title-group">
@@ -194,14 +271,20 @@
           <h3>
             {{
               isPromoBannerSelected()
-                ? 'A5 Yatay Grup Kampanya Kartı Ayarları'
+                ? (isA4PromoBannerSelected()
+                    ? 'A4 Yatay Kampanya Kartı Ayarları'
+                    : 'A5 Yatay Grup Kampanya Kartı Ayarları')
                 : 'A5 Yatay Promosyon Etiketi Ayarları'
             }}
           </h3>
         </div>
 
         <div class="promo-config-header-actions">
-          <label class="promo-fold-control" title="A5 kağıdı üstten rafa katlama payı">
+          <label
+            class="promo-fold-control"
+            title="A5 kağıdı üstten rafa katlama payı"
+            *ngIf="!isA4PromoBannerSelected()"
+          >
             <span>Katlama payı</span>
             <select
               [value]="promoTopFoldMm()"
@@ -211,6 +294,15 @@
                 {{ mm === 0 ? 'Yok (0 mm)' : mm + ' mm' }}
               </option>
             </select>
+          </label>
+
+          <label class="promo-logo-control" *ngIf="isPromoBannerSelected()">
+            <input
+              type="checkbox"
+              [checked]="promoShowBrandLogo()"
+              (change)="setPromoShowBrandLogo($any($event.target).checked)"
+            />
+            <span>FURPA logosu</span>
           </label>
 
           <div class="promo-style-toggle" role="group" aria-label="Baskı stili">
@@ -272,6 +364,15 @@
         >
           {{ preset.label }}
         </button>
+        <button
+          type="button"
+          class="promo-preset-chip"
+          *ngIf="isPromoBannerSelected()"
+          [class.is-active]="promoSubtext().trim().toLocaleUpperCase('tr-TR') === 'FİYATLAR ETİKETLERE YANSITILMIŞTIR'"
+          (click)="setPromoSubtext('FİYATLAR ETİKETLERE YANSITILMIŞTIR')"
+        >
+          Etiket fiyatı alt notu
+        </button>
       </div>
 
       <div class="promo-fields-grid" [class.is-banner]="isPromoBannerSelected()">
@@ -282,7 +383,7 @@
             [value]="promoBannerTitle()"
             [attr.maxlength]="promoTextLimits.bannerTitle"
             (input)="setPromoBannerTitle($any($event.target).value)"
-            placeholder="Örn. ZÜBER Hİ BAR ÇEŞİTLERİNDE"
+            placeholder="Örn. AKSU BAHARAT ÇEŞİTLERİNDE"
           />
         </label>
 
@@ -293,7 +394,7 @@
             [value]="promoHeadline()"
             [attr.maxlength]="promoTextLimits.headline"
             (input)="setPromoHeadline($any($event.target).value)"
-            [placeholder]="isPromoPriceLabelSelected() ? 'Boş = üründen otomatik (1 ALANA 1 BEDAVA)' : 'Örn. 1 ALANA 1 BEDAVA'"
+            [placeholder]="isPromoPriceLabelSelected() ? 'Boş = üründen otomatik (1 ALANA 1 BEDAVA)' : 'Örn. %40 İNDİRİM'"
           />
         </label>
 
@@ -304,7 +405,7 @@
             [value]="promoSubtext()"
             [attr.maxlength]="promoTextLimits.subtext"
             (input)="setPromoSubtext($any($event.target).value)"
-            placeholder="Örn. AYNI ÜRÜNDE GEÇERLİDİR"
+            placeholder="Örn. FİYATLAR ETİKETLERE YANSITILMIŞTIR"
           />
         </label>
 
@@ -333,7 +434,11 @@
       </div>
     </div>
 
-    <div class="promo-live-preview" *ngIf="isPromoPreviewVisible()">
+    <div
+      class="promo-live-preview"
+      [class.is-a4]="isA4PromoBannerSelected()"
+      *ngIf="isPromoPreviewVisible()"
+    >
       <div class="promo-live-preview-caption">
         <span>Canlı A5 Yatay Önizleme</span>
         <small *ngIf="isPromoPriceLabelSelected() && isUsingPromoPreviewSample()">
@@ -369,6 +474,8 @@
             [promoCardStyle]="promoCardStyle()"
             [promoBannerCopies]="1"
             [promoTopFoldMm]="promoTopFoldMm()"
+            [pageFormat]="isA4PromoBannerSelected() ? 'a4' : 'a5'"
+            [showBrandLogo]="promoShowBrandLogo()"
           ></app-a5-grup-kampanya-etiketi>
         </div>
       </div>
@@ -429,6 +536,22 @@
           <option value="">Belge sırası</option>
           <option *ngFor="let option of productSortOptions" [value]="option.value">
             {{ option.label }}
+          </option>
+        </select>
+      </label>
+
+      <label
+        class="field discount-rate-field"
+        *ngIf="priceDecreasedProducts().length || minimumPriceDiscountRate() !== null"
+      >
+        <span>İndirim oranı</span>
+        <select
+          [value]="minimumPriceDiscountRate() ?? ''"
+          (change)="setMinimumPriceDiscountRate($any($event.target).value)"
+        >
+          <option value="">Tüm oranlar</option>
+          <option *ngFor="let rate of priceDiscountRateOptions" [value]="rate">
+            %{{ rate }} ve üzeri
           </option>
         </select>
       </label>
@@ -621,6 +744,9 @@
               <span class="old-price" *ngIf="shouldShowOldPrice(product)">
                 Önceki: {{ product.oldPrice | number:'1.2-2' }} TL
               </span>
+              <span class="discount-rate" *ngIf="getPriceDiscountRate(product) as discountRate">
+                %{{ discountRate | number:'1.0-1' }} indirim
+              </span>
             </td>
             <td class="status-cell" data-label="Durum">
               <div class="status-badges">
@@ -747,7 +873,9 @@
             *ngIf="
               previewEtiket.kullanimaHazir &&
               previewEtiket.component &&
-              (printPreviewProducts().length || previewEtiket.etiketTipi === 'a5_promo_banner')
+              (printPreviewProducts().length ||
+                previewEtiket.etiketTipi === 'a5_promo_banner' ||
+                previewEtiket.etiketTipi === 'a4_promo_banner')
             "
           >
             <ng-container

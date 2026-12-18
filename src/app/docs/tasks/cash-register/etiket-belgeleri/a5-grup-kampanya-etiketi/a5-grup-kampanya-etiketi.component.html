@@ -1,6 +1,7 @@
 <div
   *ngFor="let card of bannerCards; trackBy: trackByCard"
   class="a5-promo-page"
+  [class.is-a4]="pageFormat === 'a4'"
   [class.has-no-fold]="resolvedTopFoldMm === 0"
 >
   <div
@@ -14,10 +15,12 @@
   <div class="a5-promo-content">
     <article class="a5-banner-frame">
       <header
+        *ngIf="showBrandLogo || card.dateRange"
         class="a5-banner-header"
         [class.is-centered]="!card.dateRange"
       >
         <img
+          *ngIf="showBrandLogo"
           class="a5-banner-logo"
           src="/assets/furpa-600.png"
           alt="FURPA"

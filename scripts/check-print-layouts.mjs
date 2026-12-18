@@ -79,6 +79,28 @@ const contracts = [
     ],
   },
   {
+    file: 'src/assets/a5-six-price-print.css',
+    checks: [
+      ['A5 landscape page', /size:\s*A5 landscape/i],
+      ['210mm page width', /\.compact-price-page\.layout-a5-six\s*\{[\s\S]*?width:\s*210mm/i],
+      ['148mm page height', /\.compact-price-page\.layout-a5-six\s*\{[\s\S]*?height:\s*148mm/i],
+      ['three label columns', /grid-template-columns:\s*repeat\(3,\s*1fr\)/i],
+      ['two label rows', /grid-template-rows:\s*repeat\(2,\s*1fr\)/i],
+      ['page fragmentation guard', /break-inside:\s*avoid-page/i],
+    ],
+  },
+  {
+    file: 'src/assets/a4-eight-price-print.css',
+    checks: [
+      ['A4 portrait page', /size:\s*A4 portrait/i],
+      ['210mm page width', /\.compact-price-page\.layout-a4-eight\s*\{[\s\S]*?width:\s*210mm/i],
+      ['297mm page height', /\.compact-price-page\.layout-a4-eight\s*\{[\s\S]*?height:\s*297mm/i],
+      ['two label columns', /grid-template-columns:\s*repeat\(2,\s*1fr\)/i],
+      ['four label rows', /grid-template-rows:\s*repeat\(4,\s*1fr\)/i],
+      ['page fragmentation guard', /break-inside:\s*avoid-page/i],
+    ],
+  },
+  {
     file: 'src/assets/a5-promo-label-print.css',
     checks: [
       ['A5 landscape page', /size:\s*A5 landscape/i],
@@ -86,6 +108,16 @@ const contracts = [
       ['210mm page width', /\.a5-promo-page\s*\{[\s\S]*?width:\s*210mm/i],
       ['148mm page height', /\.a5-promo-page\s*\{[\s\S]*?height:\s*148mm/i],
       ['page fragmentation guard', /\.a5-promo-page\s*\{[\s\S]*?break-inside:\s*avoid-page/i],
+    ],
+  },
+  {
+    file: 'src/assets/a4-promo-banner-print.css',
+    checks: [
+      ['A4 landscape page', /size:\s*A4 landscape/i],
+      ['zero page margin', /@page\s*\{[\s\S]*?margin:\s*0mm/i],
+      ['297mm page width', /\.a5-promo-page\.is-a4\s*\{[\s\S]*?width:\s*297mm/i],
+      ['210mm page height', /\.a5-promo-page\.is-a4\s*\{[\s\S]*?height:\s*210mm/i],
+      ['page fragmentation guard', /\.a5-promo-page\.is-a4\s*\{[\s\S]*?break-inside:\s*avoid-page/i],
     ],
   },
   {

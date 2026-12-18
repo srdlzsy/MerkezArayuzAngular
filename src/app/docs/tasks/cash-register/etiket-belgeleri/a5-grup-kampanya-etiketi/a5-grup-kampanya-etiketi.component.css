@@ -15,6 +15,77 @@
   font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
 }
 
+.a5-promo-page.is-a4 {
+  width: 297mm;
+  height: 210mm;
+}
+
+.a5-promo-page.is-a4 .a5-promo-content {
+  padding: 10mm 14mm;
+}
+
+.a5-promo-page.is-a4 .a5-banner-frame {
+  padding: 8mm 11mm 9mm;
+  border-width: 3.2pt;
+  border-radius: 2mm;
+  outline-offset: -4mm;
+}
+
+.a5-promo-page.is-a4 .a5-banner-logo {
+  height: 18mm;
+  max-width: 76mm;
+}
+
+.a5-promo-page.is-a4 .a5-banner-date-tag {
+  font-size: 12pt;
+}
+
+.a5-promo-page.is-a4 .a5-banner-date-value {
+  font-size: 17pt;
+}
+
+.a5-promo-page.is-a4 .a5-banner-body {
+  gap: 7mm;
+  padding: 6mm 4mm;
+}
+
+.a5-promo-page.is-a4 .a5-banner-title {
+  font-size: 38pt;
+}
+
+.a5-promo-page.is-a4 .a5-banner-title.is-long {
+  font-size: 31pt;
+}
+
+.a5-promo-page.is-a4 .a5-banner-title.is-extra-long {
+  font-size: 25pt;
+}
+
+.a5-promo-page.is-a4 .a5-banner-headline-box {
+  width: 94%;
+  padding: 7mm 10mm;
+  border-width: 4pt;
+  border-radius: 2mm;
+  box-shadow: 3mm 3mm 0 #0f172a;
+}
+
+.a5-promo-page.is-a4 .a5-banner-headline {
+  font-size: 68pt;
+}
+
+.a5-promo-page.is-a4 .a5-banner-headline.is-medium {
+  font-size: 54pt;
+}
+
+.a5-promo-page.is-a4 .a5-banner-headline.is-long {
+  font-size: 40pt;
+}
+
+.a5-promo-page.is-a4 .a5-banner-subtext {
+  padding-top: 3mm;
+  font-size: 18pt;
+}
+
 .a5-promo-fold-zone {
   position: relative;
   flex: 0 0 auto;

@@ -1,0 +1,36 @@
+@page {
+  size: A4 landscape;
+  margin: 0mm;
+}
+
+@media print {
+  html,
+  body {
+    width: 297mm;
+    margin: 0;
+    padding: 0;
+    background: #ffffff;
+    color: #0f172a;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .a5-promo-page.is-a4 {
+    width: 297mm;
+    height: 210mm;
+    margin: 0 !important;
+    box-shadow: none !important;
+    break-inside: avoid-page;
+    page-break-inside: avoid;
+  }
+
+  .a5-promo-page.is-a4:not(:last-child) {
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .a5-promo-page.is-a4:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+}

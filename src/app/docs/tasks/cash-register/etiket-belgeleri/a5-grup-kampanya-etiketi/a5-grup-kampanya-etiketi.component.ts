@@ -37,9 +37,11 @@ export class A5GrupKampanyaEtiketiComponent {
   @Input() promoCardStyle: PromoCardStyle = 'framed';
   @Input() promoBannerCopies = 1;
   @Input() promoTopFoldMm = DEFAULT_PROMO_TOP_FOLD_MM;
+  @Input() pageFormat: 'a5' | 'a4' = 'a5';
+  @Input() showBrandLogo = true;
 
   protected get resolvedTopFoldMm(): number {
-    return normalizePromoTopFoldMm(this.promoTopFoldMm);
+    return this.pageFormat === 'a4' ? 0 : normalizePromoTopFoldMm(this.promoTopFoldMm);
   }
 
   protected get bannerCards(): readonly BannerCardViewModel[] {
@@ -50,7 +52,8 @@ export class A5GrupKampanyaEtiketiComponent {
       const headline = this.promoHeadline?.trim() || DEFAULT_PROMO_HEADLINE;
       const subtext = this.promoSubtext?.trim() || '';
       const dateRange =
-        this.promoDateRange?.trim() || resolvePromoDateRange(this.productsToPrint[0], '');
+        this.promoDateRange?.trim() ||
+        (this.pageFormat === 'a4' ? '' : resolvePromoDateRange(this.productsToPrint[0], ''));
 
       return Array.from({ length: copies }, (_, index) => ({
         key: `banner-custom-${index}`,

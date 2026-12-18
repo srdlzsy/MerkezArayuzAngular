@@ -1,0 +1,50 @@
+<section
+  *ngFor="let group of productGroups; let isLast = last"
+  class="compact-price-page"
+  [class.layout-a5-six]="layout === 'a5-six'"
+  [class.layout-a4-eight]="layout === 'a4-eight'"
+  [class.is-last]="isLast"
+>
+  <article
+    *ngFor="let product of group; trackBy: trackByProduct"
+    class="compact-price-card"
+    [class.is-empty]="!product"
+  >
+    <ng-container *ngIf="product as labelProduct">
+      <header class="compact-card-header">
+        <span>{{ labelProduct.productCode }}</span>
+        <strong>{{ labelProduct.alternativeUnitName || labelProduct.unitName || 'ADET' }}</strong>
+      </header>
+
+      <h2 [class]="nameDensityClass(labelProduct.productName)">
+        {{ labelProduct.productName }}
+      </h2>
+
+      <div class="compact-price-row">
+        <div *ngIf="hasOldPrice(labelProduct)" class="compact-old-price">
+          <span>Eski fiyat</span>
+          <del>{{ formatPrice(labelProduct.oldPrice) }} TL</del>
+        </div>
+        <div class="compact-current-price">
+          <strong>{{ formatPrice(labelProduct.price) }}</strong>
+          <span>TL</span>
+        </div>
+      </div>
+
+      <footer class="compact-card-footer">
+        <div class="compact-unit-price">
+          <span>Birim fiyat</span>
+          <strong>
+            {{ formatPrice(labelProduct.unitPriceFactor) }} TL / {{ labelProduct.alternativeUnitName || labelProduct.unitName || 'ADET' }}
+          </strong>
+        </div>
+        <svg
+          *ngIf="labelProduct.barcode"
+          class="compact-grid-barcode"
+          [attr.data-code]="labelProduct.barcode"
+          aria-label="Ürün barkodu"
+        ></svg>
+      </footer>
+    </ng-container>
+  </article>
+</section>

@@ -274,6 +274,7 @@ describe('EtiketBelgeleriListComponent price filters', () => {
     const component = Object.create(EtiketBelgeleriListComponent.prototype) as any;
     component.productTableFilter = signal('price-unchanged');
     component.productSearchTerm = signal('');
+    component.minimumPriceDiscountRate = signal(null);
 
     const products = component.applyProductFilters([
       { productCode: 'SAME', oldPrice: 50, price: 50, barcode: '1' },
@@ -301,6 +302,7 @@ describe('EtiketBelgeleriListComponent price filters', () => {
     const component = Object.create(EtiketBelgeleriListComponent.prototype) as any;
     component.productTableFilter = signal('price-initial');
     component.productSearchTerm = signal('');
+    component.minimumPriceDiscountRate = signal(null);
 
     const products = component.applyProductFilters([
       { productCode: 'INITIAL', oldPrice: 0, price: 50, barcode: '1' },
@@ -309,6 +311,39 @@ describe('EtiketBelgeleriListComponent price filters', () => {
     ]);
 
     expect(products.map((product: any) => product.productCode)).toEqual(['INITIAL']);
+  });
+
+  it('filters price decreases by the selected minimum discount rate', () => {
+    const component = Object.create(EtiketBelgeleriListComponent.prototype) as any;
+    component.productTableFilter = signal('price-decreased');
+    component.productSearchTerm = signal('');
+    component.minimumPriceDiscountRate = signal(30);
+
+    const products = component.applyProductFilters([
+      { productCode: 'EXACT-30', oldPrice: 100, price: 70, barcode: '1' },
+      { productCode: 'OVER-30', oldPrice: 100, price: 60, barcode: '2' },
+      { productCode: 'UNDER-30', oldPrice: 100, price: 70.1, barcode: '3' },
+      { productCode: 'INCREASED', oldPrice: 100, price: 110, barcode: '4' },
+      { productCode: 'INITIAL', oldPrice: 0, price: 70, barcode: '5' }
+    ]);
+
+    expect(products.map((product: any) => product.productCode)).toEqual([
+      'EXACT-30',
+      'OVER-30'
+    ]);
+  });
+
+  it('switches to price decreases when a discount rate is selected', () => {
+    const component = Object.create(EtiketBelgeleriListComponent.prototype) as any;
+    component.productTableFilter = signal('all');
+    component.minimumPriceDiscountRate = signal(null);
+    component.currentPage = signal(4);
+
+    component.setMinimumPriceDiscountRate('40');
+
+    expect(component.minimumPriceDiscountRate()).toBe(40);
+    expect(component.productTableFilter()).toBe('price-decreased');
+    expect(component.currentPage()).toBe(1);
   });
 
   it('prints every row in the active filter without silently removing unchanged prices', () => {
@@ -523,6 +558,7 @@ describe('Etiket Belgeleri label registry', () => {
     expect(readyLabels.length).toBeGreaterThan(0);
     expect(readyLabels.every((label) => !!label.component)).toBeTrue();
     expect(readyLabels.every((label) => label.sayfaKapasitesi > 0)).toBeTrue();
+    expect(readyLabels.every((label) => !!label.kategori && !!label.formatEtiketi)).toBeTrue();
   });
 
   it('keeps legacy and physical A5 rack labels as separate options', () => {
@@ -536,5 +572,29 @@ describe('Etiket Belgeleri label registry', () => {
     expect(physicalA5Label?.component).toBe(legacyLabel?.component);
     expect(physicalA5Label?.sayfaKapasitesi).toBe(12);
     expect(physicalA5Label?.kullanimaHazir).toBeFalse();
+  });
+
+  it('registers a standalone A4 landscape campaign card without replacing the A5 card', () => {
+    const a5Campaign = ETIKET_TIPLERI.find((label) => label.etiketTipi === 'a5_promo_banner');
+    const a4Campaign = ETIKET_TIPLERI.find((label) => label.etiketTipi === 'a4_promo_banner');
+
+    expect(a4Campaign?.kullanimaHazir).toBeTrue();
+    expect(a4Campaign?.ozelCss).toBe('/assets/a4-promo-banner-print.css');
+    expect(a4Campaign?.formatEtiketi).toBe('A4 yatay');
+    expect(a4Campaign?.manuelTasarim).toBeTrue();
+    expect(a4Campaign?.component).toBe(a5Campaign?.component);
+  });
+
+  it('registers compact A5 six-up and A4 eight-up price layouts', () => {
+    const a5Six = ETIKET_TIPLERI.find((label) => label.etiketTipi === 'a5_six_pricelabel');
+    const a4Eight = ETIKET_TIPLERI.find((label) => label.etiketTipi === 'a4_eight_pricelabel');
+
+    expect(a5Six?.kullanimaHazir).toBeTrue();
+    expect(a5Six?.sayfaKapasitesi).toBe(6);
+    expect(a5Six?.ozelCss).toBe('/assets/a5-six-price-print.css');
+    expect(a4Eight?.kullanimaHazir).toBeTrue();
+    expect(a4Eight?.sayfaKapasitesi).toBe(8);
+    expect(a4Eight?.ozelCss).toBe('/assets/a4-eight-price-print.css');
+    expect(a4Eight?.component).toBe(a5Six?.component);
   });
 });

@@ -76,6 +76,30 @@ describe('A5GrupKampanyaEtiketiComponent', () => {
     expect(pages[0].querySelector('.a5-banner-headline-box')?.classList.contains('is-solid')).toBeTrue();
   });
 
+  it('renders a fold-free A4 manual campaign card without a brand logo', () => {
+    const fixture = TestBed.createComponent(A5GrupKampanyaEtiketiComponent);
+    fixture.componentInstance.pageFormat = 'a4';
+    fixture.componentInstance.showBrandLogo = false;
+    fixture.componentInstance.promoBannerTitle = 'AKSU BAHARAT ÇEŞİTLERİNDE';
+    fixture.componentInstance.promoHeadline = '%40 İNDİRİM';
+    fixture.componentInstance.promoSubtext = 'FİYATLAR ETİKETLERE YANSITILMIŞTIR';
+    fixture.componentInstance.promoTopFoldMm = 25;
+    fixture.componentInstance.productsToPrint = [
+      createSampleProduct({ expirationDate: '2026-12-31' })
+    ];
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement.querySelector('.a5-promo-page') as HTMLElement;
+    expect(page.classList).toContain('is-a4');
+    expect(page.querySelector('.a5-promo-fold-zone')).toBeNull();
+    expect(page.querySelector('.a5-banner-logo')).toBeNull();
+    expect(page.querySelector('.a5-banner-header')).toBeNull();
+    expect(page.querySelector('.a5-banner-title')?.textContent?.trim()).toBe(
+      'AKSU BAHARAT ÇEŞİTLERİNDE'
+    );
+    expect(page.querySelector('.a5-banner-headline')?.textContent?.trim()).toBe('%40 İNDİRİM');
+  });
+
   it('limits long API product titles and applies compact banner typography', () => {
     const fixture = TestBed.createComponent(A5GrupKampanyaEtiketiComponent);
     fixture.componentInstance.productsToPrint = [

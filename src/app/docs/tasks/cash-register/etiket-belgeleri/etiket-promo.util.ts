@@ -29,6 +29,10 @@ export const PROMO_HEADLINE_PRESETS: readonly PromoHeadlinePreset[] = [
   { label: '2 Alana 1 Bedava', value: '2 ALANA 1 BEDAVA' },
   { label: '3 Al 2 Öde', value: '3 AL 2 ÖDE' },
   { label: '2. Ürün %50 İndirimli', value: '2. ÜRÜN %50 İNDİRİMLİ' },
+  { label: '%20 İndirim', value: '%20 İNDİRİM' },
+  { label: '%30 İndirim', value: '%30 İNDİRİM' },
+  { label: '%40 İndirim', value: '%40 İNDİRİM' },
+  { label: '%50 İndirim', value: '%50 İNDİRİM' },
   { label: 'Kasada İndirim', value: 'KASADA İNDİRİM' }
 ];
 
