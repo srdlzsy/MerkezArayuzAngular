@@ -76,7 +76,7 @@ describe('A5GrupKampanyaEtiketiComponent', () => {
     expect(pages[0].querySelector('.a5-banner-headline-box')?.classList.contains('is-solid')).toBeTrue();
   });
 
-  it('renders a fold-free A4 manual campaign card without a brand logo', () => {
+  it('renders an A4 manual campaign card with top fold zone and without a brand logo', () => {
     const fixture = TestBed.createComponent(A5GrupKampanyaEtiketiComponent);
     fixture.componentInstance.pageFormat = 'a4';
     fixture.componentInstance.showBrandLogo = false;
@@ -91,7 +91,7 @@ describe('A5GrupKampanyaEtiketiComponent', () => {
 
     const page = fixture.nativeElement.querySelector('.a5-promo-page') as HTMLElement;
     expect(page.classList).toContain('is-a4');
-    expect(page.querySelector('.a5-promo-fold-zone')).toBeNull();
+    expect(page.querySelector('.a5-promo-fold-zone')).not.toBeNull();
     expect(page.querySelector('.a5-banner-logo')).toBeNull();
     expect(page.querySelector('.a5-banner-header')).toBeNull();
     expect(page.querySelector('.a5-banner-title')?.textContent?.trim()).toBe(

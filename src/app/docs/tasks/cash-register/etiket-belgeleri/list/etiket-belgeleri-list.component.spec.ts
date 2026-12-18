@@ -603,6 +603,7 @@ describe('EtiketBelgeleriListComponent document print order', () => {
       () => new EtiketBelgeleriListComponent()
     ) as any;
     const printSpy = spyOn(component, 'printWithStylesheet').and.returnValue(Promise.resolve());
+    component.setPromoTopFoldMm(45);
 
     for (const posterType of [
       'a5_promo_banner',
@@ -629,6 +630,8 @@ describe('EtiketBelgeleriListComponent document print order', () => {
     }
 
     expect(printSpy).toHaveBeenCalledTimes(7);
+    expect(component.promoTopFoldMm()).toBe(30);
+    expect(component.promoTopFoldOptions()).toEqual([0, 15, 20, 25, 30]);
   });
 
   it('blocks manual price posters with missing, invalid or non-discount prices', () => {

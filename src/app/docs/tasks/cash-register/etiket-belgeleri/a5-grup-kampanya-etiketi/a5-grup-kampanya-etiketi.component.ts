@@ -41,7 +41,7 @@ export class A5GrupKampanyaEtiketiComponent {
   @Input() showBrandLogo = true;
 
   protected get resolvedTopFoldMm(): number {
-    return this.pageFormat === 'a4' ? 0 : normalizePromoTopFoldMm(this.promoTopFoldMm);
+    return normalizePromoTopFoldMm(this.promoTopFoldMm);
   }
 
   protected get bannerCards(): readonly BannerCardViewModel[] {

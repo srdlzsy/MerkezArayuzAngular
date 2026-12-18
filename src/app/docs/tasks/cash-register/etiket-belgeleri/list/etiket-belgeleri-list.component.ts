@@ -35,6 +35,7 @@ import {
   BRAND_DISCOUNT_SUBTEXT_PRESETS,
   BRAND_TITLE_SUFFIXES,
   DEFAULT_PROMO_TOP_FOLD_MM,
+  MAX_A4_DUAL_BRAND_TOP_FOLD_MM,
   POSTER_UNIT_OPTIONS,
   PRICE_POSTER_RIBBON_PRESETS,
   PROMO_HEADLINE_PRESETS,
@@ -294,7 +295,7 @@ export class EtiketBelgeleriListComponent {
   protected readonly brandDiscountSubtextPresets = BRAND_DISCOUNT_SUBTEXT_PRESETS;
   protected readonly posterUnitOptions = POSTER_UNIT_OPTIONS;
   protected readonly promoTextLimits = PROMO_TEXT_LIMITS;
-  protected readonly promoTopFoldOptions = PROMO_TOP_FOLD_OPTIONS;
+  protected readonly promoTopFoldOptions = computed(() => this.isA4DualBrandCardSelected() ? PROMO_TOP_FOLD_OPTIONS.filter((mm) => mm <= MAX_A4_DUAL_BRAND_TOP_FOLD_MM) : PROMO_TOP_FOLD_OPTIONS);
   protected readonly promoEyebrow = signal('');
   protected readonly promoHeadline = signal('');
   protected readonly promoBody = signal('');
@@ -651,6 +652,7 @@ export class EtiketBelgeleriListComponent {
         } else if (nextLabelType === 'a5_promo_banner') {
           this.promoShowBrandLogo.set(true);
         }
+        if (nextLabelType === 'a4_dual_brand_discount_card' && this.promoTopFoldMm() > MAX_A4_DUAL_BRAND_TOP_FOLD_MM) this.promoTopFoldMm.set(MAX_A4_DUAL_BRAND_TOP_FOLD_MM);
         this.currentPage.set(1);
       });
 

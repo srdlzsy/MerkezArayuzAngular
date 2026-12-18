@@ -208,19 +208,13 @@
           <label
             class="promo-fold-control"
             title="Kağıdı üstten rafa katlama payı"
-            *ngIf="
-              isPromoPriceLabelSelected() ||
-              selectedEtiket()?.etiketTipi === 'a5_promo_banner' ||
-              isManualPricePosterSelected() ||
-              isBrandDiscountCardSelected()
-            "
           >
             <span>Katlama payı</span>
             <select
               [value]="promoTopFoldMm()"
               (change)="setPromoTopFoldMm($any($event.target).value)"
             >
-              <option *ngFor="let mm of promoTopFoldOptions" [value]="mm">
+              <option *ngFor="let mm of promoTopFoldOptions()" [value]="mm">
                 {{ mm === 0 ? 'Yok (0 mm)' : mm + ' mm' }}
               </option>
             </select>

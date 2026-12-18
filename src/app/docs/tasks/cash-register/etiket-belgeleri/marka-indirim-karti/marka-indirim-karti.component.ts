@@ -6,6 +6,7 @@ import {
   DEFAULT_BRAND_DISCOUNT_SUBTEXT,
   DEFAULT_BRAND_DISCOUNT_TITLE,
   DEFAULT_PROMO_TOP_FOLD_MM,
+  MAX_A4_DUAL_BRAND_TOP_FOLD_MM,
   PROMO_TEXT_LIMITS,
   type PromoCardStyle,
   normalizePromoTopFoldMm
@@ -36,7 +37,9 @@ export class MarkaIndirimKartiComponent {
 
   protected get resolvedTopFoldMm(): number {
     const normalized = normalizePromoTopFoldMm(this.promoTopFoldMm);
-    return this.pageMode === 'a4-dual' ? Math.min(normalized, 25) : normalized;
+    return this.pageMode === 'a4-dual'
+      ? Math.min(normalized, MAX_A4_DUAL_BRAND_TOP_FOLD_MM)
+      : normalized;
   }
 
   protected get copyIndexes(): readonly number[] {

@@ -3,102 +3,124 @@
   <div
     *ngIf="variant === 'a4-campaign'"
     class="poster-page is-a4-portrait"
+    [class.has-no-fold]="resolvedTopFoldMm === 0"
   >
-    <article class="poster-v-frame">
-      <header class="poster-v-header" [class.is-no-logo]="!showBrandLogo">
-        <img
-          *ngIf="showBrandLogo"
-          class="poster-v-logo"
-          src="/assets/furpa-600.png"
-          alt="FURPA"
-        />
-        <div class="poster-v-ribbon">★ {{ resolvedEyebrow }} ★</div>
-      </header>
+    <div
+      class="a5-promo-fold-zone"
+      *ngIf="resolvedTopFoldMm > 0"
+      [style.height.mm]="resolvedTopFoldMm"
+    >
+      <span class="a5-promo-fold-label">Üst Katlama Payı ({{ resolvedTopFoldMm }} mm)</span>
+    </div>
 
-      <div class="poster-v-body">
-        <h1 class="poster-v-title" [class.is-long]="isLongTitle">
-          {{ resolvedTitle }}
-        </h1>
+    <div class="poster-v-content">
+      <article class="poster-v-frame">
+        <header class="poster-v-header" [class.is-no-logo]="!showBrandLogo">
+          <img
+            *ngIf="showBrandLogo"
+            class="poster-v-logo"
+            src="/assets/furpa-600.png"
+            alt="FURPA"
+          />
+          <div class="poster-v-ribbon">★ {{ resolvedEyebrow }} ★</div>
+        </header>
 
-        <div
-          class="poster-v-callout"
-          [class.is-solid]="promoCardStyle === 'solid'"
-        >
-          <p class="poster-v-headline" [ngClass]="headlineSizeClass">
-            {{ resolvedHeadline }}
+        <div class="poster-v-body">
+          <h1 class="poster-v-title" [class.is-long]="isLongTitle">
+            {{ resolvedTitle }}
+          </h1>
+
+          <div
+            class="poster-v-callout"
+            [class.is-solid]="promoCardStyle === 'solid'"
+          >
+            <p class="poster-v-headline" [ngClass]="headlineSizeClass">
+              {{ resolvedHeadline }}
+            </p>
+          </div>
+
+          <div class="poster-v-price-showcase" *ngIf="resolvedPrice">
+            <div class="poster-v-old-price" *ngIf="resolvedOldPrice">
+              <span>ESKİ FİYAT</span>
+              <del>{{ resolvedOldPrice }} TL</del>
+            </div>
+            <div class="poster-v-current-price">
+              <strong [class.is-compact]="isCompactPrice">{{ resolvedPrice }}</strong>
+              <div class="poster-v-currency-stack">
+                <span>TL</span>
+                <small>/ {{ resolvedUnit }}</small>
+              </div>
+            </div>
+          </div>
+
+          <p class="poster-v-subtext" *ngIf="resolvedSubtext">
+            {{ resolvedSubtext }}
           </p>
         </div>
 
-        <div class="poster-v-price-showcase" *ngIf="resolvedPrice">
-          <div class="poster-v-old-price" *ngIf="resolvedOldPrice">
-            <span>ESKİ FİYAT</span>
-            <del>{{ resolvedOldPrice }} TL</del>
+        <footer class="poster-v-footer" *ngIf="resolvedDateRange">
+          <div class="poster-date-badge">
+            <span class="poster-date-tag">GEÇERLİLİK</span>
+            <span class="poster-date-value">{{ resolvedDateRange }}</span>
           </div>
-          <div class="poster-v-current-price">
-            <strong [class.is-compact]="isCompactPrice">{{ resolvedPrice }}</strong>
-            <div class="poster-v-currency-stack">
-              <span>TL</span>
-              <small>/ {{ resolvedUnit }}</small>
-            </div>
-          </div>
-        </div>
-
-        <p class="poster-v-subtext" *ngIf="resolvedSubtext">
-          {{ resolvedSubtext }}
-        </p>
-      </div>
-
-      <footer class="poster-v-footer" *ngIf="resolvedDateRange">
-        <div class="poster-date-badge">
-          <span class="poster-date-tag">GEÇERLİLİK</span>
-          <span class="poster-date-value">{{ resolvedDateRange }}</span>
-        </div>
-      </footer>
-    </article>
+        </footer>
+      </article>
+    </div>
   </div>
 
   <!-- Variant 2: A4 Dikey Mağaza Duyuru Afişi -->
   <div
     *ngIf="variant === 'a4-announcement'"
     class="poster-page is-a4-portrait"
+    [class.has-no-fold]="resolvedTopFoldMm === 0"
   >
-    <article class="poster-v-frame is-announcement">
-      <header class="poster-v-header" [class.is-no-logo]="!showBrandLogo">
-        <img
-          *ngIf="showBrandLogo"
-          class="poster-v-logo"
-          src="/assets/furpa-600.png"
-          alt="FURPA"
-        />
-        <div class="poster-v-ribbon">{{ resolvedEyebrow }}</div>
-      </header>
+    <div
+      class="a5-promo-fold-zone"
+      *ngIf="resolvedTopFoldMm > 0"
+      [style.height.mm]="resolvedTopFoldMm"
+    >
+      <span class="a5-promo-fold-label">Üst Katlama Payı ({{ resolvedTopFoldMm }} mm)</span>
+    </div>
 
-      <div class="poster-v-body is-announcement">
-        <div
-          class="poster-notice-title-box"
-          [class.is-solid]="promoCardStyle === 'solid'"
-        >
-          <h1 class="poster-notice-title" [class.is-long]="isLongTitle">
-            {{ resolvedTitle }}
-          </h1>
+    <div class="poster-v-content">
+      <article class="poster-v-frame is-announcement">
+        <header class="poster-v-header" [class.is-no-logo]="!showBrandLogo">
+          <img
+            *ngIf="showBrandLogo"
+            class="poster-v-logo"
+            src="/assets/furpa-600.png"
+            alt="FURPA"
+          />
+          <div class="poster-v-ribbon">{{ resolvedEyebrow }}</div>
+        </header>
+
+        <div class="poster-v-body is-announcement">
+          <div
+            class="poster-notice-title-box"
+            [class.is-solid]="promoCardStyle === 'solid'"
+          >
+            <h1 class="poster-notice-title" [class.is-long]="isLongTitle">
+              {{ resolvedTitle }}
+            </h1>
+          </div>
+
+          <div class="poster-notice-message">
+            <p *ngFor="let line of resolvedBodyLines">{{ line }}</p>
+          </div>
+
+          <p class="poster-notice-footer-note" *ngIf="resolvedSubtext">
+            {{ resolvedSubtext }}
+          </p>
         </div>
 
-        <div class="poster-notice-message">
-          <p *ngFor="let line of resolvedBodyLines">{{ line }}</p>
-        </div>
-
-        <p class="poster-notice-footer-note" *ngIf="resolvedSubtext">
-          {{ resolvedSubtext }}
-        </p>
-      </div>
-
-      <footer class="poster-v-footer" *ngIf="resolvedDateRange">
-        <div class="poster-date-badge">
-          <span class="poster-date-tag">TARİH</span>
-          <span class="poster-date-value">{{ resolvedDateRange }}</span>
-        </div>
-      </footer>
-    </article>
+        <footer class="poster-v-footer" *ngIf="resolvedDateRange">
+          <div class="poster-date-badge">
+            <span class="poster-date-tag">TARİH</span>
+            <span class="poster-date-value">{{ resolvedDateRange }}</span>
+          </div>
+        </footer>
+      </article>
+    </div>
   </div>
 
   <!-- Variant 3: A5 Yatay Serbest Fiyat Afişi (Üstten Katlama Paylı) -->

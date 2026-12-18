@@ -25,6 +25,7 @@ describe('SerbestAfisEtiketiComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     const pages = host.querySelectorAll('.poster-page.is-a4-portrait');
     expect(pages.length).toBe(2);
+    expect(pages[0].querySelector('.a5-promo-fold-zone')).not.toBeNull();
     expect(pages[0].querySelector('.poster-v-title')?.textContent?.trim()).toBe(
       'TEMİZLİK ÜRÜNLERİNDE'
     );

@@ -13,8 +13,9 @@ export interface PromoHeadlineDisplay {
   readonly sizeClass: '' | 'is-medium' | 'is-long' | 'is-extra-long';
 }
 
-export const PROMO_TOP_FOLD_OPTIONS: readonly number[] = [0, 20, 25, 30, 35];
+export const PROMO_TOP_FOLD_OPTIONS: readonly number[] = [0, 15, 20, 25, 30, 35, 40, 45];
 export const DEFAULT_PROMO_TOP_FOLD_MM = 25;
+export const MAX_A4_DUAL_BRAND_TOP_FOLD_MM = 30;
 
 export const PROMO_TEXT_LIMITS = {
   bannerTitle: 60,

@@ -35,7 +35,7 @@ export class SerbestAfisEtiketiComponent {
   @Input() showBrandLogo = true;
 
   protected get resolvedTopFoldMm(): number {
-    return this.variant === 'a5-price' ? normalizePromoTopFoldMm(this.promoTopFoldMm) : 0;
+    return normalizePromoTopFoldMm(this.promoTopFoldMm);
   }
 
   protected get copyIndexes(): readonly number[] {
