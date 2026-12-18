@@ -2,9 +2,11 @@ import { CommonModule } from '@angular/common';
 import {
   AfterViewInit,
   Component,
+  ElementRef,
   Input,
   OnChanges,
-  SimpleChanges
+  SimpleChanges,
+  inject
 } from '@angular/core';
 import type { IEtiketBasimProduct } from '@interfaces';
 
@@ -27,6 +29,8 @@ const PRICE_FORMATTER = new Intl.NumberFormat('tr-TR', {
 export class KompaktFiyatEtiketiComponent implements AfterViewInit, OnChanges {
   @Input() productsToPrint: readonly IEtiketBasimProduct[] = [];
   @Input() layout: KompaktFiyatEtiketiDuzeni = 'a5-six';
+
+  private readonly hostRef: ElementRef<HTMLElement> = inject(ElementRef);
 
   protected productGroups: Array<Array<IEtiketBasimProduct | null>> = [];
 
@@ -90,7 +94,9 @@ export class KompaktFiyatEtiketiComponent implements AfterViewInit, OnChanges {
   }
 
   private renderBarcodes(): void {
-    document.querySelectorAll<SVGSVGElement>('svg.compact-grid-barcode').forEach((svg) => {
+    this.hostRef.nativeElement
+      .querySelectorAll<SVGSVGElement>('svg.compact-grid-barcode')
+      .forEach((svg) => {
       renderBarcodeSvg(svg, svg.getAttribute('data-code'), {
         barWidth: this.layout === 'a4-eight' ? 0.9 : 0.68,
         barHeight: 19,

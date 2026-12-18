@@ -9,8 +9,10 @@ import { A5IkiliFiyatEtiketiComponent } from './a5-ikili-fiyat-etiketi/a5-ikili-
 import { A5PromosyonEtiketiComponent } from './a5-promosyon-etiketi/a5-promosyon-etiketi.component';
 import { A5TekliFiyatEtiketiComponent } from './a5-tekli-fiyat-etiketi/a5-tekli-fiyat-etiketi.component';
 import { KompaktFiyatEtiketiComponent } from './kompakt-fiyat-etiketi/kompakt-fiyat-etiketi.component';
+import { MarkaIndirimKartiComponent } from './marka-indirim-karti/marka-indirim-karti.component';
 import { RafEtiketA5Component } from './raf-etiket-a5/raf-etiket-a5.component';
 import { RafetiketiComponent } from './raf-etiketi/rafetiketi.component';
+import { SerbestAfisEtiketiComponent } from './serbest-afis-etiketi/serbest-afis-etiketi.component';
 
 export interface IEtiketTipiConfig {
   etiketIsmi: string;
@@ -32,10 +34,16 @@ export interface IEtiketTipiConfig {
     | 'a5_promo_pricelabel'
     | 'a5_promo_banner'
     | 'a4_promo_banner'
+    | 'a4_poster_vertical'
+    | 'a4_announcement_poster'
+    | 'a5_manual_price_poster'
+    | 'a5_brand_discount_card'
+    | 'a4_dual_brand_discount_card'
     | 'unsupported';
   kategori: 'raf' | 'fiyat' | 'kampanya';
   formatEtiketi: string;
   manuelTasarim?: boolean;
+  urunSartsiz?: boolean;
   veriKumesi?: 'tum-urunler' | 'promosyonlu-urunler';
   kullanimaHazir: boolean;
   component: Type<unknown> | null;
@@ -235,6 +243,7 @@ export const ETIKET_TIPLERI: readonly IEtiketTipiConfig[] = [
     kategori: 'kampanya',
     formatEtiketi: 'A5 yatay',
     manuelTasarim: true,
+    urunSartsiz: true,
     veriKumesi: 'tum-urunler',
     kullanimaHazir: true,
     component: A5GrupKampanyaEtiketiComponent,
@@ -249,10 +258,86 @@ export const ETIKET_TIPLERI: readonly IEtiketTipiConfig[] = [
     kategori: 'kampanya',
     formatEtiketi: 'A4 yatay',
     manuelTasarim: true,
+    urunSartsiz: true,
     veriKumesi: 'tum-urunler',
     kullanimaHazir: true,
     component: A5GrupKampanyaEtiketiComponent,
     sayfaKapasitesi: 1,
     aciklama: 'Urun yuklemeden baslik, indirim mesaji ve alt not ile A4 yatay kampanya karti.'
+  },
+  {
+    etiketIsmi: 'A4 Dikey Fırsat Afişi',
+    etiketTipi: 'a4_poster_vertical',
+    ozelCss: '/assets/a4-poster-vertical-print.css',
+    sunumTipi: 'a4_poster_vertical',
+    kategori: 'kampanya',
+    formatEtiketi: 'A4 dikey',
+    manuelTasarim: true,
+    urunSartsiz: true,
+    veriKumesi: 'tum-urunler',
+    kullanimaHazir: true,
+    component: SerbestAfisEtiketiComponent,
+    sayfaKapasitesi: 1,
+    aciklama: 'Urun yuklemeden vitrin, kapi ve reyon basi icin dikey A4 firsat afisi.'
+  },
+  {
+    etiketIsmi: 'A4 Dikey Mağaza Duyuru Afişi',
+    etiketTipi: 'a4_announcement_poster',
+    ozelCss: '/assets/a4-poster-vertical-print.css',
+    sunumTipi: 'a4_announcement_poster',
+    kategori: 'kampanya',
+    formatEtiketi: 'A4 dikey',
+    manuelTasarim: true,
+    urunSartsiz: true,
+    veriKumesi: 'tum-urunler',
+    kullanimaHazir: true,
+    component: SerbestAfisEtiketiComponent,
+    sayfaKapasitesi: 1,
+    aciklama: 'Kasa kapali, calisma saatleri, poset veya reyon duyurulari icin urun sartsiz A4 afis.'
+  },
+  {
+    etiketIsmi: 'A5 Yatay Serbest Fiyat Afişi',
+    etiketTipi: 'a5_manual_price_poster',
+    ozelCss: '/assets/a5-promo-label-print.css',
+    sunumTipi: 'a5_manual_price_poster',
+    kategori: 'kampanya',
+    formatEtiketi: 'A5 yatay',
+    manuelTasarim: true,
+    urunSartsiz: true,
+    veriKumesi: 'tum-urunler',
+    kullanimaHazir: true,
+    component: SerbestAfisEtiketiComponent,
+    sayfaKapasitesi: 1,
+    aciklama: 'Urun yuklemeden eski/yeni fiyat, birim ve katlama payi ile raf onu A5 fiyat afisi.'
+  },
+  {
+    etiketIsmi: 'A5 Yatay Marka İndirim Kartı (Kesik Köşe)',
+    etiketTipi: 'a5_brand_discount_card',
+    ozelCss: '/assets/a5-promo-label-print.css',
+    sunumTipi: 'a5_brand_discount_card',
+    kategori: 'kampanya',
+    formatEtiketi: 'A5 yatay',
+    manuelTasarim: true,
+    urunSartsiz: true,
+    veriKumesi: 'tum-urunler',
+    kullanimaHazir: true,
+    component: MarkaIndirimKartiComponent,
+    sayfaKapasitesi: 1,
+    aciklama: 'Kesik koseli cerceve ve katlama payi ile marka/cesit indirim raf karti (urun sartsiz).'
+  },
+  {
+    etiketIsmi: 'A4 İkili Marka İndirim Kartı (2×A5 Kesik Köşe)',
+    etiketTipi: 'a4_dual_brand_discount_card',
+    ozelCss: '/assets/a4-poster-vertical-print.css',
+    sunumTipi: 'a4_dual_brand_discount_card',
+    kategori: 'kampanya',
+    formatEtiketi: 'A4 / 2×A5',
+    manuelTasarim: true,
+    urunSartsiz: true,
+    veriKumesi: 'tum-urunler',
+    kullanimaHazir: true,
+    component: MarkaIndirimKartiComponent,
+    sayfaKapasitesi: 2,
+    aciklama: 'Tek A4 dikey sayfada ortadan kesim cizgili 2 adet kesik koseli marka indirim karti.'
   }
 ];

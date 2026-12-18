@@ -155,6 +155,10 @@ app-etiket-belgeleri-list {
     margin-right: 0.2rem;
   }
 
+  .promo-presets-label.is-spaced {
+    margin-left: 0.35rem;
+  }
+
   .promo-preset-chip {
     padding: 0.24rem 0.62rem;
     border: 1px solid #cbd5e1;
@@ -200,10 +204,11 @@ app-etiket-belgeleri-list {
     color: #334155;
   }
 
-  .promo-field > input {
+  .promo-field > input,
+  .promo-field > select,
+  .promo-field > textarea {
     width: 100%;
     min-width: 0;
-    height: 34px;
     padding: 0.35rem 0.6rem;
     border: 1px solid #cbd5e1;
     border-radius: 8px;
@@ -213,10 +218,60 @@ app-etiket-belgeleri-list {
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
 
-  .promo-field > input:focus {
+  .promo-field > input,
+  .promo-field > select {
+    height: 34px;
+  }
+
+  .promo-field > textarea {
+    min-height: 62px;
+    resize: vertical;
+    line-height: 1.35;
+  }
+
+  .promo-field-wide {
+    grid-column: span 2;
+  }
+
+  .promo-field-error {
+    margin: 0;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid #fca5a5;
+    border-radius: 7px;
+    background: #fef2f2;
+    color: #991b1b;
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+
+  .promo-field > input:focus,
+  .promo-field > select:focus,
+  .promo-field > textarea:focus {
     outline: none;
     border-color: #0f766e;
     box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
+  }
+
+  .promo-print-now-btn {
+    padding: 0.28rem 0.72rem;
+    border: 0;
+    border-radius: 7px;
+    background: #0f766e;
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+
+  .promo-print-now-btn:hover:not(:disabled) {
+    background: #115e59;
+  }
+
+  .promo-print-now-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
 
   .promo-live-preview {
@@ -264,6 +319,17 @@ app-etiket-belgeleri-list {
     width: 297mm;
     height: 210mm;
     transform: scale(0.303);
+  }
+
+  .promo-live-preview.is-a4-portrait .promo-live-preview-frame {
+    width: 242px;
+    height: 342px;
+  }
+
+  .promo-live-preview.is-a4-portrait .promo-live-preview-stage {
+    width: 210mm;
+    height: 297mm;
+    transform: scale(0.305);
   }
 
   .promo-live-preview-stage .a5-promo-fold-zone {

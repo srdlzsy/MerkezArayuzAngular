@@ -17,7 +17,7 @@
       <header
         *ngIf="showBrandLogo || card.dateRange"
         class="a5-banner-header"
-        [class.is-centered]="!card.dateRange"
+        [class.is-centered]="!card.dateRange || !showBrandLogo"
       >
         <img
           *ngIf="showBrandLogo"

@@ -1,0 +1,273 @@
+:host {
+  display: block;
+}
+
+/* ==========================================================================
+   A5 Single Landscape Page (210mm x 148mm)
+   ========================================================================== */
+
+.brand-a5-page {
+  width: 210mm;
+  height: 148mm;
+  padding: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  color: #111827;
+  font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
+  page-break-inside: avoid;
+  break-inside: avoid-page;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* ==========================================================================
+   A4 Portrait Dual Page (210mm x 297mm = 2 x A5 Landscape Cards)
+   ========================================================================== */
+
+.brand-a4-dual-page {
+  width: 210mm;
+  height: 297mm;
+  padding: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  color: #111827;
+  font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
+  page-break-inside: avoid;
+  break-inside: avoid-page;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.brand-a4-dual-half {
+  position: relative;
+  flex: 0 0 148.5mm;
+  height: 148.5mm;
+  width: 210mm;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.brand-a4-dual-half.has-cut-line {
+  border-bottom: 0.75pt dashed #94a3b8;
+}
+
+.brand-cut-guide {
+  position: absolute;
+  right: 8mm;
+  bottom: 0.8mm;
+  font-size: 6.5pt;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #64748b;
+  background: #ffffff;
+  padding: 0 2mm;
+}
+
+/* ==========================================================================
+   Top Fold Zone (Clean White + Corner Ticks on Print)
+   ========================================================================== */
+
+.a5-promo-fold-zone {
+  position: relative;
+  flex: 0 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.a5-promo-fold-zone::before,
+.a5-promo-fold-zone::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 5.5mm;
+  border-bottom: 0.75pt dashed #94a3b8;
+}
+
+.a5-promo-fold-zone::before {
+  left: 2mm;
+}
+
+.a5-promo-fold-zone::after {
+  right: 2mm;
+}
+
+.a5-promo-fold-label {
+  display: none;
+}
+
+.brand-card-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  padding: 3.5mm 7mm 5.5mm;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.has-no-fold > .brand-card-content {
+  padding-top: 6.5mm;
+}
+
+/* ==========================================================================
+   Diagonal-Beveled Corner Card (Signature FURPA Shelf Discount Frame)
+   ========================================================================== */
+
+.brand-bevel-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  background: #ffffff;
+}
+
+.brand-bevel-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.brand-bevel-inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  padding: 10.5mm 13mm 10mm;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  text-align: center;
+}
+
+.brand-bevel-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4mm;
+  min-height: 10mm;
+}
+
+.brand-bevel-top.is-date-only {
+  justify-content: flex-end;
+}
+
+.brand-bevel-logo {
+  display: block;
+  height: 11mm;
+  width: auto;
+  max-width: 44mm;
+  object-fit: contain;
+}
+
+.brand-bevel-date {
+  padding: 1.2mm 3.2mm;
+  border: 1.6pt solid #1f2937;
+  border-radius: 1.8mm;
+  background: #ffffff;
+  font-size: 10.5pt;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #111827;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.brand-bevel-center {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3.5mm;
+}
+
+.brand-bevel-title {
+  margin: 0;
+  font-family: Arial, Helvetica, 'Segoe UI', sans-serif;
+  font-size: 31pt;
+  font-weight: 900;
+  line-height: 1.08;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  color: #111827;
+  max-width: 100%;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.brand-bevel-title.is-long {
+  font-size: 25pt;
+  line-height: 1.1;
+}
+
+.brand-bevel-title.is-extra-long {
+  font-size: 20pt;
+  line-height: 1.12;
+}
+
+.brand-bevel-headline {
+  margin: 0;
+  padding: 1mm 3mm;
+  font-family: Arial, Helvetica, 'Segoe UI', sans-serif;
+  font-size: 56pt;
+  font-weight: 900;
+  line-height: 0.98;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  color: #111827;
+  max-width: 100%;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.brand-bevel-headline.is-medium {
+  font-size: 42pt;
+  line-height: 1.02;
+}
+
+.brand-bevel-headline.is-long {
+  font-size: 30pt;
+  line-height: 1.06;
+}
+
+.brand-bevel-headline.is-solid {
+  width: 96%;
+  padding: 3.5mm 5mm;
+  border-radius: 2.5mm;
+  background: #111827;
+  color: #ffffff;
+  box-sizing: border-box;
+}
+
+.brand-bevel-subtext {
+  margin: 0;
+  padding-top: 1.5mm;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 13.5pt;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #111827;
+  max-width: 100%;
+}

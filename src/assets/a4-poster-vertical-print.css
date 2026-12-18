@@ -1,0 +1,45 @@
+@page {
+  size: A4 portrait;
+  margin: 0mm;
+}
+
+@media print {
+  html,
+  body {
+    width: 210mm;
+    margin: 0;
+    padding: 0;
+    background: #ffffff;
+    color: #0f172a;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .poster-page.is-a4-portrait {
+    width: 210mm;
+    height: 297mm;
+    margin: 0 !important;
+    box-shadow: none !important;
+    break-inside: avoid-page;
+    page-break-inside: avoid;
+  }
+
+  .poster-page.is-a4-portrait:not(:last-child) {
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .poster-page.is-a4-portrait:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .a5-promo-fold-label {
+    display: none !important;
+  }
+
+  .a5-promo-fold-zone {
+    background: transparent !important;
+    border-bottom-color: transparent !important;
+  }
+}

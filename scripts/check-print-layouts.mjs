@@ -121,6 +121,16 @@ const contracts = [
     ],
   },
   {
+    file: 'src/assets/a4-poster-vertical-print.css',
+    checks: [
+      ['A4 portrait page', /size:\s*A4 portrait/i],
+      ['zero page margin', /@page\s*\{[\s\S]*?margin:\s*0mm/i],
+      ['210mm poster width', /\.poster-page\.is-a4-portrait\s*\{[\s\S]*?width:\s*210mm/i],
+      ['297mm poster height', /\.poster-page\.is-a4-portrait\s*\{[\s\S]*?height:\s*297mm/i],
+      ['page fragmentation guard', /\.poster-page\.is-a4-portrait\s*\{[\s\S]*?break-inside:\s*avoid-page/i],
+    ],
+  },
+  {
     file: 'src/assets/manav-kunye-a5.css',
     checks: [
       ['A4 portrait page', /size:\s*A4 portrait/i],

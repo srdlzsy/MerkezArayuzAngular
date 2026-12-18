@@ -77,15 +77,18 @@ export class A5GrupKampanyaEtiketiComponent {
       }));
     }
 
-    return [
-      {
-        key: 'banner-fallback-0',
-        title: 'ZÜBER Hİ BAR ÇEŞİTLERİNDE',
-        headline: this.promoHeadline?.trim() || DEFAULT_PROMO_HEADLINE,
-        subtext: this.promoSubtext?.trim() || '',
-        dateRange: this.promoDateRange?.trim() || '16.12.2026 - 03.01.2027'
-      }
-    ];
+    const copies = Math.min(20, Math.max(1, Math.floor(Number(this.promoBannerCopies) || 1)));
+    const fallbackHeadline = this.promoHeadline?.trim() || DEFAULT_PROMO_HEADLINE;
+    const fallbackSubtext = this.promoSubtext?.trim() || '';
+    const fallbackDateRange = this.promoDateRange?.trim() || '16.12.2026 - 03.01.2027';
+
+    return Array.from({ length: copies }, (_, index) => ({
+      key: `banner-fallback-${index}`,
+      title: 'ZÜBER Hİ BAR ÇEŞİTLERİNDE',
+      headline: fallbackHeadline,
+      subtext: fallbackSubtext,
+      dateRange: fallbackDateRange
+    }));
   }
 
   protected isLongTitle(title: string): boolean {

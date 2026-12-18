@@ -549,6 +549,140 @@ describe('EtiketBelgeleriListComponent document print order', () => {
     expect(component.hasCustomCopyCounts()).toBeFalse();
     expect(component.labelPrintProducts().map((p: any) => p.productCode)).toEqual(['A', 'B']);
   });
+
+  it('preserves compact barcode render options for A5 six-up and A4 eight-up grids', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AuthService, useValue: { currentUser: signal(null) } },
+        { provide: KasaIslemleriService, useValue: {} },
+        { provide: InPlacePrintService, useValue: {} },
+        { provide: Dialog, useValue: {} }
+      ]
+    });
+
+    const component = TestBed.runInInjectionContext(
+      () => new EtiketBelgeleriListComponent()
+    ) as any;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.classList.add('compact-grid-barcode');
+
+    component.printPreviewLabelConfig.set(
+      ETIKET_TIPLERI.find((label) => label.etiketTipi === 'a5_six_pricelabel') ?? null
+    );
+    expect(component.getPrintBarcodeOptions(svg)).toEqual({
+      barWidth: 0.68,
+      barHeight: 19,
+      fontSize: 7,
+      marginX: 0,
+      marginTop: 0
+    });
+
+    component.printPreviewLabelConfig.set(
+      ETIKET_TIPLERI.find((label) => label.etiketTipi === 'a4_eight_pricelabel') ?? null
+    );
+    expect(component.getPrintBarcodeOptions(svg)).toEqual({
+      barWidth: 0.9,
+      barHeight: 19,
+      fontSize: 7,
+      marginX: 0,
+      marginTop: 0
+    });
+  });
+
+  it('allows printing standalone posters without loading any products', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AuthService, useValue: { currentUser: signal(null) } },
+        { provide: KasaIslemleriService, useValue: {} },
+        { provide: InPlacePrintService, useValue: {} },
+        { provide: Dialog, useValue: {} }
+      ]
+    });
+
+    const component = TestBed.runInInjectionContext(
+      () => new EtiketBelgeleriListComponent()
+    ) as any;
+    const printSpy = spyOn(component, 'printWithStylesheet').and.returnValue(Promise.resolve());
+
+    for (const posterType of [
+      'a5_promo_banner',
+      'a4_promo_banner',
+      'a4_poster_vertical',
+      'a4_announcement_poster',
+      'a5_manual_price_poster',
+      'a5_brand_discount_card',
+      'a4_dual_brand_discount_card'
+    ]) {
+      component.filtersForm.controls.labelType.setValue(posterType);
+      component.setPromoBannerCopies(2);
+      component.setPromoPrice(posterType === 'a5_manual_price_poster' ? '99,90' : '');
+
+      expect(component.products().length).toBe(0);
+      expect(component.canPrintLabels()).toBeTrue();
+      expect(component.printPageCount()).toBe(2);
+      expect(component.printLabelCount()).toBe(
+        posterType === 'a4_dual_brand_discount_card' ? 4 : 2
+      );
+
+      component.printLabels();
+      expect(component.printPreviewLabelConfig()?.etiketTipi).toBe(posterType);
+    }
+
+    expect(printSpy).toHaveBeenCalledTimes(7);
+  });
+
+  it('blocks manual price posters with missing, invalid or non-discount prices', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AuthService, useValue: { currentUser: signal(null) } },
+        { provide: KasaIslemleriService, useValue: {} },
+        { provide: InPlacePrintService, useValue: {} },
+        { provide: Dialog, useValue: {} }
+      ]
+    });
+
+    const component = TestBed.runInInjectionContext(
+      () => new EtiketBelgeleriListComponent()
+    ) as any;
+    component.filtersForm.controls.labelType.setValue('a5_manual_price_poster');
+
+    expect(component.canPrintLabels()).toBeFalse();
+    expect(component.posterPriceValidationMessage()).toContain('satış fiyatı');
+
+    component.setPromoPrice('abc');
+    expect(component.canPrintLabels()).toBeFalse();
+
+    component.setPromoPrice('99,90');
+    component.setPromoOldPrice('89,90');
+    expect(component.canPrintLabels()).toBeFalse();
+    expect(component.posterPriceValidationMessage()).toContain('büyük olmalıdır');
+
+    component.setPromoOldPrice('149,90');
+    expect(component.canPrintLabels()).toBeTrue();
+    expect(component.posterPriceValidationMessage()).toBe('');
+  });
+
+  it('keeps the visual template gallery selectable and category-filtered', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AuthService, useValue: { currentUser: signal(null) } },
+        { provide: KasaIslemleriService, useValue: {} },
+        { provide: InPlacePrintService, useValue: {} },
+        { provide: Dialog, useValue: {} }
+      ]
+    });
+
+    const component = TestBed.runInInjectionContext(
+      () => new EtiketBelgeleriListComponent()
+    ) as any;
+
+    component.setLabelTemplateCategory('kampanya');
+    expect(component.filteredEtiketTipleri().length).toBeGreaterThan(0);
+    expect(component.filteredEtiketTipleri().every((label: any) => label.kategori === 'kampanya')).toBeTrue();
+
+    component.selectLabelTemplate('a4_announcement_poster');
+    expect(component.selectedEtiket()?.etiketTipi).toBe('a4_announcement_poster');
+  });
 });
 
 describe('Etiket Belgeleri label registry', () => {

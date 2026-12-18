@@ -1,0 +1,588 @@
+:host {
+  display: block;
+}
+
+/* ==========================================================================
+   A4 Portrait Posters (210mm x 297mm) — Campaign & Announcement
+   ========================================================================== */
+
+.poster-page.is-a4-portrait {
+  width: 210mm;
+  height: 297mm;
+  padding: 10mm;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
+  page-break-inside: avoid;
+  break-inside: avoid-page;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.poster-v-frame {
+  width: 100%;
+  height: 100%;
+  padding: 9mm 10mm;
+  border: 3pt solid #0f172a;
+  border-radius: 4mm;
+  outline: 1.2pt solid #475569;
+  outline-offset: -4mm;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.poster-v-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5mm;
+  padding-bottom: 5mm;
+  border-bottom: 1.8pt solid #cbd5e1;
+}
+
+.poster-v-header.is-no-logo {
+  padding-bottom: 4mm;
+}
+
+.poster-v-logo {
+  display: block;
+  height: 24mm;
+  width: auto;
+  max-width: 110mm;
+  object-fit: contain;
+}
+
+.poster-v-ribbon {
+  width: 100%;
+  padding: 3.2mm 6mm;
+  border-radius: 2.5mm;
+  background: #0f172a;
+  color: #ffffff;
+  text-align: center;
+  font-size: 18pt;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  box-sizing: border-box;
+}
+
+.poster-v-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9mm;
+  padding: 6mm 2mm;
+  text-align: center;
+}
+
+.poster-v-title {
+  margin: 0;
+  font-size: 36pt;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  color: #0f172a;
+  max-width: 100%;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.poster-v-title.is-long {
+  font-size: 28pt;
+  line-height: 1.14;
+}
+
+.poster-v-callout {
+  width: 98%;
+  padding: 9mm 8mm;
+  border: 4pt solid #0f172a;
+  border-radius: 4mm;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 3.2mm 3.2mm 0 #0f172a;
+  box-sizing: border-box;
+}
+
+.poster-v-callout.is-solid {
+  background: #0f172a;
+  color: #ffffff;
+  box-shadow: none;
+}
+
+.poster-v-headline {
+  margin: 0;
+  font-size: 58pt;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.poster-v-headline.is-medium {
+  font-size: 46pt;
+  line-height: 1.04;
+}
+
+.poster-v-headline.is-long {
+  font-size: 34pt;
+  line-height: 1.1;
+}
+
+.poster-v-price-showcase {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8mm;
+  padding: 4mm 8mm;
+  border-top: 1.8pt solid #cbd5e1;
+  border-bottom: 1.8pt solid #cbd5e1;
+  width: 96%;
+  box-sizing: border-box;
+}
+
+.poster-v-old-price {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1mm;
+  color: #475569;
+}
+
+.poster-v-old-price span {
+  font-size: 11pt;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.poster-v-old-price del {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 26pt;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.poster-v-current-price {
+  display: flex;
+  align-items: center;
+  gap: 3.5mm;
+}
+
+.poster-v-current-price strong {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 68pt;
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.poster-v-current-price strong.is-compact {
+  font-size: 54pt;
+}
+
+.poster-v-currency-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.05;
+}
+
+.poster-v-currency-stack span {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 26pt;
+  font-weight: 800;
+}
+
+.poster-v-currency-stack small {
+  font-size: 13pt;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #334155;
+}
+
+.poster-v-subtext {
+  margin: 0;
+  font-size: 16pt;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #1e293b;
+  max-width: 96%;
+}
+
+.poster-v-footer {
+  display: flex;
+  justify-content: center;
+  padding-top: 4mm;
+  border-top: 1.6pt solid #cbd5e1;
+}
+
+.poster-date-badge {
+  display: inline-flex;
+  align-items: stretch;
+  border: 2.4pt solid #0f172a;
+  border-radius: 2.8mm;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.poster-date-tag {
+  display: flex;
+  align-items: center;
+  padding: 2.4mm 4.5mm;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 12pt;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.poster-date-value {
+  display: flex;
+  align-items: center;
+  padding: 2.4mm 6mm;
+  font-size: 18pt;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Announcement variant typography */
+.poster-notice-title-box {
+  width: 98%;
+  padding: 8mm 7mm;
+  border: 3.5pt solid #0f172a;
+  border-radius: 3.5mm;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 3mm 3mm 0 #0f172a;
+  box-sizing: border-box;
+}
+
+.poster-notice-title-box.is-solid {
+  background: #0f172a;
+  color: #ffffff;
+  box-shadow: none;
+}
+
+.poster-notice-title {
+  margin: 0;
+  font-size: 46pt;
+  font-weight: 900;
+  line-height: 1.04;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.poster-notice-title.is-long {
+  font-size: 34pt;
+  line-height: 1.1;
+}
+
+.poster-notice-message {
+  display: grid;
+  gap: 4mm;
+  max-width: 96%;
+}
+
+.poster-notice-message p {
+  margin: 0;
+  font-size: 27pt;
+  font-weight: 800;
+  line-height: 1.24;
+  color: #0f172a;
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.poster-notice-footer-note {
+  margin: 4mm 0 0;
+  padding: 3.5mm 6mm;
+  border-top: 1.8pt solid #cbd5e1;
+  width: 90%;
+  font-size: 16pt;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #334155;
+}
+
+/* ==========================================================================
+   A5 Landscape Standalone Price Card (210mm x 148mm) with Top Fold Zone
+   ========================================================================== */
+
+.a5-promo-page.is-a5-price {
+  width: 210mm;
+  height: 148mm;
+  padding: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
+}
+
+.a5-promo-fold-zone {
+  position: relative;
+  flex: 0 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.a5-promo-fold-zone::before,
+.a5-promo-fold-zone::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 5.5mm;
+  border-bottom: 0.75pt dashed #94a3b8;
+}
+
+.a5-promo-fold-zone::before {
+  left: 2mm;
+}
+
+.a5-promo-fold-zone::after {
+  right: 2mm;
+}
+
+.a5-promo-fold-label {
+  display: none;
+}
+
+.a5-promo-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  padding: 3.5mm 8mm 5.5mm;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.a5-promo-page.has-no-fold .a5-promo-content {
+  padding-top: 7mm;
+}
+
+.poster-a5-price-frame {
+  width: 100%;
+  height: 100%;
+  padding: 4mm 6mm;
+  border: 2.6pt solid #0f172a;
+  border-radius: 3mm;
+  outline: 1pt solid #475569;
+  outline-offset: -3mm;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: #ffffff;
+  min-height: 0;
+}
+
+.poster-a5-price-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4mm;
+  padding-bottom: 2.5mm;
+  border-bottom: 1.4pt solid #cbd5e1;
+}
+
+.poster-a5-price-logo {
+  display: block;
+  height: 13mm;
+  width: auto;
+  max-width: 50mm;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.poster-a5-price-ribbon {
+  flex: 1 1 auto;
+  padding: 1.8mm 4mm;
+  border: 2pt solid #0f172a;
+  border-radius: 2mm;
+  background: #ffffff;
+  color: #0f172a;
+  text-align: center;
+  font-size: 12.5pt;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.poster-a5-price-ribbon.is-solid {
+  background: #0f172a;
+  color: #ffffff;
+}
+
+.poster-a5-price-date {
+  flex-shrink: 0;
+  padding: 1.6mm 3.2mm;
+  border: 1.8pt solid #0f172a;
+  border-radius: 2mm;
+  font-size: 11pt;
+  font-weight: 900;
+  text-transform: uppercase;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.poster-a5-price-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3mm;
+  text-align: center;
+}
+
+.poster-a5-price-title {
+  margin: 0;
+  font-size: 22pt;
+  font-weight: 900;
+  line-height: 1.1;
+  text-transform: uppercase;
+  color: #0f172a;
+  max-width: 100%;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.poster-a5-price-title.is-long {
+  font-size: 17.5pt;
+}
+
+.poster-a5-price-hero {
+  width: 96%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6mm;
+  padding: 3mm 6mm;
+  border: 3pt solid #0f172a;
+  border-radius: 3mm;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 2.2mm 2.2mm 0 #0f172a;
+  box-sizing: border-box;
+}
+
+.poster-a5-price-hero.is-solid {
+  background: #0f172a;
+  color: #ffffff;
+  box-shadow: none;
+}
+
+.poster-a5-old-price {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  color: #475569;
+}
+
+.poster-a5-price-hero.is-solid .poster-a5-old-price {
+  color: #cbd5e1;
+}
+
+.poster-a5-old-price span {
+  font-size: 8.5pt;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+
+.poster-a5-old-price del {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 20pt;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.poster-a5-current-price {
+  display: flex;
+  align-items: center;
+  gap: 2.5mm;
+}
+
+.poster-a5-current-price strong {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 56pt;
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.poster-a5-current-price strong.is-compact {
+  font-size: 44pt;
+}
+
+.poster-a5-price-required {
+  width: 96%;
+  margin: 0;
+  padding: 7mm 6mm;
+  border: 2.5pt dashed #94a3b8;
+  box-sizing: border-box;
+  color: #64748b;
+  font-size: 24pt;
+  font-weight: 900;
+  letter-spacing: 0;
+}
+
+.poster-a5-currency-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.05;
+}
+
+.poster-a5-currency-stack span {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 22pt;
+  font-weight: 800;
+}
+
+.poster-a5-currency-stack small {
+  font-size: 11pt;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.poster-a5-price-footer {
+  padding-top: 1.5mm;
+  text-align: center;
+  font-size: 11pt;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #1e293b;
+}

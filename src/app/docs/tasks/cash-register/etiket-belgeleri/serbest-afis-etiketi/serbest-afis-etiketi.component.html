@@ -1,0 +1,173 @@
+<ng-container *ngFor="let copyIndex of copyIndexes">
+  <!-- Variant 1: A4 Dikey Fırsat Afişi -->
+  <div
+    *ngIf="variant === 'a4-campaign'"
+    class="poster-page is-a4-portrait"
+  >
+    <article class="poster-v-frame">
+      <header class="poster-v-header" [class.is-no-logo]="!showBrandLogo">
+        <img
+          *ngIf="showBrandLogo"
+          class="poster-v-logo"
+          src="/assets/furpa-600.png"
+          alt="FURPA"
+        />
+        <div class="poster-v-ribbon">★ {{ resolvedEyebrow }} ★</div>
+      </header>
+
+      <div class="poster-v-body">
+        <h1 class="poster-v-title" [class.is-long]="isLongTitle">
+          {{ resolvedTitle }}
+        </h1>
+
+        <div
+          class="poster-v-callout"
+          [class.is-solid]="promoCardStyle === 'solid'"
+        >
+          <p class="poster-v-headline" [ngClass]="headlineSizeClass">
+            {{ resolvedHeadline }}
+          </p>
+        </div>
+
+        <div class="poster-v-price-showcase" *ngIf="resolvedPrice">
+          <div class="poster-v-old-price" *ngIf="resolvedOldPrice">
+            <span>ESKİ FİYAT</span>
+            <del>{{ resolvedOldPrice }} TL</del>
+          </div>
+          <div class="poster-v-current-price">
+            <strong [class.is-compact]="isCompactPrice">{{ resolvedPrice }}</strong>
+            <div class="poster-v-currency-stack">
+              <span>TL</span>
+              <small>/ {{ resolvedUnit }}</small>
+            </div>
+          </div>
+        </div>
+
+        <p class="poster-v-subtext" *ngIf="resolvedSubtext">
+          {{ resolvedSubtext }}
+        </p>
+      </div>
+
+      <footer class="poster-v-footer" *ngIf="resolvedDateRange">
+        <div class="poster-date-badge">
+          <span class="poster-date-tag">GEÇERLİLİK</span>
+          <span class="poster-date-value">{{ resolvedDateRange }}</span>
+        </div>
+      </footer>
+    </article>
+  </div>
+
+  <!-- Variant 2: A4 Dikey Mağaza Duyuru Afişi -->
+  <div
+    *ngIf="variant === 'a4-announcement'"
+    class="poster-page is-a4-portrait"
+  >
+    <article class="poster-v-frame is-announcement">
+      <header class="poster-v-header" [class.is-no-logo]="!showBrandLogo">
+        <img
+          *ngIf="showBrandLogo"
+          class="poster-v-logo"
+          src="/assets/furpa-600.png"
+          alt="FURPA"
+        />
+        <div class="poster-v-ribbon">{{ resolvedEyebrow }}</div>
+      </header>
+
+      <div class="poster-v-body is-announcement">
+        <div
+          class="poster-notice-title-box"
+          [class.is-solid]="promoCardStyle === 'solid'"
+        >
+          <h1 class="poster-notice-title" [class.is-long]="isLongTitle">
+            {{ resolvedTitle }}
+          </h1>
+        </div>
+
+        <div class="poster-notice-message">
+          <p *ngFor="let line of resolvedBodyLines">{{ line }}</p>
+        </div>
+
+        <p class="poster-notice-footer-note" *ngIf="resolvedSubtext">
+          {{ resolvedSubtext }}
+        </p>
+      </div>
+
+      <footer class="poster-v-footer" *ngIf="resolvedDateRange">
+        <div class="poster-date-badge">
+          <span class="poster-date-tag">TARİH</span>
+          <span class="poster-date-value">{{ resolvedDateRange }}</span>
+        </div>
+      </footer>
+    </article>
+  </div>
+
+  <!-- Variant 3: A5 Yatay Serbest Fiyat Afişi (Üstten Katlama Paylı) -->
+  <div
+    *ngIf="variant === 'a5-price'"
+    class="a5-promo-page poster-page is-a5-price"
+    [class.has-no-fold]="resolvedTopFoldMm === 0"
+  >
+    <div
+      class="a5-promo-fold-zone"
+      *ngIf="resolvedTopFoldMm > 0"
+      [style.height.mm]="resolvedTopFoldMm"
+    >
+      <span class="a5-promo-fold-label">Üst Katlama Payı ({{ resolvedTopFoldMm }} mm)</span>
+    </div>
+
+    <div class="a5-promo-content">
+      <article class="poster-a5-price-frame">
+        <header class="poster-a5-price-header">
+          <img
+            *ngIf="showBrandLogo"
+            class="poster-a5-price-logo"
+            src="/assets/furpa-600.png"
+            alt="FURPA"
+          />
+          <span
+            class="poster-a5-price-ribbon"
+            [class.is-solid]="promoCardStyle === 'solid'"
+          >
+            ★ {{ resolvedEyebrow }} ★
+          </span>
+          <span class="poster-a5-price-date" *ngIf="resolvedDateRange">
+            {{ resolvedDateRange }}
+          </span>
+        </header>
+
+        <div class="poster-a5-price-body">
+          <h2 class="poster-a5-price-title" [class.is-long]="isLongTitle">
+            {{ resolvedTitle }}
+          </h2>
+
+          <div
+            *ngIf="resolvedPrice; else missingPrice"
+            class="poster-a5-price-hero"
+            [class.is-solid]="promoCardStyle === 'solid'"
+          >
+            <div class="poster-a5-old-price" *ngIf="resolvedOldPrice">
+              <span>ESKİ FİYAT</span>
+              <del>{{ resolvedOldPrice }} TL</del>
+            </div>
+
+            <div class="poster-a5-current-price">
+              <strong [class.is-compact]="isCompactPrice">{{ resolvedPrice }}</strong>
+              <div class="poster-a5-currency-stack">
+                <span>TL</span>
+                <small>/ {{ resolvedUnit }}</small>
+              </div>
+            </div>
+          </div>
+
+          <ng-template #missingPrice>
+            <p class="poster-a5-price-required">FİYAT GİRİN</p>
+          </ng-template>
+        </div>
+
+        <footer class="poster-a5-price-footer" *ngIf="resolvedSubtext">
+          {{ resolvedSubtext }}
+        </footer>
+      </article>
+    </div>
+  </div>
+</ng-container>

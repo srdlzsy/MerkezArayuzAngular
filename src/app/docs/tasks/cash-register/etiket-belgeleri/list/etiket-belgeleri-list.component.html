@@ -17,7 +17,7 @@
       </span>
       <span>
         <b>Etiket</b>
-        <strong>{{ labelPrintProducts().length }}</strong>
+        <strong>{{ printLabelCount() }}</strong>
       </span>
       <span>
         <b>Etiket sayfası</b>
@@ -65,7 +65,11 @@
         [disabled]="!canPrintLabels() || printState() === 'preparing'"
         (click)="printLabels()"
       >
-        {{ printState() === 'preparing' ? 'Baskı hazırlanıyor...' : 'Etiketleri Yazdır' }}
+        {{
+          printState() === 'preparing'
+            ? 'Baskı hazırlanıyor...'
+            : (isStandalonePromoBannerReady() ? 'Afişi Yazdır' : 'Etiketleri Yazdır')
+        }}
       </button>
     </div>
   </header>
@@ -267,23 +271,22 @@
     <div class="promo-config-main">
       <header class="promo-config-header">
         <div class="promo-config-title-group">
-          <span class="promo-config-badge">Promosyon Şablonu</span>
-          <h3>
-            {{
-              isPromoBannerSelected()
-                ? (isA4PromoBannerSelected()
-                    ? 'A4 Yatay Kampanya Kartı Ayarları'
-                    : 'A5 Yatay Grup Kampanya Kartı Ayarları')
-                : 'A5 Yatay Promosyon Etiketi Ayarları'
-            }}
-          </h3>
+          <span class="promo-config-badge">
+            {{ isProductFreePosterSelected() ? 'Ürün Şartsız Afiş' : 'Promosyon Şablonu' }}
+          </span>
+          <h3>{{ selectedEtiket()?.etiketIsmi }}</h3>
         </div>
 
         <div class="promo-config-header-actions">
           <label
             class="promo-fold-control"
-            title="A5 kağıdı üstten rafa katlama payı"
-            *ngIf="!isA4PromoBannerSelected()"
+            title="Kağıdı üstten rafa katlama payı"
+            *ngIf="
+              isPromoPriceLabelSelected() ||
+              selectedEtiket()?.etiketTipi === 'a5_promo_banner' ||
+              isManualPricePosterSelected() ||
+              isBrandDiscountCardSelected()
+            "
           >
             <span>Katlama payı</span>
             <select
@@ -296,11 +299,11 @@
             </select>
           </label>
 
-          <label class="promo-logo-control" *ngIf="isPromoBannerSelected()">
+          <label class="promo-logo-control" *ngIf="isProductFreePosterSelected()">
             <input
               type="checkbox"
-              [checked]="promoShowBrandLogo()"
-              (change)="setPromoShowBrandLogo($any($event.target).checked)"
+              [checked]="isActiveBrandLogoVisible()"
+              (change)="setActiveBrandLogoVisible($any($event.target).checked)"
             />
             <span>FURPA logosu</span>
           </label>
@@ -334,17 +337,141 @@
           >
             {{ isPromoPreviewVisible() ? 'Önizlemeyi Gizle' : 'Canlı Önizleme' }}
           </button>
+
+          <button
+            type="button"
+            class="promo-print-now-btn"
+            *ngIf="isProductFreePosterSelected()"
+            [disabled]="!canPrintLabels() || printState() === 'preparing'"
+            (click)="printLabels()"
+          >
+            {{ printState() === 'preparing' ? 'Hazırlanıyor...' : 'Afişi Yazdır' }}
+          </button>
         </div>
 
         <p *ngIf="isPromoPriceLabelSelected()">
           Kampanya metni boş bırakılırsa ürünün aktif promosyon bilgisi otomatik yazılır; hızlı kalıp veya özel metin seçebilirsiniz.
         </p>
         <p *ngIf="isPromoBannerSelected()">
-          Grup başlığı girdiğinizde ürün yüklemeden doğrudan basabilirsiniz; boş bırakırsanız listedeki her ürün için ayrı kart üretilir.
+          Ürün yüklemeden başlık ve kampanya metnini düzenleyip doğrudan basabilirsiniz; ürün yüklüyken başlık boşsa her ürün için ayrı kart üretilir.
+        </p>
+        <p *ngIf="isVerticalCampaignPosterSelected()">
+          Ürün şartı olmadan dikey A4 vitrin/kapı fırsat afişi hazırlayın; isterseniz büyük fiyat alanı da ekleyebilirsiniz.
+        </p>
+        <p *ngIf="isAnnouncementPosterSelected()">
+          Ürün şartı olmadan kasa kapalı, çalışma saatleri, poşet veya reyon duyurusu hazırlayıp A4 dikey yazdırın.
+        </p>
+        <p *ngIf="isManualPricePosterSelected()">
+          Ürün şartı olmadan eski/yeni fiyat, birim ve üst katlama payı ile raf önü A5 yatay fiyat afişi hazırlayın.
+        </p>
+        <p *ngIf="isBrandDiscountCardSelected() && !isA4DualBrandCardSelected()">
+          Kesik köşeli raf önü marka indirim kartı (A5 yatay). Marka adını yazıp ek ve indirim oranını tek tıkla seçebilirsiniz.
+        </p>
+        <p *ngIf="isA4DualBrandCardSelected()">
+          Tek A4 dikey sayfada ortadan kesim çizgili 2 adet kesik köşeli A5 marka indirim kartı üretir; A4 yazıcıdan kesip doğrudan rafa takabilirsiniz.
         </p>
       </header>
 
-      <div class="promo-presets" role="group" aria-label="Hazır kampanya metinleri">
+      <!-- Hızlı Kalıplar: Kesik Köşeli Marka İndirim Kartı -->
+      <div
+        class="promo-presets"
+        role="group"
+        aria-label="Hızlı indirim oranları"
+        *ngIf="isBrandDiscountCardSelected()"
+      >
+        <span class="promo-presets-label">İndirim:</span>
+        <button
+          type="button"
+          class="promo-preset-chip"
+          *ngFor="let preset of brandDiscountRatePresets"
+          [class.is-active]="promoHeadline().trim().toLocaleUpperCase('tr-TR') === preset.value"
+          (click)="setPromoHeadline(preset.value)"
+        >
+          {{ preset.label }}
+        </button>
+
+        <span class="promo-presets-label is-spaced">Başlık eki:</span>
+        <button
+          type="button"
+          class="promo-preset-chip"
+          *ngFor="let suffix of brandTitleSuffixes"
+          (click)="applyBrandTitleSuffixPreset(suffix)"
+        >
+          + {{ suffix }}
+        </button>
+      </div>
+
+      <div
+        class="promo-presets"
+        role="group"
+        aria-label="Hazır alt notlar"
+        *ngIf="isBrandDiscountCardSelected()"
+      >
+        <span class="promo-presets-label">Alt not:</span>
+        <button
+          type="button"
+          class="promo-preset-chip"
+          *ngFor="let note of brandDiscountSubtextPresets"
+          [class.is-active]="promoSubtext().trim().toLocaleUpperCase('tr-TR') === note.value"
+          (click)="setPromoSubtext(note.value)"
+        >
+          {{ note.label }}
+        </button>
+        <button
+          type="button"
+          class="promo-preset-chip"
+          [class.is-active]="promoSubtextCleared() && !promoSubtext().trim()"
+          (click)="clearPromoSubtext()"
+        >
+          Alt not yok
+        </button>
+      </div>
+
+      <!-- Hızlı Kalıplar: Duyuru Afişi -->
+      <div
+        class="promo-presets"
+        role="group"
+        aria-label="Hazır duyuru kalıpları"
+        *ngIf="isAnnouncementPosterSelected()"
+      >
+        <span class="promo-presets-label">Hazır duyuru:</span>
+        <button
+          type="button"
+          class="promo-preset-chip"
+          *ngFor="let preset of announcementPresets"
+          [class.is-active]="promoBannerTitle().trim().toLocaleUpperCase('tr-TR') === preset.title"
+          (click)="applyAnnouncementPreset(preset)"
+        >
+          {{ preset.label }}
+        </button>
+      </div>
+
+      <!-- Hızlı Kalıplar: A5 Serbest Fiyat Afişi -->
+      <div
+        class="promo-presets"
+        role="group"
+        aria-label="Hazır üst şeritler"
+        *ngIf="isManualPricePosterSelected()"
+      >
+        <span class="promo-presets-label">Üst şerit:</span>
+        <button
+          type="button"
+          class="promo-preset-chip"
+          *ngFor="let ribbon of pricePosterRibbons"
+          [class.is-active]="promoEyebrow().trim().toLocaleUpperCase('tr-TR') === ribbon"
+          (click)="setPromoEyebrow(ribbon)"
+        >
+          {{ ribbon }}
+        </button>
+      </div>
+
+      <!-- Hızlı Kalıplar: Kampanya / Promosyon -->
+      <div
+        class="promo-presets"
+        role="group"
+        aria-label="Hazır kampanya metinleri"
+        *ngIf="!isAnnouncementPosterSelected() && !isManualPricePosterSelected() && !isBrandDiscountCardSelected()"
+      >
         <span class="promo-presets-label">Hızlı kalıp:</span>
         <button
           type="button"
@@ -367,7 +494,7 @@
         <button
           type="button"
           class="promo-preset-chip"
-          *ngIf="isPromoBannerSelected()"
+          *ngIf="isPromoBannerSelected() || isVerticalCampaignPosterSelected()"
           [class.is-active]="promoSubtext().trim().toLocaleUpperCase('tr-TR') === 'FİYATLAR ETİKETLERE YANSITILMIŞTIR'"
           (click)="setPromoSubtext('FİYATLAR ETİKETLERE YANSITILMIŞTIR')"
         >
@@ -376,18 +503,33 @@
       </div>
 
       <div class="promo-fields-grid" [class.is-banner]="isPromoBannerSelected()">
-        <label class="promo-field" *ngIf="isPromoBannerSelected()">
-          <span>Grup / Ürün Başlığı</span>
+        <label class="promo-field" *ngIf="isSerbestAfisSelected()">
+          <span>Üst Şerit</span>
+          <input
+            type="text"
+            [value]="promoEyebrow()"
+            [attr.maxlength]="promoTextLimits.eyebrow"
+            (input)="setPromoEyebrow($any($event.target).value)"
+            [placeholder]="isAnnouncementPosterSelected() ? 'Örn. BİLGİLENDİRME' : 'Örn. HAFTANIN FIRSATI'"
+          />
+        </label>
+
+        <label class="promo-field" *ngIf="isProductFreePosterSelected()">
+          <span>{{ isAnnouncementPosterSelected() ? 'Duyuru Başlığı' : 'Grup / Ürün Başlığı' }}</span>
           <input
             type="text"
             [value]="promoBannerTitle()"
             [attr.maxlength]="promoTextLimits.bannerTitle"
             (input)="setPromoBannerTitle($any($event.target).value)"
-            placeholder="Örn. AKSU BAHARAT ÇEŞİTLERİNDE"
+            [placeholder]="
+              isAnnouncementPosterSelected()
+                ? 'Örn. KASAMIZ KAPALIDIR'
+                : (isManualPricePosterSelected() ? 'Örn. SEÇİLİ KURUYEMİŞ ÇEŞİTLERİ' : 'Örn. AKSU BAHARAT ÇEŞİTLERİNDE')
+            "
           />
         </label>
 
-        <label class="promo-field">
+        <label class="promo-field" *ngIf="!isAnnouncementPosterSelected() && !isManualPricePosterSelected()">
           <span>Kampanya Başlığı</span>
           <input
             type="text"
@@ -398,6 +540,50 @@
           />
         </label>
 
+        <label class="promo-field promo-field-wide" *ngIf="isAnnouncementPosterSelected()">
+          <span>Duyuru Metni (Satır için Enter)</span>
+          <textarea
+            [value]="promoBody()"
+            [attr.maxlength]="promoTextLimits.body"
+            (input)="setPromoBody($any($event.target).value)"
+            placeholder="Örn. LÜTFEN DİĞER KASAMIZI KULLANINIZ"
+          ></textarea>
+        </label>
+
+        <label class="promo-field" *ngIf="isManualPricePosterSelected() || isVerticalCampaignPosterSelected()">
+          <span>{{ isManualPricePosterSelected() ? 'Fiyat (TL)' : 'Fiyat (TL - Opsiyonel)' }}</span>
+          <input
+            type="text"
+            inputmode="decimal"
+            [value]="promoPrice()"
+            [attr.maxlength]="promoTextLimits.price"
+            (input)="setPromoPrice($any($event.target).value)"
+            placeholder="Örn. 99,90"
+          />
+        </label>
+
+        <label class="promo-field" *ngIf="isManualPricePosterSelected() || isVerticalCampaignPosterSelected()">
+          <span>Eski Fiyat (Opsiyonel)</span>
+          <input
+            type="text"
+            inputmode="decimal"
+            [value]="promoOldPrice()"
+            [attr.maxlength]="promoTextLimits.price"
+            (input)="setPromoOldPrice($any($event.target).value)"
+            placeholder="Örn. 149,90"
+          />
+        </label>
+
+        <label class="promo-field" *ngIf="isManualPricePosterSelected() || isVerticalCampaignPosterSelected()">
+          <span>Birim</span>
+          <select
+            [value]="promoUnit()"
+            (change)="setPromoUnit($any($event.target).value)"
+          >
+            <option *ngFor="let unit of posterUnitOptions" [value]="unit">{{ unit }}</option>
+          </select>
+        </label>
+
         <label class="promo-field">
           <span>Alt Not (Opsiyonel)</span>
           <input
@@ -405,7 +591,7 @@
             [value]="promoSubtext()"
             [attr.maxlength]="promoTextLimits.subtext"
             (input)="setPromoSubtext($any($event.target).value)"
-            placeholder="Örn. FİYATLAR ETİKETLERE YANSITILMIŞTIR"
+            [placeholder]="isAnnouncementPosterSelected() ? 'Örn. ANLAYIŞINIZ İÇİN TEŞEKKÜR EDERİZ' : 'Örn. FİYATLAR ETİKETLERE YANSITILMIŞTIR'"
           />
         </label>
 
@@ -420,35 +606,51 @@
           />
         </label>
 
-        <label class="promo-field" *ngIf="isPromoBannerSelected()">
-          <span>Kopya</span>
+        <label class="promo-field" *ngIf="isProductFreePosterSelected()">
+          <span>{{ isA4DualBrandCardSelected() ? 'A4 Sayfa' : 'Kopya' }}</span>
           <input
             type="number"
             min="1"
             max="20"
             [value]="promoBannerCopies()"
             (input)="setPromoBannerCopies($any($event.target).value)"
-            [disabled]="!promoBannerTitle().trim()"
+            [disabled]="!isStandalonePromoBannerReady()"
           />
         </label>
       </div>
+
+      <p class="promo-field-error" *ngIf="posterPriceValidationMessage() as validationMessage">
+        {{ validationMessage }}
+      </p>
     </div>
 
     <div
       class="promo-live-preview"
       [class.is-a4]="isA4PromoBannerSelected()"
+      [class.is-a4-portrait]="isPortraitPosterSelected()"
       *ngIf="isPromoPreviewVisible()"
     >
       <div class="promo-live-preview-caption">
-        <span>Canlı A5 Yatay Önizleme</span>
+        <span>
+          {{
+            isA4DualBrandCardSelected()
+              ? 'Canlı A4 İkili (2×A5) Önizleme'
+              : (isPortraitPosterSelected()
+                  ? 'Canlı A4 Dikey Önizleme'
+                  : (isA4PromoBannerSelected() ? 'Canlı A4 Yatay Önizleme' : 'Canlı A5 Yatay Önizleme'))
+          }}
+        </span>
         <small *ngIf="isPromoPriceLabelSelected() && isUsingPromoPreviewSample()">
           Örnek ürün
         </small>
         <small *ngIf="isPromoPriceLabelSelected() && !isUsingPromoPreviewSample()">
           İlk listedeki ürün
         </small>
-        <small *ngIf="isPromoBannerSelected() && isStandalonePromoBannerReady()">
-          {{ promoBannerCopies() }} sayfa baskı
+        <small *ngIf="isStandalonePromoBannerReady()">
+          {{ promoBannerCopies() }} sayfa · {{ printLabelCount() }} kart/afiş · Ürün şartı yok
+        </small>
+        <small *ngIf="isPromoBannerSelected() && !isStandalonePromoBannerReady()">
+          İlk listedeki ürün
         </small>
       </div>
 
@@ -477,6 +679,38 @@
             [pageFormat]="isA4PromoBannerSelected() ? 'a4' : 'a5'"
             [showBrandLogo]="promoShowBrandLogo()"
           ></app-a5-grup-kampanya-etiketi>
+
+          <app-serbest-afis-etiketi
+            *ngIf="isSerbestAfisSelected()"
+            [variant]="serbestAfisVariant()"
+            [promoEyebrow]="promoEyebrow()"
+            [promoBannerTitle]="promoBannerTitle()"
+            [promoHeadline]="promoHeadline()"
+            [promoBody]="promoBody()"
+            [promoSubtext]="promoSubtext()"
+            [promoDateRange]="promoDateRange()"
+            [promoPrice]="promoPrice()"
+            [promoOldPrice]="promoOldPrice()"
+            [promoUnit]="promoUnit()"
+            [promoCardStyle]="promoCardStyle()"
+            [promoBannerCopies]="1"
+            [promoTopFoldMm]="promoTopFoldMm()"
+            [showBrandLogo]="promoShowBrandLogo()"
+          ></app-serbest-afis-etiketi>
+
+          <app-marka-indirim-karti
+            *ngIf="isBrandDiscountCardSelected()"
+            [pageMode]="brandCardPageMode()"
+            [promoBannerTitle]="promoBannerTitle()"
+            [promoHeadline]="promoHeadline()"
+            [promoSubtext]="promoSubtext()"
+            [promoSubtextCleared]="promoSubtextCleared()"
+            [promoDateRange]="promoDateRange()"
+            [promoCardStyle]="promoCardStyle()"
+            [promoBannerCopies]="1"
+            [promoTopFoldMm]="promoTopFoldMm()"
+            [showBrandLogo]="brandCardShowLogo()"
+          ></app-marka-indirim-karti>
         </div>
       </div>
     </div>
@@ -873,9 +1107,7 @@
             *ngIf="
               previewEtiket.kullanimaHazir &&
               previewEtiket.component &&
-              (printPreviewProducts().length ||
-                previewEtiket.etiketTipi === 'a5_promo_banner' ||
-                previewEtiket.etiketTipi === 'a4_promo_banner')
+              (printPreviewProducts().length || previewEtiket.urunSartsiz)
             "
           >
             <ng-container

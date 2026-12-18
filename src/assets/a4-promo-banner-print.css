@@ -33,4 +33,13 @@
     break-after: auto;
     page-break-after: auto;
   }
+
+  .a5-promo-fold-label {
+    display: none !important;
+  }
+
+  .a5-promo-fold-zone {
+    background: transparent !important;
+    border-bottom-color: transparent !important;
+  }
 }

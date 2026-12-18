@@ -20,8 +20,98 @@ export const PROMO_TEXT_LIMITS = {
   bannerTitle: 60,
   headline: 48,
   subtext: 64,
-  dateRange: 36
+  dateRange: 36,
+  eyebrow: 34,
+  body: 180,
+  price: 14,
+  unit: 16
 } as const;
+
+export interface AnnouncementPosterPreset {
+  readonly label: string;
+  readonly eyebrow: string;
+  readonly title: string;
+  readonly body: string;
+  readonly subtext: string;
+}
+
+export const ANNOUNCEMENT_POSTER_PRESETS: readonly AnnouncementPosterPreset[] = [
+  {
+    label: 'Kasa Kapalı',
+    eyebrow: 'BİLGİLENDİRME',
+    title: 'KASAMIZ KAPALIDIR',
+    body: 'LÜTFEN DİĞER KASAMIZI KULLANINIZ',
+    subtext: 'ANLAYIŞINIZ İÇİN TEŞEKKÜR EDERİZ'
+  },
+  {
+    label: 'Çalışma Saatleri',
+    eyebrow: 'MAĞAZA BİLGİSİ',
+    title: 'ÇALIŞMA SAATLERİMİZ',
+    body: 'HER GÜN\n08:30 - 21:30',
+    subtext: 'KEYİFLİ ALIŞVERİŞLER DİLERİZ'
+  },
+  {
+    label: 'Poşet Bilgilendirme',
+    eyebrow: 'ÇEVRE BİLGİLENDİRME',
+    title: 'PLASTİK POŞET ÜCRETLİDİR',
+    body: 'DOĞAYI KORUYALIM\nBEZ ÇANTA KULLANALIM',
+    subtext: 'MEVZUAT GEREĞİ ÜCRETLENDİRİLMEKTEDİR'
+  },
+  {
+    label: 'Temassız Ödeme',
+    eyebrow: 'ÖDEME BİLGİSİ',
+    title: 'TÜM KARTLAR GEÇERLİDİR',
+    body: 'KREDİ KARTI, BANKA KARTI VE\nTEMASSIZ ÖDEME YAPABİLİRSİNİZ',
+    subtext: 'HIZLI VE GÜVENLİ ALIŞVERİŞ'
+  },
+  {
+    label: 'Yeni Ürün',
+    eyebrow: 'REYONUMUZDA',
+    title: 'YENİ ÜRÜNLERİMİZ GELDİ',
+    body: 'SEÇKİN LEZZETLER VE TAZE ÇEŞİTLER\nREYONUMUZDA SİZLERİ BEKLİYOR',
+    subtext: 'STOKLARLA SINIRLIDIR'
+  },
+  {
+    label: 'Reyon Düzenlemesi',
+    eyebrow: 'DİKKAT',
+    title: 'REYON DÜZENLEMESİ',
+    body: 'GEÇİCİ RAHATSIZLIK İÇİN\nÖZÜR DİLERİZ',
+    subtext: 'ANLAYIŞINIZ İÇİN TEŞEKKÜR EDERİZ'
+  }
+];
+
+export const PRICE_POSTER_RIBBON_PRESETS: readonly string[] = [
+  'HAFTANIN FIRSATI',
+  'ŞOK FİYAT',
+  'MANAV FIRSATI',
+  'GÜNÜN FIRSATI',
+  'ÖZEL FİYAT',
+  'BÜYÜK İNDİRİM'
+];
+
+export const POSTER_UNIT_OPTIONS: readonly string[] = ['ADET', 'KG', 'PAKET', 'LİTRE', 'KOLİ'];
+
+export function parsePromoPrice(value: string): number | null {
+  const normalized = value.trim().replace(/\s+/g, '');
+
+  if (!normalized) {
+    return null;
+  }
+
+  const groupedTurkish = /^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/;
+  const plainNumber = /^\d+(?:[.,]\d{1,2})?$/;
+
+  if (!groupedTurkish.test(normalized) && !plainNumber.test(normalized)) {
+    return null;
+  }
+
+  const numericText = groupedTurkish.test(normalized)
+    ? normalized.replaceAll('.', '').replace(',', '.')
+    : normalized.replace(',', '.');
+  const parsed = Number(numericText);
+
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
 
 export const PROMO_HEADLINE_PRESETS: readonly PromoHeadlinePreset[] = [
   { label: '1 Alana 1 Bedava', value: '1 ALANA 1 BEDAVA' },
@@ -37,6 +127,61 @@ export const PROMO_HEADLINE_PRESETS: readonly PromoHeadlinePreset[] = [
 ];
 
 export const DEFAULT_PROMO_HEADLINE = '1 ALANA 1 BEDAVA';
+
+export const BRAND_DISCOUNT_RATE_PRESETS: readonly PromoHeadlinePreset[] = [
+  { label: '%10', value: '%10 İNDİRİM' },
+  { label: '%15', value: '%15 İNDİRİM' },
+  { label: '%20', value: '%20 İNDİRİM' },
+  { label: '%25', value: '%25 İNDİRİM' },
+  { label: '%30', value: '%30 İNDİRİM' },
+  { label: '%35', value: '%35 İNDİRİM' },
+  { label: '%40', value: '%40 İNDİRİM' },
+  { label: '%50', value: '%50 İNDİRİM' },
+  { label: '1 Alana 1 Bedava', value: '1 ALANA 1 BEDAVA' }
+];
+
+export const BRAND_TITLE_SUFFIXES: readonly string[] = [
+  'MARKALI ÜRÜNLERDE',
+  'ÇEŞİTLERİNDE',
+  'ÜRÜNLERİNDE'
+];
+
+export const BRAND_DISCOUNT_SUBTEXT_PRESETS: readonly PromoHeadlinePreset[] = [
+  {
+    label: 'Fiyatlar etiketlere yansıtılmıştır',
+    value: 'FİYATLAR ETİKETLERE YANSITILMIŞTIR'
+  },
+  {
+    label: 'Kasada indirim uygulanır',
+    value: 'KASADA İNDİRİM UYGULANIR'
+  },
+  {
+    label: 'Stoklarla sınırlıdır',
+    value: 'STOKLARLA SINIRLIDIR'
+  }
+];
+
+export const DEFAULT_BRAND_DISCOUNT_TITLE = 'SİNBO MARKALI ÜRÜNLERDE';
+export const DEFAULT_BRAND_DISCOUNT_HEADLINE = '%40 İNDİRİM';
+export const DEFAULT_BRAND_DISCOUNT_SUBTEXT = 'FİYATLAR ETİKETLERE YANSITILMIŞTIR';
+
+export function applyBrandTitleSuffix(currentTitle: string, suffix: string): string {
+  const normalizedSuffix = suffix.trim().toLocaleUpperCase('tr-TR');
+  let base = currentTitle.trim().toLocaleUpperCase('tr-TR');
+
+  for (const existingSuffix of BRAND_TITLE_SUFFIXES) {
+    if (base.endsWith(` ${existingSuffix}`)) {
+      base = base.slice(0, -(existingSuffix.length + 1)).trim();
+      break;
+    }
+    if (base === existingSuffix) {
+      base = '';
+      break;
+    }
+  }
+
+  return base ? `${base} ${normalizedSuffix}` : normalizedSuffix;
+}
 
 export function createPromoSampleProduct(
   overrides: Partial<IEtiketBasimProduct> = {}

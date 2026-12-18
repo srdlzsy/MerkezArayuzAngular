@@ -1,0 +1,106 @@
+<ng-template #beveledCard>
+  <div
+    class="a5-promo-fold-zone"
+    *ngIf="resolvedTopFoldMm > 0"
+    [style.height.mm]="resolvedTopFoldMm"
+  >
+    <span class="a5-promo-fold-label">Üst Katlama Payı ({{ resolvedTopFoldMm }} mm)</span>
+  </div>
+
+  <div class="a5-promo-content brand-card-content">
+    <article class="brand-bevel-card">
+      <!-- Crisp vector diagonal-beveled corner frame inspired by FURPA shelf cards -->
+      <svg
+        class="brand-bevel-svg"
+        viewBox="0 0 1000 620"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <rect
+          x="10"
+          y="10"
+          width="980"
+          height="600"
+          fill="none"
+          stroke="#1f2937"
+          stroke-width="6"
+        />
+        <!-- Top-left beveled corner bracket -->
+        <polygon
+          points="10,10 735,10 695,46 48,46 48,370 10,412"
+          fill="#374151"
+        />
+        <!-- Bottom-right beveled corner bracket -->
+        <polygon
+          points="990,610 265,610 305,574 952,574 952,250 990,208"
+          fill="#374151"
+        />
+      </svg>
+
+      <div class="brand-bevel-inner">
+        <header
+          class="brand-bevel-top"
+          *ngIf="showBrandLogo || resolvedDateRange"
+          [class.is-date-only]="!showBrandLogo && !!resolvedDateRange"
+        >
+          <img
+            *ngIf="showBrandLogo"
+            class="brand-bevel-logo"
+            src="/assets/furpa-600.png"
+            alt="FURPA"
+          />
+          <span class="brand-bevel-date" *ngIf="resolvedDateRange">
+            {{ resolvedDateRange }}
+          </span>
+        </header>
+
+        <div class="brand-bevel-center">
+          <h2 class="brand-bevel-title" [ngClass]="titleSizeClass">
+            {{ resolvedTitle }}
+          </h2>
+
+          <p
+            class="brand-bevel-headline"
+            [ngClass]="headlineSizeClass"
+            [class.is-solid]="promoCardStyle === 'solid'"
+          >
+            {{ resolvedHeadline }}
+          </p>
+        </div>
+
+        <footer class="brand-bevel-subtext" *ngIf="resolvedSubtext">
+          {{ resolvedSubtext }}
+        </footer>
+      </div>
+    </article>
+  </div>
+</ng-template>
+
+<!-- Mode 1: A5 Yatay Tekli Marka İndirim Kartı -->
+<ng-container *ngIf="pageMode === 'a5-single'">
+  <div
+    *ngFor="let copyIndex of copyIndexes"
+    class="a5-promo-page brand-a5-page"
+    [class.has-no-fold]="resolvedTopFoldMm === 0"
+  >
+    <ng-container *ngTemplateOutlet="beveledCard"></ng-container>
+  </div>
+</ng-container>
+
+<!-- Mode 2: A4 Dikey Sayfada 2 Adet A5 Yatay Marka İndirim Kartı -->
+<ng-container *ngIf="pageMode === 'a4-dual'">
+  <div
+    *ngFor="let copyIndex of copyIndexes"
+    class="poster-page is-a4-portrait brand-a4-dual-page"
+  >
+    <div
+      *ngFor="let slot of dualSlots; let isFirst = first"
+      class="brand-a4-dual-half"
+      [class.has-cut-line]="isFirst"
+      [class.has-no-fold]="resolvedTopFoldMm === 0"
+    >
+      <ng-container *ngTemplateOutlet="beveledCard"></ng-container>
+      <span class="brand-cut-guide" *ngIf="isFirst" aria-hidden="true">✂ KESİM ÇİZGİSİ</span>
+    </div>
+  </div>
+</ng-container>

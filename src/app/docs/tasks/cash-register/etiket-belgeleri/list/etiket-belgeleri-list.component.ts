@@ -29,25 +29,41 @@ import { renderBarcodeSvg, type BarcodeRenderOptions } from '../etiket-barcode.u
 import { ETIKET_TIPLERI, IEtiketTipiConfig } from '../etiket-belgeleri.config';
 import { resolveEtiketPrintCalibration } from '../etiket-print-calibration';
 import {
+  ANNOUNCEMENT_POSTER_PRESETS,
+  type AnnouncementPosterPreset,
+  BRAND_DISCOUNT_RATE_PRESETS,
+  BRAND_DISCOUNT_SUBTEXT_PRESETS,
+  BRAND_TITLE_SUFFIXES,
   DEFAULT_PROMO_TOP_FOLD_MM,
+  POSTER_UNIT_OPTIONS,
+  PRICE_POSTER_RIBBON_PRESETS,
   PROMO_HEADLINE_PRESETS,
   PROMO_TEXT_LIMITS,
   PROMO_TOP_FOLD_OPTIONS,
   type PromoCardStyle,
+  applyBrandTitleSuffix,
   createPromoSampleProduct,
-  normalizePromoTopFoldMm
+  normalizePromoTopFoldMm,
+  parsePromoPrice
 } from '../etiket-promo.util';
+import {
+  MarkaIndirimKartiComponent,
+  type MarkaIndirimPageMode
+} from '../marka-indirim-karti/marka-indirim-karti.component';
 import {
   type LabelPriceChangeStatus,
   resolveLabelPriceChangeStatus
 } from '../price-change-status';
 import { PrintChangePrice } from '../print-change-price/print-change-price';
+import {
+  SerbestAfisEtiketiComponent,
+  type SerbestAfisVariant
+} from '../serbest-afis-etiketi/serbest-afis-etiketi.component';
 
 const SAMPLE_PROMO_PREVIEW_PRODUCT: IEtiketBasimProduct = createPromoSampleProduct();
 
 type PreviewMode = 'labels' | 'price-changes';
 type LabelTemplateCategory = 'all' | 'raf' | 'fiyat' | 'kampanya';
-
 interface ActionFeedback {
   tone: 'success' | 'error' | 'info';
   title: string;
@@ -93,7 +109,9 @@ const PRICE_DISCOUNT_RATE_OPTIONS = [10, 20, 30, 40, 50] as const;
     ReactiveFormsModule,
     PrintChangePrice,
     A5PromosyonEtiketiComponent,
-    A5GrupKampanyaEtiketiComponent
+    A5GrupKampanyaEtiketiComponent,
+    SerbestAfisEtiketiComponent,
+    MarkaIndirimKartiComponent
   ],
   templateUrl: './etiket-belgeleri-list.component.html',
   styleUrl: './etiket-belgeleri-list.component.scss',
@@ -297,35 +315,101 @@ export class EtiketBelgeleriListComponent {
     return parts.join(' · ');
   });
   protected readonly promoHeadlinePresets = PROMO_HEADLINE_PRESETS;
+  protected readonly announcementPresets = ANNOUNCEMENT_POSTER_PRESETS;
+  protected readonly pricePosterRibbons = PRICE_POSTER_RIBBON_PRESETS;
+  protected readonly brandDiscountRatePresets = BRAND_DISCOUNT_RATE_PRESETS;
+  protected readonly brandTitleSuffixes = BRAND_TITLE_SUFFIXES;
+  protected readonly brandDiscountSubtextPresets = BRAND_DISCOUNT_SUBTEXT_PRESETS;
+  protected readonly posterUnitOptions = POSTER_UNIT_OPTIONS;
   protected readonly promoTextLimits = PROMO_TEXT_LIMITS;
   protected readonly promoTopFoldOptions = PROMO_TOP_FOLD_OPTIONS;
+  protected readonly promoEyebrow = signal('');
   protected readonly promoHeadline = signal('');
+  protected readonly promoBody = signal('');
   protected readonly promoSubtext = signal('');
+  protected readonly promoSubtextCleared = signal(false);
   protected readonly promoDateRange = signal('');
   protected readonly promoBannerTitle = signal('');
+  protected readonly promoPrice = signal('');
+  protected readonly promoOldPrice = signal('');
+  protected readonly promoUnit = signal('ADET');
   protected readonly promoBannerCopies = signal(1);
   protected readonly promoCardStyle = signal<PromoCardStyle>('framed');
   protected readonly promoTopFoldMm = signal<number>(DEFAULT_PROMO_TOP_FOLD_MM);
   protected readonly promoShowBrandLogo = signal(true);
+  protected readonly brandCardShowLogo = signal(false);
   protected readonly isPromoPreviewVisible = signal(true);
   protected readonly isPromoPriceLabelSelected = computed(
     () => this.selectedEtiket()?.etiketTipi === 'a5_promo_pricelabel'
   );
-  protected readonly isPromoBannerSelected = computed(
-    () => {
-      const labelType = this.selectedEtiket()?.etiketTipi;
-      return labelType === 'a5_promo_banner' || labelType === 'a4_promo_banner';
-    }
-  );
+  protected readonly isPromoBannerSelected = computed(() => {
+    const labelType = this.selectedEtiket()?.etiketTipi;
+    return labelType === 'a5_promo_banner' || labelType === 'a4_promo_banner';
+  });
   protected readonly isA4PromoBannerSelected = computed(
     () => this.selectedEtiket()?.etiketTipi === 'a4_promo_banner'
   );
+  protected readonly isVerticalCampaignPosterSelected = computed(
+    () => this.selectedEtiket()?.etiketTipi === 'a4_poster_vertical'
+  );
+  protected readonly isAnnouncementPosterSelected = computed(
+    () => this.selectedEtiket()?.etiketTipi === 'a4_announcement_poster'
+  );
+  protected readonly isManualPricePosterSelected = computed(
+    () => this.selectedEtiket()?.etiketTipi === 'a5_manual_price_poster'
+  );
+  protected readonly isBrandDiscountCardSelected = computed(() => {
+    const labelType = this.selectedEtiket()?.etiketTipi;
+    return labelType === 'a5_brand_discount_card' || labelType === 'a4_dual_brand_discount_card';
+  });
+  protected readonly isA4DualBrandCardSelected = computed(
+    () => this.selectedEtiket()?.etiketTipi === 'a4_dual_brand_discount_card'
+  );
+  protected readonly brandCardPageMode = computed<MarkaIndirimPageMode>(() =>
+    this.isA4DualBrandCardSelected() ? 'a4-dual' : 'a5-single'
+  );
+  protected readonly isSerbestAfisSelected = computed(
+    () =>
+      this.isVerticalCampaignPosterSelected() ||
+      this.isAnnouncementPosterSelected() ||
+      this.isManualPricePosterSelected()
+  );
+  protected readonly isPortraitPosterSelected = computed(
+    () =>
+      this.isVerticalCampaignPosterSelected() ||
+      this.isAnnouncementPosterSelected() ||
+      this.isA4DualBrandCardSelected()
+  );
+  protected readonly serbestAfisVariant = computed<SerbestAfisVariant>(() => {
+    if (this.isAnnouncementPosterSelected()) {
+      return 'a4-announcement';
+    }
+    if (this.isManualPricePosterSelected()) {
+      return 'a5-price';
+    }
+    return 'a4-campaign';
+  });
+  protected readonly isProductFreePosterSelected = computed(
+    () => !!this.selectedEtiket()?.urunSartsiz
+  );
   protected readonly isAnyPromoLabelSelected = computed(
-    () => this.isPromoPriceLabelSelected() || this.isPromoBannerSelected()
+    () =>
+      this.isPromoPriceLabelSelected() ||
+      this.isPromoBannerSelected() ||
+      this.isSerbestAfisSelected() ||
+      this.isBrandDiscountCardSelected()
   );
-  protected readonly isStandalonePromoBannerReady = computed(
-    () => this.isPromoBannerSelected() && this.promoBannerTitle().trim().length > 0
-  );
+  protected readonly isStandalonePromoBannerReady = computed(() => {
+    if (this.isSerbestAfisSelected() || this.isBrandDiscountCardSelected()) {
+      return true;
+    }
+
+    if (this.isPromoBannerSelected()) {
+      return this.promoBannerTitle().trim().length > 0 || this.labelPrintProducts().length === 0;
+    }
+
+    return false;
+  });
   protected readonly promoPreviewProducts = computed<readonly IEtiketBasimProduct[]>(() => {
     const firstProduct = this.labelPrintProducts()[0];
     return firstProduct ? [firstProduct] : [SAMPLE_PROMO_PREVIEW_PRODUCT];
@@ -333,6 +417,46 @@ export class EtiketBelgeleriListComponent {
   protected readonly isUsingPromoPreviewSample = computed(
     () => this.labelPrintProducts().length === 0
   );
+  protected readonly posterPriceValidationMessage = computed(() => {
+    if (!this.isManualPricePosterSelected() && !this.isVerticalCampaignPosterSelected()) {
+      return '';
+    }
+
+    const priceText = this.promoPrice().trim();
+    const oldPriceText = this.promoOldPrice().trim();
+    const price = parsePromoPrice(priceText);
+    const oldPrice = parsePromoPrice(oldPriceText);
+
+    if (this.isManualPricePosterSelected() && price === null) {
+      return 'Yazdırmak için sıfırdan büyük geçerli bir satış fiyatı girin.';
+    }
+
+    if (priceText && price === null) {
+      return 'Satış fiyatını 99,90 veya 1.249,90 biçiminde girin.';
+    }
+
+    if (oldPriceText && price === null) {
+      return 'Eski fiyat kullanmak için geçerli bir satış fiyatı da girin.';
+    }
+
+    if (oldPriceText && oldPrice === null) {
+      return 'Eski fiyatı 149,90 veya 1.499,90 biçiminde girin.';
+    }
+
+    if (price !== null && oldPrice !== null && oldPrice <= price) {
+      return 'Eski fiyat, satış fiyatından büyük olmalıdır.';
+    }
+
+    return '';
+  });
+  protected readonly printLabelCount = computed(() => {
+    if (!this.isStandalonePromoBannerReady()) {
+      return this.labelPrintProducts().length;
+    }
+
+    const labelsPerPage = this.isA4DualBrandCardSelected() ? 2 : 1;
+    return this.promoBannerCopies() * labelsPerPage;
+  });
   protected readonly printPageCount = computed(() => {
     if (this.isStandalonePromoBannerReady()) {
       return this.promoBannerCopies();
@@ -383,6 +507,54 @@ export class EtiketBelgeleriListComponent {
       };
     }
 
+    if (
+      previewEtiketType === 'a4_poster_vertical' ||
+      previewEtiketType === 'a4_announcement_poster' ||
+      previewEtiketType === 'a5_manual_price_poster'
+    ) {
+      const variant: SerbestAfisVariant =
+        previewEtiketType === 'a4_announcement_poster'
+          ? 'a4-announcement'
+          : previewEtiketType === 'a5_manual_price_poster'
+            ? 'a5-price'
+            : 'a4-campaign';
+
+      return {
+        variant,
+        promoEyebrow: this.promoEyebrow(),
+        promoBannerTitle: this.promoBannerTitle(),
+        promoHeadline: this.promoHeadline(),
+        promoBody: this.promoBody(),
+        promoSubtext: this.promoSubtext(),
+        promoDateRange: this.promoDateRange(),
+        promoPrice: this.promoPrice(),
+        promoOldPrice: this.promoOldPrice(),
+        promoUnit: this.promoUnit(),
+        promoCardStyle: this.promoCardStyle(),
+        promoBannerCopies: this.promoBannerCopies(),
+        promoTopFoldMm: this.promoTopFoldMm(),
+        showBrandLogo: this.promoShowBrandLogo()
+      };
+    }
+
+    if (
+      previewEtiketType === 'a5_brand_discount_card' ||
+      previewEtiketType === 'a4_dual_brand_discount_card'
+    ) {
+      return {
+        pageMode: previewEtiketType === 'a4_dual_brand_discount_card' ? 'a4-dual' : 'a5-single',
+        promoBannerTitle: this.promoBannerTitle(),
+        promoHeadline: this.promoHeadline(),
+        promoSubtext: this.promoSubtext(),
+        promoSubtextCleared: this.promoSubtextCleared(),
+        promoDateRange: this.promoDateRange(),
+        promoCardStyle: this.promoCardStyle(),
+        promoBannerCopies: this.promoBannerCopies(),
+        promoTopFoldMm: this.promoTopFoldMm(),
+        showBrandLogo: this.brandCardShowLogo()
+      };
+    }
+
     return baseInputs;
   });
   protected readonly visibleProducts = computed(() => {
@@ -429,6 +601,10 @@ export class EtiketBelgeleriListComponent {
     const selectedEtiket = this.selectedEtiket();
 
     if (!selectedEtiket?.kullanimaHazir) {
+      return false;
+    }
+
+    if (this.posterPriceValidationMessage()) {
       return false;
     }
 
@@ -954,7 +1130,6 @@ export class EtiketBelgeleriListComponent {
   protected toggleLabelGallery(): void {
     this.isLabelGalleryOpen.update((isOpen) => !isOpen);
   }
-
   protected setLabelTemplateCategory(category: LabelTemplateCategory): void {
     this.labelTemplateCategory.set(category);
   }
@@ -968,12 +1143,50 @@ export class EtiketBelgeleriListComponent {
     this.filtersForm.controls.labelType.setValue(template.etiketTipi);
   }
 
+  protected setPromoEyebrow(value: string): void {
+    this.promoEyebrow.set(value.slice(0, PROMO_TEXT_LIMITS.eyebrow));
+  }
+
   protected setPromoHeadline(value: string): void {
     this.promoHeadline.set(value.slice(0, PROMO_TEXT_LIMITS.headline));
   }
 
+  protected setPromoBody(value: string): void {
+    this.promoBody.set(value.slice(0, PROMO_TEXT_LIMITS.body));
+  }
+
   protected setPromoSubtext(value: string): void {
-    this.promoSubtext.set(value.slice(0, PROMO_TEXT_LIMITS.subtext));
+    const trimmed = value.slice(0, PROMO_TEXT_LIMITS.subtext);
+    this.promoSubtext.set(trimmed);
+    this.promoSubtextCleared.set(trimmed.trim().length === 0);
+  }
+
+  protected clearPromoSubtext(): void {
+    this.promoSubtext.set('');
+    this.promoSubtextCleared.set(true);
+  }
+
+  protected applyBrandTitleSuffixPreset(suffix: string): void {
+    const next = applyBrandTitleSuffix(this.promoBannerTitle(), suffix).slice(
+      0,
+      PROMO_TEXT_LIMITS.bannerTitle
+    );
+    this.promoBannerTitle.set(next);
+  }
+
+  protected isActiveBrandLogoVisible(): boolean {
+    return this.isBrandDiscountCardSelected()
+      ? this.brandCardShowLogo()
+      : this.promoShowBrandLogo();
+  }
+
+  protected setActiveBrandLogoVisible(visible: boolean): void {
+    if (this.isBrandDiscountCardSelected()) {
+      this.brandCardShowLogo.set(visible);
+      return;
+    }
+
+    this.promoShowBrandLogo.set(visible);
   }
 
   protected setPromoDateRange(value: string): void {
@@ -982,6 +1195,25 @@ export class EtiketBelgeleriListComponent {
 
   protected setPromoBannerTitle(value: string): void {
     this.promoBannerTitle.set(value.slice(0, PROMO_TEXT_LIMITS.bannerTitle));
+  }
+
+  protected setPromoPrice(value: string): void {
+    this.promoPrice.set(value.slice(0, PROMO_TEXT_LIMITS.price));
+  }
+
+  protected setPromoOldPrice(value: string): void {
+    this.promoOldPrice.set(value.slice(0, PROMO_TEXT_LIMITS.price));
+  }
+
+  protected setPromoUnit(value: string): void {
+    this.promoUnit.set(value.slice(0, PROMO_TEXT_LIMITS.unit));
+  }
+
+  protected applyAnnouncementPreset(preset: AnnouncementPosterPreset): void {
+    this.promoEyebrow.set(preset.eyebrow);
+    this.promoBannerTitle.set(preset.title);
+    this.promoBody.set(preset.body);
+    this.promoSubtext.set(preset.subtext);
   }
 
   protected setPromoBannerCopies(rawValue: string | number): void {
@@ -1022,12 +1254,19 @@ export class EtiketBelgeleriListComponent {
       return;
     }
 
-    const isStandaloneBanner =
-      (selectedEtiket.etiketTipi === 'a5_promo_banner' ||
-        selectedEtiket.etiketTipi === 'a4_promo_banner') &&
-      this.promoBannerTitle().trim().length > 0;
+    const priceValidationMessage = this.posterPriceValidationMessage();
+    if (priceValidationMessage) {
+      this.setFeedback(
+        'error',
+        'Fiyat bilgisi geçersiz',
+        priceValidationMessage
+      );
+      return;
+    }
 
-    if (!isStandaloneBanner && !this.labelPrintProducts().length) {
+    const isStandalonePoster = this.isStandalonePromoBannerReady();
+
+    if (!isStandalonePoster && !this.labelPrintProducts().length) {
       this.setFeedback(
         'error',
         'Yazdirilacak urun yok',
@@ -1036,7 +1275,7 @@ export class EtiketBelgeleriListComponent {
       return;
     }
 
-    const productsToPrint = isStandaloneBanner
+    const productsToPrint = isStandalonePoster
       ? (this.labelPrintProducts()[0] ? [this.labelPrintProducts()[0]] : [])
       : this.labelPrintProducts();
 
@@ -1573,7 +1812,9 @@ export class EtiketBelgeleriListComponent {
         app-a5-ikili-ayin-urunu-fiyat-etiketi,
         app-a5-promosyon-etiketi,
         app-a5-grup-kampanya-etiketi,
-        app-kompakt-fiyat-etiketi {
+        app-kompakt-fiyat-etiketi,
+        app-serbest-afis-etiketi,
+        app-marka-indirim-karti {
           width: auto !important;
           max-width: none !important;
           height: auto !important;
@@ -1773,6 +2014,16 @@ export class EtiketBelgeleriListComponent {
         barWidth: 1,
         barHeight: 30,
         fontSize: 11,
+        marginX: 0,
+        marginTop: 0
+      };
+    }
+
+    if (svg.classList.contains('compact-grid-barcode')) {
+      return {
+        barWidth: this.printPreviewLabelConfig()?.etiketTipi === 'a4_eight_pricelabel' ? 0.9 : 0.68,
+        barHeight: 19,
+        fontSize: 7,
         marginX: 0,
         marginTop: 0
       };
