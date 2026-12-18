@@ -54,6 +54,7 @@ const BACKEND_ROUTE_MAP: Readonly<Record<string, string>> = {
 };
 const HOME_WAREHOUSE_PRIORITIES_PERMISSION = 'home.depo-oncelikleri.all-warehouses';
 const ANNOUNCEMENT_MANAGEMENT_TASK_ID = 'duyurular';
+const MINIMUM_OPERATIONAL_START_DATE = '2026-11-01';
 
 @Component({
   selector: 'app-docs-home-page',
@@ -76,13 +77,13 @@ export class DocsHomePageComponent {
   protected readonly prioritiesMessage = signal<FeedbackMessage | null>(null);
 
   protected readonly feedbackTypeOptions: readonly FeedbackOption<FeedbackItemType>[] = [
-    { value: 'Complaint', label: 'Sikayet' },
-    { value: 'Suggestion', label: 'Oneri' }
+    { value: 'Complaint', label: 'Şikayet' },
+    { value: 'Suggestion', label: 'Öneri' }
   ];
   protected readonly feedbackPriorityOptions: readonly FeedbackOption<FeedbackPriority>[] = [
     { value: 'Normal', label: 'Normal' },
-    { value: 'High', label: 'Yuksek' },
-    { value: 'Low', label: 'Dusuk' }
+    { value: 'High', label: 'Yüksek' },
+    { value: 'Low', label: 'Düşük' }
   ];
   protected readonly feedbackForm = new FormGroup({
     type: new FormControl<FeedbackItemType>('Complaint', {
@@ -151,12 +152,13 @@ export class DocsHomePageComponent {
       return `Depo ${priorities.warehouseNo}`;
     }
 
-    return this.isAdminUser() ? 'Tum Depolar' : this.currentWarehouseLabel();
+    return this.isAdminUser() ? 'Tüm Depolar' : this.currentWarehouseLabel();
   });
   constructor() {
     this.applyHomeQueryActions();
     this.loadWarehousePriorities();
     this.loadFeedbackSummary();
+    this.loadAnnouncementSummary();
   }
 
   protected loadWarehousePriorities(): void {
@@ -165,8 +167,8 @@ export class DocsHomePageComponent {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
       this.prioritiesMessage.set({
         tone: 'error',
-        title: 'Tarih hatali',
-        text: 'Depo oncelikleri icin gecerli bir tarih secin.'
+        title: 'Tarih hatalı',
+        text: 'Depo öncelikleri için geçerli bir tarih seçin.'
       });
       return;
     }
@@ -195,8 +197,8 @@ export class DocsHomePageComponent {
           this.warehousePriorities.set(null);
           this.prioritiesMessage.set({
             tone: 'error',
-            title: 'Oncelikler alinamadi',
-            text: this.getErrorMessage(error, 'Depo oncelikleri yuklenirken hata olustu.')
+            title: 'Öncelikler alınamadı',
+            text: this.getErrorMessage(error, 'Depo öncelikleri yüklenirken hata oluştu.')
           });
         }
       });
@@ -204,6 +206,9 @@ export class DocsHomePageComponent {
 
   protected setPriorityDate(value: string): void {
     this.priorityDate.set(value);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
+      this.loadWarehousePriorities();
+    }
   }
 
   protected setPriorityWarehouseNo(value: string): void {
@@ -241,6 +246,16 @@ export class DocsHomePageComponent {
       !queryParams['startDate']
     ) {
       queryParams['date'] = this.warehousePriorities()?.date ?? this.priorityDate();
+    }
+
+    if (parsedRoute.pathname === '/stok-islemleri/stok-anomali-merkezi') {
+      const endDate = this.warehousePriorities()?.date ?? this.priorityDate();
+      if (!queryParams['startDate']) {
+        queryParams['startDate'] = this.resolveOperationalStartDate(endDate);
+      }
+      if (!queryParams['endDate']) {
+        queryParams['endDate'] = endDate;
+      }
     }
 
     void this.router.navigate([targetPath], { queryParams });
@@ -488,15 +503,15 @@ export class DocsHomePageComponent {
       case 'Read':
         return 'Okundu';
       case 'InProgress':
-        return 'Islemde';
+        return 'İşlemde';
       case 'Resolved':
-        return 'Cozuldu';
+        return 'Çözüldü';
       case 'Closed':
-        return 'Kapali';
+        return 'Kapalı';
       case 'Rejected':
         return 'Reddedildi';
       default:
-        return 'Kayit yok';
+        return 'Kayıt yok';
     }
   }
 
@@ -537,11 +552,11 @@ export class DocsHomePageComponent {
       case 'critical':
         return 'Kritik';
       case 'warning':
-        return 'Uyari';
+        return 'Uyarı';
       case 'info':
         return 'Bilgi';
       case 'healthy':
-        return 'Saglikli';
+        return 'Sağlıklı';
       default:
         return status?.trim() || '-';
     }
@@ -617,6 +632,16 @@ export class DocsHomePageComponent {
 
   private normalize(value: string | null | undefined): string {
     return value?.trim().toLocaleLowerCase('tr-TR') ?? '';
+  }
+
+  private resolveOperationalStartDate(dateText: string): string {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateText)) {
+      return MINIMUM_OPERATIONAL_START_DATE;
+    }
+
+    return dateText < MINIMUM_OPERATIONAL_START_DATE
+      ? dateText
+      : MINIMUM_OPERATIONAL_START_DATE;
   }
 
   private getToday(): string {

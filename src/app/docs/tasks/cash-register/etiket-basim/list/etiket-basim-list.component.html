@@ -37,7 +37,8 @@
           [disabled]="!canCreate()"
           title="Resmi hal faturası olmadan istisna manuel kabul başlat"
         >
-          + Manuel Kabul
+          <i class="fa-solid fa-plus" aria-hidden="true"></i>
+          <span>Manuel Kabul</span>
         </button>
         <button
           type="button"
@@ -45,7 +46,8 @@
           (click)="loadDailyWorkspace()"
           [disabled]="isLoading() || isIncomingInvoiceLoading() || !canList()"
         >
-          {{ isLoading() || isIncomingInvoiceLoading() ? 'Yükleniyor...' : 'Yenile' }}
+          <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+          <span>{{ isLoading() || isIncomingInvoiceLoading() ? 'Yükleniyor...' : 'Yenile' }}</span>
         </button>
       </div>
     </header>
@@ -53,6 +55,8 @@
     <article
       class="feedback-card"
       *ngIf="feedback() as currentFeedback"
+      role="status"
+      aria-live="polite"
       [class.is-error]="currentFeedback.tone === 'error'"
       [class.is-success]="currentFeedback.tone === 'success'"
     >
@@ -72,6 +76,8 @@
         [class.is-done]="!!selectedIncomingInvoice() || !!selectedInvoiceDetail()"
         [class.is-active]="!selectedIncomingInvoice() && !selectedInvoiceDetail()"
         (click)="toggleIncomingInvoiceList()"
+        [attr.aria-expanded]="showIncomingInvoiceList()"
+        aria-controls="incoming-invoice-panel"
       >
         <span class="step-badge">1</span>
         <div class="step-body">
@@ -80,29 +86,35 @@
         </div>
       </button>
 
-      <div
+      <button
+        type="button"
         class="flow-step"
         [class.is-done]="!!selectedRecord()"
         [class.is-active]="(!!selectedIncomingInvoice() || !!selectedInvoiceDetail()) && !selectedRecord()"
+        (click)="scrollToOperation()"
+        aria-controls="acceptance-operation"
       >
         <span class="step-badge">2</span>
         <div class="step-body">
           <strong>Tartım &amp; Etiket</strong>
           <small>{{ listSummary().waiting }} bekleyen kayıt</small>
         </div>
-      </div>
+      </button>
 
-      <div
+      <button
+        type="button"
         class="flow-step"
         [class.is-done]="!!selectedRecord()?.microTransferred"
         [class.is-active]="!!selectedRecord() && !selectedRecord()?.microTransferred"
+        (click)="scrollToRecords()"
+        aria-controls="daily-acceptance-records"
       >
         <span class="step-badge">3</span>
         <div class="step-body">
           <strong>Mikro Aktarım</strong>
           <small>{{ listSummary().transferred }} aktarılan</small>
         </div>
-      </div>
+      </button>
 
       <button type="button" class="flow-step flow-step-action" (click)="openReportsTab('comparison')">
         <span class="step-badge">4</span>
@@ -113,7 +125,12 @@
       </button>
     </section>
 
-    <section class="incoming-panel" *ngIf="activeTab() !== 'reports'">
+    <section
+      id="incoming-invoice-panel"
+      class="incoming-panel"
+      *ngIf="activeTab() !== 'reports'"
+      [attr.aria-busy]="isIncomingInvoiceLoading() || isInvoiceDetailLoading()"
+    >
       <div class="panel-head">
         <div class="title-block">
           <span class="kicker">Adım 1 · Uyumsoft Gelen Hal Faturaları</span>
@@ -337,6 +354,8 @@
                 [class.is-selected]="isSelectedInvoiceLine(line)"
                 [class.is-unmatched]="!isInvoiceLineReady(line)"
                 (click)="selectInvoiceLine(line)"
+                (keydown.enter)="selectInvoiceLine(line)"
+                tabindex="0"
               >
                 <td data-label="#" class="col-index">{{ i + 1 }}</td>
                 <td data-label="Fatura Ürünü">
@@ -386,6 +405,8 @@
           *ngFor="let invoice of incomingInvoices(); trackBy: trackByIncomingInvoice"
           [class.is-selected]="isSelectedIncomingInvoice(invoice)"
           (click)="selectIncomingInvoice(invoice)"
+          (keydown.enter)="selectIncomingInvoice(invoice)"
+          tabindex="0"
         >
           <div class="incoming-card-top">
             <span class="status-pill" [ngClass]="getIncomingInvoiceStatusClass(invoice)">
@@ -418,7 +439,12 @@
       </ng-template>
     </section>
 
-    <section class="operation-panel" *ngIf="activeTab() !== 'reports'">
+    <section
+      #operationSection
+      id="acceptance-operation"
+      class="operation-panel"
+      *ngIf="activeTab() !== 'reports'"
+    >
       <div class="operation-top">
         <section class="entry-panel">
           <div class="entry-header">
@@ -836,7 +862,7 @@
         </article>
       </section>
 
-      <section class="records-panel">
+      <section #recordsSection id="daily-acceptance-records" class="records-panel">
         <div class="panel-head">
           <div class="title-block">
             <span class="kicker">Adım 3 · Günlük Kabul Listesi</span>
@@ -895,15 +921,15 @@
                 <th class="col-supplier"><button type="button" (click)="setSort('supplierName')">Tedarikçi Firma {{ sortIcon('supplierName') }}</button></th>
                 <th class="col-doc"><button type="button" (click)="setSort('seriesAndNumber')">Evrak No {{ sortIcon('seriesAndNumber') }}</button></th>
                 <th class="col-stock"><button type="button" (click)="setSort('stockName')">Stok {{ sortIcon('stockName') }}</button></th>
-                <th class="col-barcode">Barkod</th>
+                <th class="col-barcode mobile-secondary">Barkod</th>
                 <th class="col-num"><button type="button" (click)="setSort('grossWeight')">Brüt {{ sortIcon('grossWeight') }}</button></th>
                 <th class="col-num"><button type="button" (click)="setSort('caseCount')">Kasa {{ sortIcon('caseCount') }}</button></th>
-                <th class="col-num">Kasa Dara</th>
-                <th class="col-num">Top. Dara</th>
-                <th class="col-num">Palet</th>
-                <th class="col-num"><button type="button" (click)="setSort('averageCaseWeight')">Ort. Kasa {{ sortIcon('averageCaseWeight') }}</button></th>
+                <th class="col-num mobile-secondary">Kasa Dara</th>
+                <th class="col-num mobile-secondary">Top. Dara</th>
+                <th class="col-num mobile-secondary">Palet</th>
+                <th class="col-num mobile-secondary"><button type="button" (click)="setSort('averageCaseWeight')">Ort. Kasa {{ sortIcon('averageCaseWeight') }}</button></th>
                 <th class="col-num"><button type="button" (click)="setSort('netReceivedWeight')">Net Kilo {{ sortIcon('netReceivedWeight') }}</button></th>
-                <th class="col-meta">Kasa Tipi / Alan</th>
+                <th class="col-meta mobile-secondary">Kasa Tipi / Alan</th>
                 <th class="col-status">Mikro</th>
                 <th class="col-actions">İşlem</th>
               </tr>
@@ -913,6 +939,8 @@
                 *ngFor="let record of visibleRecords(); trackBy: trackByRecord"
                 [class.is-selected]="isSelectedRecord(record)"
                 (click)="selectRecord(record)"
+                (keydown.enter)="selectRecord(record)"
+                tabindex="0"
               >
                 <td data-label="ID" class="col-id">#{{ record.id }}</td>
                 <td data-label="Tedarikçi Firma" [title]="record.supplierName || ''">
@@ -924,15 +952,15 @@
                   <strong>{{ record.stockName }}</strong>
                   <span>{{ record.stockCode }}</span>
                 </td>
-                <td data-label="Barkod" class="mono-cell">{{ record.stockBarcode || '-' }}</td>
+                <td data-label="Barkod" class="mono-cell mobile-secondary">{{ record.stockBarcode || '-' }}</td>
                 <td data-label="Brüt" class="col-num">{{ record.grossWeight | number:'1.2-2' }}</td>
                 <td data-label="Kasa" class="col-num">{{ record.caseCount }}</td>
-                <td data-label="Kasa Dara" class="col-num">{{ record.caseTare | number:'1.2-2' }}</td>
-                <td data-label="Top. Dara" class="col-num">{{ record.caseTotalTare | number:'1.2-2' }}</td>
-                <td data-label="Palet" class="col-num">{{ record.palletTare | number:'1.2-2' }}</td>
-                <td data-label="Ort. Kasa" class="col-num">{{ record.averageCaseWeight | number:'1.2-2' }}</td>
+                <td data-label="Kasa Dara" class="col-num mobile-secondary">{{ record.caseTare | number:'1.2-2' }}</td>
+                <td data-label="Top. Dara" class="col-num mobile-secondary">{{ record.caseTotalTare | number:'1.2-2' }}</td>
+                <td data-label="Palet" class="col-num mobile-secondary">{{ record.palletTare | number:'1.2-2' }}</td>
+                <td data-label="Ort. Kasa" class="col-num mobile-secondary">{{ record.averageCaseWeight | number:'1.2-2' }}</td>
                 <td data-label="Net Kilo" class="col-num net-col">{{ record.netReceivedWeight | number:'1.2-2' }}</td>
-                <td data-label="Kasa Tipi / Alan">
+                <td data-label="Kasa Tipi / Alan" class="mobile-secondary">
                   <strong>{{ record.caseType || '-' }}</strong>
                   <span>{{ record.receivedBy || '-' }}</span>
                 </td>

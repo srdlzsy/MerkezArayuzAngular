@@ -59,47 +59,22 @@ import {
   SerbestAfisEtiketiComponent,
   type SerbestAfisVariant
 } from '../serbest-afis-etiketi/serbest-afis-etiketi.component';
+import {
+  ActionFeedback,
+  EtiketListProduct,
+  PRICE_DISCOUNT_RATE_OPTIONS,
+  PreviewMode,
+  ProductLetterOption,
+  ProductListFilter,
+  ProductSortKey,
+  ProductSortOption,
+  SortDirection,
+  buildProductLetterOptions,
+  compareProductLeadingLetters,
+  getProductLeadingLetter
+} from './etiket-belgeleri-list.models';
 
 const SAMPLE_PROMO_PREVIEW_PRODUCT: IEtiketBasimProduct = createPromoSampleProduct();
-
-type PreviewMode = 'labels' | 'price-changes';
-type LabelTemplateCategory = 'all' | 'raf' | 'fiyat' | 'kampanya';
-interface ActionFeedback {
-  tone: 'success' | 'error' | 'info';
-  title: string;
-  message: string;
-}
-
-type EtiketListProduct = IEtiketBasimProduct & {
-  readonly __etiketRowKey?: string;
-};
-
-type ProductListFilter =
-  | 'all'
-  | 'promotions'
-  | 'price-changes'
-  | 'price-initial'
-  | 'price-increased'
-  | 'price-decreased'
-  | 'price-unchanged'
-  | 'missing-barcode';
-
-type ProductSortKey =
-  | 'productName'
-  | 'barcode'
-  | 'price'
-  | 'status'
-  | 'unit'
-  | 'priceChangeDate';
-
-type SortDirection = 'asc' | 'desc';
-
-interface ProductSortOption {
-  value: `${ProductSortKey}:${SortDirection}`;
-  label: string;
-}
-
-const PRICE_DISCOUNT_RATE_OPTIONS = [10, 20, 30, 40, 50] as const;
 
 @Component({
   selector: 'app-etiket-belgeleri-list',
@@ -120,16 +95,6 @@ const PRICE_DISCOUNT_RATE_OPTIONS = [10, 20, 30, 40, 50] as const;
 export class EtiketBelgeleriListComponent {
   protected readonly page: DocsContentPage = DOCS_PAGES['etiket-belgeleri'];
   protected readonly etiketTipleri = ETIKET_TIPLERI;
-  protected readonly readyEtiketTipleri = ETIKET_TIPLERI.filter((tip) => tip.kullanimaHazir);
-  protected readonly labelTemplateCategories: readonly {
-    value: LabelTemplateCategory;
-    label: string;
-  }[] = [
-    { value: 'all', label: 'Tümü' },
-    { value: 'raf', label: 'Raf' },
-    { value: 'fiyat', label: 'Fiyat' },
-    { value: 'kampanya', label: 'Kampanya' }
-  ];
   protected readonly filtersForm = new FormGroup({
     labelType: new FormControl<string>(ETIKET_TIPLERI[0]?.etiketTipi ?? '', {
       nonNullable: true,
@@ -183,16 +148,12 @@ export class EtiketBelgeleriListComponent {
   private readonly selectedLabelType = signal<string>(
     ETIKET_TIPLERI[0]?.etiketTipi ?? ''
   );
-  protected readonly isLabelGalleryOpen = signal(true);
-  protected readonly labelTemplateCategory = signal<LabelTemplateCategory>('all');
-  protected readonly filteredEtiketTipleri = computed(() => {
-    const category = this.labelTemplateCategory();
-    return category === 'all'
-      ? this.readyEtiketTipleri
-      : this.readyEtiketTipleri.filter((tip) => tip.kategori === category);
-  });
   protected readonly productTableFilter = signal<ProductListFilter>('all');
   protected readonly minimumPriceDiscountRate = signal<number | null>(null);
+  protected readonly selectedProductLetters = signal<readonly string[]>([]);
+  protected readonly selectedProductLettersSet = computed(
+    () => new Set(this.selectedProductLetters())
+  );
   protected readonly priceDiscountRateOptions = PRICE_DISCOUNT_RATE_OPTIONS;
   protected readonly productSortKey = signal<ProductSortKey | null>(null);
   protected readonly productSortDirection = signal<SortDirection>('asc');
@@ -302,10 +263,15 @@ export class EtiketBelgeleriListComponent {
     };
     const parts = [filterLabels[this.productTableFilter()]];
     const minimumDiscountRate = this.minimumPriceDiscountRate();
+    const selectedLetters = this.selectedProductLetters();
     const searchTerm = this.productSearchTerm();
 
     if (minimumDiscountRate !== null) {
       parts.push(`En az %${minimumDiscountRate} indirim`);
+    }
+
+    if (selectedLetters.length) {
+      parts.push(`Baş harf: ${selectedLetters.join(', ')}`);
     }
 
     if (searchTerm) {
@@ -313,6 +279,12 @@ export class EtiketBelgeleriListComponent {
     }
 
     return parts.join(' · ');
+  });
+  protected readonly availableProductLetters = computed<readonly ProductLetterOption[]>(() => {
+    return buildProductLetterOptions(
+      this.applyBaseProductFilters(this.activeProducts()),
+      this.selectedProductLetters()
+    );
   });
   protected readonly promoHeadlinePresets = PROMO_HEADLINE_PRESETS;
   protected readonly announcementPresets = ANNOUNCEMENT_POSTER_PRESETS;
@@ -564,6 +536,7 @@ export class EtiketBelgeleriListComponent {
     () =>
       this.productTableFilter() !== 'all' ||
       this.minimumPriceDiscountRate() !== null ||
+      this.selectedProductLetters().length > 0 ||
       !!this.productSearchTerm() ||
       this.productSortKey() !== null
   );
@@ -1011,6 +984,35 @@ export class EtiketBelgeleriListComponent {
     return ((oldPrice - currentPrice) / oldPrice) * 100;
   }
 
+  protected toggleProductLetter(letter: string): void {
+    const normalized = letter.trim();
+    if (!normalized) {
+      return;
+    }
+
+    this.selectedProductLetters.update((current) => {
+      if (current.includes(normalized)) {
+        return current.filter((item) => item !== normalized);
+      }
+
+      return [...current, normalized].sort(compareProductLeadingLetters);
+    });
+    this.currentPage.set(1);
+  }
+
+  protected clearProductLetters(): void {
+    if (!this.selectedProductLetters().length) {
+      return;
+    }
+
+    this.selectedProductLetters.set([]);
+    this.currentPage.set(1);
+  }
+
+  protected isProductLetterSelected(letter: string): boolean {
+    return this.selectedProductLettersSet().has(letter);
+  }
+
   protected dismissFeedback(): void {
     this.feedback.set(null);
   }
@@ -1018,6 +1020,7 @@ export class EtiketBelgeleriListComponent {
   protected clearProductTableTools(): void {
     this.productTableFilter.set('all');
     this.minimumPriceDiscountRate.set(null);
+    this.selectedProductLetters.set([]);
     this.productSortKey.set(null);
     this.productSortDirection.set('asc');
     this.lastProductSearchQuery = '';
@@ -1125,22 +1128,6 @@ export class EtiketBelgeleriListComponent {
     }
 
     return `${columnLabel}: azalan sıralı. Sıralamayı kaldırmak için tıklayın.`;
-  }
-
-  protected toggleLabelGallery(): void {
-    this.isLabelGalleryOpen.update((isOpen) => !isOpen);
-  }
-  protected setLabelTemplateCategory(category: LabelTemplateCategory): void {
-    this.labelTemplateCategory.set(category);
-  }
-
-  protected selectLabelTemplate(labelType: string): void {
-    const template = this.readyEtiketTipleri.find((tip) => tip.etiketTipi === labelType);
-    if (!template) {
-      return;
-    }
-
-    this.filtersForm.controls.labelType.setValue(template.etiketTipi);
   }
 
   protected setPromoEyebrow(value: string): void {
@@ -1593,6 +1580,17 @@ export class EtiketBelgeleriListComponent {
   }
 
   private applyProductFilters(products: readonly IEtiketBasimProduct[]): IEtiketBasimProduct[] {
+    let items = this.applyBaseProductFilters(products);
+    const selectedLetters = this.selectedProductLettersSet?.() ?? new Set<string>();
+
+    if (selectedLetters.size > 0) {
+      items = items.filter((product) => selectedLetters.has(getProductLeadingLetter(product)));
+    }
+
+    return items;
+  }
+
+  private applyBaseProductFilters(products: readonly IEtiketBasimProduct[]): IEtiketBasimProduct[] {
     const filter = this.productTableFilter();
     const query = this.productSearchTerm();
     let items = [...products];

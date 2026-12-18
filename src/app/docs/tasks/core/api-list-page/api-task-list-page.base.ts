@@ -1371,8 +1371,9 @@ export abstract class ApiTaskListPageBase<
     const routeStartDate = query.get('startDate')?.trim() ?? '';
     const routeEndDate = query.get('endDate')?.trim() ?? '';
     const routeRangeDays = this.getDateRangeDays(routeStartDate, routeEndDate);
+    const hasRouteDateFilter = Boolean(routeStartDate && routeEndDate && routeRangeDays !== null);
 
-    if (routeStartDate && routeEndDate && routeRangeDays !== null) {
+    if (hasRouteDateFilter) {
       this.startDate.set(routeStartDate);
       this.endDate.set(routeEndDate);
     }
@@ -1381,6 +1382,8 @@ export abstract class ApiTaskListPageBase<
       const routeWarehouseNo = toPositiveWarehouseNo(query.get('warehouseNo'));
       if (routeWarehouseNo) {
         this.adminWarehouseNo.set(String(routeWarehouseNo));
+      } else if (hasRouteDateFilter) {
+        this.adminWarehouseNo.set('');
       }
     }
   }

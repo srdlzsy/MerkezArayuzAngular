@@ -662,11 +662,20 @@ describe('EtiketBelgeleriListComponent document print order', () => {
     expect(component.posterPriceValidationMessage()).toBe('');
   });
 
-  it('keeps the visual template gallery selectable and category-filtered', () => {
+  it('filters visible table, label print, and price change report by multiple Turkish leading letters', () => {
+    const documentProducts = [
+      { productCode: '1', productName: 'İÇİM SÜT 1L', barcode: '101', price: 35, oldPrice: 40, pluNo: 0 },
+      { productCode: '2', productName: 'ıspanak 500G', barcode: '102', price: 25, oldPrice: 30, pluNo: 0 },
+      { productCode: '3', productName: 'ÇAYKUR RİZE 1KG', barcode: '103', price: 180, oldPrice: 200, pluNo: 0 },
+      { productCode: '4', productName: 'ÜLKER ÇİKOLATA', barcode: '104', price: 22, oldPrice: 25, pluNo: 0 },
+      { productCode: '5', productName: '3M SÜNGER', barcode: '105', price: 45, oldPrice: 50, pluNo: 0 }
+    ];
+    const getEtiketBelgesi = jasmine.createSpy('getEtiketBelgesi').and.returnValue(of(documentProducts));
+
     TestBed.configureTestingModule({
       providers: [
         { provide: AuthService, useValue: { currentUser: signal(null) } },
-        { provide: KasaIslemleriService, useValue: {} },
+        { provide: KasaIslemleriService, useValue: { getEtiketBelgesi } },
         { provide: InPlacePrintService, useValue: {} },
         { provide: Dialog, useValue: {} }
       ]
@@ -675,13 +684,33 @@ describe('EtiketBelgeleriListComponent document print order', () => {
     const component = TestBed.runInInjectionContext(
       () => new EtiketBelgeleriListComponent()
     ) as any;
+    component.filtersForm.controls.documentSearch.setValue('77');
+    component.searchDocument();
 
-    component.setLabelTemplateCategory('kampanya');
-    expect(component.filteredEtiketTipleri().length).toBeGreaterThan(0);
-    expect(component.filteredEtiketTipleri().every((label: any) => label.kategori === 'kampanya')).toBeTrue();
+    expect(component.availableProductLetters().map((item: any) => item.letter)).toEqual([
+      'Ç',
+      'I',
+      'İ',
+      'Ü',
+      '0-9'
+    ]);
 
-    component.selectLabelTemplate('a4_announcement_poster');
-    expect(component.selectedEtiket()?.etiketTipi).toBe('a4_announcement_poster');
+    component.toggleProductLetter('İ');
+    expect(component.visibleProducts().map((p: any) => p.productCode)).toEqual(['1']);
+    expect(component.labelPrintProducts().map((p: any) => p.productCode)).toEqual(['1']);
+
+    component.toggleProductLetter('Ç');
+    expect(component.visibleProducts().map((p: any) => p.productCode)).toEqual(['1', '3']);
+    expect(component.priceChangePrintProducts().map((p: any) => p.productCode)).toEqual(['1', '3']);
+    expect(component.priceChangeReportScope()).toContain('Baş harf: Ç, İ');
+    expect(component.hasActiveTableTools()).toBeTrue();
+
+    component.toggleProductLetter('İ');
+    expect(component.visibleProducts().map((p: any) => p.productCode)).toEqual(['3']);
+
+    component.clearProductTableTools();
+    expect(component.selectedProductLetters()).toEqual([]);
+    expect(component.visibleProducts().length).toBe(5);
   });
 });
 

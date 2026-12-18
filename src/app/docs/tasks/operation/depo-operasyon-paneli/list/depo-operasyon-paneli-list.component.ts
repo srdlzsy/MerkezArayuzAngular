@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { finalize } from 'rxjs';
 import type {
   DocumentFlowPreset,
@@ -105,6 +105,7 @@ export class DepoOperasyonPaneliListComponent implements OnInit {
   protected readonly sortDirection = signal<SortDirection>('asc');
 
   private readonly destroyRef = inject(DestroyRef);
+  private readonly activatedRoute = inject(ActivatedRoute);
   private readonly authService = inject(AuthService);
   private readonly operasyonIslemleriService = inject(OperasyonIslemleriService);
   private readonly router = inject(Router);
@@ -149,6 +150,8 @@ export class DepoOperasyonPaneliListComponent implements OnInit {
   );
 
   ngOnInit(): void {
+    this.applyRouteFilters();
+
     if (this.canList()) {
       this.loadPanel();
     } else {
@@ -332,6 +335,25 @@ export class DepoOperasyonPaneliListComponent implements OnInit {
     _index: number,
     warehouse: WarehouseOperationPanelItemDto
   ): number => warehouse.warehouseNo;
+
+  private applyRouteFilters(): void {
+    const query = this.activatedRoute.snapshot.queryParamMap;
+    const routeDate = query.get('date')?.trim() || query.get('endDate')?.trim() || '';
+    const routeWarehouseNo = query.get('warehouseNo')?.trim() ?? '';
+    const routeHealth = query.get('health')?.trim() ?? '';
+
+    if (/^\d{4}-\d{2}-\d{2}$/.test(routeDate)) {
+      this.selectedDate.set(routeDate);
+    }
+
+    if (/^\d+$/.test(routeWarehouseNo) && Number(routeWarehouseNo) > 0) {
+      this.searchText.set(routeWarehouseNo);
+    }
+
+    if (routeHealth) {
+      this.setHealthFilter(routeHealth);
+    }
+  }
 
   private resolveFallbackLookbackStart(dateText: string): string {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateText)) {

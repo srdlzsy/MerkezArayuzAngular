@@ -132,12 +132,22 @@ describe('ApiTaskListPageBase', () => {
   });
 
   it('uses date filters supplied by a dashboard route instead of persisted filters', () => {
+    const authService = TestBed.inject(AuthService) as unknown as {
+      currentUser: { set: (value: unknown) => void };
+    };
+    authService.currentUser.set({
+      depoNo: 110,
+      depoIsmi: 'Test Depo',
+      roles: ['Admin'],
+      permissions: [],
+      sorumluluklar: []
+    });
     sessionStorage.setItem(
       'furpa.list-filter.anonymous.test-task',
       JSON.stringify({
         startDate: '2026-12-10',
         endDate: '2026-12-11',
-        adminWarehouseNo: '',
+        adminWarehouseNo: '105',
         defaultStartDate: '2026-12-18',
         defaultEndDate: '2026-12-18'
       })
@@ -157,6 +167,7 @@ describe('ApiTaskListPageBase', () => {
 
     expect(component.startDate()).toBe('2026-11-01');
     expect(component.endDate()).toBe('2026-12-18');
+    expect(component.adminWarehouseNo()).toBe('');
   });
 
   it('ignores stale responses when a newer request is active', fakeAsync(() => {

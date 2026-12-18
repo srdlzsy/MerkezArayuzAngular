@@ -55,72 +55,23 @@ import {
   readEtiketBasimPrintMode,
   saveEtiketBasimPrintMode
 } from './etiket-basim-print.styles';
+import {
+  DraftNumberKey,
+  EtiketBasimDraft,
+  EtiketBasimReportTab,
+  EtiketBasimTab,
+  FeedbackState,
+  PermissionAction,
+  RecordSortKey,
+  SortColumn,
+  SortDirection,
+  createEmptyDraft
+} from './etiket-basim-list.models';
 
 const TASK_ID = 'manav-mal-kabul-etiket';
 const PERMISSION_PREFIX = 'kasa-islemleri.manav-mal-kabul-etiket';
 const ALL_WAREHOUSES_PERMISSION = `${PERMISSION_PREFIX}.all-warehouses`;
 const DEFAULT_STOCK_PREFIX = 'MNV';
-
-type EtiketBasimTab = 'records' | 'form' | 'reports';
-type EtiketBasimReportTab = 'received' | 'comparison' | 'depot';
-type SortDirection = 'asc' | 'desc';
-type PermissionAction = 'list' | 'detail' | 'create' | 'update' | 'delete' | 'transfer';
-type DraftNumberKey = 'grossWeight' | 'caseTare' | 'caseCount' | 'palletTare';
-type RecordSortKey =
-  | 'createdAt'
-  | 'supplierName'
-  | 'seriesAndNumber'
-  | 'stockName'
-  | 'grossWeight'
-  | 'netReceivedWeight'
-  | 'caseCount'
-  | 'averageCaseWeight'
-  | 'status';
-
-interface FeedbackState {
-  tone: 'error' | 'info' | 'success';
-  title: string;
-  message: string;
-}
-
-interface EtiketBasimDraft {
-  supplierCode: string;
-  supplierName: string;
-  documentSeries: string;
-  documentNo: string;
-  stockCode: string;
-  stockName: string;
-  stockBarcode: string;
-  grossWeight: number | null;
-  caseTare: number | null;
-  caseCount: number | null;
-  palletTare: number | null;
-  receivedBy: string;
-  caseType: 'REHINLI' | 'REHINSIZ';
-}
-
-interface SortColumn {
-  key: RecordSortKey;
-  label: string;
-}
-
-function createEmptyDraft(): EtiketBasimDraft {
-  return {
-    supplierCode: '',
-    supplierName: '',
-    documentSeries: '',
-    documentNo: '',
-    stockCode: '',
-    stockName: '',
-    stockBarcode: '',
-    grossWeight: null,
-    caseTare: null,
-    caseCount: 1,
-    palletTare: 0,
-    receivedBy: '',
-    caseType: 'REHINLI'
-  };
-}
 
 @Component({
   selector: 'app-etiket-basim-list',
@@ -136,6 +87,12 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
   @ViewChild('printRoot')
   private readonly printRoot?: ElementRef<HTMLElement>;
 
+  @ViewChild('operationSection')
+  private readonly operationSection?: ElementRef<HTMLElement>;
+
+  @ViewChild('recordsSection')
+  private readonly recordsSection?: ElementRef<HTMLElement>;
+
   @ViewChildren('printBarcode')
   private readonly printBarcodeElements!: QueryList<ElementRef<SVGSVGElement>>;
 
@@ -146,6 +103,10 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
   private readonly inPlacePrintService = inject(InPlacePrintService);
   private calculationTimer: number | undefined;
   private calculationRequestId = 0;
+  private recordsRequestId = 0;
+  private incomingInvoicesRequestId = 0;
+  private invoiceDetailRequestId = 0;
+  private reportRequestId = 0;
   private labelRenderTimer: number | undefined;
   private printAfterLabelPreview = false;
 
@@ -419,6 +380,8 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
   }
 
   protected clearSelectedInvoice(): void {
+    this.invoiceDetailRequestId += 1;
+    this.isInvoiceDetailLoading.set(false);
     this.selectedIncomingInvoice.set(null);
     this.selectedInvoiceDetail.set(null);
     this.selectedInvoiceLine.set(null);
@@ -435,6 +398,14 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
 
   protected setInvoiceEndDate(value: string): void {
     this.invoiceEndDate = value;
+  }
+
+  protected scrollToOperation(): void {
+    this.scrollToSection(this.operationSection);
+  }
+
+  protected scrollToRecords(): void {
+    this.scrollToSection(this.recordsSection);
   }
 
   protected loadDailyWorkspace(): void {
@@ -456,16 +427,20 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
     }
 
     this.feedback.set(null);
+    const requestId = ++this.recordsRequestId;
     this.isLoading.set(true);
 
     this.kasaIslemleriService
       .getEtiketBasimAcceptanceRecords(date)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.isLoading.set(false))
+        finalize(() => {
+          if (requestId === this.recordsRequestId) this.isLoading.set(false);
+        })
       )
       .subscribe({
         next: (records: EtiketBasimAcceptanceRecordDto[]) => {
+          if (requestId !== this.recordsRequestId) return;
           this.records.set(records ?? []);
 
           if (!records?.length) {
@@ -473,6 +448,7 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
           }
         },
         error: (error: unknown) => {
+          if (requestId !== this.recordsRequestId) return;
           this.records.set([]);
           this.setFeedback(
             'error',
@@ -496,6 +472,7 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
       return;
     }
 
+    const requestId = ++this.incomingInvoicesRequestId;
     this.isIncomingInvoiceLoading.set(true);
 
     this.kasaIslemleriService
@@ -509,10 +486,13 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
       })
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.isIncomingInvoiceLoading.set(false))
+        finalize(() => {
+          if (requestId === this.incomingInvoicesRequestId) this.isIncomingInvoiceLoading.set(false);
+        })
       )
       .subscribe({
         next: (invoices: ManavMalKabulVeEtiketIncomingInvoiceDto[]) => {
+          if (requestId !== this.incomingInvoicesRequestId) return;
           this.incomingInvoices.set(invoices ?? []);
           this.showIncomingInvoiceList.set(true);
 
@@ -524,6 +504,7 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
           }
         },
         error: (error: unknown) => {
+          if (requestId !== this.incomingInvoicesRequestId) return;
           this.incomingInvoices.set([]);
           this.setFeedback(
             'error',
@@ -586,17 +567,24 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
       return;
     }
 
+    const requestId = ++this.invoiceDetailRequestId;
     this.isInvoiceDetailLoading.set(true);
 
     this.kasaIslemleriService
       .getManavMalKabulVeEtiketIncomingInvoiceDetail(lookupId, this.draft.supplierCode || null)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.isInvoiceDetailLoading.set(false))
+        finalize(() => {
+          if (requestId === this.invoiceDetailRequestId) this.isInvoiceDetailLoading.set(false);
+        })
       )
       .subscribe({
-        next: (detail: ManavMalKabulVeEtiketInvoiceDetailDto) => this.applyInvoiceDetail(detail),
+        next: (detail: ManavMalKabulVeEtiketInvoiceDetailDto) => {
+          if (requestId !== this.invoiceDetailRequestId) return;
+          this.applyInvoiceDetail(detail);
+        },
         error: (error: unknown) => {
+          if (requestId !== this.invoiceDetailRequestId) return;
           this.selectedInvoiceDetail.set(null);
           this.selectedInvoiceLine.set(null);
           this.setFeedback(
@@ -616,21 +604,26 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
       return;
     }
 
+    const requestId = ++this.invoiceDetailRequestId;
     this.isInvoiceDetailLoading.set(true);
 
     this.kasaIslemleriService
       .getManavMalKabulVeEtiketIncomingInvoiceDetailByEttn(ettn, this.draft.supplierCode || null)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.isInvoiceDetailLoading.set(false))
+        finalize(() => {
+          if (requestId === this.invoiceDetailRequestId) this.isInvoiceDetailLoading.set(false);
+        })
       )
       .subscribe({
         next: (detail: ManavMalKabulVeEtiketInvoiceDetailDto) => {
+          if (requestId !== this.invoiceDetailRequestId) return;
           this.selectedIncomingInvoice.set(null);
           this.applyInvoiceDetail(detail);
           this.activeTab.set('form');
         },
         error: (error: unknown) => {
+          if (requestId !== this.invoiceDetailRequestId) return;
           this.selectedInvoiceDetail.set(null);
           this.selectedInvoiceLine.set(null);
           this.setFeedback(
@@ -1225,6 +1218,7 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
     }
 
     this.activeReportTab.set(tab);
+    const requestId = ++this.reportRequestId;
     this.isReportLoading.set(true);
 
     if (tab === 'received') {
@@ -1232,10 +1226,13 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
         .getEtiketBasimReceivedProductsReport(date)
         .pipe(
           takeUntilDestroyed(this.destroyRef),
-          finalize(() => this.isReportLoading.set(false))
+          finalize(() => {
+            if (requestId === this.reportRequestId) this.isReportLoading.set(false);
+          })
         )
         .subscribe({
           next: (rows: EtiketBasimReceivedProductReportDto[]) => {
+            if (requestId !== this.reportRequestId) return;
             this.receivedReportRows.set(rows ?? []);
 
             if (!rows?.length) {
@@ -1243,6 +1240,7 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
             }
           },
           error: (error: unknown) => {
+            if (requestId !== this.reportRequestId) return;
             this.receivedReportRows.set([]);
             this.setFeedback(
               'error',
@@ -1259,10 +1257,13 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
         .getManavMalKabulVeEtiketGoodsReceiptComparison({ date })
         .pipe(
           takeUntilDestroyed(this.destroyRef),
-          finalize(() => this.isReportLoading.set(false))
+          finalize(() => {
+            if (requestId === this.reportRequestId) this.isReportLoading.set(false);
+          })
         )
         .subscribe({
           next: (rows: ManavMalKabulVeEtiketGoodsReceiptComparisonItemDto[]) => {
+            if (requestId !== this.reportRequestId) return;
             this.comparisonReportRows.set(rows ?? []);
 
             if (!rows?.length) {
@@ -1270,6 +1271,7 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
             }
           },
           error: (error: unknown) => {
+            if (requestId !== this.reportRequestId) return;
             this.comparisonReportRows.set([]);
             this.setFeedback(
               'error',
@@ -1293,10 +1295,13 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
       .getEtiketBasimDepotStockReport({ date, warehouseNo })
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.isReportLoading.set(false))
+        finalize(() => {
+          if (requestId === this.reportRequestId) this.isReportLoading.set(false);
+        })
       )
       .subscribe({
         next: (rows: EtiketBasimDepotStockReportDto[]) => {
+          if (requestId !== this.reportRequestId) return;
           this.depotReportRows.set(rows ?? []);
 
           if (!rows?.length) {
@@ -1304,6 +1309,7 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
           }
         },
         error: (error: unknown) => {
+          if (requestId !== this.reportRequestId) return;
           this.depotReportRows.set([]);
           this.setFeedback(
             'error',
@@ -2072,6 +2078,10 @@ export class EtiketBasimListComponent implements OnInit, AfterViewInit, OnDestro
 
   private normalizeSearch(value: unknown): string { return String(value ?? '').toLocaleLowerCase('tr-TR').trim(); }
   private setFeedback(tone: FeedbackState['tone'], title: string, message: string): void { this.feedback.set({ tone, title, message }); }
+
+  private scrollToSection(section: ElementRef<HTMLElement> | undefined): void {
+    section?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 
   private resolveDefaultReceivedBy(): string {
     const user = this.authService.currentUser();

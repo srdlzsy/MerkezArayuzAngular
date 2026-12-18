@@ -406,4 +406,94 @@ app-etiket-belgeleri-list {
       transform: scale(0.258);
     }
   }
+
+  .letter-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.24rem;
+    padding: 0.26rem 0.46rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #ffffff;
+  }
+
+  .letter-filter-label {
+    font-size: 0.7rem;
+    font-weight: 800;
+    color: #475569;
+    margin-right: 0.16rem;
+    white-space: nowrap;
+  }
+
+  .letter-filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.22rem;
+    min-height: 24px;
+    padding: 0.12rem 0.4rem;
+    border: 1px solid #d7e1ec;
+    border-radius: 6px;
+    background: #f8fafc;
+    color: #1e293b;
+    font-size: 0.72rem;
+    font-weight: 800;
+    line-height: 1;
+    cursor: pointer;
+    transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+  }
+
+  .letter-filter-chip small {
+    color: #64748b;
+    font-size: 0.7rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .letter-filter-chip:hover {
+    border-color: #0f766e;
+    color: #0f766e;
+    background: #f0fdfa;
+  }
+
+  .letter-filter-chip.is-active {
+    border-color: #0f766e;
+    background: #0f766e;
+    color: #ffffff;
+  }
+
+  .letter-filter-chip.is-active small {
+    color: #ccfbf1;
+  }
+
+  .letter-filter-summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-left: auto;
+    padding-left: 0.4rem;
+    font-size: 0.71rem;
+    color: #475569;
+    white-space: nowrap;
+  }
+
+  .letter-filter-summary strong {
+    color: #0f766e;
+  }
+
+  .letter-filter-clear {
+    padding: 0.12rem 0.42rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #b91c1c;
+    font-size: 0.7rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .letter-filter-clear:hover {
+    border-color: #fca5a5;
+    background: #fef2f2;
+  }
 }

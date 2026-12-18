@@ -87,26 +87,15 @@
       <div class="form-layout form-layout-source">
         <label class="field filter-field-label-type">
           <span>Etiket türü</span>
-          <div class="label-select-row">
-            <select formControlName="labelType">
-              <option
-                *ngFor="let tip of etiketTipleri"
-                [value]="tip.etiketTipi"
-                [disabled]="!tip.kullanimaHazir"
-              >
-                {{ tip.etiketIsmi }}{{ tip.kullanimaHazir ? '' : ' - Hazır değil' }}
-              </option>
-            </select>
-            <button
-              type="button"
-              class="label-gallery-toggle"
-              [attr.aria-expanded]="isLabelGalleryOpen()"
-              [attr.aria-label]="isLabelGalleryOpen() ? 'Şablon galerisini gizle' : 'Şablon galerisini göster'"
-              (click)="toggleLabelGallery()"
+          <select formControlName="labelType">
+            <option
+              *ngFor="let tip of etiketTipleri"
+              [value]="tip.etiketTipi"
+              [disabled]="!tip.kullanimaHazir"
             >
-              {{ isLabelGalleryOpen() ? 'Gizle' : 'Şablonlar' }}
-            </button>
-          </div>
+              {{ tip.etiketIsmi }}{{ tip.kullanimaHazir ? '' : ' - Hazır değil' }}
+            </option>
+          </select>
         </label>
 
         <label class="field filter-field-start-date">
@@ -198,68 +187,6 @@
           </div>
         </div>
       </div>
-    </div>
-  </section>
-
-  <section class="label-template-gallery etiket-print-hidden" *ngIf="isLabelGalleryOpen()">
-    <header class="label-template-gallery-header">
-      <div>
-        <span class="label-template-kicker">Şablon galerisi</span>
-        <strong>{{ selectedEtiket()?.etiketIsmi }}</strong>
-        <small>{{ selectedEtiket()?.formatEtiketi }}</small>
-      </div>
-
-      <div class="label-template-categories" role="group" aria-label="Şablon kategorileri">
-        <button
-          type="button"
-          *ngFor="let category of labelTemplateCategories"
-          [class.is-active]="labelTemplateCategory() === category.value"
-          [attr.aria-pressed]="labelTemplateCategory() === category.value"
-          (click)="setLabelTemplateCategory(category.value)"
-        >
-          {{ category.label }}
-        </button>
-      </div>
-    </header>
-
-    <div class="label-template-strip">
-      <button
-        type="button"
-        class="label-template-card"
-        *ngFor="let tip of filteredEtiketTipleri()"
-        [class.is-selected]="selectedEtiket()?.etiketTipi === tip.etiketTipi"
-        [attr.aria-pressed]="selectedEtiket()?.etiketTipi === tip.etiketTipi"
-        (click)="selectLabelTemplate(tip.etiketTipi)"
-      >
-        <span
-          class="label-template-preview"
-          aria-hidden="true"
-          [class.is-campaign]="tip.kategori === 'kampanya'"
-          [class.is-price]="tip.kategori === 'fiyat'"
-          [class.is-rack]="tip.kategori === 'raf'"
-          [class.is-a4]="tip.formatEtiketi.startsWith('A4')"
-        >
-          <ng-container [ngSwitch]="tip.kategori">
-            <span *ngSwitchCase="'kampanya'" class="template-campaign-copy">
-              <i>KAMPANYA</i><b>%40</b><em>İNDİRİM</em>
-            </span>
-            <span *ngSwitchCase="'fiyat'" class="template-price-copy">
-              <i>ÜRÜN ADI</i><b>49<small>,90</small></b><em>TL</em>
-            </span>
-            <span *ngSwitchDefault class="template-rack-copy">
-              <i>ÜRÜN ADI</i><b>49,90 TL</b><em></em>
-            </span>
-          </ng-container>
-        </span>
-
-        <span class="label-template-card-copy">
-          <span>
-            <b>{{ tip.etiketIsmi }}</b>
-            <em *ngIf="tip.manuelTasarim">Manuel</em>
-          </span>
-          <small>{{ tip.formatEtiketi }}</small>
-        </span>
-      </button>
     </div>
   </section>
 
@@ -888,6 +815,45 @@
           Gizlenenleri geri al ({{ hiddenProductCount() }})
         </button>
       </div>
+    </div>
+
+    <div
+      class="letter-filter-bar"
+      role="group"
+      aria-label="Ürün baş harfi filtresi"
+      *ngIf="availableProductLetters().length > 0"
+    >
+      <span class="letter-filter-label">Baş harf:</span>
+      <button
+        type="button"
+        class="letter-filter-chip letter-filter-all"
+        [class.is-active]="!selectedProductLetters().length"
+        [attr.aria-pressed]="!selectedProductLetters().length"
+        (click)="clearProductLetters()"
+      >
+        Tümü
+      </button>
+      <button
+        type="button"
+        class="letter-filter-chip"
+        *ngFor="let item of availableProductLetters()"
+        [class.is-active]="isProductLetterSelected(item.letter)"
+        [attr.aria-pressed]="isProductLetterSelected(item.letter)"
+        (click)="toggleProductLetter(item.letter)"
+      >
+        <span>{{ item.letter }}</span>
+        <small>{{ item.count }}</small>
+      </button>
+      <span class="letter-filter-summary" *ngIf="selectedProductLetters().length">
+        Seçili: <strong>{{ selectedProductLetters().join(', ') }}</strong>
+        <button
+          type="button"
+          class="letter-filter-clear"
+          (click)="clearProductLetters()"
+        >
+          Temizle
+        </button>
+      </span>
     </div>
 
     <details class="hidden-products-panel" *ngIf="hiddenProductCount()">

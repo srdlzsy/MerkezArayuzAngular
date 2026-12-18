@@ -194,6 +194,10 @@ h3 { font-size: 0.98rem; font-weight: 800; }
 
 button.flow-step { cursor: pointer; }
 button.flow-step:hover, .flow-step.is-active { border-color: var(--a); background: var(--as); }
+.flow-step:focus-visible, .incoming-card:focus-visible, .record-table tbody tr:focus-visible {
+  outline: 3px solid rgba(15, 118, 110, 0.24);
+  outline-offset: 1px;
+}
 .flow-step.is-done { border-color: #bbf7d0; background: #f3fdf6; }
 
 .step-badge {
@@ -353,7 +357,7 @@ button:disabled, input:disabled { cursor: not-allowed; opacity: 0.56; }
 .mini-action:hover:not(:disabled) { background: var(--a); color: #fff; }
 
 /* Step 2: Entry Form & Sidebar */
-.operation-panel { display: grid; gap: 0.85rem; min-width: 0; max-width: 100%; }
+.operation-panel { display: grid; gap: 0.85rem; min-width: 0; max-width: 100%; scroll-margin-top: 5.5rem; }
 .operation-top { display: grid; grid-template-columns: minmax(0, 1fr) 268px; gap: 0.85rem; align-items: start; min-width: 0; }
 .entry-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; padding-bottom: 0.55rem; border-bottom: 1px solid #edf2f0; }
 .hint-stack { display: grid; gap: 0.4rem; }
@@ -462,7 +466,7 @@ button:disabled, input:disabled { cursor: not-allowed; opacity: 0.56; }
 .record-table th button { padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; text-transform: inherit; letter-spacing: inherit; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .record-table td strong, .record-table td span:not(.status-pill) { display: block; }
 .record-table td span:not(.status-pill) { color: var(--m); font-size: 0.74rem; }
-.record-table tbody tr { cursor: pointer; }
+.record-table tbody tr { cursor: pointer; outline: none; }
 .record-table tbody tr:nth-child(even) { background: var(--sa); }
 .record-table tbody tr:hover { background: #f0faf7; }
 .record-table tbody tr.is-selected { background: #e4f7f2; box-shadow: inset 3px 0 0 var(--a); }
@@ -517,6 +521,7 @@ button:disabled, input:disabled { cursor: not-allowed; opacity: 0.56; }
 .compact-empty { padding: 0.85rem; }
 .empty-state strong { color: var(--i); font-size: 0.88rem; }
 .empty-state span { color: var(--m); font-size: 0.8rem; }
+.records-panel { scroll-margin-top: 5.5rem; }
 
 .report-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 0.75rem; }
 .report-tabs, .report-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 0.45rem; }
@@ -595,8 +600,13 @@ button:disabled, input:disabled { cursor: not-allowed; opacity: 0.56; }
 
 @media (max-width: 760px) {
   .page-head { position: static; }
+  .page-head > .workspace-tabs, .page-head > .head-actions { width: 100%; }
+  .workspace-tab, .head-actions .task-action { flex: 1 1 0; }
   .head-actions, .panel-head-actions { justify-content: flex-start; }
-  .panel-head, .flow-strip, .metric-strip, .calc-summary-strip, .incoming-list, .lookup-results, .operation-actions, .invoice-filter-row, .invoice-ettn-row, .selected-invoice-card dl, .section-grid, .inline-lookup, .list-tools { grid-template-columns: 1fr; }
+  .panel-head, .metric-strip, .calc-summary-strip, .incoming-list, .lookup-results, .operation-actions, .invoice-filter-row, .invoice-ettn-row, .selected-invoice-card dl, .section-grid, .inline-lookup, .list-tools { grid-template-columns: 1fr; }
+  .flow-strip { display: flex; gap: 0.45rem; overflow-x: auto; padding-bottom: 0.25rem; scroll-snap-type: x proximity; }
+  .flow-step { flex: 0 0 min(78vw, 240px); scroll-snap-align: start; }
+  .incoming-panel, .records-panel, .reports-panel, .entry-panel { padding: 0.65rem; }
   .span-2 { grid-column: span 1; }
   .record-table { table-layout: auto; min-width: 0; }
   .data-records-table th:last-child, .data-records-table td:last-child { position: static; box-shadow: none; }
@@ -605,4 +615,10 @@ button:disabled, input:disabled { cursor: not-allowed; opacity: 0.56; }
   .record-table tr { border-bottom: 1px solid var(--b); padding: 0.5rem; }
   .record-table td { display: grid; grid-template-columns: 105px minmax(0, 1fr); gap: 0.5rem; border: 0; padding: 0.3rem 0.2rem; text-align: left; }
   .record-table td::before { content: attr(data-label); color: var(--m); font-size: 0.72rem; font-weight: 850; text-transform: uppercase; }
+  .record-table td strong, .record-table td span:not(.status-pill) { overflow: visible; white-space: normal; }
+  .data-records-table .mobile-secondary { display: none !important; }
+  .data-records-table .col-actions { display: block; padding-top: 0.45rem; }
+  .data-records-table .col-actions::before { display: none; }
+  .data-records-table .action-buttons { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .data-records-table .icon-action { width: 100%; min-height: 2.2rem; }
 }
