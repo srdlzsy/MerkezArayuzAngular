@@ -3,6 +3,7 @@ import { ComponentType } from '@angular/cdk/portal';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Directive, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
 import { Observable, finalize, firstValueFrom, timer } from 'rxjs';
 import type {
   IOfflineOperationResponseApiDto,
@@ -69,6 +70,7 @@ export abstract class ApiTaskListPageBase<
   protected readonly destroyRef = inject(DestroyRef);
   private readonly listConfirmDialog = inject(AppConfirmDialogService);
   private readonly pdfPrintService = inject(PdfPrintService);
+  private readonly listActivatedRoute = inject(ActivatedRoute);
   protected readonly maxSafeAutoRangeDays = 90;
   private readonly listAuthService = inject(AuthService);
   private readonly safeCreatePendingStore = inject(SafeCreatePendingStore);
@@ -181,6 +183,7 @@ export abstract class ApiTaskListPageBase<
       this.abortInFlightListRequest();
     });
     this.restorePersistedQueryFilters();
+    this.applyRouteQueryFilters();
     this.loadRows();
     const pending = this.safeCreatePendingRecords().find((record) =>
       !this.safeCreatePendingStore.wasRecoveryAttemptedInSession(
@@ -1360,6 +1363,25 @@ export abstract class ApiTaskListPageBase<
       }
     } catch {
       // Ignore corrupt session storage state.
+    }
+  }
+
+  private applyRouteQueryFilters(): void {
+    const query = this.listActivatedRoute.snapshot.queryParamMap;
+    const routeStartDate = query.get('startDate')?.trim() ?? '';
+    const routeEndDate = query.get('endDate')?.trim() ?? '';
+    const routeRangeDays = this.getDateRangeDays(routeStartDate, routeEndDate);
+
+    if (routeStartDate && routeEndDate && routeRangeDays !== null) {
+      this.startDate.set(routeStartDate);
+      this.endDate.set(routeEndDate);
+    }
+
+    if (this.isAdminUser()) {
+      const routeWarehouseNo = toPositiveWarehouseNo(query.get('warehouseNo'));
+      if (routeWarehouseNo) {
+        this.adminWarehouseNo.set(String(routeWarehouseNo));
+      }
     }
   }
 

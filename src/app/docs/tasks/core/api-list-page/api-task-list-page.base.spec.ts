@@ -1,6 +1,7 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { Component, signal } from '@angular/core';
 import { fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { delay, finalize, of, throwError } from 'rxjs';
 import type { Observable } from 'rxjs';
 
@@ -84,6 +85,14 @@ describe('ApiTaskListPageBase', () => {
           }
         },
         {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: convertToParamMap({})
+            }
+          }
+        },
+        {
           provide: SafeCreateRecoveryService,
           useValue: {
             getOperationCode: () => null,
@@ -120,6 +129,34 @@ describe('ApiTaskListPageBase', () => {
     const component = fixture.componentInstance as any;
 
     expect(component.startDate()).toBe('2026-03-15');
+  });
+
+  it('uses date filters supplied by a dashboard route instead of persisted filters', () => {
+    sessionStorage.setItem(
+      'furpa.list-filter.anonymous.test-task',
+      JSON.stringify({
+        startDate: '2026-12-10',
+        endDate: '2026-12-11',
+        adminWarehouseNo: '',
+        defaultStartDate: '2026-12-18',
+        defaultEndDate: '2026-12-18'
+      })
+    );
+    const activatedRoute = TestBed.inject(ActivatedRoute) as unknown as {
+      snapshot: { queryParamMap: ReturnType<typeof convertToParamMap> };
+    };
+    activatedRoute.snapshot.queryParamMap = convertToParamMap({
+      startDate: '2026-11-01',
+      endDate: '2026-12-18'
+    });
+    const fixture = TestBed.createComponent(TestListPageComponent);
+    const component = fixture.componentInstance as any;
+
+    component.responses.push(of([]));
+    fixture.detectChanges();
+
+    expect(component.startDate()).toBe('2026-11-01');
+    expect(component.endDate()).toBe('2026-12-18');
   });
 
   it('ignores stale responses when a newer request is active', fakeAsync(() => {

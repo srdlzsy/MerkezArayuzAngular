@@ -39,7 +39,15 @@ interface FeedbackMessage {
 
 const BACKEND_ROUTE_MAP: Readonly<Record<string, string>> = {
   '/operasyon-islemleri/belge-akis-takibi': '/docs/api/belge-akis-takibi',
+  '/operasyon-islemleri/depo-operasyon-paneli': '/docs/api/depo-operasyon-paneli',
   '/operasyon-islemleri/urun-dagilimlari': '/docs/api/urun-dagilimlari',
+  '/sevk-islemleri/giden-depolar-arasi-sevkler': '/docs/api/giden-depolar-arasi-sevkler',
+  '/sevk-islemleri/giden-firma-sevkleri': '/docs/api/giden-firma-sevkleri',
+  '/iade-islemleri/giden-depo-iadeleri': '/docs/api/giden-depo-iadeleri',
+  '/iade-islemleri/firma-iadeleri': '/docs/api/firma-iadeleri',
+  '/mal-kabul-islemleri/depo-mal-kabulleri': '/docs/api/depo-mal-kabulleri',
+  '/siparis-islemleri/verilen-depo-siparisleri': '/docs/api/verilen-depo-siparisleri',
+  '/siparis-islemleri/verilen-firma-siparisleri': '/docs/api/verilen-firma-siparisleri',
   '/stok-islemleri/stok-anomali-merkezi': '/docs/api/stok-anomali-merkezi',
   '/ortak-islemler/sikayet-oneri': '/docs/api/sikayet-oneri',
   '/yonetim/sikayet-oneri': '/docs/api/sikayet-oneri'
