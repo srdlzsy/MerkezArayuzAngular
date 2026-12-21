@@ -52,6 +52,10 @@ import {
 } from '../../../core/admin-warehouse.helpers';
 import { exportRowsToExcel } from '../../../core/excel-export/excel-export.utils';
 import { DocumentPrintService } from '../../../core/document-print/document-print.service';
+import { TrendyolGoReadRequest } from './trendyol-go-read-request';
+import { buildTrendyolGoOrderExport } from './trendyol-go-order-export';
+import { TrendyolGoNavigationComponent } from './trendyol-go-navigation.component';
+import { TRENDYOL_GO_TABS, VIEW_PERMISSION_ACTIONS, type TrendyolGoView } from './trendyol-go-navigation.config';
 import { getErrorMessage } from '../../../settings/settings-task.helpers';
 import {
   buildTrendyolGoClaimTemplate,
@@ -145,19 +149,6 @@ const PERMISSION_PREFIX = 'entegrasyon-islemleri.trendyol-go';
 const PREVIEW_PAGE_SIZE = 100;
 const DIRECT_STORE_DISPATCH_PARALLELISM = 3;
 
-type TrendyolGoView = 'orders' | 'claims' | 'price-stock' | 'store-products' | 'catalog-sync' | 'workflows' | 'management' | 'advanced';
-
-const VIEW_PERMISSION_ACTIONS: Record<TrendyolGoView, { view: string; manage: string }> = {
-  orders: { view: 'orders-view', manage: 'orders-manage' },
-  claims: { view: 'claims-view', manage: 'claims-manage' },
-  'price-stock': { view: 'price-stock-view', manage: 'price-stock-manage' },
-  'store-products': { view: 'store-products-view', manage: 'store-products-manage' },
-  'catalog-sync': { view: 'catalog-view', manage: 'catalog-manage' },
-  workflows: { view: 'workflows-view', manage: 'workflows-manage' },
-  management: { view: 'management-view', manage: 'management-manage' },
-  advanced: { view: 'advanced-view', manage: 'advanced-manage' }
-};
-
 type FeedbackTone = 'success' | 'error' | 'info';
 
 interface FeedbackState {
@@ -179,7 +170,7 @@ interface OrderImageLightboxItem {
 @Component({
   selector: 'app-trendyol-go-list',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, TrendyolGoNavigationComponent],
   templateUrl: './trendyol-go-list.component.html',
   styleUrl: './trendyol-go-list.component.scss'
 })
@@ -202,6 +193,14 @@ export class TrendyolGoListComponent {
   private componentDestroyed = false;
   private managementMutationSeq = 0;
   private managementReloadQueued = false;
+  private readonly ordersRead = new TrendyolGoReadRequest();
+  private readonly productsRead = new TrendyolGoReadRequest();
+  private readonly claimsRead = new TrendyolGoReadRequest();
+  private readonly orderNumberRead = new TrendyolGoReadRequest();
+  protected readonly lastOrdersLoad = signal<{
+    startDate: string; endDate: string; scope: string; loadedAt: string;
+    store: TrendyolGoStoreMappingDto | null; allStores: boolean;
+  } | null>(null);
 
   protected readonly page: DocsContentPage = DOCS_PAGES[TASK_ID];
   protected readonly statuses = [
@@ -215,7 +214,7 @@ export class TrendyolGoListComponent {
     'UnPacked',
     'UnSupplied'
   ] as const;
-  protected readonly pageSizes = [20, 50, 100, 200] as const;
+  protected readonly pageSizes = [25, 50, 100, 200] as const;
 
   protected readonly connectionStatus = signal<TrendyolGoConnectionStatusDto | null>(null);
   protected readonly stores = signal<TrendyolGoStoreMappingDto[]>([]);
@@ -405,6 +404,7 @@ export class TrendyolGoListComponent {
   protected readonly invoiceLimits = signal<TrendyolGoJsonDto | null>(null);
   protected readonly orderNumberSearch = signal('');
   protected readonly orderCustomerSearch = signal('');
+  protected readonly orderFiltersExpanded = signal(false);
   protected readonly orderOnlyAlternative = signal(false);
   protected readonly ordersScope = signal<'all' | 'selected'>('selected');
   protected readonly activeOrderDatePreset = signal<'today' | 'yesterday' | 'last7days' | null>('today');
@@ -425,6 +425,10 @@ export class TrendyolGoListComponent {
   protected readonly loadingStores = signal(false);
   protected readonly loadingOrders = signal(false);
   protected readonly loadingDetail = signal(false);
+  protected readonly refreshing = computed(() => this.loadingStatus() || this.loadingStores() ||
+    this.loadingOrders() || this.claimsLoading() || this.storeProductsLoading() ||
+    this.loadingBatchWorkflows() || this.loadingManagement() || this.loadingDirectPreview() ||
+    this.loadingPriceStock() || this.loadingCatalogSync());
   protected readonly busyAction = signal<string | null>(null);
 
   protected readonly canViewOrders = computed(() => this.hasPermission('orders-view'));
@@ -436,6 +440,7 @@ export class TrendyolGoListComponent {
   protected readonly canViewManagement = computed(() => this.hasPermission('management-view'));
   protected readonly canViewAdvanced = computed(() => this.hasPermission('advanced-view'));
   protected readonly canAccessAllStores = computed(() => this.hasPermission('all-warehouses'));
+  protected readonly availableViews = computed(() => TRENDYOL_GO_TABS.filter(tab => this.canView(tab.view)).map(tab => tab.view));
   protected readonly canList = computed(() => this.canView(this.activeView()));
   protected readonly canDetail = computed(() => this.canList());
   protected readonly canUpdate = computed(() =>
@@ -1397,7 +1402,7 @@ export class TrendyolGoListComponent {
     endDate: new FormControl(this.getToday(), { nonNullable: true }),
     status: new FormControl('', { nonNullable: true }),
     page: new FormControl(0, { nonNullable: true, validators: [Validators.min(0)] }),
-    size: new FormControl(50, { nonNullable: true, validators: [Validators.min(1), Validators.max(200)] }),
+    size: new FormControl(25, { nonNullable: true, validators: [Validators.min(1), Validators.max(200)] }),
     sortDirection: new FormControl<'ASC' | 'DESC'>('DESC', { nonNullable: true })
   });
   protected readonly priceStockForm = new FormGroup({
@@ -1489,6 +1494,10 @@ export class TrendyolGoListComponent {
   constructor() {
     this.destroyRef.onDestroy(() => {
       this.componentDestroyed = true;
+      this.ordersRead.cancel();
+      this.productsRead.cancel();
+      this.claimsRead.cancel();
+      this.orderNumberRead.cancel();
       this.directDispatchAbortFlag = true;
       this.clearPriceStockPolling();
       if (this.workflowPollTimer !== undefined) {
@@ -1507,22 +1516,21 @@ export class TrendyolGoListComponent {
       this.ordersScope.set('selected');
     }
 
-    if (firstVisibleView) {
-      this.loadConnectionStatus();
-      this.loadStores();
-    }
-    if (this.canViewOrders()) {
-      this.loadOrders(false);
-    }
-    if (this.canViewWorkflows()) {
-      this.loadBatchWorkflows();
-    }
-
     this.catalogForm.controls.storeId.setValue(this.filterForm.controls.storeId.value);
     this.filterForm.controls.storeId.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((storeId: number | null) => {
+        this.ordersRead.cancel();
+        this.productsRead.cancel();
+        this.orderNumberRead.cancel();
         this.selectedStoreId.set(storeId);
+        this.orders.set([]);
+        this.orderResponse.set(null);
+        this.lastOrdersLoad.set(null);
+        this.selectedOrder.set(null);
+        this.orderDetail.set(null);
+        this.closeInvoiceForm();
+        this.filterForm.controls.page.setValue(0, { emitEvent: false });
         this.catalogForm.controls.storeId.setValue(storeId, { emitEvent: false });
         this.invalidatePriceStockPreview();
         this.invalidateCatalogSyncPreview();
@@ -1535,6 +1543,8 @@ export class TrendyolGoListComponent {
         this.productEditTarget.set(null);
         if (this.activeView() === 'store-products' && storeId) {
           this.loadStoreProducts(0);
+        } else if (this.activeView() === 'orders' && (storeId || this.ordersScope() === 'all')) {
+          this.loadOrders(false);
         }
       });
     this.priceStockForm.controls.view.valueChanges
@@ -1567,6 +1577,12 @@ export class TrendyolGoListComponent {
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe(() => this.invalidateDirectPreview());
     }
+    if (firstVisibleView) {
+      this.loadConnectionStatus();
+      this.loadStores();
+      if (firstVisibleView === 'claims') this.loadClaims(0);
+    }
+    if (this.canViewWorkflows()) this.loadBatchWorkflows();
   }
 
   protected loadConnectionStatus(): void {
@@ -1586,12 +1602,28 @@ export class TrendyolGoListComponent {
 
   protected refreshPage(): void {
     this.loadConnectionStatus();
-    this.loadStores();
-    if (this.canViewOrders()) {
-      this.loadOrders(false);
+    switch (this.activeView()) {
+      case 'orders': this.loadOrders(false); break;
+      case 'claims': this.loadClaims(this.claimsPage()); break;
+      case 'store-products': this.loadStoreProducts(this.storeProductsPage()); break;
+      case 'workflows': this.loadBatchWorkflows(); break;
+      case 'management': this.loadManagement(true); break;
+      case 'catalog-sync': this.loadCatalogSyncPreview(); break;
+      case 'price-stock':
+        if (this.priceStockSubView() === 'direct') this.loadDirectPreview();
+        else this.loadPriceStockPreview();
+        break;
     }
-    if (this.canViewWorkflows()) {
-      this.loadBatchWorkflows();
+  }
+
+  protected openView(view: TrendyolGoView): void {
+    if (!this.canView(view)) return;
+    if (view === 'claims') this.openClaimsTab();
+    else if (view === 'store-products') this.openStoreProductsTab();
+    else if (view === 'management') this.openManagement();
+    else {
+      this.activeView.set(view);
+      if (view === 'orders' && !this.orders().length && this.selectedStoreId()) this.loadOrders(false);
     }
   }
 
@@ -2588,15 +2620,17 @@ export class TrendyolGoListComponent {
       return;
     }
 
-    this.loadingOrders.set(true);
     if (clearFeedback) {
       this.feedback.set(null);
     }
     this.selectedOrder.set(null);
     this.orderDetail.set(null);
-    this.invoiceLimits.set(null);
+    this.closeInvoiceForm();
+    const loadedStore = isAllStores ? null : this.selectedStore();
+    const loadedScope = isAllStores ? 'Tüm Şubeler' : (loadedStore?.storeName || `Mağaza ${storeId}`);
+    this.orderNumberRead.cancel();
 
-    this.service
+    this.ordersRead.run<TrendyolGoJsonDto>(this.service
       .getTrendyolGoOrders({
         storeId: storeId ?? undefined,
         startDate: this.toTimestamp(value.startDate, false),
@@ -2605,26 +2639,17 @@ export class TrendyolGoListComponent {
         size: value.size,
         status: value.status ? [value.status] : [],
         sortDirection: value.sortDirection
-      })
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.loadingOrders.set(false))
-      )
-      .subscribe({
+      }), this.loadingOrders, {
         next: (response: TrendyolGoJsonDto) => {
+          this.lastOrdersLoad.set({ startDate: value.startDate, endDate: value.endDate, scope: loadedScope,
+            loadedAt: new Date().toISOString(), store: loadedStore, allStores: isAllStores });
           this.orderResponse.set(response);
           const rows = this.extractRows(response);
           this.orders.set(rows);
           this.invoiceLimits.set(null);
           this.invoiceOpenOrderKey.set(null);
 
-          const nextExpanded = new Set<string>();
-          if (rows.length > 0 && rows.length <= 3) {
-            rows.forEach((row, idx) => nextExpanded.add(buildTrendyolGoOrderCardView(row, idx).key));
-          } else if (rows.length > 3) {
-            nextExpanded.add(buildTrendyolGoOrderCardView(rows[0], 0).key);
-          }
-          this.expandedOrderKeys.set(nextExpanded);
+          this.expandedOrderKeys.set(new Set());
 
           if (!rows.length) {
             this.setFeedback('info', 'Seçili filtrelerde sipariş bulunamadı.');
@@ -2719,14 +2744,10 @@ export class TrendyolGoListComponent {
       return;
     }
 
-    this.loadingDetail.set(true);
-    this.service
+    this.ordersRead.cancel();
+    this.orderNumberRead.run<TrendyolGoJsonDto>(this.service
       .getTrendyolGoOrderByNumber(orderNumber)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.loadingDetail.set(false))
-      )
-      .subscribe({
+      , this.loadingDetail, {
         next: (detail: TrendyolGoJsonDto) => {
           this.orderDetail.set(detail);
           const rows = this.extractRows(detail);
@@ -2740,25 +2761,13 @@ export class TrendyolGoListComponent {
             return;
           }
 
-          const current = this.orders();
-          const merged = [...current];
-          const nextExpanded = new Set(this.expandedOrderKeys());
-          for (const rec of resolved) {
-            const view = buildTrendyolGoOrderCardView(rec);
-            nextExpanded.add(view.key);
-            const idx = merged.findIndex(
-              (item) =>
-                (view.packageId && getTrendyolGoPackageId(item) === view.packageId) ||
-                (view.orderNumber && getTrendyolGoOrderNumber(item) === view.orderNumber)
-            );
-            if (idx >= 0) {
-              merged[idx] = rec;
-            } else {
-              merged.unshift(rec);
-            }
-          }
-          this.orders.set(merged);
-          this.expandedOrderKeys.set(nextExpanded);
+          this.orderCustomerSearch.set('');
+          this.orderOnlyAlternative.set(false);
+          this.filterForm.controls.page.setValue(0, { emitEvent: false });
+          this.orders.set(resolved);
+          this.lastOrdersLoad.set({ startDate: '', endDate: '', scope: `Sipariş No: ${orderNumber}`,
+            loadedAt: new Date().toISOString(), store: null, allStores: true });
+          this.expandedOrderKeys.set(new Set(resolved.map(row => buildTrendyolGoOrderCardView(row).key)));
           this.setFeedback('success', `${orderNumber} siparişi yüklendi.`);
         },
         error: (error: unknown) =>
@@ -2852,91 +2861,13 @@ export class TrendyolGoListComponent {
   protected async exportOrdersToExcel(): Promise<void> {
     const cards = this.filteredOrderCardViews();
     if (!cards.length || this.exportingOrdersExcel()) return;
-
     this.exportingOrdersExcel.set(true);
     try {
-      const isAllScope = this.ordersScope() === 'all';
-      const scopeLabel = isAllScope
-        ? 'Tüm Şubeler'
-        : (this.selectedStore()?.storeName || `Depo ${this.selectedStore()?.warehouseNo ?? ''}`.trim());
-      const rows = cards.flatMap((card) => {
-        const orderStore = this.getOrderStoreMeta(card.storeId) ?? (!isAllScope ? this.selectedStore() : null);
-        const storeName = orderStore?.storeName || (card.storeId ? `Mağaza #${card.storeId}` : '-');
-        const warehouseNo = orderStore?.warehouseNo ?? null;
-
-        if (!card.lines.length) {
-          return [{
-            warehouseNo,
-            storeName,
-            orderNumber: card.orderNumber,
-            packageId: card.packageId || '-',
-            status: card.statusLabel,
-            orderDate: card.orderDate,
-            customerName: card.customerName,
-            delivery: [card.deliveryModel, card.scheduleTypeLabel, card.eta].filter(Boolean).join(' · ') || '-',
-            orderTotal: card.totalPriceNumber ?? 0,
-            productName: '-',
-            brandName: '-',
-            barcode: '-',
-            stockCode: '-',
-            quantity: 0,
-            unitPrice: 0,
-            lineTotal: 0,
-            lineStatus: '-'
-          }];
-        }
-        return card.lines.map((line) => ({
-          warehouseNo,
-          storeName,
-          orderNumber: card.orderNumber,
-          packageId: card.packageId || '-',
-          status: card.statusLabel,
-          orderDate: card.orderDate,
-          customerName: card.customerName,
-          delivery: [card.deliveryModel, card.scheduleTypeLabel, card.eta].filter(Boolean).join(' · ') || '-',
-          orderTotal: card.totalPriceNumber ?? 0,
-          productName: line.name,
-          brandName: line.brandName,
-          barcode: line.barcode,
-          stockCode: line.stockCode,
-          quantity: line.quantityNumber,
-          unitPrice: line.unitPriceNumber ?? 0,
-          lineTotal: line.totalPriceNumber ?? 0,
-          lineStatus: line.status
-        }));
-      });
-
-      const stamp = this.formatDateIso(new Date());
-      const storeSuffix = isAllScope
-        ? '-tum-subeler'
-        : this.selectedStore()?.warehouseNo
-          ? `-depo-${this.selectedStore()!.warehouseNo}`
-          : '';
-      await exportRowsToExcel({
-        fileName: `trendyol-go-siparisler${storeSuffix}-${stamp}`,
-        sheetName: 'Siparis Kalemleri',
-        rows,
-        columns: [
-          { label: 'Depo No', value: 'warehouseNo', type: 'number' },
-          { label: 'Şube', value: 'storeName', type: 'text' },
-          { label: 'Sipariş No', value: 'orderNumber', type: 'text' },
-          { label: 'Paket No', value: 'packageId', type: 'text' },
-          { label: 'Durum', value: 'status', type: 'text' },
-          { label: 'Sipariş Tarihi', value: 'orderDate', type: 'text' },
-          { label: 'Müşteri', value: 'customerName', type: 'text' },
-          { label: 'Teslimat', value: 'delivery', type: 'text' },
-          { label: 'Sipariş Tutarı (TL)', value: 'orderTotal', type: 'number', format: '#,##0.00' },
-          { label: 'Ürün Adı', value: 'productName', type: 'text' },
-          { label: 'Marka', value: 'brandName', type: 'text' },
-          { label: 'Barkod', value: 'barcode', type: 'text' },
-          { label: 'Stok Kodu', value: 'stockCode', type: 'text' },
-          { label: 'Adet', value: 'quantity', type: 'number', format: '#,##0.###' },
-          { label: 'Birim Fiyat (TL)', value: 'unitPrice', type: 'number', format: '#,##0.00' },
-          { label: 'Satır Tutarı (TL)', value: 'lineTotal', type: 'number', format: '#,##0.00' },
-          { label: 'Kalem Durumu', value: 'lineStatus', type: 'text' }
-        ]
-      });
-      this.setFeedback('success', `${scopeLabel} — ${cards.length} sipariş (${rows.length} satır) Excel'e aktarıldı.`);
+      const loaded = this.lastOrdersLoad();
+      const options = buildTrendyolGoOrderExport(cards, this.stores(),
+        loaded?.store ?? null, loaded?.allStores ?? true, this.formatDateIso(new Date()));
+      await exportRowsToExcel(options);
+      this.setFeedback('success', `${loaded?.scope || 'Siparişler'} — ${cards.length} sipariş (${options.rows.length} satır) Excel'e aktarıldı.`);
     } catch (error: unknown) {
       this.setFeedback('error', getErrorMessage(error, 'Siparişler Excel dosyasına aktarılamadı.'));
     } finally {
@@ -3144,8 +3075,9 @@ export class TrendyolGoListComponent {
   }
 
   protected selectOrder(order: JsonRecord): void {
+    this.orderNumberRead.cancel();
+    this.closeInvoiceForm();
     this.selectedOrder.set(order);
-    this.invoiceLimits.set(null);
     const orderNumber = this.getOrderNumber(order);
     this.detailForm.controls.orderNumber.setValue(orderNumber);
   }
@@ -3162,14 +3094,9 @@ export class TrendyolGoListComponent {
       return;
     }
 
-    this.loadingDetail.set(true);
-    this.service
+    this.orderNumberRead.run<TrendyolGoJsonDto>(this.service
       .getTrendyolGoOrderByNumber(orderNumber)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.loadingDetail.set(false))
-      )
-      .subscribe({
+      , this.loadingDetail, {
         next: (detail: TrendyolGoJsonDto) => this.orderDetail.set(detail),
         error: (error: unknown) =>
           this.setFeedback('error', getErrorMessage(error, 'Siparis detayi alinamadi.'))
@@ -3224,10 +3151,13 @@ export class TrendyolGoListComponent {
       .getTrendyolGoInvoiceAmount(orderId)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.busyAction.set(null))
+        finalize(() => {
+          if (this.busyAction() === `limits:${orderId}`) this.busyAction.set(null);
+        })
       )
       .subscribe({
         next: (limits: TrendyolGoJsonDto) => {
+          if (this.selectedOrder() !== order || this.invoiceOpenOrderKey() !== cardKey) return;
           this.invoiceLimits.set(limits);
           const suggestedAmount = this.getNumericValue(limits, 'invoiceAmount', 'suggestedAmount', 'totalPrice', 'maxAmount', 'maximumAmount');
           if (suggestedAmount !== null) {
@@ -3235,6 +3165,7 @@ export class TrendyolGoListComponent {
           }
         },
         error: (error: unknown) => {
+          if (this.selectedOrder() !== order || this.invoiceOpenOrderKey() !== cardKey) return;
           this.invoiceOpenOrderKey.set(null);
           this.setFeedback('error', getErrorMessage(error, 'Fatura tutar aralığı alınamadı.'));
         }
@@ -6065,21 +5996,20 @@ export class TrendyolGoListComponent {
   }
 
   protected loadClaims(page = 0): void {
-    if (!this.canList() || this.claimsLoading()) return;
+    if (!this.canViewClaims()) return;
+    if (!this.claimsStartDate() || !this.claimsEndDate() || this.claimsStartDate() > this.claimsEndDate()) {
+      this.setFeedback('error', 'Geçerli bir iade tarih aralığı seçin.');
+      return;
+    }
     const targetPage = Math.max(0, page);
-    this.claimsLoading.set(true);
-    this.service.getTrendyolGoClaims({
+    this.claimsList.set([]);
+    this.claimsRead.run<TrendyolGoJsonDto>(this.service.getTrendyolGoClaims({
       claimItemStatus: this.claimsStatusFilter().trim() || null,
       startDate: this.toTimestamp(this.claimsStartDate(), false),
       endDate: this.toTimestamp(this.claimsEndDate(), true),
       page: targetPage,
-      size: 50
-    })
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.claimsLoading.set(false))
-      )
-      .subscribe({
+      size: 25
+    }), this.claimsLoading, {
         next: (response: TrendyolGoJsonDto) => {
           const parsed = parseTrendyolGoClaimsResponse(response);
           this.claimsList.set(parsed.items);
@@ -6228,25 +6158,22 @@ export class TrendyolGoListComponent {
 
   protected loadStoreProducts(page = 0): void {
     const storeId = this.selectedStoreId();
-    if (!storeId || !this.canList() || this.storeProductsLoading()) {
+    if (!storeId || !this.canViewStoreProducts()) {
       if (!storeId) this.setFeedback('error', 'Mağaza ürünlerini görmek için üstten bir mağaza seçin.');
       return;
     }
     const targetPage = Math.max(0, page);
-    this.storeProductsLoading.set(true);
-    this.service.getTrendyolGoProducts({
+    this.storeProducts.set([]);
+    this.selectedStoreProductBarcodes.set(new Set());
+    this.productEditTarget.set(null);
+    this.productsRead.run<TrendyolGoJsonDto>(this.service.getTrendyolGoProducts({
       storeId,
       listType: this.storeProductsListType(),
       barcode: this.storeProductsBarcode().trim() || null,
       stockCode: this.storeProductsStockCode().trim() || null,
       page: targetPage,
-      size: 50
-    })
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.storeProductsLoading.set(false))
-      )
-      .subscribe({
+      size: 25
+    }), this.storeProductsLoading, {
         next: (response: TrendyolGoJsonDto) => {
           const parsed = parseTrendyolGoStoreProductsResponse(response);
           this.storeProducts.set(parsed.items);

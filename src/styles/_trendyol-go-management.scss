@@ -6,14 +6,6 @@
   .connection-state.is-compact-state { min-width: auto; padding: .28rem .6rem; gap: .4rem; }
   .connection-state.is-compact-state strong { margin: 0; font-size: .76rem; }
 
-  .overview-strip.is-compact-strip { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .overview-strip.is-compact-strip .overview-item { padding: .42rem .7rem; }
-  .overview-strip.is-compact-strip .overview-content { flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: .38rem; }
-  .overview-strip.is-compact-strip .overview-item strong { font-size: 1rem; }
-  .overview-strip.is-compact-strip .kpi-sub-hint { padding: .08rem .38rem; border-radius: 999px; background: #e0f2fe; color: #0369a1; font-size: .64rem; font-style: normal; font-weight: 800; white-space: nowrap; }
-  .overview-strip.is-compact-strip .kpi-sub-hint.is-warn { background: #fef3c7; color: #b45309; }
-  .overview-strip.is-compact-strip .overview-icon-box { width: 1.65rem; height: 1.65rem; flex: 0 0 1.65rem; font-size: .78rem; }
-
   .section-head.is-compact-head { min-height: 2.3rem; padding: .4rem .75rem; }
   .inline-head-meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: .5rem; }
   .inline-head-meta span { color: #64748b; font-size: .72rem; font-weight: 600; }
@@ -244,8 +236,8 @@
   .mapping-form .mapping-full-field { grid-column: 1 / -1; }
   .mapping-form .mapping-submit-btn { grid-column: 1 / -1; justify-self: end; min-width: 170px; }
   .override-inline-form { grid-template-columns: minmax(160px, 1fr) auto; align-items: end; }
-  .management-form label { display: grid; gap: .24rem; min-width: 0; color: #475569; font-size: .69rem; font-weight: 700; }
-  .management-form input:not([type='checkbox']),.management-form select,.management-search input { width: 100%; min-width: 0; min-height: 2.15rem; padding: .38rem .55rem; border: 1px solid #cbd5e1; border-radius: 7px; background: #fff; color: #0f172a; font: inherit; font-size: .76rem; box-sizing: border-box; transition: border-color .14s ease, box-shadow .14s ease; }
+  .management-form label { display: grid; gap: .24rem; min-width: 0; color: #475569; font-size: var(--operation-caption-size); font-weight: 700; }
+  .management-form input:not([type='checkbox']),.management-form select,.management-search input { width: 100%; min-width: 0; min-height: var(--operation-control-height); padding: .38rem .55rem; border: 1px solid #cbd5e1; border-radius: 7px; background: #fff; color: #0f172a; font: inherit; font-size: var(--operation-control-font-size); box-sizing: border-box; transition: border-color .14s ease, box-shadow .14s ease; }
   .management-form input:not([type='checkbox']):focus,.management-form select:focus,.management-search input:focus { outline: none; border-color: #0f766e; box-shadow: 0 0 0 3px rgba(15, 118, 110, .12); }
   .toggle-field { display: flex !important; align-items: center; gap: .45rem !important; min-height: 2.15rem; padding: 0 .35rem; cursor: pointer; }
   .toggle-field.is-pill-toggle { padding: .28rem .68rem; border: 1px solid #e2e8f0; border-radius: 8px; background: #f8fafc; color: #1e293b; font-size: .74rem; font-weight: 600; transition: border-color .14s ease, background-color .14s ease; }
@@ -254,16 +246,16 @@
   .management-warning { display: flex; gap: .45rem; margin-top: .65rem; padding: .5rem .65rem; border-left: 3px solid #f59e0b; border-radius: 6px; background: #fffbeb; color: #92400e; font-size: .72rem; }
   .management-table-wrap { max-width: 100%; margin-top: .55rem; overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; }
   .management-table-wrap.is-scrollable-table { max-height: 540px; overflow-y: auto; scrollbar-width: thin; }
-  .management-table { width: 100%; border-collapse: collapse; font-size: .74rem; font-variant-numeric: tabular-nums; }
-  .management-table th { position: sticky; top: 0; z-index: 2; padding: .52rem .68rem; background: #f8fafc; border-bottom: 1px solid #dbe4ee; color: #475569; font-size: .68rem; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; text-align: left; white-space: nowrap; }
+  .management-table { width: 100%; border-collapse: collapse; font-size: var(--operation-body-font-size); font-variant-numeric: tabular-nums; }
+  .management-table th { position: sticky; top: 0; z-index: 2; padding: .52rem .68rem; background: #f8fafc; border-bottom: 1px solid #dbe4ee; color: #475569; font-size: var(--operation-caption-size); font-weight: 800; letter-spacing: 0; text-transform: uppercase; text-align: left; white-space: normal; }
   .management-table th.actions-col { text-align: right; }
   .management-table td { padding: .48rem .68rem; border-top: 1px solid #f1f5f9; vertical-align: middle; }
   .management-table tbody tr:hover td { background: #f8fafc; }
   .management-table tr.is-editing-row td { background: #f0fdfa; }
   .management-table tr.sync-row-error td { background: #fff7f7; }
   .management-table td strong,.management-table td small { display: block; }
-  .management-table td strong { color: #0f172a; font-size: .76rem; }
-  .management-table td small { color: #64748b; font-size: .67rem; }
+  .management-table td strong { color: #0f172a; font-size: inherit; }
+  .management-table td small { color: #64748b; font-size: var(--operation-caption-size); }
   .mgmt-depo-chip { display: inline-flex; align-items: center; padding: .14rem .48rem; border-radius: 6px; background: #f1f5f9; color: #1e293b; font-size: .71rem; font-weight: 700; white-space: nowrap; }
   .mgmt-reserve-val { font-weight: 800; color: #0f172a; }
   .management-table td small.is-custom-reserve { color: #0369a1; font-weight: 700; }
@@ -480,7 +472,6 @@
 
 @media (max-width:1100px) {
   .trendyol-page {
-    .overview-strip.is-compact-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .control-band-grid.is-compact-orders-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .management-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .mgmt-kpi-btn { border-bottom: 1px solid #e2e8f0; }
@@ -496,7 +487,6 @@
 
 @media (max-width:680px) {
   .trendyol-page {
-    .overview-strip.is-compact-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .control-band-grid.is-compact-orders-grid { grid-template-columns: 1fr; }
     .management-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .settings-fields-row { grid-template-columns: 1fr; }
@@ -772,12 +762,12 @@
 
   .orders-card-list {
     display: grid;
-    gap: 0.75rem;
+    gap: 0.4rem;
   }
 
   .order-card {
     border: 1px solid #cbd5e1;
-    border-radius: 11px;
+    border-radius: 8px;
     background: #fff;
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
     overflow: hidden;
@@ -809,7 +799,7 @@
     grid-template-columns: minmax(250px, 1.55fr) auto minmax(150px, 0.9fr) minmax(155px, 0.9fr) auto;
     align-items: center;
     gap: 0.9rem;
-    padding: 0.85rem 1.05rem;
+    padding: 0.55rem 0.75rem;
     background: #fff;
     cursor: pointer;
     transition: background 0.15s ease;
@@ -1109,7 +1099,7 @@
     width: 100%;
     min-width: 720px;
     border-collapse: collapse;
-    font-size: 0.78rem;
+    font-size: var(--operation-body-font-size);
     font-variant-numeric: tabular-nums;
 
     th, td {
@@ -1122,10 +1112,10 @@
     thead th {
       background: #f8fafc;
       color: #475569;
-      font-size: 0.7rem;
+      font-size: var(--operation-caption-size);
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.03em;
+      letter-spacing: 0;
       white-space: nowrap;
     }
 
@@ -1281,7 +1271,7 @@
     width: 100%;
     padding: 0.68rem 1rem;
     border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 10px;
+    border-radius: 8px;
     background: rgba(15, 23, 42, 0.88);
     color: #f8fafc;
   }
@@ -1321,11 +1311,14 @@
   .line-product-info {
     display: grid;
     gap: 0.16rem;
+    min-width: 0;
 
     strong {
-      font-size: 0.8rem;
+      font-size: var(--operation-body-font-size);
       color: #0f172a;
       line-height: 1.25;
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
   }
 
@@ -1557,79 +1550,11 @@
 /* TRENDYOL GO POLISHED SHELL, TABS, WIZARD, CLAIMS & STORE PRODUCTS            */
 /* ============================================================================ */
 .trendyol-page {
-  /* Elevated top bar & 8-tab segmented navigation */
+  /* Shared integration header */
   .page-header.is-compact-top {
     background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
     border-color: #cbd5e1;
     box-shadow: 0 1px 3px rgba(15, 23, 42, .05);
-  }
-
-  .overview-strip.is-compact-strip {
-    border-color: #cbd5e1;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, .05);
-
-    .overview-item {
-      transition: background-color .15s ease, box-shadow .15s ease;
-    }
-
-    .overview-item strong {
-      font-variant-numeric: tabular-nums;
-      letter-spacing: -.01em;
-    }
-
-    .overview-item.is-selected {
-      background: #f0fdfa;
-      box-shadow: inset 0 -2.5px 0 #0f766e;
-    }
-
-    .overview-item.has-issue .overview-icon-box {
-      background: #fef3c7;
-      color: #b45309;
-    }
-
-    .overview-item.is-active-queue .overview-icon-box {
-      background: #e0f2fe;
-      color: #0369a1;
-    }
-  }
-
-  .view-tabs {
-    display: flex;
-    align-items: center;
-    gap: .25rem;
-    padding: .26rem;
-    border: 1px solid #dbe4ee;
-    border-radius: 10px;
-    background: #f1f5f9;
-    overflow-x: auto;
-    scrollbar-width: thin;
-
-    button {
-      min-height: 2.15rem;
-      padding: .34rem .72rem;
-      border: 1px solid transparent;
-      border-radius: 7px;
-      background: transparent;
-      color: #475569;
-      font-size: .78rem;
-      font-weight: 700;
-      transition: all .15s ease;
-
-      &:hover:not(.is-active) {
-        background: rgba(255, 255, 255, .75);
-        color: #0f172a;
-      }
-
-      &.is-active {
-        border-color: #cbd5e1;
-        border-bottom-color: #cbd5e1;
-        background: #fff;
-        color: #0f766e;
-        box-shadow: 0 1px 3px rgba(15, 23, 42, .08);
-
-        i { color: #0f766e; }
-      }
-    }
   }
 
   .is-clickable-pill { cursor: pointer; border: 1px solid #f59e0b; transition: filter .15s ease, transform .12s ease; }
@@ -1929,11 +1854,11 @@
   .claim-meta-sep { color: #94a3b8; }
   .claim-card-right { display: flex; align-items: center; gap: .75rem; font-size: .84rem; font-variant-numeric: tabular-nums; }
   .claim-date { color: #64748b; font-size: .74rem; }
-  .claim-items-table { width: 100%; border-collapse: collapse; font-size: .78rem; }
+  .claim-items-table { width: 100%; border-collapse: collapse; font-size: var(--operation-body-font-size); }
   .claim-items-table th, .claim-items-table td { padding: .5rem .78rem; border-bottom: 1px solid #f1f5f9; text-align: left; vertical-align: middle; }
-  .claim-items-table th { background: #fcfdff; color: #64748b; font-size: .69rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+  .claim-items-table th { background: #fcfdff; color: #475569; font-size: var(--operation-caption-size); font-weight: 800; letter-spacing: 0; text-transform: uppercase; white-space: normal; }
   .claim-items-table tbody tr:hover td { background: #f8fafc; }
-  .claim-items-table td small { display: block; color: #64748b; font-size: .72rem; margin-top: .15rem; }
+  .claim-items-table td small { display: block; color: #64748b; font-size: var(--operation-caption-size); margin-top: .15rem; }
   .claim-card-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; padding: .55rem .95rem; background: #f8fafc; }
   .claim-id-code { color: #64748b; font-size: .72rem; }
   .claim-foot-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
@@ -1943,7 +1868,7 @@
     margin-top: .7rem;
 
     td strong { color: #0f172a; }
-    td small { display: block; color: #64748b; font-size: .71rem; margin-top: .12rem; line-height: 1.3; }
+    td small { display: block; color: #64748b; font-size: var(--operation-caption-size); margin-top: .12rem; line-height: 1.3; }
     .price-list-strike { text-decoration: line-through; color: #94a3b8; }
     .line-thumb.is-clickable-thumb { cursor: zoom-in; transition: transform .15s ease, border-color .15s ease; }
     .line-thumb.is-clickable-thumb:hover { transform: scale(1.06); border-color: #0f766e; }

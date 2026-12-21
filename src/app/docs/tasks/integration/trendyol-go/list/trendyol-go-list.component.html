@@ -1,8 +1,9 @@
 <section class="trendyol-page">
   <!-- COMPACT TOP COMMAND BAR -->
   <header class="page-header is-compact-top">
+    <h2 class="page-brand">Trendyol Go</h2>
     <div class="header-store-group" [formGroup]="filterForm">
-      <div class="global-store-picker">
+      <div class="global-store-picker" *ngIf="activeView() === 'orders' || activeView() === 'store-products' || activeView() === 'price-stock' || activeView() === 'catalog-sync'">
         <label class="picker-label" for="tgo-global-store">
           <i class="fa-solid fa-store"></i>
           <span>Mağaza</span>
@@ -43,13 +44,14 @@
       <button
         type="button"
         class="icon-button header-refresh"
-        title="Durumu yenile"
+        title="Açık bölümü yenile"
+        aria-label="Açık bölümü yenile"
         (click)="refreshPage()"
-        [disabled]="loadingStatus() || loadingBatchWorkflows() || loadingStores()"
+        [disabled]="refreshing()"
       >
         <i
           class="fa-solid fa-arrows-rotate"
-          [class.is-spinning]="loadingStatus() || loadingBatchWorkflows() || loadingStores()"
+          [class.is-spinning]="refreshing()"
         ></i>
       </button>
     </div>
@@ -94,92 +96,18 @@
     </div>
   </section>
 
-  <!-- COMPACT INTERACTIVE KPI STRIP -->
-  <section class="overview-strip is-compact-strip" aria-label="Trendyol Go özeti">
-    <button
-      *ngIf="canViewOrders()"
-      type="button"
-      class="overview-item is-interactive"
-      [class.is-selected]="activeView() === 'orders'"
-      (click)="activeView.set('orders')"
-    >
-      <div class="overview-content">
-        <span>Siparişler</span>
-        <strong>{{ orders().length }}</strong>
-      </div>
-      <span class="overview-icon-box"><i class="fa-solid fa-receipt" aria-hidden="true"></i></span>
-    </button>
-
-    <button
-      *ngIf="canViewPriceStock()"
-      type="button"
-      class="overview-item is-interactive"
-      [class.is-selected]="activeView() === 'price-stock'"
-      (click)="activeView.set('price-stock')"
-    >
-      <div class="overview-content">
-        <span>Mağazalar</span>
-        <strong>{{ stores().length }}</strong>
-      </div>
-      <span class="overview-icon-box"><i class="fa-solid fa-store" aria-hidden="true"></i></span>
-    </button>
-
-    <button
-      *ngIf="canViewWorkflows()"
-      type="button"
-      class="overview-item is-interactive"
-      [class.is-selected]="activeView() === 'workflows' && workflowFilter() === 'active'"
-      [class.is-active-queue]="activeTrackingCount() > 0"
-      (click)="openWorkflowsWithFilter('active')"
-    >
-      <div class="overview-content">
-        <span>İşlemde</span>
-        <strong>{{ activeTrackingCount() }}</strong>
-        <em class="kpi-sub-hint" *ngIf="activeBranchPosSyncCount() > 0">{{ activeBranchPosSyncCount() }} kasa</em>
-      </div>
-      <span class="overview-icon-box">
-        <i
-          class="fa-solid fa-arrows-rotate"
-          [class.is-spinning]="activeTrackingCount() > 0"
-          aria-hidden="true"
-        ></i>
-      </span>
-    </button>
-
-    <button
-      *ngIf="canViewWorkflows()"
-      type="button"
-      class="overview-item is-interactive"
-      [class.has-issue]="issueWorkflowCount() > 0"
-      [class.is-selected]="activeView() === 'workflows' && workflowFilter() === 'issues'"
-      (click)="openWorkflowsWithFilter('issues')"
-    >
-      <div class="overview-content">
-        <span>Sorunlu</span>
-        <strong>{{ issueWorkflowCount() }}</strong>
-        <em class="kpi-sub-hint is-warn" *ngIf="branchPosIssueCount() > 0">{{ branchPosIssueCount() }} kasa</em>
-      </div>
-      <span class="overview-icon-box">
-        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
-      </span>
-    </button>
-
-    <button
-      *ngIf="canViewWorkflows()"
-      type="button"
-      class="overview-item is-interactive"
-      [class.is-selected]="activeView() === 'workflows' && workflowFilter() === 'succeeded'"
-      (click)="openWorkflowsWithFilter('succeeded')"
-    >
-      <div class="overview-content">
-        <span>Tamamlanan</span>
-        <strong>{{ completedWorkflowCount() }}</strong>
-      </div>
-      <span class="overview-icon-box is-success">
-        <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
-      </span>
-    </button>
-  </section>
+  <div class="integration-status-strip" aria-label="Tüm mağazaların işlem özeti">
+    <span><i class="fa-solid fa-store" aria-hidden="true"></i> Bağlı mağaza: <strong>{{ stores().length }}</strong></span>
+    <ng-container *ngIf="canViewWorkflows()">
+      <span class="status-scope-label">Tüm mağazalar</span>
+      <button type="button" (click)="openWorkflowsWithFilter('active')" title="Devam eden işlemler">
+        İşlemde <strong>{{ activeTrackingCount() }}</strong>
+      </button>
+      <button type="button" [class.has-issue]="issueWorkflowCount() > 0" (click)="openWorkflowsWithFilter('issues')" title="İnceleme bekleyen işlemler">
+        Sorunlu <strong>{{ issueWorkflowCount() }}</strong>
+      </button>
+    </ng-container>
+  </div>
 
   <!-- FEEDBACK BANNER -->
   <div
@@ -201,56 +129,16 @@
     </button>
   </div>
 
-  <!-- PRIMARY NAVIGATION TABS -->
-  <nav class="view-tabs" aria-label="Trendyol Go bölümleri">
-    <button *ngIf="canViewOrders()" type="button" [class.is-active]="activeView() === 'orders'" (click)="activeView.set('orders')">
-      <i class="fa-solid fa-bag-shopping"></i>
-      <span>Siparişler</span>
-      <small *ngIf="orders().length">{{ orders().length }}</small>
-    </button>
-    <button *ngIf="canViewClaims()" type="button" [class.is-active]="activeView() === 'claims'" (click)="openClaimsTab()">
-      <i class="fa-solid fa-rotate-left"></i>
-      <span>İadeler</span>
-      <small *ngIf="claimsTotalElements()">{{ claimsTotalElements() }}</small>
-    </button>
-    <button *ngIf="canViewPriceStock()" type="button" [class.is-active]="activeView() === 'price-stock'" (click)="activeView.set('price-stock')">
-      <i class="fa-solid fa-tags"></i>
-      <span>Fiyat &amp; Stok</span>
-      <small *ngIf="activeWorkflowCount()">{{ activeWorkflowCount() }}</small>
-    </button>
-    <button *ngIf="canViewStoreProducts()" type="button" [class.is-active]="activeView() === 'store-products'" (click)="openStoreProductsTab()">
-      <i class="fa-solid fa-store"></i>
-      <span>Mağaza Ürünleri</span>
-      <small *ngIf="storeProductsTotalElements()">{{ storeProductsTotalElements() }}</small>
-    </button>
-    <button *ngIf="canViewCatalog()" type="button" [class.is-active]="activeView() === 'catalog-sync'" (click)="activeView.set('catalog-sync')">
-      <i class="fa-solid fa-boxes-stacked"></i>
-      <span>Katalog</span>
-      <small *ngIf="catalogSyncPreview()?.readyCount as rCount">{{ rCount }}</small>
-    </button>
-    <button *ngIf="canViewWorkflows()" type="button" [class.is-active]="activeView() === 'workflows'" (click)="activeView.set('workflows')">
-      <i class="fa-solid fa-layer-group"></i>
-      <span>İşlem Takibi</span>
-      <small [class.issue-count]="issueWorkflowCount() > 0" *ngIf="batchWorkflows().length">
-        {{ batchWorkflows().length }}
-      </small>
-    </button>
-    <button *ngIf="canViewManagement()" type="button" [class.is-active]="activeView() === 'management'" (click)="openManagement()">
-      <i class="fa-solid fa-gear"></i>
-      <span>Yönetim</span>
-      <small *ngIf="managementOverview()?.categoryMappings?.length as mappingCount">{{ mappingCount }}</small>
-    </button>
-    <button *ngIf="canViewAdvanced()" type="button" [class.is-active]="activeView() === 'advanced'" (click)="activeView.set('advanced')">
-      <i class="fa-solid fa-sliders"></i>
-      <span>Diğer İşlemler</span>
-    </button>
-  </nav>
+  <app-trendyol-go-navigation
+    [availableViews]="availableViews()" [activeView]="activeView()"
+    (viewSelected)="openView($event)"
+  />
 
   <!-- ======================================================================= -->
   <!-- TAB 1: ORDERS WORKSPACE (Trendyol Go Card Layout)                       -->
   <!-- ======================================================================= -->
   <ng-container *ngIf="activeView() === 'orders'">
-    <section class="control-band orders-control-band" [formGroup]="filterForm">
+    <section class="control-band orders-control-band" [class.filters-open]="orderFiltersExpanded()" [formGroup]="filterForm">
       <div class="control-band-top">
         <div class="orders-scope-toggle" role="group" aria-label="Sipariş mağaza kapsamı">
           <button
@@ -300,9 +188,14 @@
             Son 7 Gün
           </button>
         </div>
+        <button type="button" class="secondary-button orders-filter-toggle"
+          [attr.aria-expanded]="orderFiltersExpanded()" aria-controls="tgo-order-statuses tgo-order-filters"
+          (click)="orderFiltersExpanded.set(!orderFiltersExpanded())">
+          <i class="fa-solid fa-filter" aria-hidden="true"></i> Filtreler
+        </button>
       </div>
 
-      <div class="orders-status-row" role="group" aria-label="Sipariş durumu filtresi">
+      <div class="orders-status-row" id="tgo-order-statuses" role="group" aria-label="Sipariş durumu filtresi">
         <button
           type="button"
           class="filter-chip"
@@ -322,24 +215,24 @@
         </button>
       </div>
 
-      <div class="orders-filter-row">
+      <div class="orders-filter-row" id="tgo-order-filters">
         <label class="field">
-          <span>Sipariş / Paket No</span>
+          <span>Sipariş Numarası</span>
           <input
             type="search"
             [value]="orderNumberSearch()"
             (input)="onOrderNumberSearch($event)"
             (keydown.enter)="searchOrderByNumber()"
-            placeholder="Sipariş veya paket no..."
+            placeholder="Sipariş no"
           />
         </label>
         <label class="field">
-          <span>Müşteri / Şube / Ürün / Barkod</span>
+          <span>Bu Sayfada Ara</span>
           <input
             type="search"
             [value]="orderCustomerSearch()"
             (input)="onOrderCustomerSearch($event)"
-            placeholder="Müşteri, şube, depo no, ürün, marka, barkod..."
+            placeholder="Müşteri, şube, ürün veya barkod"
           />
         </label>
         <label class="field">
@@ -384,6 +277,11 @@
     </section>
 
     <section class="orders-workspace">
+      <div class="orders-loaded-context" *ngIf="lastOrdersLoad() as loaded">
+        <strong>{{ loaded.scope }}</strong>
+        <span *ngIf="loaded.startDate && loaded.endDate">{{ loaded.startDate | date:'dd.MM.yyyy' }} - {{ loaded.endDate | date:'dd.MM.yyyy' }}</span>
+        <small>Son yükleme: {{ loaded.loadedAt | date:'HH:mm' }}</small>
+      </div>
       <!-- ACTION & PAGINATION STRIP -->
       <div class="orders-toolbar">
         <div class="orders-toolbar-left">
@@ -423,6 +321,7 @@
 
         <div class="orders-toolbar-right" [formGroup]="filterForm">
           <span class="orders-summary-chip" *ngIf="filteredOrderCardViews().length">
+            Bu sayfa:
             <strong>{{ filteredOrderCardViews().length }}</strong> paket
             <ng-container *ngIf="ordersScope() === 'all' && filteredOrdersStoreCount() > 0">
               &bull; <strong>{{ filteredOrdersStoreCount() }}</strong> şube
@@ -905,7 +804,7 @@
         <div class="empty-state">
           <div class="empty-state-box">
             <i class="fa-solid fa-bag-shopping empty-icon"></i>
-            <strong>{{ loadingOrders() ? 'Siparişler yükleniyor...' : 'Seçili kriterlerde sipariş bulunamadı' }}</strong>
+            <strong>{{ loadingOrders() ? 'Siparişler yükleniyor...' : (orders().length ? 'Bu sayfada eşleşen sipariş yok' : 'Seçili kriterlerde sipariş bulunamadı') }}</strong>
             <span *ngIf="!loadingOrders()">Tarih aralığını, durumu veya arama filtresini değiştirerek tekrar deneyebilirsiniz.</span>
           </div>
         </div>
@@ -920,7 +819,7 @@
     <div class="section-head is-compact-head">
       <div class="inline-head-meta">
         <h3>İade ve İtiraz Yönetimi</h3>
-        <span>{{ claimsTotalElements() }} iade kaydı</span>
+        <span>Tüm mağazalar · {{ claimsTotalElements() }} iade kaydı</span>
       </div>
     </div>
 
@@ -980,15 +879,15 @@
             </thead>
             <tbody>
               <tr *ngFor="let ci of claim.items">
-                <td>
+                <td data-label="Ürün">
                   <strong>{{ ci.productName }}</strong>
                   <small *ngIf="ci.customerNote">{{ ci.customerNote }}</small>
                 </td>
-                <td><code class="barcode-pill">{{ ci.barcode }}</code></td>
-                <td class="numeric">{{ ci.price }}</td>
-                <td>{{ ci.reasonName }}</td>
-                <td><span class="status-pill" [attr.data-tone]="ci.statusTone">{{ ci.statusLabel }}</span></td>
-                <td *ngIf="canUpdate()">
+                <td data-label="Barkod"><code class="barcode-pill">{{ ci.barcode }}</code></td>
+                <td data-label="Tutar" class="numeric">{{ ci.price }}</td>
+                <td data-label="İade Nedeni">{{ ci.reasonName }}</td>
+                <td data-label="Durum"><span class="status-pill" [attr.data-tone]="ci.statusTone">{{ ci.statusLabel }}</span></td>
+                <td data-label="İşlem" *ngIf="canUpdate()">
                   <div class="line-inline-actions" *ngIf="ci.claimLineItemId">
                     <button type="button" class="mini-pill-btn is-success-pill" (click)="acceptClaim(claim, ci.claimLineItemId)" [disabled]="busyAction() !== null">
                       Kabul
@@ -1128,6 +1027,9 @@
     </div>
 
     <div class="table-wrap price-stock-table store-products-table" *ngIf="storeProducts().length > 0; else emptyStoreProductsState">
+      <label class="store-products-mobile-select">
+        <input type="checkbox" [checked]="allStoreProductsSelected()" (change)="toggleAllStoreProducts()" /> Bu sayfayı seç
+      </label>
       <table>
         <thead>
           <tr>
@@ -1145,7 +1047,7 @@
         </thead>
         <tbody>
           <tr *ngFor="let prod of storeProducts()" [class.is-selected]="selectedStoreProductBarcodes().has(prod.barcode)">
-            <td>
+            <td class="product-select-cell">
               <input
                 type="checkbox"
                 [checked]="selectedStoreProductBarcodes().has(prod.barcode)"
@@ -1153,7 +1055,7 @@
                 [attr.aria-label]="prod.title"
               />
             </td>
-            <td>
+            <td data-label="Ürün">
               <div class="line-product-cell">
                 <div
                   class="line-thumb"
@@ -1173,17 +1075,17 @@
                 </div>
               </div>
             </td>
-            <td>
+            <td data-label="Barkod">
               <button type="button" class="barcode-copy-btn" (click)="copyBarcode(prod.barcode)" title="Barkodu kopyala">
                 <code>{{ prod.barcode }}</code>
                 <i class="fa-regular fa-copy"></i>
               </button>
             </td>
-            <td>
+            <td data-label="Marka / Kategori">
               <strong>{{ prod.brandName }}</strong>
               <small>{{ prod.categoryName }}</small>
             </td>
-            <td class="numeric">
+            <td data-label="Satış Fiyatı" class="numeric">
               <strong>{{ prod.sellingPrice !== null ? (prod.sellingPrice | number:'1.2-2') + ' TL' : '-' }}</strong>
               <small
                 *ngIf="prod.originalPrice !== null && prod.originalPrice !== prod.sellingPrice"
@@ -1192,11 +1094,11 @@
                 Liste: {{ prod.originalPrice | number:'1.2-2' }} TL
               </small>
             </td>
-            <td class="numeric"><strong>{{ prod.stock !== null ? prod.stock : '-' }}</strong></td>
-            <td>
+            <td data-label="Stok" class="numeric"><strong>{{ prod.stock !== null ? prod.stock : '-' }}</strong></td>
+            <td data-label="Durum">
               <span class="status-pill" [attr.data-tone]="prod.statusTone">{{ prod.statusLabel }}</span>
             </td>
-            <td *ngIf="canUpdate()">
+            <td data-label="İşlem" *ngIf="canUpdate()">
               <div class="line-inline-actions">
                 <button
                   type="button"

@@ -1,5 +1,6 @@
-import { Component, input } from '@angular/core';
+import { Component, input, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
 
 import { ApiListTableComponent } from './api-list-table/api-list-table.component';
 import { ApiListTableColumn } from './api-list-table/api-list-table.types';
@@ -8,6 +9,11 @@ import { InvoiceMobileListComponent } from '../edocuments/fatura-islemleri/list/
 import type { InvoiceViewingListItemDto } from '../../../core/api/module-services/fatura-islemleri.service';
 import type { IFurpaWarehouseShippingListItemApiDto } from '@interfaces';
 import { buildWarehouseMovementListColumns } from './api-list-table/api-list-table-column-presets';
+import { TrendyolGoListComponent } from '../integration/trendyol-go/list/trendyol-go-list.component';
+import { AuthService } from '../../../core/auth/services/auth.service';
+import { EntegrasyonIslemleriService } from '../../../core/api/module-services/entegrasyon-islemleri.service';
+import { AppConfirmDialogService } from '../../../core/ui/app-confirm-dialog/app-confirm-dialog.service';
+import { DocumentPrintService } from './document-print/document-print.service';
 
 const QUERY_TEMPLATE = `<section class="lookup-page"><section class="query-panel no-warehouse-filter">
   <label class="field field-main"><span>Arama</span><input value="Urun veya cari adi" /></label>
@@ -244,6 +250,86 @@ const ROW: DocumentRow = { date: '2026-12-18', reference: 'F110-12345',
 
 describe('Responsive operational layouts', () => {
   afterEach(() => document.querySelectorAll('.responsive-test-viewport').forEach((frame) => frame.remove()));
+
+  function trendyolFixture() {
+    TestBed.configureTestingModule({ imports: [TrendyolGoListComponent], providers: [
+      { provide: AuthService, useValue: {
+        currentUser: signal({ permissions: ['orders-view', 'store-products-view']
+          .map(action => `entegrasyon-islemleri.trendyol-go.${action}`) }),
+        getTaskPermissionCodes: () => [], getTaskPermissionKeys: () => []
+      } },
+      { provide: EntegrasyonIslemleriService, useValue: {
+        getTrendyolGoStatus: () => of({ isConnected: true }),
+        getTrendyolGoStores: () => of([{ storeId: 1, warehouseNo: 110, storeName: 'KESTEL PREMIUM UZUN MAGAZA ADI' }]),
+        getTrendyolGoOrders: () => of({ content: Array.from({length: 25}, (_, i) => ({
+          id: `PACKAGE-123456789-${i}`, orderNumber: `ORDER-123456789-${i}`, storeId: 1,
+          status: 'Created', customerFirstName: 'Uzun Musteri', customerLastName: 'Soyadi', totalPrice: 1234.5,
+          lines: [{ id: 'line-1', barcode: '8690123456789', productName: 'Uzun urun ismi', quantity: 2, price: 49.9 }]
+        })) }),
+        getTrendyolGoProducts: () => of({ content: Array.from({length: 25}, () => ({
+          barcode: '8690123456789', title: 'UZUN URUN ISMI GIDA IHTIYAC MADDELERI 500 GR',
+          brandName: 'Uzun Marka Adi', categoryName: 'Gida ve Ihtiyac Maddeleri', stockCode: '001234',
+          sellingPrice: 49.9, stock: 25, onSale: true
+        })) })
+      } },
+      { provide: AppConfirmDialogService, useValue: {} },
+      { provide: DocumentPrintService, useValue: {} }
+    ] });
+    const fixture = TestBed.createComponent(TrendyolGoListComponent);
+    fixture.detectChanges();
+    fixture.nativeElement.style.display = 'block';
+    return fixture;
+  }
+
+  for (const [width, fontSize] of [[360, 16], [768, 16], [1024, 16], [1366, 16], [1920, 16], [1366, 20]]) {
+    it(`fits Trendyol Go lists at ${width}px with ${fontSize}px root text`, async () => {
+      const fixture = trendyolFixture();
+      if (width > 1100) fixture.nativeElement.style.width = `${width - 256}px`;
+      const view = await atViewport(fixture.nativeElement, width, 768, fontSize);
+      expect(view.document.documentElement.scrollWidth).toBeLessThanOrEqual(width + 1);
+      expect(view.root.querySelectorAll('.order-card').length).toBe(25);
+      expect(view.root.querySelectorAll('.order-card.is-expanded').length).toBe(0);
+      expect(view.root.querySelector('.order-card')!.getBoundingClientRect().top).toBeLessThan(688);
+      const toggleDisplay = view.window.getComputedStyle(view.root.querySelector('.orders-filter-toggle')!).display;
+      expect(toggleDisplay === 'none').toBe(view.root.querySelector('.trendyol-page')!.clientWidth > 700);
+      for (const selector of ['.page-header', '.orders-filter-row', '.order-card-header']) {
+        const element = view.root.querySelector(selector) as HTMLElement;
+        expect(element.scrollWidth).withContext(selector).toBeLessThanOrEqual(element.clientWidth + 1);
+        expect(element.getBoundingClientRect().right).withContext(selector).toBeLessThanOrEqual(width + 1);
+      }
+      (fixture.nativeElement.querySelector('.orders-filter-toggle') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      const expanded = await atViewport(fixture.nativeElement, width, 768, fontSize);
+      const filters = expanded.root.querySelector('.orders-filter-row') as HTMLElement;
+      expect(filters.clientHeight).toBeGreaterThan(0);
+      expect(filters.scrollWidth).toBeLessThanOrEqual(filters.clientWidth + 1);
+      const select = fixture.nativeElement.querySelector('.navigation-mobile select') as HTMLSelectElement;
+      select.value = 'store-products';
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      const productsView = await atViewport(fixture.nativeElement, width, 768, fontSize);
+      const table = productsView.root.querySelector('.store-products-table') as HTMLElement;
+      expect(table.querySelectorAll('tbody tr').length).toBe(25);
+      expect(table.getBoundingClientRect().right).withContext(
+        [table, table.parentElement!, productsView.root.querySelector('.trendyol-page')!].map(element => {
+          const rect = element.getBoundingClientRect();
+          const style = productsView.window.getComputedStyle(element);
+          return `${element.className}: ${rect.left},${rect.width}; ${style.display}; min=${style.minWidth}; grid=${style.gridTemplateColumns}`;
+        }).join(' / ')
+      ).toBeLessThanOrEqual(width + 1);
+      expect(productsView.document.documentElement.scrollWidth).toBeLessThanOrEqual(width + 1);
+      const title = table.querySelector('.line-product-info strong') as HTMLElement;
+      expect(Number.parseFloat(productsView.window.getComputedStyle(title).fontSize)).toBeGreaterThanOrEqual(14);
+      if (productsView.window.getComputedStyle(table.querySelector('thead')!).display === 'none') {
+        expect(table.scrollWidth).toBeLessThanOrEqual(table.clientWidth + 1);
+        const last = table.querySelector('tbody tr:last-child') as HTMLElement;
+        expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(table.getBoundingClientRect().bottom + 1);
+        for (const cell of Array.from(table.querySelectorAll<HTMLElement>('tbody tr:first-child td'))) {
+          expect(cell.scrollWidth).withContext(cell.dataset['label'] || cell.className).toBeLessThanOrEqual(cell.clientWidth + 1);
+        }
+      }
+    });
+  }
 
   function tableFixture() {
     TestBed.configureTestingModule({ imports: [ApiListTableComponent],

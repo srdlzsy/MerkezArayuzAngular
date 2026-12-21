@@ -1,0 +1,162 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Subject, of } from 'rxjs';
+import { AuthService } from '../../../../../core/auth/services/auth.service';
+import { EntegrasyonIslemleriService, type TrendyolGoJsonDto } from '../../../../../core/api/module-services/entegrasyon-islemleri.service';
+import { AppConfirmDialogService } from '../../../../../core/ui/app-confirm-dialog/app-confirm-dialog.service';
+import { DocumentPrintService } from '../../../core/document-print/document-print.service';
+import { TrendyolGoListComponent } from './trendyol-go-list.component';
+
+describe('TrendyolGoListComponent scope and navigation', () => {
+  let service: jasmine.SpyObj<EntegrasyonIslemleriService>;
+  const stores = [
+    { storeId: 1, storeName: 'Birinci Magaza', warehouseNo: 110 },
+    { storeId: 2, storeName: 'Ikinci Magaza', warehouseNo: 120 }
+  ];
+
+  beforeEach(() => {
+    service = jasmine.createSpyObj<EntegrasyonIslemleriService>('service', [
+      'getTrendyolGoStatus', 'getTrendyolGoStores', 'getTrendyolGoOrders',
+      'getTrendyolGoProducts', 'getTrendyolGoClaims', 'getTrendyolGoOrderByNumber', 'getTrendyolGoInvoiceAmount'
+    ]);
+    service.getTrendyolGoStatus.and.returnValue(of({ isConnected: true }));
+    service.getTrendyolGoStores.and.returnValue(of(stores));
+    service.getTrendyolGoOrders.and.returnValue(of({ content: [] }));
+    service.getTrendyolGoProducts.and.returnValue(of({ content: [] }));
+    service.getTrendyolGoClaims.and.returnValue(of({ content: [] }));
+    service.getTrendyolGoOrderByNumber.and.returnValue(of({ orderNumber: 'ORDER-1', id: 'pkg-1' }));
+    TestBed.configureTestingModule({
+      imports: [TrendyolGoListComponent],
+      providers: [
+        { provide: EntegrasyonIslemleriService, useValue: service },
+        { provide: AuthService, useValue: {
+          currentUser: signal({ permissions: ['orders-view', 'claims-view', 'store-products-view']
+            .map(action => `entegrasyon-islemleri.trendyol-go.${action}`) }),
+          getTaskPermissionCodes: () => [], getTaskPermissionKeys: () => []
+        } },
+        { provide: AppConfirmDialogService, useValue: { confirm: () => Promise.resolve(true) } },
+        { provide: DocumentPrintService, useValue: {} }
+      ]
+    });
+  });
+
+  function create() {
+    const fixture = TestBed.createComponent(TrendyolGoListComponent);
+    fixture.detectChanges();
+    return { fixture, component: fixture.componentInstance as any };
+  }
+
+  it('loads orders after selecting the first store, without a spurious startup error', () => {
+    const { component } = create();
+    expect(service.getTrendyolGoOrders).toHaveBeenCalledTimes(1);
+    expect(service.getTrendyolGoOrders.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ storeId: 1, size: 25 }));
+    expect(component.feedback()?.tone).not.toBe('error');
+    expect(component.lastOrdersLoad().scope).toBe('Birinci Magaza');
+  });
+
+  it('cancels old store products and starts the newly selected store even while loading', () => {
+    const first = new Subject<TrendyolGoJsonDto>();
+    const second = new Subject<TrendyolGoJsonDto>();
+    service.getTrendyolGoProducts.and.returnValues(first, second);
+    const { component } = create();
+    component.openView('store-products');
+    expect(first.observed).toBeTrue();
+
+    component.filterForm.controls.storeId.setValue(2);
+    expect(first.observed).toBeFalse();
+    expect(second.observed).toBeTrue();
+    expect(component.storeProductsLoading()).toBeTrue();
+    expect(service.getTrendyolGoProducts.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ storeId: 2, size: 25 }));
+
+    second.next({ content: [{ barcode: 'NEW', title: 'New store product' }] });
+    second.complete();
+    first.next({ content: [{ barcode: 'OLD', title: 'Old store product' }] });
+    expect(component.storeProducts().map((item: { barcode: string }) => item.barcode)).toEqual(['NEW']);
+    expect(component.storeProductsLoading()).toBeFalse();
+  });
+
+  it('replaces a slow order request when a second date preset is chosen', () => {
+    const { component } = create();
+    const slow = new Subject<TrendyolGoJsonDto>();
+    service.getTrendyolGoOrders.and.returnValues(slow, of({ content: [{ orderNumber: 'LATEST' }] }));
+    component.setOrderDatePreset('last7days');
+    expect(slow.observed).toBeTrue();
+    component.setOrderDatePreset('today');
+    expect(slow.observed).toBeFalse();
+    slow.next({ content: [{ orderNumber: 'OLD' }] });
+    expect(component.orders()[0]['orderNumber']).toBe('LATEST');
+    expect(component.expandedOrderKeys().size).toBe(0);
+  });
+
+  it('refreshes the active claims or products tab rather than unrelated orders', () => {
+    const { component } = create();
+    component.openView('claims');
+    service.getTrendyolGoOrders.calls.reset();
+    service.getTrendyolGoClaims.calls.reset();
+    component.refreshPage();
+    expect(service.getTrendyolGoClaims).toHaveBeenCalledTimes(1);
+    expect(service.getTrendyolGoOrders).not.toHaveBeenCalled();
+    component.openView('store-products');
+    service.getTrendyolGoProducts.calls.reset();
+    component.refreshPage();
+    expect(service.getTrendyolGoProducts).toHaveBeenCalledTimes(1);
+    expect(service.getTrendyolGoOrders).not.toHaveBeenCalled();
+  });
+
+  it('keeps the loaded date scope when query fields are edited without fetching', () => {
+    const { component } = create();
+    const loaded = component.lastOrdersLoad();
+    component.filterForm.controls.startDate.setValue('2026-01-01');
+    expect(component.lastOrdersLoad()).toBe(loaded);
+    expect(service.getTrendyolGoOrders).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancels order-number searches when the store changes', () => {
+    const { component } = create();
+    const pending = new Subject<TrendyolGoJsonDto>();
+    service.getTrendyolGoOrderByNumber.and.returnValue(pending);
+    component.orderNumberSearch.set('ORDER-1');
+    component.searchOrderByNumber();
+    expect(pending.observed).toBeTrue();
+    component.filterForm.controls.storeId.setValue(2);
+    expect(pending.observed).toBeFalse();
+    expect(component.loadingDetail()).toBeFalse();
+  });
+
+  it('does not put an old order invoice amount into a newly selected order', () => {
+    const { component } = create();
+    const oldLimits = new Subject<TrendyolGoJsonDto>();
+    service.getTrendyolGoInvoiceAmount.and.returnValues(oldLimits, of({ invoiceAmount: 200 }));
+    component.prepareInvoice({ id: 'order-1', orderId: 'order-1', orderNumber: 'FIRST' });
+    component.prepareInvoice({ id: 'order-2', orderId: 'order-2', orderNumber: 'SECOND' });
+    oldLimits.next({ invoiceAmount: 999 });
+    oldLimits.complete();
+    expect(component.invoiceForm.controls.invoiceAmount.value).toBe(200);
+  });
+
+  it('shows a direct order lookup separately from the previous date-scoped page', () => {
+    const { component } = create();
+    component.orderNumberSearch.set('ORDER-1');
+    component.orderCustomerSearch.set('unrelated customer');
+    component.searchOrderByNumber();
+    expect(component.orders().length).toBe(1);
+    expect(component.lastOrdersLoad().scope).toBe('Sipariş No: ORDER-1');
+    expect(component.lastOrdersLoad().startDate).toBe('');
+    expect(component.orderCustomerSearch()).toBe('');
+  });
+
+  it('does not navigate to a view without its permission', () => {
+    const { component } = create();
+    component.openView('management');
+    expect(component.activeView()).toBe('orders');
+  });
+
+  it('cancels outstanding list reads when leaving the page', () => {
+    const { component, fixture } = create();
+    const pending = new Subject<TrendyolGoJsonDto>();
+    service.getTrendyolGoProducts.and.returnValue(pending);
+    component.openView('store-products');
+    fixture.destroy();
+    expect(pending.observed).toBeFalse();
+  });
+});
