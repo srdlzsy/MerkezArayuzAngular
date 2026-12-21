@@ -435,7 +435,7 @@ export class FaturaIslemleriListComponent {
     includeStatuses: new FormControl<boolean>(false, {
       nonNullable: true
     }),
-    checkMikroStatus: new FormControl<boolean>(false, {
+    checkMikroStatus: new FormControl<boolean>(true, {
       nonNullable: true
     })
   });
@@ -1014,7 +1014,7 @@ export class FaturaIslemleriListComponent {
       searchField: '',
       searchText: '',
       includeStatuses: false,
-      checkMikroStatus: false
+      checkMikroStatus: this.viewingFilterForm.controls.checkMikroStatus.defaultValue
     });
     this.clearViewingTableFilters();
     this.applyViewingFilters();
