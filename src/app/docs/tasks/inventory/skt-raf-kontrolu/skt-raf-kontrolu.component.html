@@ -221,6 +221,20 @@
                 <code>{{ row.stockCode }}</code>
                 <span class="barcode-meta" *ngIf="row.barcode">{{ row.barcode }}</span>
               </div>
+              <div class="movement-summary" *ngIf="movementEstimateByFirstRow().get(row.batchId) as estimate"
+                   title="Ürün toplamına ait yaklaşık hesap. Mikro hareketleri SKT partisini belirtmez; raf miktarıyla mağaza hareketleri farklı olabilir.">
+                <ng-container *ngIf="estimate.status === 'Ready' || estimate.status === 'RecheckRequired'; else estimateUnavailable">
+                  <span>Gözlenen {{ estimate.observedQuantity | number: '1.0-3' }}</span>
+                  <span>+ Giriş {{ estimate.enteredQuantity | number: '1.0-3' }}</span>
+                  <span>- Çıkış {{ estimate.exitedQuantity | number: '1.0-3' }}</span>
+                  <strong>Tahmini kalan {{ estimate.estimatedRemaining | number: '1.0-3' }} {{ row.unitName }}</strong>
+                  <span *ngIf="estimate.status === 'RecheckRequired'">Yeniden kontrol edin</span>
+                </ng-container>
+                <ng-template #estimateUnavailable>
+                  <span *ngIf="estimate.status === 'DifferentCheckTimes'">SKT'ler farklı zamanlarda sayıldı; toplam tahmin için yeniden kontrol edin.</span>
+                  <span *ngIf="estimate.status === 'Unavailable'">Mikro hareketleri şu an hesaplanamadı.</span>
+                </ng-template>
+              </div>
             </div>
           </td>
           <td class="col-skt">

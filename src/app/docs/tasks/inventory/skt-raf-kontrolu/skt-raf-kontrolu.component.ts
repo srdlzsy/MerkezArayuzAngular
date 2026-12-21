@@ -17,6 +17,7 @@ import type {
   ExpiryShelfCreateHttpRequest,
   ExpiryShelfListItemDto,
   ExpiryShelfListResponse,
+  ExpiryShelfMovementEstimateDto,
   ExpiryShelfStatus,
   ExpiryShelfSuggestionDto,
 } from '@interfaces';
@@ -112,6 +113,20 @@ export class SktRafKontroluComponent implements OnInit {
       !!this.expiryTo() ||
       (this.canUseAllWarehouses() && !!this.warehouseNo().trim()),
   );
+  protected readonly movementEstimateByFirstRow = computed(() => {
+    const response = this.response();
+    const result = new Map<string, ExpiryShelfMovementEstimateDto>();
+    const estimates = new Map<string, ExpiryShelfMovementEstimateDto>((response?.movementEstimates ?? []).map(item =>
+      [`${item.warehouseNo}:${item.stockCode}`, item]));
+    const seen = new Set<string>();
+    for (const row of response?.items ?? []) {
+      const key = `${row.warehouseNo}:${row.stockCode}`;
+      const estimate = estimates.get(key);
+      if (estimate && !seen.has(key)) result.set(row.batchId, estimate);
+      seen.add(key);
+    }
+    return result;
+  });
 
   ngOnInit(): void {
     this.load();
@@ -127,6 +142,7 @@ export class SktRafKontroluComponent implements OnInit {
         search: this.search().trim() || null,
         expiryTo: this.expiryTo() || null,
         take: 500,
+        includeMovementEstimates: true,
       })
       .pipe(
         takeUntilDestroyed(this.destroyRef),

@@ -46,6 +46,21 @@ describe('SKT date tracking', () => {
     return { fixture, component: fixture.componentInstance as any };
   }
 
+  it('requests product movement estimates and shows one summary for multiple SKT dates', () => {
+    service.getExpiryShelfChecks.and.returnValue(of({
+      totalCount: 2,
+      items: [row, { ...row, batchId: 'batch-2', expiryDate: '2027-01-05', quantity: 15 }],
+      summary: { expired: 0, critical: 0, approaching: 0, recheckDue: 0, tracked: 2, safe: 0 },
+      movementEstimates: [{ warehouseNo: 116, stockCode: '001', observedQuantity: 25,
+        enteredQuantity: 4, exitedQuantity: 7, estimatedRemaining: 22,
+        checkedAtUtc: row.checkedAtUtc, status: 'Ready' }],
+    }));
+    const { fixture } = create();
+    expect(service.getExpiryShelfChecks.calls.mostRecent().args[0].includeMovementEstimates).toBeTrue();
+    expect(fixture.nativeElement.querySelectorAll('.movement-summary').length).toBe(1);
+    expect(fixture.nativeElement.querySelector('.movement-summary').textContent).toContain('22');
+  });
+
   it('requires a reason and sends cancellation without quantity', () => {
     const { component } = create();
     component.openAction(row, 'RecordCancelled');

@@ -654,6 +654,18 @@ export interface ExpiryShelfListResponse {
   totalCount: number;
   summary: ExpiryShelfSummaryDto;
   items: ExpiryShelfListItemDto[];
+  movementEstimates?: ExpiryShelfMovementEstimateDto[] | null;
+}
+
+export interface ExpiryShelfMovementEstimateDto {
+  warehouseNo: number;
+  stockCode: string;
+  observedQuantity: number;
+  enteredQuantity: number | null;
+  exitedQuantity: number | null;
+  estimatedRemaining: number | null;
+  checkedAtUtc: string | null;
+  status: 'Ready' | 'DifferentCheckTimes' | 'RecheckRequired' | 'Unavailable';
 }
 
 export interface ExpiryShelfListHttpRequest {
@@ -663,6 +675,7 @@ export interface ExpiryShelfListHttpRequest {
   expiryFrom?: string | null;
   expiryTo?: string | null;
   take?: number;
+  includeMovementEstimates?: boolean;
 }
 
 export interface ExpiryShelfSuggestionDto {

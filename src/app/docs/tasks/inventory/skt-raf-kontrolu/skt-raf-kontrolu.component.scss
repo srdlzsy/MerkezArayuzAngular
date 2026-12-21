@@ -529,6 +529,21 @@ tbody tr {
   }
 }
 
+.movement-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.45rem;
+  margin-top: 0.24rem;
+  color: #475569;
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+
+  strong {
+    color: #0f766e;
+    font-size: inherit;
+  }
+}
+
 .product-meta {
   display: flex;
   align-items: center;
