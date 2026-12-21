@@ -50,6 +50,13 @@ export interface ApiListQueryAction {
   title?: string;
 }
 
+interface LoadedListQuery {
+  startDate: string;
+  endDate: string;
+  adminWarehouseNo: string;
+  warehouseLabel: string;
+}
+
 @Directive()
 export abstract class ApiTaskListPageBase<
   Row extends object,
@@ -92,6 +99,17 @@ export abstract class ApiTaskListPageBase<
   protected readonly elapsedLoadingSeconds = signal(0);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly lastLoadedAt = signal<string | null>(null);
+  protected readonly loadedQuery = signal<LoadedListQuery | null>(null);
+  protected readonly hasUnappliedQuery = computed(() => {
+    const loaded = this.loadedQuery();
+    return !!loaded && (loaded.startDate !== this.startDate().trim() ||
+      loaded.endDate !== this.endDate().trim() ||
+      loaded.adminWarehouseNo !== this.adminWarehouseNo().trim());
+  });
+  protected readonly loadedQueryLabel = computed(() => {
+    const query = this.loadedQuery();
+    return query ? `${query.warehouseLabel} / ${query.startDate} - ${query.endDate}` : '';
+  });
   protected readonly allWarehousesPermissionCode = computed(() =>
     buildAllWarehousesPermissionCode(this.page.id, this.page.baseRouteOrFile)
   );
@@ -987,6 +1005,10 @@ export abstract class ApiTaskListPageBase<
   protected loadRows(): void {
     const zamanlama = this.zamanlama().trim();
     const warehouseNo = this.resolveListWarehouseNo();
+    const query: LoadedListQuery = {
+      startDate: this.startDate().trim(), endDate: this.endDate().trim(),
+      adminWarehouseNo: this.adminWarehouseNo().trim(), warehouseLabel: this.selectedWarehouseLabel()
+    };
 
     if (!zamanlama) {
       this.rows.set([]);
@@ -1025,9 +1047,10 @@ export abstract class ApiTaskListPageBase<
             return;
           }
 
-          this.persistQueryFilters();
+          this.persistQueryFilters(query);
           const preparedRows = this.prepareRows(rows ?? []);
           this.rows.set(preparedRows);
+          this.loadedQuery.set(query);
 
           if (this.supportsBulkDocumentPrint()) {
             const availableKeys = new Set(
@@ -1395,16 +1418,18 @@ export abstract class ApiTaskListPageBase<
     }
   }
 
-  private persistQueryFilters(): void {
+  private persistQueryFilters(query: LoadedListQuery): void {
     const storageKey = this.getFilterStorageKey();
 
     if (!storageKey || typeof sessionStorage === 'undefined') {
       return;
     }
 
-    const rangeDays = this.getDateRangeDays(this.startDate().trim(), this.endDate().trim());
+    const rangeDays = this.getDateRangeDays(query.startDate, query.endDate);
+    const isDefault = query.startDate === this.getInitialStartDate() &&
+      query.endDate === this.getInitialEndDate() && !query.adminWarehouseNo;
     if (
-      !this.hasCustomQueryFilters() ||
+      isDefault ||
       rangeDays === null ||
       rangeDays > this.maxSafeAutoRangeDays
     ) {
@@ -1416,9 +1441,9 @@ export abstract class ApiTaskListPageBase<
       sessionStorage.setItem(
         storageKey,
         JSON.stringify({
-          startDate: this.startDate().trim(),
-          endDate: this.endDate().trim(),
-          adminWarehouseNo: this.adminWarehouseNo().trim(),
+          startDate: query.startDate,
+          endDate: query.endDate,
+          adminWarehouseNo: query.adminWarehouseNo,
           defaultStartDate: this.getInitialStartDate(),
           defaultEndDate: this.getInitialEndDate()
         })

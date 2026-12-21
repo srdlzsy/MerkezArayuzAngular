@@ -3,8 +3,8 @@
     <article class="query-card has-responsive-query" [class.query-is-open]="queryControlsExpanded()">
       <div class="query-summary">
         <div class="query-summary-period">
-          <strong>{{ startDate() | date: 'dd.MM.yyyy' }}<ng-container *ngIf="startDate() !== endDate()"> - {{ endDate() | date: 'dd.MM.yyyy' }}</ng-container></strong>
-          <small>{{ selectedWarehouseLabel() }}</small>
+          <strong>{{ (loadedQuery()?.startDate || startDate()) | date: 'dd.MM.yyyy' }}<ng-container *ngIf="(loadedQuery()?.startDate || startDate()) !== (loadedQuery()?.endDate || endDate())"> - {{ (loadedQuery()?.endDate || endDate()) | date: 'dd.MM.yyyy' }}</ng-container></strong>
+          <small>{{ loadedQuery()?.warehouseLabel || selectedWarehouseLabel() }}</small>
         </div>
         <button type="button" class="query-summary-button" title="Filtreler" aria-label="Filtreler"
           [attr.aria-expanded]="queryControlsExpanded()" [class.is-active]="hasCustomQueryFilters()"
@@ -176,6 +176,14 @@
       </div>
     </article>
 
+    <div class="loaded-list-context" *ngIf="loadedQuery() && !isLoading()">
+      <span>{{ loadedQuery()?.warehouseLabel }} · {{ loadedQuery()?.startDate | date:'dd.MM.yyyy' }} - {{ loadedQuery()?.endDate | date:'dd.MM.yyyy' }}</span>
+      <small *ngIf="lastLoadedAt()">Son yükleme: {{ lastLoadedAt() | date:'HH:mm' }}</small>
+      <button type="button" class="task-action task-action-primary" *ngIf="hasUnappliedQuery()" (click)="submitQueryFilters()">
+        <i class="fa-solid fa-filter" aria-hidden="true"></i> Filtreleri Uygula
+      </button>
+    </div>
+
     <article class="state-card state-card-info" *ngIf="safeCreatePendingRecords().length as pendingCount">
       <h3>Bekleyen Guvenli Kayitlar ({{ pendingCount }})</h3>
       <div class="task-list">
@@ -275,7 +283,7 @@
       [fitToWidth]="fitTableToWidth"
       [filterPlaceholder]="getTableFilterPlaceholder()"
       [printTitle]="current.title"
-      [printSubtitle]="selectedWarehouseLabel() + ' / ' + startDate() + ' - ' + endDate()"
+      [printSubtitle]="loadedQueryLabel()"
       [additionalActions]="getAdditionalRowActions()"
       [showSelection]="shouldShowTableSelection()"
       [selectedRowKeys]="getTableSelectedRowKeys()"

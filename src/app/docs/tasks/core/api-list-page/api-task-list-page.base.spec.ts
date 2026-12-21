@@ -2,7 +2,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { Component, signal } from '@angular/core';
 import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
-import { delay, finalize, of, throwError } from 'rxjs';
+import { Subject, delay, finalize, of, throwError } from 'rxjs';
 import type { Observable } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/services/auth.service';
@@ -113,6 +113,40 @@ describe('ApiTaskListPageBase', () => {
     expect(component.rows()).toEqual([{ seri: 'A', sira: 1, durumu: 'Hazir' }]);
     expect(component.totalCount()).toBe(1);
     expect(component.requestPath()).toContain('/api/test-task?StartDate=');
+  });
+
+  it('keeps the print scope bound to loaded rows until new filters have actually loaded', () => {
+    const fixture = TestBed.createComponent(TestListPageComponent);
+    const component = fixture.componentInstance as any;
+    component.responses.push(of([{ seri: 'OLD', sira: 1 }]), of([{ seri: 'NEW', sira: 2 }]));
+    fixture.detectChanges();
+    const loaded = component.loadedQueryLabel();
+    component.updateStartDate(component.getRelativeDate(-6));
+    component.updateAdminWarehouseNo('120');
+    expect(component.hasUnappliedQuery()).toBeTrue();
+    expect(component.loadedQueryLabel()).toBe(loaded);
+    expect(component.rows()[0].seri).toBe('OLD');
+    component.loadRows();
+    expect(component.hasUnappliedQuery()).toBeFalse();
+    expect(component.loadedQueryLabel()).toContain(component.getRelativeDate(-6));
+    expect(component.rows()[0].seri).toBe('NEW');
+  });
+
+  it('persists the requested filter snapshot rather than edits made during a slow request', () => {
+    const fixture = TestBed.createComponent(TestListPageComponent);
+    const component = fixture.componentInstance as any;
+    const pending = new Subject<TestRow[]>();
+    component.responses.push(of([]), pending);
+    fixture.detectChanges();
+    component.applyDatePreset('last7');
+    const requestedDate = component.startDate();
+    component.updateStartDate(component.getRelativeDate(-3));
+    pending.next([{ seri: 'RESULT', sira: 1 }]);
+    pending.complete();
+    expect(component.loadedQuery().startDate).toBe(requestedDate);
+    expect(component.hasUnappliedQuery()).toBeTrue();
+    const stored = JSON.parse(sessionStorage.getItem(sessionStorage.key(0)!)!);
+    expect(stored.startDate).toBe(requestedDate);
   });
 
   it('uses the standard date range for every list page', () => {
