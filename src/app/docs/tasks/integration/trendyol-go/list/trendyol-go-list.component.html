@@ -29,6 +29,7 @@
       </div>
 
       <button
+        *ngIf="canViewManagement()"
         type="button"
         class="secondary-button header-test-btn"
         title="Seçili mağaza bağlantısını kontrol et"
@@ -43,7 +44,7 @@
         type="button"
         class="icon-button header-refresh"
         title="Durumu yenile"
-        (click)="loadConnectionStatus(); loadStores(); loadBatchWorkflows()"
+        (click)="refreshPage()"
         [disabled]="loadingStatus() || loadingBatchWorkflows() || loadingStores()"
       >
         <i
@@ -57,7 +58,7 @@
   <section
     class="branch-sync-global-alert"
     [class.is-terminal]="branchPosFailedTasks().length > 0"
-    *ngIf="!branchAlertDismissed() && (branchPosFailedTasks().length > 0 || branchPosRetryTasks().length > 0)"
+    *ngIf="canViewWorkflows() && !branchAlertDismissed() && (branchPosFailedTasks().length > 0 || branchPosRetryTasks().length > 0)"
   >
     <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
     <div class="branch-sync-global-copy">
@@ -96,6 +97,7 @@
   <!-- COMPACT INTERACTIVE KPI STRIP -->
   <section class="overview-strip is-compact-strip" aria-label="Trendyol Go özeti">
     <button
+      *ngIf="canViewOrders()"
       type="button"
       class="overview-item is-interactive"
       [class.is-selected]="activeView() === 'orders'"
@@ -109,6 +111,7 @@
     </button>
 
     <button
+      *ngIf="canViewPriceStock()"
       type="button"
       class="overview-item is-interactive"
       [class.is-selected]="activeView() === 'price-stock'"
@@ -122,6 +125,7 @@
     </button>
 
     <button
+      *ngIf="canViewWorkflows()"
       type="button"
       class="overview-item is-interactive"
       [class.is-selected]="activeView() === 'workflows' && workflowFilter() === 'active'"
@@ -143,6 +147,7 @@
     </button>
 
     <button
+      *ngIf="canViewWorkflows()"
       type="button"
       class="overview-item is-interactive"
       [class.has-issue]="issueWorkflowCount() > 0"
@@ -160,6 +165,7 @@
     </button>
 
     <button
+      *ngIf="canViewWorkflows()"
       type="button"
       class="overview-item is-interactive"
       [class.is-selected]="activeView() === 'workflows' && workflowFilter() === 'succeeded'"
@@ -197,44 +203,44 @@
 
   <!-- PRIMARY NAVIGATION TABS -->
   <nav class="view-tabs" aria-label="Trendyol Go bölümleri">
-    <button type="button" [class.is-active]="activeView() === 'orders'" (click)="activeView.set('orders')">
+    <button *ngIf="canViewOrders()" type="button" [class.is-active]="activeView() === 'orders'" (click)="activeView.set('orders')">
       <i class="fa-solid fa-bag-shopping"></i>
       <span>Siparişler</span>
       <small *ngIf="orders().length">{{ orders().length }}</small>
     </button>
-    <button type="button" [class.is-active]="activeView() === 'claims'" (click)="openClaimsTab()">
+    <button *ngIf="canViewClaims()" type="button" [class.is-active]="activeView() === 'claims'" (click)="openClaimsTab()">
       <i class="fa-solid fa-rotate-left"></i>
       <span>İadeler</span>
       <small *ngIf="claimsTotalElements()">{{ claimsTotalElements() }}</small>
     </button>
-    <button type="button" [class.is-active]="activeView() === 'price-stock'" (click)="activeView.set('price-stock')">
+    <button *ngIf="canViewPriceStock()" type="button" [class.is-active]="activeView() === 'price-stock'" (click)="activeView.set('price-stock')">
       <i class="fa-solid fa-tags"></i>
       <span>Fiyat &amp; Stok</span>
       <small *ngIf="activeWorkflowCount()">{{ activeWorkflowCount() }}</small>
     </button>
-    <button type="button" [class.is-active]="activeView() === 'store-products'" (click)="openStoreProductsTab()">
+    <button *ngIf="canViewStoreProducts()" type="button" [class.is-active]="activeView() === 'store-products'" (click)="openStoreProductsTab()">
       <i class="fa-solid fa-store"></i>
       <span>Mağaza Ürünleri</span>
       <small *ngIf="storeProductsTotalElements()">{{ storeProductsTotalElements() }}</small>
     </button>
-    <button type="button" [class.is-active]="activeView() === 'catalog-sync'" (click)="activeView.set('catalog-sync')">
+    <button *ngIf="canViewCatalog()" type="button" [class.is-active]="activeView() === 'catalog-sync'" (click)="activeView.set('catalog-sync')">
       <i class="fa-solid fa-boxes-stacked"></i>
       <span>Katalog</span>
       <small *ngIf="catalogSyncPreview()?.readyCount as rCount">{{ rCount }}</small>
     </button>
-    <button type="button" [class.is-active]="activeView() === 'workflows'" (click)="activeView.set('workflows')">
+    <button *ngIf="canViewWorkflows()" type="button" [class.is-active]="activeView() === 'workflows'" (click)="activeView.set('workflows')">
       <i class="fa-solid fa-layer-group"></i>
       <span>İşlem Takibi</span>
       <small [class.issue-count]="issueWorkflowCount() > 0" *ngIf="batchWorkflows().length">
         {{ batchWorkflows().length }}
       </small>
     </button>
-    <button type="button" [class.is-active]="activeView() === 'management'" (click)="openManagement()">
+    <button *ngIf="canViewManagement()" type="button" [class.is-active]="activeView() === 'management'" (click)="openManagement()">
       <i class="fa-solid fa-gear"></i>
       <span>Yönetim</span>
       <small *ngIf="managementOverview()?.categoryMappings?.length as mappingCount">{{ mappingCount }}</small>
     </button>
-    <button type="button" [class.is-active]="activeView() === 'advanced'" (click)="activeView.set('advanced')">
+    <button *ngIf="canViewAdvanced()" type="button" [class.is-active]="activeView() === 'advanced'" (click)="activeView.set('advanced')">
       <i class="fa-solid fa-sliders"></i>
       <span>Diğer İşlemler</span>
     </button>
@@ -248,6 +254,7 @@
       <div class="control-band-top">
         <div class="orders-scope-toggle" role="group" aria-label="Sipariş mağaza kapsamı">
           <button
+            *ngIf="canAccessAllStores()"
             type="button"
             class="scope-toggle-btn"
             [class.is-active]="ordersScope() === 'all'"

@@ -105,6 +105,39 @@ import {
   WAREHOUSE_ORDER_LINE_FIELDS
 } from './mikro-evrak-duzenleme.helpers';
 
+const PERMISSION_PREFIX = 'duzeltme-islemleri.mikro-evrak-duzenleme';
+const TAB_PERMISSION_ACTIONS: Record<EditorTab, { view: string; manage: string; delete?: string }> = {
+  'stock-card': { view: 'stock-card-view', manage: 'stock-card-manage' },
+  'warehouse-card': { view: 'warehouse-card-view', manage: 'warehouse-card-manage' },
+  'customer-card': { view: 'customer-card-view', manage: 'customer-card-manage' },
+  'stock-movement': {
+    view: 'stock-movement-view',
+    manage: 'stock-movement-manage',
+    delete: 'stock-movement-delete'
+  },
+  'inventory-count': { view: 'inventory-count-view', manage: 'inventory-count-manage' },
+  'customer-movement': {
+    view: 'customer-movement-view',
+    manage: 'customer-movement-manage',
+    delete: 'customer-movement-delete'
+  },
+  'company-order': {
+    view: 'company-order-view',
+    manage: 'company-order-manage',
+    delete: 'company-order-delete'
+  },
+  'warehouse-order': {
+    view: 'warehouse-order-view',
+    manage: 'warehouse-order-manage',
+    delete: 'warehouse-order-delete'
+  },
+  'banknote-track': {
+    view: 'banknote-track-view',
+    manage: 'banknote-track-manage',
+    delete: 'banknote-track-delete'
+  }
+};
+
 @Component({
   selector: 'app-mikro-evrak-duzenleme-list',
   standalone: true,
@@ -312,20 +345,24 @@ export class MikroEvrakDuzenlemeListComponent {
     warehouseNo: this.authService.currentUser()?.depoNo ?? null
   };
 
-  protected readonly canList = computed(() =>
-    this.hasPermission('duzeltme-islemleri.mikro-evrak-duzenleme.list')
+  protected readonly visibleTabs = computed(() =>
+    this.tabs.filter((tab) => this.canViewTab(tab.id))
   );
-  protected readonly canDetail = computed(() =>
-    this.hasPermission('duzeltme-islemleri.mikro-evrak-duzenleme.detail')
-  );
+  protected readonly canList = computed(() => this.visibleTabs().length > 0);
+  protected readonly canDetail = computed(() => this.canList());
   protected readonly canUpdate = computed(() =>
-    this.hasPermission('duzeltme-islemleri.mikro-evrak-duzenleme.update')
+    this.hasPermission(`${PERMISSION_PREFIX}.${TAB_PERMISSION_ACTIONS[this.activeTab()].manage}`)
   );
-  protected readonly canDelete = computed(() =>
-    this.hasPermission('duzeltme-islemleri.mikro-evrak-duzenleme.delete')
-  );
+  protected readonly canDelete = computed(() => {
+    const action = TAB_PERMISSION_ACTIONS[this.activeTab()].delete;
+    return !!action && this.hasPermission(`${PERMISSION_PREFIX}.${action}`);
+  });
 
   constructor() {
+    const firstVisibleTab = this.visibleTabs()[0]?.id;
+    if (firstVisibleTab) {
+      this.activeTab.set(firstVisibleTab);
+    }
     this.loadFieldCatalog();
   }
 
@@ -409,6 +446,9 @@ export class MikroEvrakDuzenlemeListComponent {
   );
 
   protected selectTab(tab: EditorTab): void {
+    if (!this.canViewTab(tab)) {
+      return;
+    }
     this.activeTab.set(tab);
     this.feedback.set(null);
     this.lineSearchText.set('');
@@ -2871,6 +2911,10 @@ export class MikroEvrakDuzenlemeListComponent {
       (user?.permissions ?? []).includes(code) ||
       this.authService.getTaskPermissionCodes('mikro-evrak-duzenleme').includes(code)
     );
+  }
+
+  private canViewTab(tab: EditorTab): boolean {
+    return this.hasPermission(`${PERMISSION_PREFIX}.${TAB_PERMISSION_ACTIONS[tab].view}`);
   }
 
   private handleError(error: unknown, fallback: string): void {

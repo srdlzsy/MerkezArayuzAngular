@@ -145,6 +145,19 @@ const PERMISSION_PREFIX = 'entegrasyon-islemleri.trendyol-go';
 const PREVIEW_PAGE_SIZE = 100;
 const DIRECT_STORE_DISPATCH_PARALLELISM = 3;
 
+type TrendyolGoView = 'orders' | 'claims' | 'price-stock' | 'store-products' | 'catalog-sync' | 'workflows' | 'management' | 'advanced';
+
+const VIEW_PERMISSION_ACTIONS: Record<TrendyolGoView, { view: string; manage: string }> = {
+  orders: { view: 'orders-view', manage: 'orders-manage' },
+  claims: { view: 'claims-view', manage: 'claims-manage' },
+  'price-stock': { view: 'price-stock-view', manage: 'price-stock-manage' },
+  'store-products': { view: 'store-products-view', manage: 'store-products-manage' },
+  'catalog-sync': { view: 'catalog-view', manage: 'catalog-manage' },
+  workflows: { view: 'workflows-view', manage: 'workflows-manage' },
+  management: { view: 'management-view', manage: 'management-manage' },
+  advanced: { view: 'advanced-view', manage: 'advanced-manage' }
+};
+
 type FeedbackTone = 'success' | 'error' | 'info';
 
 interface FeedbackState {
@@ -212,7 +225,7 @@ export class TrendyolGoListComponent {
   protected readonly selectedDirectStoreIds = signal<ReadonlySet<number>>(new Set());
   protected readonly multiStorePickerOpen = signal(false);
   protected readonly multiStoreSearch = signal('');
-  protected readonly activeView = signal<'orders' | 'claims' | 'price-stock' | 'store-products' | 'catalog-sync' | 'workflows' | 'management' | 'advanced'>('orders');
+  protected readonly activeView = signal<TrendyolGoView>('orders');
   protected readonly priceStockSubView = signal<'direct' | 'snapshot'>('direct');
   protected readonly directPreview = signal<ITrendyolGoDirectPriceStockPreviewApiDto | null>(null);
   protected readonly directPreviewPage = signal(0);
@@ -393,7 +406,7 @@ export class TrendyolGoListComponent {
   protected readonly orderNumberSearch = signal('');
   protected readonly orderCustomerSearch = signal('');
   protected readonly orderOnlyAlternative = signal(false);
-  protected readonly ordersScope = signal<'all' | 'selected'>('all');
+  protected readonly ordersScope = signal<'all' | 'selected'>('selected');
   protected readonly activeOrderDatePreset = signal<'today' | 'yesterday' | 'last7days' | null>('today');
   protected readonly expandedOrderKeys = signal<ReadonlySet<string>>(new Set());
   protected readonly invoiceOpenOrderKey = signal<string | null>(null);
@@ -414,11 +427,20 @@ export class TrendyolGoListComponent {
   protected readonly loadingDetail = signal(false);
   protected readonly busyAction = signal<string | null>(null);
 
-  protected readonly canList = computed(
-    () => this.authService.hasTaskAccess(TASK_ID) || this.hasPermission('list')
+  protected readonly canViewOrders = computed(() => this.hasPermission('orders-view'));
+  protected readonly canViewClaims = computed(() => this.hasPermission('claims-view'));
+  protected readonly canViewPriceStock = computed(() => this.hasPermission('price-stock-view'));
+  protected readonly canViewStoreProducts = computed(() => this.hasPermission('store-products-view'));
+  protected readonly canViewCatalog = computed(() => this.hasPermission('catalog-view'));
+  protected readonly canViewWorkflows = computed(() => this.hasPermission('workflows-view'));
+  protected readonly canViewManagement = computed(() => this.hasPermission('management-view'));
+  protected readonly canViewAdvanced = computed(() => this.hasPermission('advanced-view'));
+  protected readonly canAccessAllStores = computed(() => this.hasPermission('all-warehouses'));
+  protected readonly canList = computed(() => this.canView(this.activeView()));
+  protected readonly canDetail = computed(() => this.canList());
+  protected readonly canUpdate = computed(() =>
+    this.hasPermission(VIEW_PERMISSION_ACTIONS[this.activeView()].manage)
   );
-  protected readonly canDetail = computed(() => this.canList() || this.hasPermission('detail'));
-  protected readonly canUpdate = computed(() => this.hasPermission('update'));
   protected readonly connectionLabel = computed(() =>
     resolveTrendyolGoConnectionLabel(this.connectionStatus())
   );
@@ -1476,12 +1498,23 @@ export class TrendyolGoListComponent {
         window.clearTimeout(this.catalogPreviewPollTimer);
       }
     });
-    if (this.canList()) {
+    const firstVisibleView = (Object.keys(VIEW_PERMISSION_ACTIONS) as TrendyolGoView[])
+      .find((view) => this.canView(view));
+    if (firstVisibleView) {
+      this.activeView.set(firstVisibleView);
+    }
+    if (!this.canAccessAllStores()) {
+      this.ordersScope.set('selected');
+    }
+
+    if (firstVisibleView) {
       this.loadConnectionStatus();
       this.loadStores();
+    }
+    if (this.canViewOrders()) {
       this.loadOrders(false);
     }
-    if (this.canDetail()) {
+    if (this.canViewWorkflows()) {
       this.loadBatchWorkflows();
     }
 
@@ -1549,6 +1582,17 @@ export class TrendyolGoListComponent {
         error: (error: unknown) =>
           this.setFeedback('error', getErrorMessage(error, 'Baglanti durumu alinamadi.'))
       });
+  }
+
+  protected refreshPage(): void {
+    this.loadConnectionStatus();
+    this.loadStores();
+    if (this.canViewOrders()) {
+      this.loadOrders(false);
+    }
+    if (this.canViewWorkflows()) {
+      this.loadBatchWorkflows();
+    }
   }
 
   protected loadStores(): void {
@@ -2595,6 +2639,7 @@ export class TrendyolGoListComponent {
   }
 
   protected setOrdersScope(scope: 'all' | 'selected'): void {
+    if (scope === 'all' && !this.canAccessAllStores()) return;
     if (this.ordersScope() === scope) return;
     this.ordersScope.set(scope);
     this.filterForm.controls.page.setValue(0);
@@ -5843,7 +5888,7 @@ export class TrendyolGoListComponent {
     return toTrendyolGoTimestamp(value, endOfDay);
   }
 
-  private hasPermission(action: 'list' | 'detail' | 'update'): boolean {
+  private hasPermission(action: string): boolean {
     const user = this.authService.currentUser();
     const permissionCode = `${PERMISSION_PREFIX}.${action}`;
     const permissionKeys = [
@@ -5856,6 +5901,10 @@ export class TrendyolGoListComponent {
       permissionKeys.includes(normalizePermissionCode(permissionCode)) ||
       permissionKeys.includes(normalizePermissionCode(action))
     );
+  }
+
+  private canView(view: TrendyolGoView): boolean {
+    return this.hasPermission(VIEW_PERMISSION_ACTIONS[view].view);
   }
 
   private setFeedback(tone: FeedbackTone, message: string): void {

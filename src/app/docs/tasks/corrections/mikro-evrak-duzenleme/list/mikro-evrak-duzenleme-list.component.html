@@ -101,7 +101,7 @@
 
   <nav class="tab-strip" aria-label="Mikro evrak türleri">
     <button
-      *ngFor="let tab of tabs"
+      *ngFor="let tab of visibleTabs()"
       type="button"
       class="tab-button"
       [class.is-active]="activeTab() === tab.id"

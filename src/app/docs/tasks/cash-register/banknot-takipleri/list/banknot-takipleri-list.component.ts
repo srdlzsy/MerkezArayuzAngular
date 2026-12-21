@@ -242,7 +242,7 @@ export class BanknotTakipleriListComponent {
   protected readonly canDelete = computed(() =>
     currentUserHasPermission(
       this.authService.currentUser(),
-      'duzeltme-islemleri.mikro-evrak-duzenleme.delete'
+      'duzeltme-islemleri.mikro-evrak-duzenleme.banknote-track-delete'
     )
   );
   protected readonly currentWarehouseLabel = computed(() =>
