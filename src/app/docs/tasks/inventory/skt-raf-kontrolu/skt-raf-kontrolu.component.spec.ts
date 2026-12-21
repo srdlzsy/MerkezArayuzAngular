@@ -1,0 +1,103 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+import type { ExpiryShelfListItemDto } from '@interfaces';
+import { StokIslemleriService } from '../../../../core/api/module-services/stok-islemleri.service';
+import { AuthService } from '../../../../core/auth/services/auth.service';
+import { SktRafKontroluComponent } from './skt-raf-kontrolu.component';
+
+describe('SKT date tracking', () => {
+  let service: jasmine.SpyObj<StokIslemleriService>;
+  const permissions = signal({ depoNo: 116, permissions: ['page', 'list', 'detail', 'create', 'update']
+    .map(action => `stok-islemleri.skt-raf-kontrolu.${action}`) });
+  const row: ExpiryShelfListItemDto = {
+    checkId: 'check-1', batchId: 'batch-1', warehouseNo: 116, stockCode: '001', stockName: 'Yogurt',
+    unitName: 'ADET', requiresIntegerQuantity: true, barcode: '8690000000012', expiryDate: '2027-01-01',
+    quantity: 10, daysRemaining: 11, status: 'Tracked', checkedByName: 'Test', checkedAtUtc: '2026-12-21T10:00:00Z',
+    note: null, latestAction: null, latestActionAtUtc: null,
+  };
+
+  beforeEach(() => {
+    permissions.set({ depoNo: 116, permissions: ['page', 'list', 'detail', 'create', 'update']
+      .map(action => `stok-islemleri.skt-raf-kontrolu.${action}`) });
+    service = jasmine.createSpyObj<StokIslemleriService>('service', [
+      'getExpiryShelfChecks', 'searchExpiryShelfSuggestions', 'createExpiryShelfCheck',
+      'addExpiryShelfAction', 'getExpiryShelfHistory',
+    ]);
+    service.getExpiryShelfChecks.and.returnValue(of({
+      totalCount: 1, items: [row], summary: { expired: 0, critical: 0, approaching: 0, recheckDue: 0, tracked: 1, safe: 0 },
+    }));
+    service.searchExpiryShelfSuggestions.and.returnValue(of([]));
+    service.createExpiryShelfCheck.and.returnValue(of({} as never));
+    service.addExpiryShelfAction.and.returnValue(of({} as never));
+    service.getExpiryShelfHistory.and.returnValue(of([]));
+    TestBed.configureTestingModule({
+      imports: [SktRafKontroluComponent],
+      providers: [
+        { provide: StokIslemleriService, useValue: service },
+        { provide: AuthService, useValue: { currentUser: permissions } },
+      ],
+    });
+  });
+
+  function create() {
+    const fixture = TestBed.createComponent(SktRafKontroluComponent);
+    fixture.detectChanges();
+    return { fixture, component: fixture.componentInstance as any };
+  }
+
+  it('requires a reason and sends cancellation without quantity', () => {
+    const { component } = create();
+    component.openAction(row, 'RecordCancelled');
+    component.saveAction();
+    expect(service.addExpiryShelfAction).not.toHaveBeenCalled();
+    component.setActionNote('Hatali kayit');
+    component.setActionQuantity(2);
+    component.saveAction();
+    expect(service.addExpiryShelfAction).toHaveBeenCalledOnceWith('check-1', {
+      batchId: 'batch-1', type: 'RecordCancelled', quantity: null, note: 'Hatali kayit',
+    });
+    expect(service.getExpiryShelfChecks).toHaveBeenCalledTimes(2);
+  });
+
+  it('prefills only the selected date for a recheck without summing quantities', () => {
+    const { component } = create();
+    component.openRecheck(row);
+    expect(component.batches()).toEqual([{ expiryDate: '2027-01-01', quantity: 10 }]);
+    component.updateBatch(0, 'quantity', 6);
+    component.addBatch();
+    component.updateBatch(1, 'expiryDate', '2027-01-05');
+    component.updateBatch(1, 'quantity', 4);
+    component.save();
+    expect(service.createExpiryShelfCheck.calls.mostRecent().args[0].batches).toEqual([
+      { expiryDate: '2027-01-01', quantity: 6 }, { expiryDate: '2027-01-05', quantity: 4 },
+    ]);
+  });
+
+  it('loads scoped history and keeps it available when the active list is empty', () => {
+    const { component } = create();
+    component.openHistory(row);
+    expect(service.getExpiryShelfHistory).toHaveBeenCalledOnceWith({ warehouseNo: 116, stockCode: '001', take: 50 });
+  });
+
+  it('does not expose cancellation or recheck controls to list-only users', () => {
+    permissions.set({ depoNo: 116, permissions: ['page', 'list'].map(action => `stok-islemleri.skt-raf-kontrolu.${action}`) });
+    const { fixture } = create();
+    expect(fixture.nativeElement.querySelector('[title="Kaydı sil (iptal)"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[title="Yeniden kontrol et"]')).toBeNull();
+  });
+
+  it('blocks duplicate dates and fractional piece quantities before posting', () => {
+    const { component } = create();
+    component.openRecheck(row);
+    component.updateBatch(0, 'quantity', 1.5);
+    component.save();
+    expect(service.createExpiryShelfCheck).not.toHaveBeenCalled();
+    component.updateBatch(0, 'quantity', 2);
+    component.addBatch();
+    component.updateBatch(1, 'expiryDate', row.expiryDate);
+    component.updateBatch(1, 'quantity', 4);
+    component.save();
+    expect(service.createExpiryShelfCheck).not.toHaveBeenCalled();
+  });
+});

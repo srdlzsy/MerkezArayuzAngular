@@ -11,6 +11,9 @@
       <p>Raftaki son kullanma tarihi gözlemleri, kritik uyarılar ve alınan aksiyonlar</p>
     </div>
     <div class="head-actions">
+      <button type="button" class="icon-button" *ngIf="canDetail()" title="SKT geçmişi" aria-label="SKT geçmişi" (click)="openHistory()">
+        <i class="fa-solid fa-clock-rotate-left"></i>
+      </button>
       <button
         type="button"
         class="icon-button"
@@ -200,7 +203,7 @@
           <th class="col-status">Durum</th>
           <th class="col-check">Son Kontrol</th>
           <th class="col-action-lbl">Son Aksiyon</th>
-          <th class="col-ops" *ngIf="canUpdate()">İşlem</th>
+          <th class="col-ops" *ngIf="canUpdate() || canDetail() || canCreate()">İşlem</th>
         </tr>
       </thead>
       <tbody>
@@ -248,20 +251,34 @@
               <span class="muted-dash">—</span>
             </ng-template>
           </td>
-          <td class="col-ops" *ngIf="canUpdate()">
+          <td class="col-ops" *ngIf="canUpdate() || canDetail() || canCreate()">
+            <div class="row-tools">
+            <button *ngIf="canCreate()" type="button" class="icon-button" title="Yeniden kontrol et" aria-label="Yeniden kontrol et" (click)="openRecheck(row)">
+              <i class="fa-solid fa-pen-to-square"></i>
+            </button>
             <button
+              *ngIf="canUpdate()"
               type="button"
               class="row-action-btn"
               title="Aksiyon ekle"
               (click)="openAction(row)"
             >
               <i class="fa-solid fa-list-check"></i>
-              <span>Aksiyon</span>
             </button>
+            <button *ngIf="canUpdate()" type="button" class="icon-button" title="Takibi kapat" aria-label="Takibi kapat" (click)="openAction(row, 'TrackingClosed')">
+              <i class="fa-solid fa-check-double"></i>
+            </button>
+            <button *ngIf="canUpdate()" type="button" class="icon-button danger-button" title="Kaydı sil (iptal)" aria-label="Kaydı sil (iptal)" (click)="openAction(row, 'RecordCancelled')">
+              <i class="fa-solid fa-trash"></i>
+            </button>
+            <button *ngIf="canDetail()" type="button" class="icon-button" title="Ürün geçmişi" aria-label="Ürün geçmişi" (click)="openHistory(row)">
+              <i class="fa-solid fa-clock-rotate-left"></i>
+            </button>
+            </div>
           </td>
         </tr>
         <tr *ngIf="result.items.length === 0">
-          <td [attr.colspan]="canUpdate() ? 8 : 7" class="empty-cell">
+          <td [attr.colspan]="canUpdate() || canDetail() || canCreate() ? 8 : 7" class="empty-cell">
             <div class="empty-box">
               <i class="fa-regular fa-calendar-check"></i>
               <strong>Bu filtrelerde SKT kaydı bulunamadı</strong>
@@ -504,7 +521,7 @@
         </div>
       </div>
 
-      <label>
+      <label *ngIf="!isClosingAction()">
         <span>Miktar — {{ row.unitName }} (isteğe bağlı, mevcut: {{ row.quantity | number: '1.0-3' }})</span>
         <input
           type="number"
@@ -517,7 +534,7 @@
       </label>
 
       <label>
-        <span>Açıklama (isteğe bağlı)</span>
+        <span>{{ isClosingAction() ? 'Neden (zorunlu)' : 'Açıklama (isteğe bağlı)' }}</span>
         <textarea
           rows="3"
           maxlength="500"
@@ -539,8 +556,38 @@
           [class.fa-spin]="saving()"
           [class.fa-check]="!saving()"
         ></i>
-        <span>{{ saving() ? 'Kaydediliyor...' : 'Aksiyonu Kaydet' }}</span>
+        <span>{{ saving() ? 'Kaydediliyor...' : isClosingAction() ? 'Onayla' : 'Aksiyonu Kaydet' }}</span>
       </button>
     </footer>
+  </section>
+</div>
+
+<div class="modal-backdrop" *ngIf="historyOpen()" (click)="closeHistory()">
+  <section class="modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-label="SKT geçmişi">
+    <header class="modal-head">
+      <h2>SKT Geçmişi</h2>
+      <button type="button" class="icon-button" title="Kapat" aria-label="Kapat" (click)="closeHistory()"><i class="fa-solid fa-xmark"></i></button>
+    </header>
+    <div class="modal-body">
+      <div class="batch-row">
+        <label *ngIf="canUseAllWarehouses()"><span>Depo</span><input type="number" min="1" [ngModel]="historyWarehouseNo()" (ngModelChange)="historyWarehouseNo.set($event)" /></label>
+        <label><span>Stok Kodu</span><input [ngModel]="historyStockCode()" (ngModelChange)="historyStockCode.set($event)" (keyup.enter)="loadHistory()" /></label>
+        <button type="button" class="icon-button" title="Geçmişi getir" aria-label="Geçmişi getir" [disabled]="historyLoading()" (click)="loadHistory()"><i class="fa-solid fa-magnifying-glass"></i></button>
+      </div>
+      <div class="alert error" *ngIf="modalError() as message" role="alert">{{ message }}</div>
+      <div *ngIf="historyLoading()" role="status">Geçmiş yükleniyor...</div>
+      <article class="history-entry" *ngFor="let check of history()">
+        <strong>{{ check.stockName }}</strong>
+        <small>{{ formatDate(check.checkedAtUtc) }} · {{ check.checkedByName }}</small>
+        <div *ngFor="let batch of check.batches">{{ batch.expiryDate | date: 'dd.MM.yyyy' }} · {{ batch.quantity | number: '1.0-3' }} {{ check.unitName }}</div>
+        <div class="history-action" *ngFor="let action of check.actions">
+          {{ formatDate(action.performedAtUtc) }} · {{ historyActionLabel(action.type) }} · {{ action.performedByName }}
+          <span *ngIf="historyActionDate(check, action.batchId) as expiryDate"> · SKT {{ expiryDate | date: 'dd.MM.yyyy' }}</span>
+          <span *ngIf="action.quantity != null"> · {{ action.quantity | number: '1.0-3' }} {{ check.unitName }}</span>
+          <p *ngIf="action.note">{{ action.note }}</p>
+        </div>
+      </article>
+      <p class="empty" *ngIf="!historyLoading() && history().length === 0">Gösterilecek kayıt yok.</p>
+    </div>
   </section>
 </div>

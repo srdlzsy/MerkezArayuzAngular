@@ -1048,6 +1048,32 @@ tbody tr {
   font-size: 0.8rem;
 }
 
+.row-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  min-width: 5rem;
+}
+
+.history-entry {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--skt-border);
+  overflow-wrap: anywhere;
+
+  small {
+    display: block;
+    color: var(--skt-muted);
+    margin-bottom: 0.35rem;
+  }
+}
+
+.history-action {
+  margin-top: 0.5rem;
+  color: var(--skt-muted);
+
+  p { margin: 0.25rem 0; }
+}
+
 @media (max-width: 1120px) {
   .summary {
     grid-template-columns: repeat(3, minmax(0, 1fr));

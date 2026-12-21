@@ -429,6 +429,16 @@ export class StokIslemleriService extends BaseApiService {
     );
   }
 
+  getExpiryShelfHistory(request: {
+    warehouseNo?: number | null;
+    stockCode: string;
+    take?: number;
+  }): Observable<ExpiryShelfCheckDto[]> {
+    return this.getWithQuery<ExpiryShelfCheckDto[], typeof request>(
+      'stok-islemleri/skt-raf-kontrolu/gecmis', request,
+    );
+  }
+
   addExpiryShelfAction(
     checkId: string,
     request: ExpiryShelfActionHttpRequest,

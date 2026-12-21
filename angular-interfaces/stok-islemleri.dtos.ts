@@ -617,7 +617,9 @@ export type ExpiryShelfActionType =
   | 'Discounted'
   | 'SupplierReturn'
   | 'RemovedFromShelf'
-  | 'Disposed';
+  | 'Disposed'
+  | 'TrackingClosed'
+  | 'RecordCancelled';
 
 export interface ExpiryShelfSummaryDto {
   expired: number;
@@ -629,6 +631,7 @@ export interface ExpiryShelfSummaryDto {
 }
 
 export interface ExpiryShelfListItemDto {
+  requiresIntegerQuantity?: boolean;
   checkId: string;
   batchId: string;
   warehouseNo: number;
