@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
+import { createPromoSampleProduct } from '../etiket-promo.util';
 import { SerbestAfisEtiketiComponent } from './serbest-afis-etiketi.component';
 
 describe('SerbestAfisEtiketiComponent', () => {
@@ -86,5 +87,43 @@ describe('SerbestAfisEtiketiComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('.poster-a5-current-price')).toBeNull();
     expect(host.querySelector('.poster-a5-price-required')?.textContent?.trim()).toBe('FİYAT GİRİN');
+  });
+
+  it('renders one A5 price poster per loaded product when manual title and price are empty', () => {
+    const fixture = TestBed.createComponent(SerbestAfisEtiketiComponent);
+    fixture.componentInstance.variant = 'a5-price';
+    fixture.componentInstance.productsToPrint = [
+      createPromoSampleProduct({
+        productCode: '1001',
+        productName: 'DOĞAL SÜZME ÇİÇEK BALI 850GR',
+        price: 189.9,
+        oldPrice: 229.9,
+        unitName: 'ADET'
+      }),
+      createPromoSampleProduct({
+        productCode: '1002',
+        productName: 'ANTEP FISTIĞI KAVRULMUŞ',
+        price: 549.5,
+        oldPrice: 549.5,
+        unitName: 'KG'
+      })
+    ];
+    fixture.detectChanges();
+
+    const pages = fixture.nativeElement.querySelectorAll('.poster-page.is-a5-price');
+    expect(pages.length).toBe(2);
+    expect(pages[0].querySelector('.poster-a5-price-title')?.textContent?.trim()).toBe(
+      'DOĞAL SÜZME ÇİÇEK BALI 850GR'
+    );
+    expect(pages[0].querySelector('.poster-a5-current-price strong')?.textContent?.trim()).toBe(
+      '189,90'
+    );
+    expect(pages[0].querySelector('.poster-a5-old-price del')?.textContent?.trim()).toBe(
+      '229,90 TL'
+    );
+    expect(pages[1].querySelector('.poster-a5-old-price')).toBeNull();
+    expect(pages[1].querySelector('.poster-a5-currency-stack small')?.textContent?.trim()).toBe(
+      '/ KG'
+    );
   });
 });

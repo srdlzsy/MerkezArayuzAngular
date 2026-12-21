@@ -43,4 +43,13 @@ describe('openDocsTaskDialog', () => {
     ]);
     expect(config.disableClose).toBeFalse();
   });
+
+  it('allows mobile viewport dimensions while preserving custom desktop dimensions', () => {
+    const { dialog, open } = createDialogSpy();
+    openDocsTaskDialog(dialog, TestDialogComponent, { width: '1120px', maxWidth: '96vw' });
+    const config = open.calls.mostRecent().args[1] as DialogConfig;
+    expect(config.width).toBe('var(--docs-task-dialog-mobile-width, 1120px)');
+    expect(config.maxWidth).toBe('var(--docs-task-dialog-mobile-width, 96vw)');
+    expect(config.height).toContain('--docs-task-dialog-mobile-height');
+  });
 });

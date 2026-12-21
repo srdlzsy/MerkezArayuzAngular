@@ -114,6 +114,27 @@ export function parsePromoPrice(value: string): number | null {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
+export function validatePromoPosterPrice(priceText: string, oldPriceText: string, required: boolean): string {
+  const price = parsePromoPrice(priceText);
+  const oldPrice = parsePromoPrice(oldPriceText);
+  if (required && price === null) {
+    return 'Yazdırmak için sıfırdan büyük geçerli bir satış fiyatı girin.';
+  }
+  if (priceText.trim() && price === null) {
+    return 'Satış fiyatını 99,90 veya 1.249,90 biçiminde girin.';
+  }
+  if (oldPriceText.trim() && price === null) {
+    return 'Eski fiyat kullanmak için geçerli bir satış fiyatı da girin.';
+  }
+  if (oldPriceText.trim() && oldPrice === null) {
+    return 'Eski fiyatı 149,90 veya 1.499,90 biçiminde girin.';
+  }
+  if (price !== null && oldPrice !== null && oldPrice <= price) {
+    return 'Eski fiyat, satış fiyatından büyük olmalıdır.';
+  }
+  return '';
+}
+
 export const PROMO_HEADLINE_PRESETS: readonly PromoHeadlinePreset[] = [
   { label: '1 Alana 1 Bedava', value: '1 ALANA 1 BEDAVA' },
   { label: 'Aynı Üründen 1+1', value: 'AYNI ÜRÜNDEN 1 ALANA 1 BEDAVA' },

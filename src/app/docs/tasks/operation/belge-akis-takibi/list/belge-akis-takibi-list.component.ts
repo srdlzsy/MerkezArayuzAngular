@@ -436,20 +436,28 @@ export class BelgeAkisTakibiListComponent implements OnInit {
       {
         key: 'sourceWarehouseNo',
         label: 'Kaynak',
+        allowWrap: true,
+        tableWidth: '160px',
+        mobilePriority: 'primary',
         resolveValue: (row) => formatWarehouse(row.sourceWarehouseNo)
       },
       {
         key: 'targetWarehouseNo',
         label: 'Hedef',
+        allowWrap: true,
+        tableWidth: '160px',
+        mobilePriority: 'primary',
         resolveValue: (row) => formatWarehouse(row.targetWarehouseNo)
       },
       {
         key: 'documentNo',
         label: 'Belge No',
+        tableWidth: '156px',
+        mobilePriority: 'primary',
         resolveValue: (row) =>
           row.documentNo?.trim() || `${row.documentSerie || '-'} / ${row.documentOrderNo || '-'}`
       },
-      { key: 'externalDocumentNo', label: 'E-Belge', emptyValue: '-' },
+      { key: 'externalDocumentNo', label: 'E-Belge', emptyValue: '-', tableWidth: '156px' },
       {
         key: 'currentStep',
         label: 'Son Adım',
@@ -469,6 +477,8 @@ export class BelgeAkisTakibiListComponent implements OnInit {
       {
         key: 'lastError',
         label: 'Son Hata',
+        allowWrap: true,
+        tableWidth: '180px',
         resolveValue: (row) => row.lastError?.trim() || '-'
       },
       { key: 'updatedAtUtc', label: 'Güncelleme', type: 'date' }

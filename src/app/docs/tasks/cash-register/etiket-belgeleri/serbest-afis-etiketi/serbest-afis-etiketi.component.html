@@ -122,10 +122,12 @@
       </article>
     </div>
   </div>
+</ng-container>
 
-  <!-- Variant 3: A5 Yatay Serbest Fiyat Afişi (Üstten Katlama Paylı) -->
+<!-- Variant 3: A5 Yatay Fiyat Afişi (Ürünlü veya Serbest + Üstten Katlama Paylı) -->
+<ng-container *ngIf="variant === 'a5-price'">
   <div
-    *ngIf="variant === 'a5-price'"
+    *ngFor="let card of a5PriceCards; trackBy: trackByPriceCard"
     class="a5-promo-page poster-page is-a5-price"
     [class.has-no-fold]="resolvedTopFoldMm === 0"
   >
@@ -152,31 +154,31 @@
           >
             ★ {{ resolvedEyebrow }} ★
           </span>
-          <span class="poster-a5-price-date" *ngIf="resolvedDateRange">
-            {{ resolvedDateRange }}
+          <span class="poster-a5-price-date" *ngIf="card.dateRange">
+            {{ card.dateRange }}
           </span>
         </header>
 
         <div class="poster-a5-price-body">
-          <h2 class="poster-a5-price-title" [class.is-long]="isLongTitle">
-            {{ resolvedTitle }}
+          <h2 class="poster-a5-price-title" [class.is-long]="isLongText(card.title)">
+            {{ card.title }}
           </h2>
 
           <div
-            *ngIf="resolvedPrice; else missingPrice"
+            *ngIf="card.price; else missingPrice"
             class="poster-a5-price-hero"
             [class.is-solid]="promoCardStyle === 'solid'"
           >
-            <div class="poster-a5-old-price" *ngIf="resolvedOldPrice">
+            <div class="poster-a5-old-price" *ngIf="card.oldPrice">
               <span>ESKİ FİYAT</span>
-              <del>{{ resolvedOldPrice }} TL</del>
+              <del>{{ card.oldPrice }} TL</del>
             </div>
 
             <div class="poster-a5-current-price">
-              <strong [class.is-compact]="isCompactPrice">{{ resolvedPrice }}</strong>
+              <strong [class.is-compact]="isCompactPriceText(card.price)">{{ card.price }}</strong>
               <div class="poster-a5-currency-stack">
                 <span>TL</span>
-                <small>/ {{ resolvedUnit }}</small>
+                <small>/ {{ card.unit }}</small>
               </div>
             </div>
           </div>
@@ -186,8 +188,8 @@
           </ng-template>
         </div>
 
-        <footer class="poster-a5-price-footer" *ngIf="resolvedSubtext">
-          {{ resolvedSubtext }}
+        <footer class="poster-a5-price-footer" *ngIf="card.subtext">
+          {{ card.subtext }}
         </footer>
       </article>
     </div>

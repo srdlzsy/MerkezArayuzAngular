@@ -2,6 +2,7 @@
   class="invoice-console"
   [class.is-viewing-workspace]="activeWorkspace() === 'viewing'"
   [class.is-sending-workspace]="activeWorkspace() === 'sending'"
+  [class.mobile-filters-expanded]="mobileViewingFiltersExpanded()"
 >
 
 
@@ -116,6 +117,19 @@
           </div>
 
           <ng-container *ngIf="canViewList()">
+            <div class="viewing-mobile-filter-bar">
+              <span>{{ viewingFilterForm.controls.startDate.value | date: 'dd.MM.yyyy' }} -
+                {{ viewingFilterForm.controls.endDate.value | date: 'dd.MM.yyyy' }}</span>
+              <button type="button" class="ghost-button" aria-label="Fatura filtreleri" title="Fatura filtreleri"
+                [attr.aria-expanded]="mobileViewingFiltersExpanded()"
+                (click)="mobileViewingFiltersExpanded.set(!mobileViewingFiltersExpanded())">
+                <i class="fa-solid fa-filter" aria-hidden="true"></i>
+              </button>
+              <button type="button" class="primary-button" aria-label="Listele" title="Listele"
+                [disabled]="viewingListLoading()" (click)="applyViewingFilters()">
+                <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
+              </button>
+            </div>
             <form class="filter-grid viewing-filter-grid" [formGroup]="viewingFilterForm">
               <label class="field">
                 <span>Başlangıç</span>
@@ -353,7 +367,7 @@
             <p>Seçili filtrelerle gösterilecek satır yok.</p>
           </div>
 
-          <div class="queue-banner viewing-print-banner sending-selection-bar" *ngIf="selectedViewingItems().length > 0">
+          <div class="queue-banner viewing-print-banner sending-selection-bar" *ngIf="!viewingTightCompactLayout() && selectedViewingItems().length > 0">
             <div class="selection-bar-info">
               <span class="selection-count-badge">{{ selectedViewingItems().length }} fatura seçildi</span>
               <span class="selection-total-text">
@@ -391,7 +405,16 @@
             </div>
           </div>
 
-          <div class="invoice-table-shell viewing-table-shell" *ngIf="filteredViewingCount() > 0">
+          <app-invoice-mobile-list *ngIf="viewingTightCompactLayout() && filteredViewingCount() > 0"
+            [rows]="virtualViewingItems()" [selectedIds]="selectedViewingDocumentIds()"
+            [canView]="canViewDetail()" [canPrint]="canViewDetail() && canUpdatePrinted()"
+            [busy]="viewingBulkPrintLoading()" [pdfBusy]="viewingPdfLoading()"
+            [printingId]="viewingPrintDocumentId()" [updatingId]="printedStateUpdatingDocumentId()"
+            (preview)="openViewingDetail($event)" (pdf)="openViewingPdf($event)"
+            (print)="printViewingInvoice($event)" (printSelected)="printSelectedViewingInvoices()"
+            (selectionChanged)="selectedViewingDocumentIds.set($event)" />
+
+          <div class="invoice-table-shell viewing-table-shell" *ngIf="!viewingTightCompactLayout() && filteredViewingCount() > 0">
             <div class="viewing-virtual-table-scroll">
               <div
                 class="invoice-table viewing-table viewing-virtual-table"
@@ -1063,6 +1086,30 @@
               <p>Seçili filtrelerle gösterilecek giden fatura yok.</p>
             </div>
 
+            <div class="sending-mobile-tools" *ngIf="filteredSendingItems().length > 0">
+              <label class="field">
+                <span>Sıralama</span>
+                <select [value]="sendingSort().key" (change)="changeSendingSort($any($event.target).value)">
+                  <option value="invoiceId">Fatura No</option>
+                  <option value="documentDate">Tarih</option>
+                  <option value="customerTitle">Müşteri</option>
+                  <option value="scenario">Senaryo</option>
+                  <option value="payableTotal">Tutar</option>
+                </select>
+              </label>
+              <button type="button" class="ghost-button compact-button"
+                [attr.aria-label]="sendingSort().direction === 'asc' ? 'Azalan sırala' : 'Artan sırala'"
+                [title]="sendingSort().direction === 'asc' ? 'Azalan sırala' : 'Artan sırala'"
+                (click)="changeSendingSort(sendingSort().key)">
+                <i class="fa-solid" [ngClass]="sendingSort().direction === 'asc' ? 'fa-arrow-down-short-wide' : 'fa-arrow-up-wide-short'" aria-hidden="true"></i>
+              </button>
+              <label class="sending-mobile-select">
+                <input type="checkbox" [checked]="allVisibleSendingItemsSelected()"
+                  [disabled]="filteredUnsentSendingItems().length === 0 || !canSendCreate()"
+                  (change)="toggleAllVisibleSendingSelection($any($event.target).checked)" />
+                <span>Bekleyenleri seç</span>
+              </label>
+            </div>
             <div class="invoice-table-shell" *ngIf="filteredSendingItems().length > 0">
               <table class="invoice-table sending-table">
                 <colgroup>
@@ -1124,7 +1171,7 @@
                     [class.is-attention]="!item.isSent && !hasReceiverAddress(item)"
                     (dblclick)="openSendingDetail(item)"
                   >
-                    <td class="table-check-cell">
+                    <td class="table-check-cell" data-label="Seç">
                       <input
                         type="checkbox"
                         [checked]="isSendingItemSelected(item)"
@@ -1134,7 +1181,7 @@
                         (change)="toggleSendingSelection(item)"
                       />
                     </td>
-                    <td class="sending-invoice-cell">
+                    <td class="sending-invoice-cell" data-label="Fatura No">
                       <button
                         type="button"
                         class="invoice-id-link"
@@ -1154,11 +1201,11 @@
                         Resmi: {{ item.sentDocumentNo }}
                       </small>
                     </td>
-                    <td class="sending-date-cell">
+                    <td class="sending-date-cell" data-label="Tarih">
                       <strong>{{ item.documentDate | date: 'dd.MM.yyyy' }}</strong>
                       <small *ngIf="item.invoiceTypeCode">{{ item.invoiceTypeCode }}</small>
                     </td>
-                    <td class="sending-customer-cell" [title]="item.customerTitle || ''">
+                    <td class="sending-customer-cell" data-label="Müşteri" [title]="item.customerTitle || ''">
                       <div class="customer-title-text">{{ item.customerTitle || '-' }}</div>
                       <div class="customer-meta-line">
                         <span class="customer-code-badge">{{ item.customerCode || item.customerTcknVkn || '-' }}</span>
@@ -1171,7 +1218,7 @@
                         </span>
                       </div>
                     </td>
-                    <td class="sending-scenario-cell">
+                    <td class="sending-scenario-cell" data-label="Senaryo / Profil">
                       <div class="scenario-badge-row">
                         <span
                           class="scenario-tag"
@@ -1192,17 +1239,17 @@
                         </span>
                       </ng-container>
                     </td>
-                    <td class="sending-description-cell" [title]="item.description || item.sourceLineSummary || '-'">
+                    <td class="sending-description-cell" data-label="Açıklama" [title]="item.description || item.sourceLineSummary || '-'">
                       {{ item.description || item.sourceLineSummary || '-' }}
                     </td>
-                    <td class="amount-column">
+                    <td class="amount-column" data-label="Tutar">
                       <strong>{{ getSendingPayableTotal(item) | number: '1.2-2' }} TL</strong>
                       <small>
                         Matrah {{ getSendingLineExtensionTotal(item) | number: '1.2-2' }} •
                         KDV {{ getSendingTaxTotal(item) | number: '1.2-2' }}
                       </small>
                     </td>
-                    <td class="sending-action-cell">
+                    <td class="sending-action-cell" data-label="İşlem">
                       <div class="table-actions">
                         <button
                           type="button"
@@ -1211,6 +1258,7 @@
                           (click)="$event.stopPropagation(); printSendingRowInvoice(item)"
                           [disabled]="isSendingRowPrinting(item) || sendingBulkPrintLoading()"
                           title="Önizleme açmadan faturayı doğrudan yazdır"
+                          aria-label="Faturayı yazdır"
                         >
                           <i
                             class="fa-solid"
@@ -1225,6 +1273,7 @@
                           (click)="$event.stopPropagation(); openSendingDetail(item)"
                           [disabled]="isSendingPdfLoading(item)"
                           [title]="item.isSent ? 'Resmi PDF dosyasını aç' : 'Fatura UBL/HTML önizlemesini aç'"
+                          [attr.aria-label]="item.isSent ? 'Resmi PDF aç' : 'Fatura önizlemesini aç'"
                         >
                           <i
                             class="fa-solid"
@@ -1246,6 +1295,7 @@
                           (click)="$event.stopPropagation(); sendCurrentInvoice(item)"
                           [disabled]="sendingValidateLoading() || sendingRequestLoading()"
                           title="Bu faturayı Uyumsoft'a gönder"
+                          aria-label="Faturayı gönder"
                         >
                           <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
                           <span>Gönder</span>
@@ -1257,6 +1307,7 @@
                           (click)="$event.stopPropagation(); retryCurrentInvoice(item)"
                           [disabled]="sendingRequestLoading() || isSendingRetryLoading(item)"
                           title="Gönderilmiş faturayı tekrar dene"
+                          aria-label="Fatura gönderimini tekrar dene"
                         >
                           <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
                           <span>{{ isSendingRetryLoading(item) ? 'Tekrar...' : 'Tekrar' }}</span>
@@ -1268,6 +1319,7 @@
                           (click)="$event.stopPropagation(); validateCurrentInvoice(item)"
                           [disabled]="sendingValidateLoading() || sendingRequestLoading()"
                           title="Gönderim öncesi şema/kural kontrolü yap"
+                          aria-label="Faturayı kontrol et"
                         >
                           <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
                           <span>Kontrol</span>

@@ -1,4 +1,5 @@
-<section class="api-list-table">
+<section class="api-list-table" [class.controls-expanded]="tableControlsExpanded()"
+  [style.container-name]="visibleColumns().length > 10 ? 'api-list detailed-api-list' : 'api-list'">
   <div class="table-controls">
     <label class="control-field control-field-search">
       <span>Filtre</span>
@@ -9,6 +10,14 @@
         (input)="updateFilter($any($event.target).value ?? '')"
       />
     </label>
+
+    <button type="button" class="table-controls-toggle"
+      title="Liste ayarları" aria-label="Liste ayarları"
+      [attr.aria-expanded]="tableControlsExpanded()"
+      [class.is-active]="tableControlsExpanded() || hasActiveFilter() || hiddenColumnCount() > 0 || sortKey()"
+      (click)="tableControlsExpanded.set(!tableControlsExpanded())">
+      <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+    </button>
 
     <label class="control-field control-field-status" *ngIf="statusFilterOptions().length > 1">
       <span>Durum</span>
@@ -89,16 +98,6 @@
       </button>
 
       <button
-        *ngIf="showSelection()"
-        type="button"
-        class="print-action"
-        [disabled]="selectionActionDisabled() || selectionActionLoading()"
-        (click)="selectionActionRequested.emit()"
-      >
-        {{ selectionActionLoading() ? 'PDF Hazirlaniyor...' : selectionActionLabel() }}
-      </button>
-
-      <button
         *ngIf="showSelection() && showSelectionAllAction()"
         type="button"
         class="ghost-action"
@@ -156,6 +155,42 @@
   </article>
 
   <ng-container *ngIf="filteredCount() > 0">
+    <div class="selection-tools" *ngIf="showSelection() && selectedRowKeys().size">
+      <span>{{ selectedRowKeys().size }} seçili</span>
+      <button type="button" class="ghost-action" title="Secimi temizle" aria-label="Secimi temizle"
+        [disabled]="selectionActionLoading()" (click)="clearSelection()">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="print-action"
+        [disabled]="selectionActionDisabled() || selectionActionLoading()"
+        (click)="selectionActionRequested.emit()">
+        <i class="fa-solid fa-print" aria-hidden="true"></i>
+        {{ selectionActionLoading() ? 'PDF Hazırlanıyor...' : selectionActionLabel() }}
+      </button>
+    </div>
+    <div class="mobile-table-tools">
+      <label class="control-field mobile-sort-field">
+        <span>Sıralama</span>
+        <select [value]="sortKey() || ''" (change)="updateMobileSort($any($event.target).value)">
+          <option value="">Varsayılan sıra</option>
+          <option *ngFor="let column of columns(); trackBy: trackByColumn" [value]="column.key">
+            {{ column.label }}
+          </option>
+        </select>
+      </label>
+      <button type="button" class="mobile-sort-direction" [disabled]="!sortKey()"
+        [attr.aria-label]="sortDirection() === 'desc' ? 'Artan sırala' : 'Azalan sırala'"
+        [title]="sortDirection() === 'desc' ? 'Artan sırala' : 'Azalan sırala'"
+        (click)="reverseMobileSort()">
+        <i class="fa-solid" [ngClass]="sortDirection() === 'desc' ? 'fa-arrow-up-wide-short' : 'fa-arrow-down-short-wide'" aria-hidden="true"></i>
+      </button>
+      <label class="mobile-select-all" *ngIf="showSelection()">
+        <input type="checkbox" [checked]="allSelectableRowsSelected()"
+          [disabled]="selectableRows().length === 0"
+          (change)="toggleAllSelectableRows($any($event.target).checked)" />
+        <span>Filtrelenenleri seç</span>
+      </label>
+    </div>
     <div
       class="table-wrap"
       [class.fit-to-width]="fitToWidth()"
@@ -165,7 +200,6 @@
     >
       <table
         class="data-table"
-        [style.min-width]="fitTableMinWidth()"
         [attr.aria-label]="tableAriaLabel()"
       >
         <thead>
@@ -184,7 +218,7 @@
               [attr.aria-sort]="getAriaSort(column.key)"
               [attr.data-key]="column.key"
               [attr.title]="column.label"
-              [style.width]="column.tableWidth || null"
+              [style.width]="columnWidth(column)"
               [style.text-align]="column.tableAlign || null"
             >
               <button
@@ -226,6 +260,7 @@
               [attr.data-key]="column.key"
               [attr.title]="formatPrintCell(row, column)"
               [class.cell-wrap]="column.allowWrap"
+              [class.mobile-secondary]="!mobilePrimaryKeys().has(column.key)"
               [style.text-align]="column.tableAlign || null"
             >
               <ng-container [ngSwitch]="column.type ?? 'text'">
@@ -328,6 +363,7 @@
 
   <section
     class="api-list-print-root"
+    *ngIf="showPrint()"
     [class.is-active-print]="isPrinting()"
     [class.is-compact-print]="compactPrint()"
     [class.is-dense-print]="usesDensePrintLayout()"

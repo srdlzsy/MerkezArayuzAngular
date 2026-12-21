@@ -283,7 +283,7 @@
           Ürün şartı olmadan kasa kapalı, çalışma saatleri, poşet veya reyon duyurusu hazırlayıp A4 dikey yazdırın.
         </p>
         <p *ngIf="isManualPricePosterSelected()">
-          Ürün şartı olmadan eski/yeni fiyat, birim ve üst katlama payı ile raf önü A5 yatay fiyat afişi hazırlayın.
+          Listedeki ürünlerin fiyatıyla otomatik A5 yatay fiyat afişi basın; isterseniz başlık ve fiyat yazarak ürün şartsız manuel afiş de hazırlayabilirsiniz.
         </p>
         <p *ngIf="isBrandDiscountCardSelected() && !isA4DualBrandCardSelected()">
           Kesik köşeli raf önü marka indirim kartı (A5 yatay). Marka adını yazıp ek ve indirim oranını tek tıkla seçebilirsiniz.
@@ -570,7 +570,7 @@
         <small *ngIf="isStandalonePromoBannerReady()">
           {{ promoBannerCopies() }} sayfa · {{ printLabelCount() }} kart/afiş · Ürün şartı yok
         </small>
-        <small *ngIf="isPromoBannerSelected() && !isStandalonePromoBannerReady()">
+        <small *ngIf="(isPromoBannerSelected() || isManualPricePosterSelected()) && !isStandalonePromoBannerReady()">
           İlk listedeki ürün
         </small>
       </div>
@@ -603,6 +603,7 @@
 
           <app-serbest-afis-etiketi
             *ngIf="isSerbestAfisSelected()"
+            [productsToPrint]="labelPrintProducts().length ? [labelPrintProducts()[0]] : []"
             [variant]="serbestAfisVariant()"
             [promoEyebrow]="promoEyebrow()"
             [promoBannerTitle]="promoBannerTitle()"

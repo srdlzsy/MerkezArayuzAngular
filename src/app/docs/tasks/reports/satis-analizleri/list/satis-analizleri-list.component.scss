@@ -594,7 +594,7 @@
 }
 
 :host ::ng-deep app-api-list-table .table-wrap {
-  max-height: calc(100vh - 280px);
+  max-height: max(12rem, calc(100dvh - 280px));
   overflow: auto;
   border: 1px solid var(--report-border);
   border-radius: 0 0 8px 8px;
@@ -659,12 +659,10 @@
   }
 
   :host ::ng-deep app-api-list-table .table-controls {
-    display: grid;
-    grid-template-columns: 1fr;
     gap: 0.38rem;
   }
 
   :host ::ng-deep app-api-list-table .table-wrap {
-    max-height: 62dvh;
+    max-height: none;
   }
 }

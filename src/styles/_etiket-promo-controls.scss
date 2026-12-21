@@ -393,6 +393,17 @@ app-etiket-belgeleri-list {
       grid-template-columns: 1fr;
     }
 
+    .promo-field-wide {
+      grid-column: auto;
+    }
+
+    :is(.promo-field > input, .promo-field > select, .promo-field > textarea,
+      .promo-fold-control select, .promo-logo-control, .promo-style-btn,
+      .promo-preset-chip, .promo-print-now-btn, .promo-preview-toggle-btn) {
+      min-height: 44px;
+      font-size: 0.88rem;
+    }
+
     .promo-live-preview-frame {
       width: 290px;
       height: 205px;
@@ -404,6 +415,34 @@ app-etiket-belgeleri-list {
 
     .promo-live-preview.is-a4 .promo-live-preview-stage {
       transform: scale(0.258);
+    }
+  }
+
+  @container label-workspace (max-width: 350px) {
+    .promo-config-panel {
+      padding: 0.65rem;
+    }
+
+    .promo-live-preview-frame {
+      width: 220px;
+      height: 156px;
+    }
+
+    .promo-live-preview-stage {
+      transform: scale(0.277);
+    }
+
+    .promo-live-preview.is-a4 .promo-live-preview-stage {
+      transform: scale(0.196);
+    }
+
+    .promo-live-preview.is-a4-portrait .promo-live-preview-frame {
+      width: 200px;
+      height: 283px;
+    }
+
+    .promo-live-preview.is-a4-portrait .promo-live-preview-stage {
+      transform: scale(0.252);
     }
   }
 

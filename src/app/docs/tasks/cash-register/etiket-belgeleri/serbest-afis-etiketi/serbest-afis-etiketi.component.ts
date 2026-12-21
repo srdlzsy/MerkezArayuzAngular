@@ -1,15 +1,29 @@
 import { CommonModule } from '@angular/common';
 import { Component, Input } from '@angular/core';
+import type { IEtiketBasimProduct } from '@interfaces';
 
 import {
   DEFAULT_PROMO_HEADLINE,
   DEFAULT_PROMO_TOP_FOLD_MM,
   PROMO_TEXT_LIMITS,
   type PromoCardStyle,
-  normalizePromoTopFoldMm
+  formatPromoPrice,
+  normalizePromoTopFoldMm,
+  resolvePromoDateRange,
+  resolvePromoDisplayPrice
 } from '../etiket-promo.util';
 
 export type SerbestAfisVariant = 'a4-campaign' | 'a4-announcement' | 'a5-price';
+
+interface A5PriceCardViewModel {
+  readonly key: string;
+  readonly title: string;
+  readonly price: string;
+  readonly oldPrice: string;
+  readonly unit: string;
+  readonly dateRange: string;
+  readonly subtext: string;
+}
 
 @Component({
   selector: 'app-serbest-afis-etiketi',
@@ -19,6 +33,7 @@ export type SerbestAfisVariant = 'a4-campaign' | 'a4-announcement' | 'a5-price';
   styleUrl: './serbest-afis-etiketi.component.css'
 })
 export class SerbestAfisEtiketiComponent {
+  @Input() productsToPrint: readonly IEtiketBasimProduct[] = [];
   @Input() variant: SerbestAfisVariant = 'a4-campaign';
   @Input() promoEyebrow = '';
   @Input() promoBannerTitle = '';
@@ -115,8 +130,50 @@ export class SerbestAfisEtiketiComponent {
     return this.promoUnit?.trim().slice(0, PROMO_TEXT_LIMITS.unit) || 'ADET';
   }
 
+  protected get a5PriceCards(): readonly A5PriceCardViewModel[] {
+    const hasManualInput =
+      Boolean(this.promoPrice?.trim()) || Boolean(this.promoBannerTitle?.trim());
+
+    if (hasManualInput || this.productsToPrint.length === 0) {
+      return this.copyIndexes.map((copyIndex) => ({
+        key: `manual-price-${copyIndex}`,
+        title: this.resolvedTitle,
+        price: this.resolvedPrice,
+        oldPrice: this.resolvedOldPrice,
+        unit: this.resolvedUnit,
+        dateRange: this.resolvedDateRange,
+        subtext: this.resolvedSubtext
+      }));
+    }
+
+    return this.productsToPrint.map((product, index) => {
+      const displayPrice = resolvePromoDisplayPrice(product);
+      const numericOldPrice = Number(product.oldPrice ?? 0);
+      const hasDiscountedOldPrice =
+        displayPrice > 0 && Number.isFinite(numericOldPrice) && numericOldPrice > displayPrice;
+      const productUnit = product.unitName?.trim().slice(0, PROMO_TEXT_LIMITS.unit);
+
+      return {
+        key: `product-price-${product.productCode}-${product.barcode}-${index}`,
+        title: (product.productName?.trim() || 'SEÇİLİ ÜRÜN').slice(
+          0,
+          PROMO_TEXT_LIMITS.bannerTitle
+        ),
+        price: displayPrice > 0 ? formatPromoPrice(displayPrice) : '',
+        oldPrice: hasDiscountedOldPrice ? formatPromoPrice(numericOldPrice) : '',
+        unit: productUnit || this.resolvedUnit,
+        dateRange: resolvePromoDateRange(product, this.promoDateRange),
+        subtext: this.resolvedSubtext
+      };
+    });
+  }
+
   protected get isLongTitle(): boolean {
-    return this.resolvedTitle.length > 34;
+    return this.isLongText(this.resolvedTitle);
+  }
+
+  protected isLongText(value: string): boolean {
+    return value.length > 34;
   }
 
   protected get headlineSizeClass(): string {
@@ -131,6 +188,13 @@ export class SerbestAfisEtiketiComponent {
   }
 
   protected get isCompactPrice(): boolean {
-    return this.resolvedPrice.length >= 7;
+    return this.isCompactPriceText(this.resolvedPrice);
   }
+
+  protected isCompactPriceText(value: string): boolean {
+    return value.length >= 7;
+  }
+
+  protected readonly trackByPriceCard = (_index: number, card: A5PriceCardViewModel): string =>
+    card.key;
 }

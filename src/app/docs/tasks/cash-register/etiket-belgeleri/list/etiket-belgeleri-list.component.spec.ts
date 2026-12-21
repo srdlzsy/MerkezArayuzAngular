@@ -665,6 +665,38 @@ describe('EtiketBelgeleriListComponent document print order', () => {
     expect(component.posterPriceValidationMessage()).toBe('');
   });
 
+  it('prints A5 price posters directly from loaded products and clears stale brand-card subtext', () => {
+    const documentProducts = [
+      { productCode: '1', productName: 'ÇAYKUR RİZE 1KG', barcode: '101', price: 180, oldPrice: 210, pluNo: 0 },
+      { productCode: '2', productName: 'SÜTAŞ SÜT 1L', barcode: '102', price: 35, oldPrice: 35, pluNo: 0 }
+    ];
+    const getEtiketBelgesi = jasmine.createSpy('getEtiketBelgesi').and.returnValue(of(documentProducts));
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AuthService, useValue: { currentUser: signal(null) } },
+        { provide: KasaIslemleriService, useValue: { getEtiketBelgesi } },
+        { provide: InPlacePrintService, useValue: {} },
+        { provide: Dialog, useValue: {} }
+      ]
+    });
+
+    const component = TestBed.runInInjectionContext(
+      () => new EtiketBelgeleriListComponent()
+    ) as any;
+
+    component.setPromoSubtext('FİYATLAR ETİKETLERE YANSITILMIŞTIR');
+    component.filtersForm.controls.documentId.setValue(42);
+    component.loadSelectedDocument();
+    component.filtersForm.controls.labelType.setValue('a5_manual_price_poster');
+
+    expect(component.promoSubtext()).toBe('');
+    expect(component.isStandalonePromoBannerReady()).toBeFalse();
+    expect(component.posterPriceValidationMessage()).toBe('');
+    expect(component.canPrintLabels()).toBeTrue();
+    expect(component.printLabelCount()).toBe(2);
+  });
+
   it('filters visible table, label print, and price change report by multiple Turkish leading letters', () => {
     const documentProducts = [
       { productCode: '1', productName: 'İÇİM SÜT 1L', barcode: '101', price: 35, oldPrice: 40, pluNo: 0 },

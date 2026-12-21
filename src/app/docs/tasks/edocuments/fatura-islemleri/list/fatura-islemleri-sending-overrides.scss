@@ -292,7 +292,7 @@
 
   /* Sending Table Layout & Cell Enhancements */
   .sending-table {
-    min-width: 1180px !important;
+    min-width: var(--sending-table-min-width, 1180px) !important;
 
     .sending-col-select {
       width: 40px !important;
@@ -323,7 +323,7 @@
     }
 
     .sending-col-actions {
-      width: 338px !important;
+      width: var(--sending-actions-width, 338px) !important;
     }
 
     th.amount-column,
@@ -333,8 +333,8 @@
 
     th.action-column,
     td.sending-action-cell {
-      width: 338px !important;
-      min-width: 338px !important;
+      width: var(--sending-actions-width, 338px) !important;
+      min-width: var(--sending-actions-width, 338px) !important;
       padding-left: 0.4rem !important;
       padding-right: 0.4rem !important;
       overflow: visible !important;
@@ -740,7 +740,7 @@
 
     .sending-dialog-drawers {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
       gap: 0.6rem;
       padding: 0 1rem 0.85rem;
 
@@ -763,8 +763,151 @@
   }
 }
 
+@media screen and (max-width: 1440px) {
+  .invoice-console .sending-table {
+    --sending-table-min-width: 1040px;
+    --sending-actions-width: 180px;
+
+    .table-actions .compact-button {
+      justify-content: center;
+      width: 36px;
+      min-height: 36px;
+      padding: 0;
+
+      > span {
+        display: none;
+      }
+    }
+  }
+}
+
 @media (max-width: 1280px) {
   .invoice-console .sending-filter-panel .sending-filter-grid {
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+}
+
+.invoice-console .sending-mobile-tools {
+  display: none;
+}
+
+@media screen and (max-width: 767px) {
+  .invoice-console {
+    .sending-mobile-tools {
+      display: flex;
+      align-items: end;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.6rem;
+
+      .field {
+        flex: 1 1 150px;
+        min-width: 0;
+      }
+
+      button, select {
+        min-height: 44px;
+      }
+    }
+
+    .sending-mobile-select {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-height: 44px;
+      font-size: 0.84rem;
+    }
+
+    .sending-list-panel .invoice-table-shell {
+      height: auto;
+      min-height: 0;
+      overflow: visible;
+      border: 0;
+    }
+
+    .sending-table {
+      --sending-table-min-width: 0px;
+      display: block;
+      width: 100%;
+
+      colgroup, thead {
+        display: none;
+      }
+
+      tbody {
+        display: grid;
+        gap: 0.75rem;
+      }
+
+      tbody tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        min-width: 0;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        background: #fff;
+      }
+
+      td {
+        display: grid;
+        align-content: start;
+        min-width: 0;
+        padding: 0.6rem;
+        overflow-wrap: anywhere;
+        white-space: normal;
+        font-size: 0.9rem;
+
+        &::before {
+          content: attr(data-label);
+          margin-bottom: 0.25rem;
+          color: #526579;
+          font-size: 0.75rem;
+          font-weight: 700;
+        }
+      }
+
+      .sending-customer-cell, .sending-description-cell, .sending-action-cell {
+        grid-column: 1 / -1;
+      }
+
+      .table-check-cell {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        min-height: 44px;
+        background: #f8fafc;
+      }
+
+      .sending-customer-cell .customer-title-text,
+      .sending-customer-cell .customer-meta-line,
+      .sending-customer-cell .customer-alias-label {
+        overflow: visible;
+        white-space: normal;
+      }
+
+      .sending-customer-cell .customer-meta-line {
+        flex-wrap: wrap;
+      }
+
+      .sending-invoice-cell .invoice-id-link {
+        font-size: 0.9rem;
+      }
+
+      td.sending-action-cell {
+        --sending-actions-width: auto;
+        width: auto;
+      }
+
+      .table-actions {
+        flex-wrap: wrap;
+        gap: 0.5rem;
+
+        .compact-button {
+          width: 44px;
+          min-height: 44px;
+        }
+      }
+    }
   }
 }

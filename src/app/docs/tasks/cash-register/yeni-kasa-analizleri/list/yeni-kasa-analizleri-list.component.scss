@@ -550,9 +550,9 @@
 }
 
 :host ::ng-deep app-api-list-table .table-wrap {
-  max-height: calc(100vh - 330px);
+  max-height: max(12rem, calc(100dvh - 330px));
   overflow-y: auto;
-  overflow-x: hidden;
+  overflow-x: auto;
   border: 1px solid var(--analysis-border);
   border-radius: 0 0 8px 8px;
   box-shadow: none;
@@ -560,7 +560,7 @@
 
 :host ::ng-deep app-api-list-table .table-wrap.fit-to-width {
   overflow-y: auto;
-  overflow-x: hidden;
+  overflow-x: auto;
 }
 
 :host ::ng-deep app-api-list-table .fit-to-width .data-table {
@@ -578,13 +578,13 @@
 }
 
 :host ::ng-deep app-api-list-table .data-table th {
-  font-size: 0.58rem;
-  letter-spacing: 0.04em;
+  font-size: 0.76rem;
+  letter-spacing: 0;
 }
 
 :host ::ng-deep app-api-list-table .data-table td {
-  font-size: 0.72rem;
-  line-height: 1.25;
+  font-size: 0.86rem;
+  line-height: 1.35;
 }
 
 :host ::ng-deep app-api-list-table .sort-button {
@@ -594,24 +594,18 @@
 
 :host ::ng-deep app-api-list-table .sort-indicator {
   min-width: 0.7rem;
-  font-size: 0.58rem;
+  font-size: 0.72rem;
 }
 
 :host ::ng-deep app-api-list-table .status-pill {
   min-width: 0;
   padding: 0.24rem 0.36rem;
-  font-size: 0.66rem;
+  font-size: 0.76rem;
   white-space: normal;
 }
 
 :host ::ng-deep app-api-list-table .action-cell {
   min-width: 0;
-}
-
-:host ::ng-deep app-api-list-table .row-action {
-  width: 100%;
-  padding: 0.32rem 0.34rem;
-  white-space: normal;
 }
 
 :host ::ng-deep app-api-list-table .data-table tbody tr:hover {
@@ -620,6 +614,12 @@
 
 :host ::ng-deep app-api-list-table .sort-button.is-active {
   color: var(--analysis-accent-deep);
+}
+
+@media (max-width: 900px) {
+  :host ::ng-deep app-api-list-table .table-wrap {
+    max-height: none;
+  }
 }
 
 /* Executive Dashboard Cards */

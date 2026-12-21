@@ -10,9 +10,11 @@ export interface ApiListTableColumn<Row extends object = object> {
   type?: ApiListTableColumnType;
   emptyValue?: string;
   resolveValue?: BivariantCallback<Row, unknown>;
+  resolveSortValue?: BivariantCallback<Row, unknown>;
   tableWidth?: string;
   tableAlign?: 'left' | 'center' | 'right';
   allowWrap?: boolean;
+  mobilePriority?: 'primary' | 'secondary';
   printWidth?: string;
   printAlign?: 'left' | 'center' | 'right';
 }

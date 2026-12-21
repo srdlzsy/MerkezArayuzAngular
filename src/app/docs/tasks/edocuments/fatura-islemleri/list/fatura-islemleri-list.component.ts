@@ -58,6 +58,7 @@ import {
 import { AuthService } from '../../../../../core/auth/services/auth.service';
 import { DocumentPrintService } from '../../../core/document-print/document-print.service';
 import { PdfPrintService } from '../../../core/document-print/pdf-print.service';
+import { InvoiceMobileListComponent } from './invoice-mobile-list.component';
 import {
   compareSendingSortValue,
   getInvoiceScenario,
@@ -168,7 +169,7 @@ const SENDING_CREATE_PERMISSION = 'fatura-islemleri.fatura-gonderimi.create';
 @Component({
   selector: 'app-fatura-islemleri-list',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, InvoiceMobileListComponent],
   templateUrl: './fatura-islemleri-list.component.html',
   styleUrl: './fatura-islemleri-list.component.scss'
 })
@@ -335,9 +336,8 @@ export class FaturaIslemleriListComponent {
   protected readonly feedback = signal<PageFeedback | null>(null);
   protected readonly viewingCompactLayout = signal(false);
   protected readonly viewingTightCompactLayout = signal(false);
-  protected readonly viewingVirtualItemSize = computed(() =>
-    this.viewingTightCompactLayout() ? 62 : this.viewingCompactLayout() ? 62 : 62
-  );
+  protected readonly mobileViewingFiltersExpanded = signal(false);
+  protected readonly viewingVirtualItemSize = () => 80;
   protected readonly viewingVirtualWindowSize = 70;
 
   protected viewingQuickFilterInput = '';
@@ -1179,7 +1179,7 @@ export class FaturaIslemleriListComponent {
     }
 
     const compactMediaQuery = window.matchMedia('(max-width: 1320px)');
-    const tightCompactMediaQuery = window.matchMedia('(max-width: 760px)');
+    const tightCompactMediaQuery = window.matchMedia('(max-width: 1200px)');
     this.viewingCompactMediaQuery = compactMediaQuery;
     this.viewingTightCompactMediaQuery = tightCompactMediaQuery;
     this.setViewingCompactLayout(compactMediaQuery.matches);

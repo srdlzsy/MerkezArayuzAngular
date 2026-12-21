@@ -67,6 +67,7 @@ export class ApiListTableComponent<Row extends object = object> {
   protected readonly selectedStatusFilter = signal('');
   protected readonly hiddenColumnKeys = signal<ReadonlySet<string>>(new Set());
   protected readonly columnPickerOpen = signal(false);
+  protected readonly tableControlsExpanded = signal(false);
   protected readonly pageSize = signal(25);
   protected readonly currentPageIndex = signal(1);
   protected readonly sortKey = signal<string | null>(null);
@@ -90,6 +91,17 @@ export class ApiListTableComponent<Row extends object = object> {
   protected readonly hiddenColumnCount = computed(
     () => this.columns().length - this.visibleColumns().length
   );
+  protected readonly mobilePrimaryKeys = computed(() => {
+    const columns = this.visibleColumns();
+    if (columns.length <= 4) {
+      return new Set(columns.map((column) => column.key));
+    }
+    const primary = columns.filter((column) => column.mobilePriority === 'primary');
+    const fallback = columns.filter((column) => column.mobilePriority !== 'secondary');
+    const selected = primary.length ? primary : fallback.slice(0, 3);
+    const status = columns.find((column) => column.type === 'status' && column.mobilePriority !== 'secondary');
+    return new Set([...selected.map((column) => column.key), ...(status ? [status.key] : [])]);
+  });
   protected readonly actionColumnWidth = computed(() => {
     const actionCount = Number(this.showRowAction()) + this.additionalActions().length;
 
@@ -99,9 +111,9 @@ export class ApiListTableComponent<Row extends object = object> {
 
     return `${Math.max(64, actionCount * 34 + 16)}px`;
   });
-  protected readonly fitTableMinWidth = computed<string | null>(() => {
+  protected readonly fitTableReferenceWidth = computed(() => {
     if (!this.fitToWidth()) {
-      return null;
+      return 0;
     }
 
     let totalWidth = 0;
@@ -113,11 +125,13 @@ export class ApiListTableComponent<Row extends object = object> {
     for (const column of this.visibleColumns()) {
       const rawWidth = column.tableWidth?.trim() ?? '';
 
-      if (rawWidth.endsWith('px')) {
+      if (this.fixedDateWidth(column)) {
+        totalWidth += this.fixedDateWidth(column);
+      } else if (rawWidth.endsWith('px')) {
         const parsed = Number.parseFloat(rawWidth);
         totalWidth += Number.isFinite(parsed) && parsed > 0 ? parsed : 100;
       } else if (column.allowWrap) {
-        totalWidth += 155;
+        totalWidth += 300;
       } else if (rawWidth.endsWith('%')) {
         totalWidth += 96;
       } else {
@@ -129,8 +143,34 @@ export class ApiListTableComponent<Row extends object = object> {
       totalWidth += Number.parseFloat(this.actionColumnWidth());
     }
 
-    return totalWidth > 0 ? `${Math.round(totalWidth)}px` : null;
+    return totalWidth;
   });
+
+  private readonly fixedDateColumnsWidth = computed(() =>
+    this.visibleColumns().reduce((total, column) => total + this.fixedDateWidth(column), 0)
+  );
+
+  private fixedDateWidth(column: ApiListTableColumn<Row>): number {
+    if (column.type !== 'date' && column.type !== 'date-only') return 0;
+    const requested = column.tableWidth?.endsWith('px') ? Number.parseFloat(column.tableWidth) : 0;
+    return Math.max(column.type === 'date' ? 144 : 88, requested || 0);
+  }
+
+  protected columnWidth(column: ApiListTableColumn<Row>): string | null {
+    if (!this.fitToWidth()) {
+      return column.tableWidth || null;
+    }
+    const fixedWidth = this.fixedDateWidth(column);
+    if (fixedWidth) return `${fixedWidth}px`;
+    const reserved = (this.showSelection() ? 38 : 0) + Number.parseFloat(this.actionColumnWidth())
+      + this.fixedDateColumnsWidth();
+    const total = this.fitTableReferenceWidth() - reserved;
+    const width = column.tableWidth?.trim() ?? '';
+    const weight = width.endsWith('px') ? Number.parseFloat(width) || 100
+      : column.allowWrap ? 300 : width.endsWith('%') ? 96 : 108;
+    // Container units resolve to lengths; mixed percentage widths are ignored by fixed table layout.
+    return total > 0 ? `calc((100cqw - ${reserved + 2}px) * ${weight / total})` : null;
+  }
   protected readonly statusColumn = computed(
     () => this.columns().find((column) => column.type === 'status') ?? null
   );
@@ -408,6 +448,17 @@ export class ApiListTableComponent<Row extends object = object> {
     this.sortDirection.set('asc');
   }
 
+  protected updateMobileSort(key: string): void {
+    this.sortKey.set(key || null);
+    this.sortDirection.set(key ? this.sortDirection() ?? 'asc' : null);
+  }
+
+  protected reverseMobileSort(): void {
+    if (this.sortKey()) {
+      this.sortDirection.update((direction) => direction === 'desc' ? 'asc' : 'desc');
+    }
+  }
+
   protected isSorted(key: string): boolean {
     return this.sortKey() === key && !!this.sortDirection();
   }
@@ -513,6 +564,10 @@ export class ApiListTableComponent<Row extends object = object> {
     }
 
     this.selectionChanged.emit(selectedKeys);
+  }
+
+  protected clearSelection(): void {
+    if (!this.selectionActionLoading()) this.selectionChanged.emit(new Set());
   }
 
   protected readonly trackByColumn = (_index: number, column: ApiListTableColumn<Row>): string => column.key;
@@ -824,10 +879,12 @@ export class ApiListTableComponent<Row extends object = object> {
   ): number {
     const column = this.columns().find((candidate) => candidate.key === key);
     const leftValue = this.normalizeComparableValue(
-      column ? this.resolveCellValue(left, column) : this.readValue(left, key)
+      column?.resolveSortValue ? column.resolveSortValue(left)
+        : column ? this.resolveCellValue(left, column) : this.readValue(left, key)
     );
     const rightValue = this.normalizeComparableValue(
-      column ? this.resolveCellValue(right, column) : this.readValue(right, key)
+      column?.resolveSortValue ? column.resolveSortValue(right)
+        : column ? this.resolveCellValue(right, column) : this.readValue(right, key)
     );
     const leftEmpty = leftValue === '';
     const rightEmpty = rightValue === '';

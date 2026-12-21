@@ -957,7 +957,7 @@ p {
 }
 
 :host ::ng-deep app-api-list-table .table-wrap {
-  max-height: calc(100vh - 312px);
+  max-height: max(12rem, calc(100dvh - 312px));
   overflow: auto;
   border: 1px solid var(--report-border);
   border-radius: 0 0 8px 8px;
@@ -1070,7 +1070,7 @@ p {
   }
 
   :host ::ng-deep app-api-list-table .table-wrap {
-    max-height: calc(100vh - 380px);
+    max-height: none;
   }
 }
 /* Responsive usability pass for report task pages. */
@@ -1142,20 +1142,11 @@ p {
   }
 
   :host ::ng-deep app-api-list-table .table-controls {
-    display: grid;
-    grid-template-columns: 1fr;
     gap: 0.38rem;
   }
 
-  :host ::ng-deep app-api-list-table .control-field,
-  :host ::ng-deep app-api-list-table .control-field input,
-  :host ::ng-deep app-api-list-table .control-field select {
-    width: 100%;
-    min-width: 0;
-  }
-
   :host ::ng-deep app-api-list-table .table-wrap {
-    max-height: 62dvh;
+    max-height: none;
   }
 
   .price-product-trigger {

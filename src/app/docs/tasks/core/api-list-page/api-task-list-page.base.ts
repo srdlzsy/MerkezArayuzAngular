@@ -63,6 +63,7 @@ export abstract class ApiTaskListPageBase<
   protected readonly fitTableToWidth: boolean = false;
   protected readonly unknownStatusLabel: string | null = null;
   protected readonly activityMessage = signal<string | null>(null);
+  protected readonly queryControlsExpanded = signal(false);
   protected readonly tableSelectionKeyResolver = (row: object): string | null =>
     this.getTableSelectionKey(row as Row);
 

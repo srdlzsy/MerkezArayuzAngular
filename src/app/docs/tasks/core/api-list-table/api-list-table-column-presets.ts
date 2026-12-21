@@ -204,10 +204,11 @@ const formatDifferenceQuantity = (row: IFurpaGoodsAcceptanceDifferenceApiDto): s
   ]);
 
 export const FIRMA_SIPARISI_LIST_COLUMNS = [
-  { key: 'documentDate', label: 'Belge Tarihi', type: 'date-only', tableWidth: '88px', printWidth: '9%' },
+  { key: 'documentDate', label: 'Belge Tarihi', type: 'date-only', mobilePriority: 'primary', tableWidth: '88px', printWidth: '9%' },
   {
     key: 'documentReference',
     label: 'Evrak',
+    mobilePriority: 'primary',
     tableWidth: '94px',
     printWidth: '9%',
     resolveValue: (row: IFurpaCompanyOrderListItemApiDto) =>
@@ -224,6 +225,7 @@ export const FIRMA_SIPARISI_LIST_COLUMNS = [
   {
     key: 'customerSummary',
     label: 'Musteri',
+    mobilePriority: 'primary',
     allowWrap: true,
     printWidth: '37%',
     resolveValue: formatCompanyOrderCustomer
@@ -247,12 +249,13 @@ export const FIRMA_SIPARISI_LIST_COLUMNS = [
 ] as const satisfies readonly ApiListTableColumn<IFurpaCompanyOrderListItemApiDto>[];
 
 export const DEPOLAR_ARASI_SIPARIS_LIST_COLUMNS = [
-  { key: 'documentDate', label: 'Belge Tarihi', type: 'date-only', tableWidth: '88px', printWidth: '10%' },
+  { key: 'documentDate', label: 'Belge Tarihi', type: 'date-only', mobilePriority: 'primary', tableWidth: '88px', printWidth: '10%' },
   {
     key: 'documentReference',
     label: 'Evrak',
     tableWidth: '94px',
     printWidth: '10%',
+    mobilePriority: 'primary',
     resolveValue: (row: IFurpaWarehouseOrderListItemApiDto) =>
       formatDocumentKey(row.documentSerie, row.documentOrderNo)
   },
@@ -269,6 +272,7 @@ export const DEPOLAR_ARASI_SIPARIS_LIST_COLUMNS = [
     label: 'Kaynak -> Hedef Depo',
     allowWrap: true,
     printWidth: '41%',
+    mobilePriority: 'primary',
     resolveValue: formatWarehouseOrderFlow
   },
   { key: 'deliveryDate', label: 'Teslim Tarihi', type: 'date-only', tableWidth: '88px', printWidth: '10%' },
@@ -282,12 +286,13 @@ export const DEPOLAR_ARASI_SIPARIS_LIST_COLUMNS = [
 ] as const satisfies readonly ApiListTableColumn<IFurpaWarehouseOrderListItemApiDto>[];
 
 export const FIRMA_STOK_HAREKETI_LIST_COLUMNS = [
-  { key: 'documentDate', label: 'Belge Tarihi', type: 'date-only', tableWidth: '88px', printWidth: '8.5%' },
+  { key: 'documentDate', label: 'Belge Tarihi', type: 'date-only', mobilePriority: 'primary', tableWidth: '88px', printWidth: '8.5%' },
   {
     key: 'documentReference',
     label: 'Evrak',
     tableWidth: '94px',
     printWidth: '9.5%',
+    mobilePriority: 'primary',
     resolveValue: (row: IFurpaCompanyMovementListItemApiDto) =>
       formatDocumentKey(row.documentSerie, row.documentOrderNo)
   },
@@ -302,6 +307,7 @@ export const FIRMA_STOK_HAREKETI_LIST_COLUMNS = [
   {
     key: 'customerSummary',
     label: 'Cari',
+    mobilePriority: 'primary',
     allowWrap: true,
     printWidth: '29.5%',
     resolveValue: formatCompanyMovementCustomer
@@ -417,6 +423,7 @@ export const buildWarehouseMovementListColumns = (
     {
       key: 'movementDate',
       label: 'Tarih',
+      mobilePriority: 'primary',
       type: 'date-only',
       tableWidth: '88px',
       printWidth: '8%',
@@ -427,6 +434,7 @@ export const buildWarehouseMovementListColumns = (
       label: 'Evrak',
       tableWidth: '94px',
       printWidth: '8.5%',
+      mobilePriority: 'primary',
       resolveValue: (row: IFurpaWarehouseShippingListItemApiDto) =>
         formatDocumentKey(row.documentSerie, row.documentOrderNo)
     },
@@ -441,6 +449,7 @@ export const buildWarehouseMovementListColumns = (
     {
       key: 'returnType',
       label: 'Tip',
+      mobilePriority: 'secondary',
       type: 'status',
       tableWidth: '92px',
       printWidth: '8.5%',
@@ -452,6 +461,7 @@ export const buildWarehouseMovementListColumns = (
       label: 'Kaynak -> Hedef Depo',
       allowWrap: true,
       printWidth: '28.5%',
+      mobilePriority: 'primary',
       resolveValue: (row: IFurpaWarehouseShippingListItemApiDto) =>
         formatWarehouseFlow(
           row.sourceWarehouseNo,
@@ -490,6 +500,7 @@ export const MAL_KABUL_FARKLARI_LIST_COLUMNS = [
   {
     key: 'movementDate',
     label: 'Tarih',
+    mobilePriority: 'primary',
     type: 'date-only',
     tableWidth: '88px',
     printWidth: '7.5%',
@@ -524,6 +535,7 @@ export const MAL_KABUL_FARKLARI_LIST_COLUMNS = [
   {
     key: 'returnType',
     label: 'Tip',
+    mobilePriority: 'secondary',
     type: 'status',
     tableWidth: '92px',
     printWidth: '7.5%',
@@ -540,6 +552,7 @@ export const MAL_KABUL_FARKLARI_LIST_COLUMNS = [
   {
     key: 'productSummary',
     label: 'Urun',
+    mobilePriority: 'primary',
     allowWrap: true,
     printWidth: '23%',
     resolveValue: formatDifferenceProduct

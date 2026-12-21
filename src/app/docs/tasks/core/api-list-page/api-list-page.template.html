@@ -1,6 +1,26 @@
 <section class="task-page" *ngIf="page as current">
   <section class="task-block">
-    <article class="query-card">
+    <article class="query-card has-responsive-query" [class.query-is-open]="queryControlsExpanded()">
+      <div class="query-summary">
+        <div class="query-summary-period">
+          <strong>{{ startDate() | date: 'dd.MM.yyyy' }}<ng-container *ngIf="startDate() !== endDate()"> - {{ endDate() | date: 'dd.MM.yyyy' }}</ng-container></strong>
+          <small>{{ selectedWarehouseLabel() }}</small>
+        </div>
+        <button type="button" class="query-summary-button" title="Filtreler" aria-label="Filtreler"
+          [attr.aria-expanded]="queryControlsExpanded()" [class.is-active]="hasCustomQueryFilters()"
+          (click)="queryControlsExpanded.set(!queryControlsExpanded())">
+          <i class="fa-solid fa-filter" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="query-summary-button" title="Listele" aria-label="Listele"
+          [disabled]="isLoading()" (click)="submitQueryFilters()">
+          <i class="fa-solid fa-rotate-right" [class.fa-spin]="isLoading()" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="query-summary-button" *ngIf="canCreate"
+          [title]="getCreateButtonLabel()" [attr.aria-label]="getCreateButtonLabel()"
+          [disabled]="!canOpenCreate()" (click)="openCreate()">
+          <i class="fa-solid fa-plus" aria-hidden="true"></i>
+        </button>
+      </div>
       <div class="query-grid">
         <label class="field date-field start-date-field">
           <span>{{ getStartDateLabel() }}</span>

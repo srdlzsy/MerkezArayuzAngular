@@ -1,0 +1,506 @@
+import { Component, input } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { ApiListTableComponent } from './api-list-table/api-list-table.component';
+import { ApiListTableColumn } from './api-list-table/api-list-table.types';
+import { InPlacePrintService } from './document-print/in-place-print.service';
+import { InvoiceMobileListComponent } from '../edocuments/fatura-islemleri/list/invoice-mobile-list.component';
+import type { InvoiceViewingListItemDto } from '../../../core/api/module-services/fatura-islemleri.service';
+import type { IFurpaWarehouseShippingListItemApiDto } from '@interfaces';
+import { buildWarehouseMovementListColumns } from './api-list-table/api-list-table-column-presets';
+
+const QUERY_TEMPLATE = `<section class="lookup-page"><section class="query-panel no-warehouse-filter">
+  <label class="field field-main"><span>Arama</span><input value="Urun veya cari adi" /></label>
+  <label class="field"><span>Kayit</span><input type="number" value="25" /></label>
+  <button class="primary-action">Ara</button><button class="ghost-action">Temizle</button>
+</section></section>`;
+
+const REPORT_TEMPLATE = `<section class="report-workspace"><app-api-list-table
+  [rows]="rows" [columns]="columns" [fitToWidth]="true" /></section>`;
+
+@Component({standalone: true, imports: [ApiListTableComponent], template: REPORT_TEMPLATE,
+  styleUrl: '../reports/stok-raporlari/list/stok-raporlari-list.component.scss'})
+class StockReportLayout { readonly rows = Array.from({length: 25}, () => ROW); readonly columns = COLUMNS; }
+
+@Component({standalone: true, imports: [ApiListTableComponent], template: REPORT_TEMPLATE,
+  styleUrl: '../reports/promosyon-raporlari/list/promosyon-raporlari-list.component.scss'})
+class PromotionReportLayout { readonly rows = Array.from({length: 25}, () => ROW); readonly columns = COLUMNS; }
+
+@Component({standalone: true, imports: [ApiListTableComponent], template: REPORT_TEMPLATE,
+  styleUrl: '../reports/satis-analizleri/list/satis-analizleri-list.component.scss'})
+class SalesReportLayout { readonly rows = Array.from({length: 25}, () => ROW); readonly columns = COLUMNS; }
+
+@Component({standalone: true, imports: [ApiListTableComponent], template: REPORT_TEMPLATE,
+  styleUrl: '../cash-register/yeni-kasa-analizleri/list/yeni-kasa-analizleri-list.component.scss'})
+class CashAnalysisLayout { readonly rows = Array.from({length: 25}, () => ROW); readonly columns = COLUMNS; }
+
+@Component({standalone: true, imports: [ApiListTableComponent], template: REPORT_TEMPLATE,
+  styleUrl: '../cash-register/kasa-cirolari/list/kasa-cirolari-list.component.scss'})
+class CashRevenueLayout { readonly rows = Array.from({length: 25}, () => ROW); readonly columns = COLUMNS; }
+
+@Component({standalone: true,
+  styleUrl: '../edocuments/fatura-islemleri/list/fatura-islemleri-list.component.scss',
+  template: `<section class="invoice-console is-viewing-workspace"><div class="viewing-grid"><div class="workspace-stack">
+    <article class="viewing-list-panel"><div class="viewing-table-shell"><div class="viewing-virtual-table-scroll">
+    <div class="invoice-table viewing-table viewing-virtual-table" [class.is-compact-viewing-table]="compact()">
+    <div class="viewing-table-row viewing-table-header-row">
+      <div class="viewing-table-cell select-column">Sec</div><div class="viewing-table-cell invoice-id-cell">Fatura No</div>
+      <div class="viewing-table-cell despatch-cell">Irsaliye</div><div class="viewing-table-cell customer-cell">Musteri</div>
+      <div class="viewing-table-cell date-cell"><button class="sort-header">Fatura Tarihi</button></div><div class="viewing-table-cell type-cell">Tip</div>
+      <div class="viewing-table-cell amount-column">Tutar</div><div class="viewing-table-cell action-column">Islem</div></div>
+    <div class="viewing-virtual-viewport"><div class="viewing-table-row viewing-table-body-row">
+      <div class="viewing-table-cell select-column"><input type="checkbox" /></div>
+      <div class="viewing-table-cell invoice-id-cell"><button class="invoice-id-link">FEF2026000123456</button>
+        <div class="viewing-id-badges"><span class="mini-state-badge">Mikro'da Var</span><span class="mini-state-badge">Yazildi</span></div>
+        <small class="viewing-id-subline">Mikro: F110-12345</small></div>
+      <div class="viewing-table-cell despatch-cell"><strong>FRM2026000123456</strong></div>
+      <div class="viewing-table-cell customer-cell"><span class="table-main-text">UZUN FIRMA GIDA VE IHTIYAC MADDELERI TICARET ANONIM SIRKETI</span><small>1234567890</small></div>
+      <div class="viewing-table-cell date-cell"><strong>21.12.2026</strong><small>Kayit: 21.12.2026 14:35</small></div>
+      <div class="viewing-table-cell type-cell"><strong>SATIS</strong><small>1300 Basarili</small></div>
+      <div class="viewing-table-cell amount-column"><strong>1.234.567,89 TL</strong><small>KDV 246.913,58</small></div>
+      <div class="viewing-table-cell action-cell"><div class="table-actions"><button class="invoice-action-button">1</button>
+      <button class="invoice-action-button">2</button><button class="invoice-action-button">3</button></div></div>
+    </div></div></div></div></div></article></div></div></section>`})
+class InvoiceDesktopLayout { readonly compact = input(false); }
+
+@Component({ standalone: true, template: QUERY_TEMPLATE,
+  styleUrl: '../arama-islemleri/fiyat-gor/list/fiyat-gor-list.component.scss' })
+class PriceLookupLayout {}
+
+@Component({ standalone: true, template: QUERY_TEMPLATE,
+  styleUrl: '../arama-islemleri/var-yok/list/var-yok-list.component.scss' })
+class StockLookupLayout {}
+
+@Component({ standalone: true, template: QUERY_TEMPLATE,
+  styleUrl: '../arama-islemleri/cari-bul/list/cari-bul-list.component.scss' })
+class CustomerLookupLayout {}
+
+@Component({ standalone: true,
+  styleUrl: './api-detail-page/api-detail-page.shared.scss',
+  template: `<div class="cdk-overlay-container"><div class="cdk-overlay-pane docs-task-dialog-panel docs-task-detail-dialog"
+    style="width:var(--docs-task-dialog-mobile-width,min(1120px,96vw));max-width:var(--docs-task-dialog-mobile-width,96vw);height:var(--docs-task-dialog-mobile-height,var(--docs-task-dialog-height))">
+    <div class="cdk-dialog-container"><section class="dialog-page">
+      <header class="dialog-header"><div class="dialog-heading"><h2>Siparis Detayi</h2></div>
+        <button class="close-button">Kapat</button></header>
+      <div class="dialog-body"><div class="summary-grid"><div class="summary-card">Musteri bilgileri</div></div>
+        <section class="task-block"><div class="table-wrap"><table><thead><tr>
+          <th>Stok Kodu</th><th>Stok Ismi</th><th>Miktar</th><th>Tutar</th>
+        </tr></thead><tbody><tr><td>123456</td><td>Uzun urun ismi</td><td>100</td><td>1250</td></tr></tbody>
+        </table></div></section></div>
+    </section></div></div></div>` })
+class DetailLayout {}
+
+@Component({ standalone: true,
+  styleUrl: '../../../core/ui/app-confirm-dialog/app-confirm-dialog.component.scss',
+  template: `<section class="app-confirm-backdrop"><article class="app-confirm-dialog">
+    <header class="dialog-head"><h2>Islem Onayi</h2></header>
+    <div class="dialog-body"><p class="dialog-details">${'Uzun aciklama satiri\n'.repeat(40)}</p></div>
+    <footer class="dialog-actions"><button class="dialog-button">Vazgec</button><button class="dialog-button">Onayla</button></footer>
+  </article></section>` })
+class ConfirmLayout {}
+
+@Component({ standalone: true, imports: [InvoiceMobileListComponent],
+  styleUrl: '../edocuments/fatura-islemleri/list/fatura-islemleri-list.component.scss',
+  template: `<section class="invoice-console is-sending-workspace"><article class="sending-list-panel">
+    <div class="sending-mobile-tools"><label class="field"><span>Siralama</span><select><option>Tarih</option></select></label></div>
+    <div class="invoice-table-shell"><table class="invoice-table sending-table">
+      <thead><tr><th>Sec</th><th>Fatura</th><th>Tarih</th><th>Musteri</th><th>Profil</th><th>Aciklama</th><th>Tutar</th><th>Islem</th></tr></thead>
+      <tbody><tr><td class="table-check-cell" data-label="Sec"><input type="checkbox" /></td>
+        <td class="sending-invoice-cell" data-label="Fatura">FEF2026000123456</td>
+        <td class="sending-date-cell" data-label="Tarih">18.12.2026</td>
+        <td class="sending-customer-cell" data-label="Musteri"><div class="customer-title-text">Uzun musteri ve sube ismi</div></td>
+        <td class="sending-scenario-cell" data-label="Senaryo">E-Fatura</td>
+        <td class="sending-description-cell" data-label="Aciklama">Sevkiyat ve teslimat aciklamasi</td>
+        <td class="amount-column" data-label="Tutar">1250 TL</td>
+        <td class="sending-action-cell" data-label="Islem"><div class="table-actions">
+          <button class="compact-button">1</button><button class="compact-button">2</button>
+          <button class="compact-button">3</button><button class="compact-button">4</button>
+        </div></td></tr></tbody></table></div></article></section>
+    <section class="invoice-console is-viewing-workspace"><div class="viewing-grid"><div class="workspace-stack">
+      <article class="viewing-list-panel">@if (mobile()) {
+        <app-invoice-mobile-list [rows]="invoices" [canView]="true" [canPrint]="true" />
+      } @else { <div class="viewing-table-shell"><div class="viewing-virtual-table-scroll">
+        <div class="viewing-virtual-table is-compact-viewing-table is-tight-viewing-table">
+          <div class="viewing-table-row viewing-table-header-row"><div class="select-column">Sec</div>
+            <div class="invoice-id-cell">Fatura</div><div class="customer-cell">Musteri</div>
+            <div class="despatch-cell">Irsaliye</div><div class="amount-column">Tutar</div><div class="action-column">Islem</div></div>
+          <div class="viewing-virtual-viewport"><div class="viewing-table-row viewing-table-body-row">
+            <div class="select-column">1</div><div class="invoice-id-cell">FEF2026000123456</div>
+            <div class="customer-cell">Uzun musteri ismi</div><div class="despatch-cell">FRM2026000123456</div>
+            <div class="amount-column">1250 TL</div><div class="action-column">PDF</div>
+          </div></div></div></div></div> }</article></div></div></section>` })
+class InvoiceLayouts {
+  readonly mobile = input(false);
+  readonly invoices = Array.from({length: 26}, (_, i) => ({ documentId: `id-${i}`, invoiceId: `FEF202600012345${i}`, invoiceDate: '2026-12-18',
+    customerTitle: 'UZUN FIRMA ISMI GIDA VE IHTIYAC MADDELERI TICARET ANONIM SIRKETI',
+    customerTcknVkn: '1234567890', invoiceTotal: 1234567.89, taxTotal: 246913.58,
+    status: 'Islendi', createDate: '2026-12-18T09:24:50', despatchId: 'FRM2026000123456',
+    mikroDocumentNo: 'F110-12345', mikroAmountDifference: 0, isPrinted: false
+  } as InvoiceViewingListItemDto));
+}
+
+@Component({ standalone: true, imports: [ApiListTableComponent],
+  styleUrls: ['./api-list-page/api-list-page.shared.scss', '../../../core/layouts/admin-layout.component.scss'],
+  template: `<div class="admin-layout"><aside class="app-sidebar">Menu</aside><main class="main-content">
+    <header class="topbar">Sevkler</header><header class="topbar-mobile"><div class="topbar-mobile-main">Furpa</div>
+      <div class="topbar-mobile-meta">Sevkler</div></header><section class="content-wrapper operational-shell">
+      <section class="task-page"><section class="task-block"><article class="query-card has-responsive-query">
+        <div class="query-summary"><div class="query-summary-period"><strong>18.12.2026</strong>
+          <small>Tum Depolar</small></div><button class="query-summary-button">1</button>
+          <button class="query-summary-button">2</button><button class="query-summary-button">3</button></div>
+        <div class="query-grid"><label class="field"><span>Baslangic</span><input type="date" value="2026-12-18" /></label>
+          <label class="field"><span>Bitis</span><input type="date" value="2026-12-18" /></label>
+          <label class="field"><span>Depo</span><input value="Tum" /></label><button class="task-action">Listele</button></div>
+        <div class="query-meta-bar"><div class="query-presets"><button class="preset-chip">Bugun</button>
+          <button class="preset-chip">7 Gun</button></div><span>25 kayit</span></div></article>
+        <app-api-list-table [rows]="rows" [columns]="columns" [fitToWidth]="true" [showSelection]="true"
+          [selectionKey]="selectionKey" [additionalActions]="actions" />
+      </section></section></section></main></div>` })
+class ShipmentDensityLayout {
+  readonly columns = buildWarehouseMovementListColumns('target');
+  readonly rows = Array.from({length: 25}, (_, i) => ({ documentSerie: 'F110', documentOrderNo: i + 12345,
+    documentDate: '2026-12-18', documentNo: 'FRM2026000123456', sourceWarehouseNo: 50,
+    sourceWarehouse: 'MERKEZ DEPO', targetWarehouseNo: 156, targetWarehouse: 'BAGLARBASI 2 KAPLANGAZI',
+    shippingState: 1, lineCount: 25, totalQuantity: 2345.6, plaque: '16 ABC 123', driverNameSurname: 'AHMET MEHMET YILMAZ'
+  } as IFurpaWarehouseShippingListItemApiDto));
+  readonly selectionKey = (row: IFurpaWarehouseShippingListItemApiDto) => `${row.documentOrderNo}`;
+  readonly actions = [{key: 'pdf', label: 'PDF'}, {key: 'print', label: 'Yazdir'}];
+}
+
+@Component({ standalone: true, imports: [ApiListTableComponent],
+  styleUrl: '../../../core/layouts/admin-layout.component.scss',
+  template: `<div class="admin-layout"><aside class="app-sidebar">Menu</aside>
+    <main class="main-content"><header class="topbar"><strong class="page-title">Verilen Depo Siparisleri</strong></header>
+      <header class="topbar-mobile"><div class="topbar-mobile-main">Furpa</div>
+        <div class="topbar-mobile-meta"><strong class="page-title mobile-page-title">Verilen Depo Siparisleri</strong>
+          <div class="mobile-user"><span class="mobile-branch">110 KESTEL DEPO</span></div></div></header>
+      <section class="content-wrapper operational-shell"><h2>Siparisler</h2>
+        <app-api-list-table [rows]="rows" [columns]="columns" [fitToWidth]="true" />
+      </section>
+    </main></div>` })
+class AdminShellLayout {
+  readonly rows = [ROW];
+  readonly columns = COLUMNS;
+}
+
+@Component({ selector: 'app-etiket-belgeleri-list', standalone: true,
+  styleUrl: '../cash-register/etiket-belgeleri/list/etiket-belgeleri-list.component.scss',
+  template: `<section class="label-workspace"><section class="setup-card"><section class="promo-config-panel">
+    <div class="promo-config-main"><div class="promo-fields-grid is-banner">
+      <label class="promo-field promo-field-wide"><span>Afis Basligi</span><input value="Haftanin Firsati" /></label>
+      <label class="promo-field"><span>Fiyat</span><input value="149,90" /></label>
+    </div></div><aside class="promo-live-preview"><div class="promo-live-preview-frame">
+      <div class="promo-live-preview-stage">Afis onizleme</div></div></aside>
+  </section></section></section>` })
+class LabelEditorLayout {}
+
+interface Viewport {
+  root: HTMLElement;
+  document: Document;
+  window: Window;
+}
+
+// An iframe gives media queries a real viewport independent of the Karma runner window.
+async function atViewport(element: HTMLElement, width: number, height = 900, fontSize = 16): Promise<Viewport> {
+  const frame = document.createElement('iframe');
+  frame.className = 'responsive-test-viewport';
+  frame.style.cssText = `position:fixed;left:-10000px;top:0;width:${width}px;height:${height}px;border:0`;
+  document.body.appendChild(frame);
+  const target = frame.contentDocument!;
+  target.open();
+  target.write('<!doctype html><html><head></head><body></body></html>');
+  target.close();
+  target.documentElement.style.fontSize = `${fontSize}px`;
+  const styles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'));
+  const loaded = styles.map((style) => {
+    const clone = style.cloneNode(true) as HTMLElement;
+    const ready = clone.tagName === 'LINK'
+      ? new Promise<void>((resolve, reject) => {
+          clone.onload = () => resolve();
+          clone.onerror = () => reject(new Error('Viewport stylesheet failed to load'));
+        })
+      : Promise.resolve();
+    target.head.appendChild(clone);
+    return ready;
+  });
+  const root = element.cloneNode(true) as HTMLElement;
+  target.body.appendChild(root);
+  await Promise.all(loaded);
+  await new Promise<void>((resolve) => frame.contentWindow!.requestAnimationFrame(() => resolve()));
+  return { root, document: target, window: frame.contentWindow! };
+}
+
+interface DocumentRow { date: string; reference: string; company: string; status: string; amount: string; note: string }
+const COLUMNS: ApiListTableColumn<DocumentRow>[] = [
+  { key: 'date', label: 'Belge Tarihi', type: 'date-only', mobilePriority: 'primary', tableWidth: '110px' },
+  { key: 'reference', label: 'Evrak', mobilePriority: 'primary', tableWidth: '110px' },
+  { key: 'company', label: 'Cari / Depo', mobilePriority: 'primary', allowWrap: true },
+  { key: 'status', label: 'Durum', type: 'status', tableWidth: '110px' },
+  { key: 'amount', label: 'Tutar', tableWidth: '120px' },
+  { key: 'note', label: 'Aciklama', tableWidth: '180px' }
+];
+const ROW: DocumentRow = { date: '2026-12-18', reference: 'F110-12345',
+  company: '110 - KESTEL DEPO / Uzun firma ve sube adi', status: 'Acik', amount: '1250', note: 'Ek belge bilgisi' };
+
+describe('Responsive operational layouts', () => {
+  afterEach(() => document.querySelectorAll('.responsive-test-viewport').forEach((frame) => frame.remove()));
+
+  function tableFixture() {
+    TestBed.configureTestingModule({ imports: [ApiListTableComponent],
+      providers: [{ provide: InPlacePrintService, useValue: { print: jasmine.createSpy('print') } }] });
+    const fixture = TestBed.createComponent(ApiListTableComponent<DocumentRow>);
+    fixture.componentRef.setInput('rows', [ROW]);
+    fixture.componentRef.setInput('columns', COLUMNS);
+    fixture.componentRef.setInput('fitToWidth', true);
+    fixture.componentRef.setInput('showSelection', true);
+    fixture.componentRef.setInput('selectionKey', (row: DocumentRow) => row.reference);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  for (const width of [320, 600, 900, 901, 1100, 1101, 1280, 1440, 1536, 2560]) {
+    it(`fits actual fields and expanded controls at the ${width}px breakpoint`, async () => {
+      const fixture = tableFixture();
+      (fixture.nativeElement.querySelector('.table-controls-toggle') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      const view = await atViewport(fixture.nativeElement, width, 720, 20);
+      const wrap = view.root.querySelector('.table-wrap') as HTMLElement;
+      expect(wrap.scrollWidth).toBeLessThanOrEqual(wrap.clientWidth + 1);
+      for (const cell of Array.from(wrap.querySelectorAll<HTMLElement>('td, th'))) {
+        if (view.window.getComputedStyle(cell).display !== 'none') {
+          expect(cell.scrollWidth).withContext(cell.dataset['key'] || cell.className).toBeLessThanOrEqual(cell.clientWidth + 1);
+        }
+      }
+      const controls = view.root.querySelector('.table-controls') as HTMLElement;
+      expect(controls.scrollWidth).toBeLessThanOrEqual(controls.clientWidth + 1);
+    });
+  }
+
+  for (const component of [StockReportLayout, PromotionReportLayout, SalesReportLayout, CashAnalysisLayout, CashRevenueLayout]) {
+    it(`keeps ${component.name} usable on a short landscape screen`, async () => {
+      TestBed.configureTestingModule({imports: [component]});
+      const fixture = TestBed.createComponent(component);
+      fixture.detectChanges();
+      const view = await atViewport(fixture.nativeElement, 667, 375);
+      const wrap = view.root.querySelector('.table-wrap') as HTMLElement;
+      expect(wrap.clientHeight).toBeGreaterThanOrEqual(160);
+      expect(wrap.scrollWidth).toBeLessThanOrEqual(wrap.clientWidth + 1);
+      expect(wrap.scrollHeight).toBeLessThanOrEqual(wrap.clientHeight + 1);
+      expect(view.root.querySelector('.table-controls')!.getBoundingClientRect().height).toBeLessThanOrEqual(70);
+      const cell = wrap.querySelector('td[data-key="company"]')!;
+      expect(Number.parseFloat(view.window.getComputedStyle(cell).fontSize)).toBeGreaterThanOrEqual(13);
+    });
+  }
+
+  for (const width of [1201, 1280, 1366, 1536, 1920, 2560]) {
+    it(`shows invoice dates, status and actions without clipping at ${width}px`, async () => {
+      TestBed.configureTestingModule({imports: [InvoiceDesktopLayout]});
+      const fixture = TestBed.createComponent(InvoiceDesktopLayout);
+      fixture.componentRef.setInput('compact', width <= 1320);
+      fixture.detectChanges();
+      if (width > 1100) fixture.nativeElement.style.width = `${width - 256}px`;
+      const view = await atViewport(fixture.nativeElement, width, 768);
+      const row = view.root.querySelector('.viewing-table-body-row') as HTMLElement;
+      expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth + 1);
+      const heading = view.root.querySelector('.date-cell .sort-header') as HTMLElement;
+      expect(heading.scrollWidth).toBeLessThanOrEqual(heading.clientWidth + 1);
+      expect(view.window.getComputedStyle(heading).whiteSpace).toBe('normal');
+      for (const key of ['invoice-id-cell', 'customer-cell', 'date-cell', 'type-cell', 'amount-column', 'action-cell']) {
+        const cell = row.querySelector(`.${key}`) as HTMLElement;
+        expect(view.window.getComputedStyle(cell).display).withContext(key).not.toBe('none');
+        expect(cell.scrollWidth).withContext(key).toBeLessThanOrEqual(cell.clientWidth + 1);
+        expect(cell.scrollHeight).withContext(key).toBeLessThanOrEqual(cell.clientHeight + 1);
+        for (const text of Array.from(cell.querySelectorAll<HTMLElement>('strong, small, .table-main-text, button'))) {
+          expect(text.scrollWidth).withContext(`${key}: ${text.textContent}`).toBeLessThanOrEqual(text.clientWidth + 1);
+          expect(text.scrollHeight).withContext(`${key}: ${text.textContent}`).toBeLessThanOrEqual(text.clientHeight + 1);
+        }
+      }
+    });
+  }
+
+  for (const width of [320, 360, 390, 768, 820, 1024, 1101, 1200, 1366, 1920]) {
+    it(`keeps the document table usable at ${width}px`, async () => {
+      const fixture = tableFixture();
+      const view = await atViewport(fixture.nativeElement, width);
+      const table = view.root.querySelector('.data-table') as HTMLElement;
+      const wrap = view.root.querySelector('.table-wrap') as HTMLElement;
+      const header = table.querySelector('thead')!;
+      expect(view.document.documentElement.scrollWidth).toBeLessThanOrEqual(width + 1);
+      expect(wrap.scrollWidth).toBeLessThanOrEqual(wrap.clientWidth + 1);
+      if (width <= 900) {
+        expect(view.window.getComputedStyle(header).display).toBe('none');
+        expect(view.window.getComputedStyle(table.querySelector('td[data-key="amount"]')!).display).toBe('flex');
+        expect(view.window.getComputedStyle(view.root.querySelector('.mobile-table-tools')!).display).toBe('none');
+        expect(view.window.getComputedStyle(table.querySelector('.action-cell')!).display).toBe('flex');
+        expect((table.querySelector('.row-action') as HTMLElement).getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      } else {
+        expect(view.window.getComputedStyle(header).display).toBe('table-header-group');
+        expect(view.window.getComputedStyle(table.querySelector('td[data-key="amount"]')!).display).toBe('table-cell');
+        expect(view.window.getComputedStyle(wrap).overflowX).toBe('auto');
+      }
+    });
+  }
+
+  it('keeps all fields visible with mobile sorting and document selection', async () => {
+    const fixture = tableFixture();
+    (fixture.nativeElement.querySelector('.table-controls-toggle') as HTMLButtonElement).click();
+    fixture.componentInstance.selectionChanged.subscribe((keys) => fixture.componentRef.setInput('selectedRowKeys', keys));
+    const select = fixture.nativeElement.querySelector('.mobile-sort-field select') as HTMLSelectElement;
+    select.value = 'amount';
+    select.dispatchEvent(new Event('change'));
+    (fixture.nativeElement.querySelector('.mobile-select-all input') as HTMLInputElement).click();
+    fixture.detectChanges();
+    const view = await atViewport(fixture.nativeElement, 360);
+    expect(view.window.getComputedStyle(view.root.querySelector('td[data-key="amount"]')!).display).toBe('flex');
+    expect(view.window.getComputedStyle(view.root.querySelector('.mobile-table-tools')!).display).toBe('grid');
+    expect((fixture.componentInstance as unknown as { sortKey(): string }).sortKey()).toBe('amount');
+    expect((fixture.nativeElement.querySelector('td.selection-cell input') as HTMLInputElement).checked).toBeTrue();
+  });
+
+  for (const [name, component] of [['price', PriceLookupLayout], ['stock', StockLookupLayout], ['customer', CustomerLookupLayout]] as const) {
+    for (const width of [360, 390, 768, 1024, 1366, 1920]) {
+      it(`fits the ${name} search without warehouse permission at ${width}px`, async () => {
+        TestBed.configureTestingModule({ imports: [component] });
+        const fixture = TestBed.createComponent(component);
+        fixture.detectChanges();
+        const view = await atViewport(fixture.nativeElement, width);
+        const form = view.root.querySelector('.query-panel')!;
+        expect(view.document.documentElement.scrollWidth).toBeLessThanOrEqual(width + 1);
+        if (width <= 620) {
+          expect(view.window.getComputedStyle(form).gridTemplateColumns.split(' ').length).toBe(1);
+        }
+      });
+    }
+  }
+
+  for (const width of [320, 360, 390, 768, 820, 1024, 1101, 1200, 1366, 1920]) {
+    it(`fits the label editor and live preview at ${width}px`, async () => {
+      TestBed.configureTestingModule({ imports: [LabelEditorLayout] });
+      const fixture = TestBed.createComponent(LabelEditorLayout);
+      fixture.detectChanges();
+      const view = await atViewport(fixture.nativeElement, width);
+      const preview = view.root.querySelector('.promo-live-preview-frame')!;
+      expect(preview.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+      expect(view.document.documentElement.scrollWidth).toBeLessThanOrEqual(width + 1);
+      if (width <= 768) {
+        const fields = view.root.querySelector('.promo-fields-grid')!;
+        expect(view.window.getComputedStyle(fields).gridTemplateColumns.split(' ').length).toBe(1);
+      }
+    });
+
+    it(`keeps the admin shell and invoice workspaces inside ${width}px`, async () => {
+      TestBed.configureTestingModule({ imports: [AdminShellLayout, InvoiceLayouts] });
+      const shell = TestBed.createComponent(AdminShellLayout);
+      shell.detectChanges();
+      const shellView = await atViewport(shell.nativeElement, width);
+      expect(shellView.document.documentElement.scrollWidth).toBeLessThanOrEqual(width + 1);
+      const documentTable = shellView.root.querySelector('.table-wrap') as HTMLElement;
+      expect(documentTable.scrollWidth).toBeLessThanOrEqual(documentTable.clientWidth + 1);
+      const desktopHeader = shellView.root.querySelector('.topbar')!;
+      expect(shellView.window.getComputedStyle(desktopHeader).display === 'none').toBe(width <= 720);
+
+      const fixture = TestBed.createComponent(InvoiceLayouts);
+      fixture.componentRef.setInput('mobile', width <= 1200);
+      fixture.detectChanges();
+      const view = await atViewport(fixture.nativeElement, width);
+      expect(view.document.documentElement.scrollWidth).toBeLessThanOrEqual(width + 1);
+      const table = view.root.querySelector('.sending-table')!;
+      const incoming = view.root.querySelector('.viewing-virtual-viewport') as HTMLElement;
+      if (width < 768) {
+        expect(view.window.getComputedStyle(table).display).toBe('block');
+        expect((table.querySelector('.compact-button') as HTMLElement).getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      } else {
+        expect(view.window.getComputedStyle(table).display).toBe('table');
+      }
+      if (width <= 1200) {
+        expect(incoming).toBeNull();
+        const mobileTable = view.root.querySelector('app-invoice-mobile-list .table-wrap') as HTMLElement;
+        const panel = view.root.querySelector('.viewing-list-panel') as HTMLElement;
+        const workspace = view.root.querySelector('.is-viewing-workspace') as HTMLElement;
+        expect(workspace.scrollHeight).toBeLessThanOrEqual(workspace.clientHeight + 1);
+        expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight + 1);
+        expect(mobileTable.querySelectorAll('tbody tr').length).toBe(25);
+        expect(mobileTable.getBoundingClientRect().bottom).toBeLessThanOrEqual(panel.getBoundingClientRect().bottom);
+        expect(mobileTable.scrollWidth).toBeLessThanOrEqual(mobileTable.clientWidth + 1);
+        expect(mobileTable.querySelector('td[data-key="customerTitle"]')!.textContent).toContain('ANONIM SIRKETI');
+        for (const cell of Array.from(mobileTable.querySelectorAll<HTMLElement>('td'))) {
+          expect(cell.scrollWidth).withContext(cell.dataset['key'] || cell.className).toBeLessThanOrEqual(cell.clientWidth + 1);
+        }
+      }
+    });
+
+    it(`contains detail table scrolling at ${width}px`, async () => {
+      TestBed.configureTestingModule({ imports: [DetailLayout] });
+      const fixture = TestBed.createComponent(DetailLayout);
+      fixture.detectChanges();
+      const view = await atViewport(fixture.nativeElement, width);
+      const body = view.root.querySelector('.dialog-body') as HTMLElement;
+      const wrap = view.root.querySelector('.table-wrap') as HTMLElement;
+      expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth + 1);
+      expect(view.window.getComputedStyle(wrap).overflowX).toBe('auto');
+      if (width <= 700) {
+        expect(view.root.querySelector('.cdk-overlay-pane')!.getBoundingClientRect().width).toBe(width);
+      }
+    });
+  }
+
+  for (const [width, height] of [[320, 568], [390, 844], [667, 375], [768, 1024], [820, 1180], [1024, 768],
+    [1101, 720], [1280, 720], [1366, 768], [1440, 900], [1536, 864], [1920, 1080], [2560, 1440]]) {
+    it(`preserves weighted columns and list space at ${width}x${height}`, async () => {
+      TestBed.configureTestingModule({ imports: [ShipmentDensityLayout] });
+      const fixture = TestBed.createComponent(ShipmentDensityLayout);
+      fixture.detectChanges();
+      const view = await atViewport(fixture.nativeElement, width, height);
+      const table = view.root.querySelector('.data-table') as HTMLElement;
+      const rows = Array.from(table.querySelectorAll('tbody tr'));
+      const firstRow = rows[0].getBoundingClientRect();
+      expect(rows.length).toBe(25);
+      if (height >= 700) expect(firstRow.bottom).toBeLessThan(height);
+      else expect(firstRow.top).toBeLessThan(height - 100);
+      expect(view.document.documentElement.scrollWidth).toBeLessThanOrEqual(width + 1);
+      for (const cell of Array.from(rows[0].querySelectorAll<HTMLElement>('td'))) {
+        expect(cell.scrollWidth).withContext(cell.dataset['key'] || cell.className).toBeLessThanOrEqual(cell.clientWidth + 1);
+      }
+      const isTable = view.window.getComputedStyle(table.querySelector('thead')!).display !== 'none';
+      if (isTable) {
+        const warehouse = table.querySelector('th[data-key="warehouseFlow"]')!.getBoundingClientRect().width;
+        const date = table.querySelector('th[data-key="movementDate"]')!.getBoundingClientRect().width;
+        expect(warehouse).toBeGreaterThan(date * 1.8);
+        expect(firstRow.height).toBeLessThanOrEqual(80);
+      } else {
+        expect(firstRow.height).toBeLessThanOrEqual(width < 600 ? 360 : 240);
+        const selection = rows[0].querySelector('.selection-cell')!.getBoundingClientRect();
+        const actions = rows[0].querySelector('.action-cell')!.getBoundingClientRect();
+        expect(Math.abs(selection.top - actions.top)).toBeLessThanOrEqual(1);
+      }
+    });
+  }
+
+  it('keeps confirmation buttons inside a short landscape viewport', async () => {
+    TestBed.configureTestingModule({ imports: [ConfirmLayout] });
+    const fixture = TestBed.createComponent(ConfirmLayout);
+    fixture.detectChanges();
+    const view = await atViewport(fixture.nativeElement, 640, 360);
+    const body = view.root.querySelector('.dialog-body') as HTMLElement;
+    const actions = view.root.querySelector('.dialog-actions')!;
+    expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+    expect(actions.getBoundingClientRect().bottom).toBeLessThanOrEqual(360);
+    expect(view.root.querySelector('.app-confirm-dialog')!.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+  });
+
+  for (const [width, height] of [[640, 360], [1024, 600], [1366, 600]]) {
+    it(`keeps detail controls and data reachable at ${width}x${height}`, async () => {
+      TestBed.configureTestingModule({imports: [DetailLayout]});
+      const fixture = TestBed.createComponent(DetailLayout);
+      fixture.detectChanges();
+      const view = await atViewport(fixture.nativeElement, width, height, 20);
+      const panel = view.root.querySelector('.cdk-overlay-pane')!;
+      const header = view.root.querySelector('.dialog-header')!;
+      expect(panel.getBoundingClientRect().bottom).toBeLessThanOrEqual(height + 1);
+      expect(header.getBoundingClientRect().bottom).toBeLessThan(height);
+      const body = view.root.querySelector('.dialog-body') as HTMLElement;
+      expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth + 1);
+      expect(view.root.querySelector('tbody')!.textContent).toContain('Uzun urun ismi');
+    });
+  }
+});

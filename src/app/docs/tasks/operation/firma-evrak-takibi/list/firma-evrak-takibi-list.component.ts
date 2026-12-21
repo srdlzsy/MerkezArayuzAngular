@@ -55,15 +55,15 @@ export class FirmaEvrakTakibiListComponent implements OnInit {
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly tableColumns: readonly ApiListTableColumn<CompanyDocumentTrackingItemDto>[] = [
     { key: 'documentKindName', label: 'Tur' },
-    { key: 'documentNo', label: 'Evrak' },
-    { key: 'customerDisplayName', label: 'Cari' },
+    { key: 'documentNo', label: 'Evrak', tableWidth: '140px', mobilePriority: 'primary' },
+    { key: 'customerDisplayName', label: 'Cari', allowWrap: true, mobilePriority: 'primary' },
     { key: 'customerCode', label: 'Cari Kodu' },
     { key: 'documentDate', label: 'Belge Tarihi', type: 'date' },
     { key: 'movementCreateDate', label: 'Sisteme Giris', type: 'date' },
-    { key: 'deliverer', label: 'Teslim Eden' },
-    { key: 'receiver', label: 'Teslim Alan' },
-    { key: 'lineCount', label: 'Kalem' },
-    { key: 'totalQuantity', label: 'Miktar' }
+    { key: 'deliverer', label: 'Teslim Eden', allowWrap: true, tableWidth: '140px' },
+    { key: 'receiver', label: 'Teslim Alan', allowWrap: true, tableWidth: '140px' },
+    { key: 'lineCount', label: 'Kalem', tableWidth: '64px', tableAlign: 'right' },
+    { key: 'totalQuantity', label: 'Miktar', tableWidth: '88px', tableAlign: 'right' }
   ];
   protected readonly printColumns: readonly ApiListTableColumn<CompanyDocumentTrackingItemDto>[] = [
     { key: 'documentKindName', label: 'Tur', printWidth: '9%' },

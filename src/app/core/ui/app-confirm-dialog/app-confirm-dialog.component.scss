@@ -13,7 +13,10 @@
 }
 
 .app-confirm-dialog {
+  display: flex;
+  flex-direction: column;
   width: min(430px, 100%);
+  max-height: calc(100dvh - 2rem);
   overflow: hidden;
   border: 1px solid #dbe3ee;
   border-radius: 14px;
@@ -73,7 +76,14 @@
 
 .dialog-body {
   display: grid;
+  min-height: 0;
+  overflow: auto;
   gap: 0.82rem;
+}
+
+.dialog-head,
+.dialog-actions {
+  flex: 0 0 auto;
 }
 
 .dialog-message,

@@ -34,6 +34,7 @@ import {
   BRAND_DISCOUNT_RATE_PRESETS,
   BRAND_DISCOUNT_SUBTEXT_PRESETS,
   BRAND_TITLE_SUFFIXES,
+  DEFAULT_BRAND_DISCOUNT_SUBTEXT,
   DEFAULT_PROMO_TOP_FOLD_MM,
   MAX_A4_DUAL_BRAND_TOP_FOLD_MM,
   POSTER_UNIT_OPTIONS,
@@ -45,7 +46,7 @@ import {
   applyBrandTitleSuffix,
   createPromoSampleProduct,
   normalizePromoTopFoldMm,
-  parsePromoPrice
+  validatePromoPosterPrice
 } from '../etiket-promo.util';
 import {
   MarkaIndirimKartiComponent,
@@ -373,6 +374,14 @@ export class EtiketBelgeleriListComponent {
       this.isBrandDiscountCardSelected()
   );
   protected readonly isStandalonePromoBannerReady = computed(() => {
+    if (this.isManualPricePosterSelected()) {
+      return (
+        this.promoPrice().trim().length > 0 ||
+        this.promoBannerTitle().trim().length > 0 ||
+        this.labelPrintProducts().length === 0
+      );
+    }
+
     if (this.isSerbestAfisSelected() || this.isBrandDiscountCardSelected()) {
       return true;
     }
@@ -395,32 +404,11 @@ export class EtiketBelgeleriListComponent {
       return '';
     }
 
-    const priceText = this.promoPrice().trim();
-    const oldPriceText = this.promoOldPrice().trim();
-    const price = parsePromoPrice(priceText);
-    const oldPrice = parsePromoPrice(oldPriceText);
-
-    if (this.isManualPricePosterSelected() && price === null) {
-      return 'Yazdırmak için sıfırdan büyük geçerli bir satış fiyatı girin.';
+    if (this.isManualPricePosterSelected() && !this.isStandalonePromoBannerReady()) {
+      return '';
     }
 
-    if (priceText && price === null) {
-      return 'Satış fiyatını 99,90 veya 1.249,90 biçiminde girin.';
-    }
-
-    if (oldPriceText && price === null) {
-      return 'Eski fiyat kullanmak için geçerli bir satış fiyatı da girin.';
-    }
-
-    if (oldPriceText && oldPrice === null) {
-      return 'Eski fiyatı 149,90 veya 1.499,90 biçiminde girin.';
-    }
-
-    if (price !== null && oldPrice !== null && oldPrice <= price) {
-      return 'Eski fiyat, satış fiyatından büyük olmalıdır.';
-    }
-
-    return '';
+    return validatePromoPosterPrice(this.promoPrice(), this.promoOldPrice(), this.isManualPricePosterSelected());
   });
   protected readonly printLabelCount = computed(() => {
     if (!this.isStandalonePromoBannerReady()) {
@@ -493,6 +481,7 @@ export class EtiketBelgeleriListComponent {
             : 'a4-campaign';
 
       return {
+        ...baseInputs,
         variant,
         promoEyebrow: this.promoEyebrow(),
         promoBannerTitle: this.promoBannerTitle(),
@@ -653,6 +642,15 @@ export class EtiketBelgeleriListComponent {
           this.promoShowBrandLogo.set(true);
         }
         if (nextLabelType === 'a4_dual_brand_discount_card' && this.promoTopFoldMm() > MAX_A4_DUAL_BRAND_TOP_FOLD_MM) this.promoTopFoldMm.set(MAX_A4_DUAL_BRAND_TOP_FOLD_MM);
+        if (
+          (nextLabelType === 'a5_manual_price_poster' ||
+            nextLabelType === 'a4_poster_vertical' ||
+            nextLabelType === 'a4_announcement_poster') &&
+          this.promoSubtext().trim().toLocaleUpperCase('tr-TR') === DEFAULT_BRAND_DISCOUNT_SUBTEXT
+        ) {
+          this.promoSubtext.set('');
+          this.promoSubtextCleared.set(false);
+        }
         this.currentPage.set(1);
       });
 

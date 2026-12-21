@@ -210,6 +210,20 @@
   flex-direction: column;
 }
 
+@media screen and (max-width: 1200px) {
+  .is-viewing-workspace {
+    height: auto;
+    overflow: visible;
+
+    .viewing-grid,
+    .workspace-stack,
+    .viewing-list-panel {
+      height: auto;
+      overflow: visible;
+    }
+  }
+}
+
 .is-viewing-workspace .viewing-list-panel > .panel-head,
 .is-viewing-workspace .viewing-table-tools,
 .is-viewing-workspace .viewing-print-banner {
@@ -738,8 +752,8 @@
 }
 
 .viewing-table-body-row {
-  height: 62px;
-  min-height: 62px;
+  height: 80px;
+  min-height: 80px;
   border-bottom: 1px solid #e0e8e4;
   cursor: pointer;
 }

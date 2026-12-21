@@ -251,7 +251,7 @@ describe('ApiListTableComponent', () => {
     expect(component.visibleColumns().length).toBe(2);
   });
 
-  it('computes a readable minimum width for fitToWidth tables so flexible columns never collapse', () => {
+  it('shares available width between document columns without forcing horizontal scrolling', () => {
     TestBed.configureTestingModule({
       imports: [ApiListTableComponent],
       providers: [
@@ -271,8 +271,9 @@ describe('ApiListTableComponent', () => {
     fixture.detectChanges();
 
     const table = fixture.nativeElement.querySelector('.data-table') as HTMLTableElement;
-    // 38 (selection) + 88 + 94 + 156 + 155 (Cari) + 155 (Depo) + 132 + 118 + 108 + 84 (2 actions) = 1128px
-    expect(table.style.minWidth).toBe('1128px');
+    const customerHeader = table.querySelector('th[data-key="customerSummary"]') as HTMLElement;
+    expect(customerHeader.style.width).toContain('calc(');
+    expect(getComputedStyle(table).minWidth).toBe('0px');
     expect(
       (fixture.nativeElement.querySelector('.table-wrap') as HTMLElement).style.getPropertyValue(
         '--action-column-width'

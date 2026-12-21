@@ -47,6 +47,10 @@ export function openDocsTaskDialog<TComponent, TData = unknown>(
   return dialog.open(component, {
     ...DOCS_TASK_DIALOG_CONFIG,
     ...dialogOptions,
+    width: `var(--docs-task-dialog-mobile-width, ${dialogOptions.width ?? DOCS_TASK_DIALOG_CONFIG.width})`,
+    maxWidth: `var(--docs-task-dialog-mobile-width, ${dialogOptions.maxWidth ?? DOCS_TASK_DIALOG_CONFIG.maxWidth})`,
+    height: `var(--docs-task-dialog-mobile-height, ${dialogOptions.height ?? DOCS_TASK_DIALOG_CONFIG.height})`,
+    maxHeight: `var(--docs-task-dialog-mobile-height, ${dialogOptions.maxHeight ?? DOCS_TASK_DIALOG_CONFIG.maxHeight})`,
     panelClass: mergeClasses(
       DOCS_TASK_DIALOG_CONFIG.panelClass,
       densityClass

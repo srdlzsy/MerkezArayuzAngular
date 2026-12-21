@@ -253,7 +253,8 @@ button:disabled {
 }
 
 @media (max-width: 860px) {
-  .query-panel {
+  .query-panel,
+  .query-panel.no-warehouse-filter {
     grid-template-columns: 1fr 1fr;
   }
 
@@ -270,6 +271,7 @@ button:disabled {
   }
 
   .query-panel,
+  .query-panel.no-warehouse-filter,
   .detail-grid {
     grid-template-columns: 1fr;
   }
