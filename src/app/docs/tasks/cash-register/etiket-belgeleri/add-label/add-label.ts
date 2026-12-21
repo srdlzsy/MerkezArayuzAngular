@@ -62,12 +62,12 @@ export class AddLabel implements OnDestroy {
 
     if (query.length < 2) {
       this.findProducts = [];
-      this.feedbackMessage = 'Arama yapmak icin en az 2 karakter girin.';
+      this.feedbackMessage = 'Arama yapmak için en az 2 karakter girin.';
       this.isSearching = false;
       return;
     }
 
-    this.feedbackMessage = 'Yazmayi bitirince arama baslayacak.';
+    this.feedbackMessage = '';
     this.searchTimer = window.setTimeout(() => this.searchProducts(query), 280);
   }
 
@@ -84,7 +84,7 @@ export class AddLabel implements OnDestroy {
         takeUntilDestroyed(this.destroyRef),
         catchError(() => {
           if (requestId === this.searchRequestId) {
-            this.feedbackMessage = 'Stok aramasi su anda yapilamadi.';
+            this.feedbackMessage = 'Stok araması şu anda yapılamadı.';
           }
           return of([] as ProductLookupItemDto[]);
         }),
@@ -102,7 +102,7 @@ export class AddLabel implements OnDestroy {
         this.findProducts = products;
 
         if (!this.findProducts.length && !this.feedbackMessage) {
-          this.feedbackMessage = 'Sonuc bulunamadi.';
+          this.feedbackMessage = 'Sonuç bulunamadı.';
         }
       });
   }
@@ -113,12 +113,19 @@ export class AddLabel implements OnDestroy {
     }
 
     if (!product.stockCode?.trim()) {
-      this.feedbackMessage = 'Secilen urunun stok kodu bulunamadi.';
+      this.feedbackMessage = 'Seçilen ürünün stok kodu bulunamadı.';
       return;
     }
 
     this.selectedProduct = product;
     this.feedbackMessage = '';
+  }
+
+  protected onResultDoubleClick(product: ProductLookupItemDto): void {
+    this.selectProduct(product);
+    if (this.selectedProduct === product) {
+      this.addSelectedProduct();
+    }
   }
 
   protected addSelectedProduct(): void {
@@ -130,12 +137,12 @@ export class AddLabel implements OnDestroy {
     const warehouseNo = this.authService.currentUser()?.depoNo ?? undefined;
 
     if (!productCode) {
-      this.feedbackMessage = 'Secilen urunun stok kodu bulunamadi.';
+      this.feedbackMessage = 'Seçilen ürünün stok kodu bulunamadı.';
       return;
     }
 
     this.isResolvingProduct = true;
-    this.feedbackMessage = 'Fiyat ve indirim bilgisi kontrol ediliyor.';
+    this.feedbackMessage = 'Fiyat ve indirim bilgisi kontrol ediliyor...';
 
     this.kasaIslemleriService
       .getEtiketUrunDetayi(productCode, warehouseNo)
@@ -155,7 +162,7 @@ export class AddLabel implements OnDestroy {
         },
         error: () => {
           this.feedbackMessage =
-            'Urunun guncel fiyat ve indirim bilgisi alinamadi. Lutfen tekrar deneyin.';
+            'Ürünün güncel fiyat ve indirim bilgisi alınamadı. Lütfen tekrar deneyin.';
         }
       });
   }

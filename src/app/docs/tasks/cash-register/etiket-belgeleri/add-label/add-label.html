@@ -1,63 +1,125 @@
 <section class="dialog-shell">
   <header class="dialog-head">
-    <div>
-      <p class="eyebrow">Manuel Ekleme</p>
-      <h3>Etiket için ürün seç</h3>
+    <div class="dialog-title-group">
+      <span class="dialog-icon" aria-hidden="true">
+        <i class="fa-solid fa-tag"></i>
+      </span>
+      <div class="dialog-heading">
+        <p class="eyebrow">Manuel Ekleme</p>
+        <h3>Etiket için ürün seç</h3>
+      </div>
     </div>
-    <button type="button" class="ghost-button" [disabled]="isResolvingProduct" (click)="closeDialog()">Kapat</button>
+
+    <div class="dialog-head-actions">
+      <span class="added-pill" *ngIf="addedCount">
+        <i class="fa-solid fa-check" aria-hidden="true"></i>
+        {{ addedCount }} eklendi
+      </span>
+      <button
+        type="button"
+        class="close-button"
+        aria-label="Kapat"
+        title="Kapat"
+        [disabled]="isResolvingProduct"
+        (click)="closeDialog()"
+      >
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+    </div>
   </header>
 
-  <div class="search-panel">
-    <label class="field">
-      <span>Ürün Ara</span>
-      <input
-        type="search"
-        [(ngModel)]="searchText"
-        (ngModelChange)="onSearchChange()"
-        placeholder="Stok kodu, barkod veya ürün adı"
-        autocomplete="off"
-        autofocus
-      />
-    </label>
+  <div class="dialog-body">
+    <div class="search-panel">
+      <label class="search-field">
+        <span class="sr-only">Ürün Ara</span>
+        <i
+          class="fa-solid search-icon"
+          [ngClass]="isSearching ? 'fa-circle-notch fa-spin' : 'fa-magnifying-glass'"
+          aria-hidden="true"
+        ></i>
+        <input
+          type="search"
+          [(ngModel)]="searchText"
+          (ngModelChange)="onSearchChange()"
+          placeholder="Stok kodu, barkod veya ürün adı yazın..."
+          autocomplete="off"
+          autofocus
+        />
+      </label>
+    </div>
 
-  </div>
+    <p class="feedback" role="status" *ngIf="feedbackMessage">
+      <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+      <span>{{ feedbackMessage }}</span>
+    </p>
+    <p class="feedback feedback-loading" role="status" *ngIf="isSearching">
+      <i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i>
+      <span>Ürünler aranıyor...</span>
+    </p>
+    <p class="feedback feedback-success" role="status" *ngIf="addedCount">
+      <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+      <span><strong>{{ lastAddedName }}</strong> listeye eklendi. (Toplam: {{ addedCount }})</span>
+    </p>
 
-  <p class="feedback" role="status" *ngIf="feedbackMessage">{{ feedbackMessage }}</p>
-  <p class="feedback feedback-loading" role="status" *ngIf="isSearching">Aranıyor...</p>
-  <p class="feedback feedback-success" role="status" *ngIf="addedCount">
-    {{ lastAddedName }} listeye eklendi. Eklenen: {{ addedCount }}
-  </p>
+    <div class="results-section" *ngIf="findProducts.length">
+      <div class="results-bar">
+        <span>{{ findProducts.length }} ürün bulundu</span>
+        <small>Seçin veya çift tıklayarak ekleyin</small>
+      </div>
 
-  <div class="results" *ngIf="findProducts.length">
-    <button
-      type="button"
-      class="result-card"
-      *ngFor="let item of findProducts"
-      [disabled]="isResolvingProduct"
-      [class.is-selected]="selectedProduct === item"
-      [attr.aria-pressed]="selectedProduct === item"
-      (click)="selectProduct(item)"
-    >
-      <span class="result-main">
-        <strong>{{ item.stockName || '-' }}</strong>
-        <em>{{ item.price | number:'1.2-2' }} TL</em>
-      </span>
-      <span class="result-meta">
-        <span>{{ item.stockCode || '-' }}</span>
-        <span>{{ item.barcode || 'Barkod yok' }}</span>
-        <span>{{ item.unitName || '-' }}</span>
-      </span>
-    </button>
+      <div class="results">
+        <button
+          type="button"
+          class="result-card"
+          *ngFor="let item of findProducts"
+          [disabled]="isResolvingProduct"
+          [class.is-selected]="selectedProduct === item"
+          [attr.aria-pressed]="selectedProduct === item"
+          (click)="selectProduct(item)"
+          (dblclick)="onResultDoubleClick(item)"
+        >
+          <span class="result-main">
+            <span class="result-name-wrap">
+              <i
+                class="fa-solid fa-circle-check result-check"
+                *ngIf="selectedProduct === item"
+                aria-hidden="true"
+              ></i>
+              <strong>{{ item.stockName || '-' }}</strong>
+            </span>
+            <em class="result-price">{{ item.price | number:'1.2-2' }} TL</em>
+          </span>
+          <span class="result-meta">
+            <span>{{ item.stockCode || '-' }}</span>
+            <span>{{ item.barcode || 'Barkod yok' }}</span>
+            <span *ngIf="item.unitName">{{ item.unitName }}</span>
+          </span>
+        </button>
+      </div>
+    </div>
   </div>
 
   <footer class="dialog-foot">
-    <div class="selected-product" *ngIf="selectedProduct as product">
+    <div class="selected-product" *ngIf="selectedProduct as product; else emptySelection">
       <span>Seçili ürün</span>
-      <strong>{{ product.stockName || product.stockCode }}</strong>
+      <strong [title]="product.stockName || product.stockCode">{{ product.stockName || product.stockCode }}</strong>
     </div>
-    <button type="button" class="primary-button" [disabled]="!selectedProduct || isResolvingProduct" (click)="addSelectedProduct()">
-      <i class="fa-solid fa-plus" aria-hidden="true"></i>
-      {{ isResolvingProduct ? 'Ekleniyor...' : 'Listeye Ekle' }}
+    <ng-template #emptySelection>
+      <span class="foot-hint">Listeden bir ürün seçin</span>
+    </ng-template>
+
+    <button
+      type="button"
+      class="primary-button"
+      [disabled]="!selectedProduct || isResolvingProduct"
+      (click)="addSelectedProduct()"
+    >
+      <i
+        class="fa-solid"
+        [ngClass]="isResolvingProduct ? 'fa-circle-notch fa-spin' : 'fa-plus'"
+        aria-hidden="true"
+      ></i>
+      <span>{{ isResolvingProduct ? 'Ekleniyor...' : 'Listeye Ekle' }}</span>
     </button>
   </footer>
 </section>

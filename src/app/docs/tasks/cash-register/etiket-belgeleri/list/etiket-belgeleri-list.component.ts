@@ -800,8 +800,8 @@ export class EtiketBelgeleriListComponent {
 
   protected openAddProductDialog(): void {
     const dialogRef = this.dialog.open(AddLabel, {
-      width: '720px',
-      maxWidth: '92vw',
+      width: '540px',
+      maxWidth: '94vw',
       autoFocus: false,
       restoreFocus: false,
       panelClass: ['docs-task-dialog-panel', 'etiket-add-dialog'],
