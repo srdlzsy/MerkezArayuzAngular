@@ -1,0 +1,73 @@
+<section class="hks-workspace">
+  <header class="workspace-header">
+    <div>
+      <h1>Hal Kayit Sistemi</h1>
+      <p>HKS web servis islemleri</p>
+    </div>
+    <button type="button" class="icon-button" (click)="refresh()" [disabled]="loading()" title="Islemleri yenile" aria-label="Islemleri yenile">
+      <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
+    </button>
+  </header>
+
+  <div class="service-tabs" role="tablist" aria-label="HKS servisleri">
+    @for (item of groups; track item.id) {
+      <button type="button" role="tab" [attr.aria-selected]="group() === item.id" [class.active]="group() === item.id" (click)="chooseGroup(item.id)">
+        {{ item.label }}
+      </button>
+    }
+  </div>
+
+  @if (loading()) { <div class="status-line">Islemler yukleniyor...</div> }
+  @if (error()) { <div class="alert error" role="alert">{{ error() }}</div> }
+  @if (!loading() && operations().length === 0) {
+    <div class="status-line">Bu ekran icin yetkili HKS islemi bulunamadi.</div>
+  }
+
+  <div class="workspace-grid">
+    <nav class="operation-list" aria-label="HKS islemleri">
+      @for (operation of visibleOperations(); track operation.code) {
+        <button type="button" [class.active]="selected()?.code === operation.code" (click)="select(operation)">
+          <span>{{ label(operation) }}</span>
+          @if (operation.isWrite) { <small>Kayit</small> }
+        </button>
+      }
+    </nav>
+
+    @if (selected(); as operation) {
+      <div class="operation-panel">
+        <div class="operation-title">
+          <div>
+            <h2>{{ label(operation) }}</h2>
+            <span class="operation-code">{{ operation.code }}</span>
+          </div>
+          <span class="operation-state" [class.disabled]="!operation.isEnabled">
+            {{ operation.isEnabled ? (operation.isWrite ? 'Kayit' : 'Sorgu') : 'Sunucuda kapali' }}
+          </span>
+        </div>
+
+        @if (operation.isWrite) {
+          <div class="alert warning">KUNYENET HKS'ye bildirim gonderirken bu islemi acmayin. Belirsiz yanitta yeniden gondermeden once HKS kaydini kontrol edin.</div>
+        }
+
+        <label for="hks-request">Istek alanlari</label>
+        <textarea id="hks-request" [(ngModel)]="requestText" spellcheck="false" [disabled]="running() || !operation.isEnabled"></textarea>
+        <div class="panel-actions">
+          <button type="button" class="execute-button" (click)="execute()" [disabled]="running() || !operation.isEnabled">
+            <i class="fa-solid" [class.fa-magnifying-glass]="!operation.isWrite" [class.fa-paper-plane]="operation.isWrite" aria-hidden="true"></i>
+            {{ running() ? 'Isleniyor...' : operation.isWrite ? 'HKS Kaydi Olustur' : 'Sorgula' }}
+          </button>
+        </div>
+        @if (result()) {
+          <h3>HKS Yaniti</h3>
+          @if (responseCode()) { <div class="response-code">Islem kodu: {{ responseCode() }}</div> }
+          @if (responseMessages().length) {
+            <div class="alert warning" role="status">
+              @for (message of responseMessages(); track $index) { <div>{{ message }}</div> }
+            </div>
+          }
+          <pre class="result">{{ result() }}</pre>
+        }
+      </div>
+    }
+  </div>
+</section>

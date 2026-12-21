@@ -232,10 +232,31 @@ export type AxataLiveImportProfile =
   | 'g02'
   | 'dynamic-census';
 
+export interface HksOperationDto {
+  code: string;
+  service: 'genel' | 'urun' | 'bildirim';
+  name: string;
+  permissionCode: string;
+  isWrite: boolean;
+  isEnabled: boolean;
+  requestTemplate: unknown;
+}
+
 @Injectable({
   providedIn: 'root'
 })
 export class EntegrasyonIslemleriService extends BaseApiService {
+  getHksOperations() {
+    return this.get<HksOperationDto[]>('entegrasyon-islemleri/hks/operations');
+  }
+
+  executeHksOperation(code: string, request: unknown) {
+    return this.post<unknown, unknown>(
+      `entegrasyon-islemleri/hks/operations/${encodeURIComponent(code)}`,
+      request
+    );
+  }
+
   private toUyumsoftGetQuery(
     request: IUyumsoftOperationRequestApiDto
   ): Record<string, string | string[] | undefined> {

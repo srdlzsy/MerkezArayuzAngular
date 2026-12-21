@@ -349,6 +349,30 @@ export const INTEGRATION_TASK_SOURCE = {
       ]
     }
   ),
+  hks: singleRouteTask(
+    {
+      id: 'hks',
+      title: 'Hal Kayit Sistemi',
+      subtitle: 'HKS referans ve bildirim web servisleri.',
+      baseRouteOrFile: '/api/entegrasyon-islemleri/hks',
+      highlights: [
+        '24 resmi HKS web servis islemi',
+        'Referans, bildirim sorgusu ve kayit icin ayri yetkiler',
+        'KUNYENET aktifken bildirim kaydi varsayilan olarak kapali'
+      ],
+      listTitle: 'Endpointler',
+      items: [{
+        name: 'HksController',
+        description: 'Yetkili HKS islemlerini listeler ve sunucu kimligiyle calistirir.',
+        endpoints: [
+          { method: 'GET', path: '/api/entegrasyon-islemleri/hks/operations', description: 'Yetkili islem katalogunu getirir' },
+          { method: 'POST', path: '/api/entegrasyon-islemleri/hks/operations/{code}', description: 'Yetkili SOAP islemini calistirir' }
+        ]
+      }]
+    },
+    () => import('../tasks/integration/hks/hks.component').then((m) => m.HksComponent),
+    { accessKeyAliases: ['hks', 'HalKayitSistemi'] }
+  ),
   'trendyol-go': singleRouteTask(
     {
       id: 'trendyol-go',
