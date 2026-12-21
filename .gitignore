@@ -5,6 +5,7 @@
 /tmp
 /out-tsc
 /bazel-out
+/.angular/skt-verification/
 
 # Node
 /node_modules
