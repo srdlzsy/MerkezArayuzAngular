@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject, of } from 'rxjs';
-import type { MikroDocumentCandidateDto, StockMovementDocumentDto, StockCardDetailDto } from '@interfaces';
+import type { MikroDocumentCandidateDto, StockMovementDocumentDto, StockCardDetailDto, StockCardListItemDto } from '@interfaces';
 import { DuzeltmeIslemleriService } from '../../../../../core/api/module-services/duzeltme-islemleri.service';
 import { AuthService } from '../../../../../core/auth/services/auth.service';
 import { AppConfirmDialogService } from '../../../../../core/ui/app-confirm-dialog/app-confirm-dialog.service';
@@ -31,7 +31,8 @@ describe('MikroEvrakDuzenlemeListComponent workspace', () => {
   beforeEach(() => {
     permissions = signal(['stock-card-view', 'stock-movement-view', 'stock-movement-manage', 'stock-movement-delete'].map(code => prefix + code));
     service = jasmine.createSpyObj<DuzeltmeIslemleriService>('correction', [
-      'getFieldCatalog', 'findDocuments', 'getStockMovementDocument', 'deleteStockMovementDocument'
+      'getFieldCatalog', 'findDocuments', 'getStockMovementDocument', 'deleteStockMovementDocument',
+      'searchStockCards', 'getStockCard'
     ]);
     service.getFieldCatalog.and.returnValue(of({ sections: [] }));
     service.findDocuments.and.returnValue(of([]));
@@ -87,6 +88,28 @@ describe('MikroEvrakDuzenlemeListComponent workspace', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('.line-form-grid input').length).toBe(0);
     expect(component['stockMovementDraft']()!.lines[0].quantity).toBe(5);
+  });
+
+  it('keeps long-document headers collapsible without losing edits and shows pending changes beside save', () => {
+    const { component, fixture } = create();
+    const header = fixture.nativeElement.querySelector('.header-section') as HTMLDetailsElement;
+    expect(header.open).toBeFalse();
+    header.open = true;
+    component['setField'](component['stockMovementDraft']()!.header, 'documentDate', '2026-12-22');
+    fixture.detectChanges();
+    expect(header.open).toBeTrue();
+    header.open = false;
+    fixture.detectChanges();
+    expect(component['stockMovementDraft']()!.header.documentDate).toBe('2026-12-22');
+    expect(fixture.nativeElement.querySelector('.save-state').textContent).toContain('1 değişiklik');
+    expect(fixture.nativeElement.querySelectorAll('.line-chevron').length).toBe(25);
+  });
+
+  it('opens header fields immediately for a single-line document', () => {
+    const { component, fixture } = create(false);
+    component['selectStockMovementMatch'](correctionDocument(1));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.header-section').open).toBeTrue();
   });
 
   it('keeps form fields readonly without manage permission and hides deletion actions', async () => {
@@ -145,7 +168,7 @@ describe('MikroEvrakDuzenlemeListComponent workspace', () => {
     expect(component['stockCardDraft']()).toBe(inactive);
   });
 
-  it('blocks finder searches and candidate changes during an active write', () => {
+  it('blocks finder searches and candidate changes during an active write', async () => {
     const { component, fixture } = create();
     component['documentSearch'] = { documentSerie: 'F110', documentOrderNo: 123 };
     component['busyAction'].set('movement-save');
@@ -156,6 +179,9 @@ describe('MikroEvrakDuzenlemeListComponent workspace', () => {
     expect(component['selectedDocumentCandidate']()).toBeNull();
     expect(component['busyAction']()).toBe('movement-save');
     expect(fixture.nativeElement.querySelector('.document-finder button').disabled).toBeTrue();
+    await fixture.whenStable();
+    const inputs = Array.from(fixture.nativeElement.querySelectorAll('.document-finder input')) as HTMLInputElement[];
+    expect(inputs.every(input => input.disabled)).toBeTrue();
   });
 
   it('does not open a finder candidate outside the permitted tab set', () => {
@@ -174,6 +200,38 @@ describe('MikroEvrakDuzenlemeListComponent workspace', () => {
     fixture.detectChanges();
     expect(component['visibleLineCount']()).toBe(0);
     expect(fixture.nativeElement.querySelector('.line-empty-state').textContent).toContain('eşleşen');
+  });
+
+  it('keeps the replacement stock search busy after cancelling the older request', () => {
+    const older = new Subject<StockCardListItemDto[]>();
+    const latest = new Subject<StockCardListItemDto[]>();
+    service.searchStockCards.and.returnValues(older, latest);
+    const { component } = create(false);
+    component['searchStockCards']();
+    component['searchStockCards']();
+    expect(older.observed).toBeFalse();
+    expect(component['busyAction']()).toBe('stock-search');
+    latest.next([]);
+    latest.complete();
+    expect(component['busyAction']()).toBeNull();
+  });
+
+  it('keeps the replacement stock detail busy and prevents navigation during writes', () => {
+    const older = new Subject<StockCardDetailDto>();
+    const latest = new Subject<StockCardDetailDto>();
+    service.getStockCard.and.returnValues(older, latest);
+    const { component } = create(false);
+    component['loadStockCard']('old');
+    component['loadStockCard']('new');
+    expect(older.observed).toBeFalse();
+    expect(component['busyAction']()).toBe('stock-detail');
+    latest.complete();
+    component['busyAction'].set('stock-save');
+    component['loadStockCard']('other');
+    component['searchStockCards']();
+    expect(service.getStockCard).toHaveBeenCalledTimes(2);
+    expect(service.searchStockCards).not.toHaveBeenCalled();
+    expect(component['busyAction']()).toBe('stock-save');
   });
 
   afterEach(() => document.querySelectorAll('.mikro-layout-test').forEach(frame => frame.remove()));
@@ -211,13 +269,14 @@ describe('MikroEvrakDuzenlemeListComponent workspace', () => {
       fixture.nativeElement.style.display = 'block';
       if (width > 1100) fixture.nativeElement.style.width = `${width - 256}px`;
       const row = fixture.nativeElement.querySelector('.line-card') as HTMLDetailsElement;
+      (fixture.nativeElement.querySelector('.header-section') as HTMLDetailsElement).open = true;
       row.open = true;
       row.dispatchEvent(new Event('toggle'));
       fixture.detectChanges();
       await fixture.whenStable();
       const view = await viewport(fixture.nativeElement, width, height, fontSize);
       expect(view.document.documentElement.scrollWidth).toBeLessThanOrEqual(width + 1);
-      for (const selector of ['.page-head', '.document-finder', '.document-summary', '.line-card summary', '.line-form-grid', '.editor-actions']) {
+      for (const selector of ['.page-head', '.document-finder', '.document-summary', '.header-section', '.line-card summary', '.line-form-grid', '.editor-actions']) {
         const element = view.root.querySelector(selector) as HTMLElement;
         expect(element.scrollWidth).withContext(selector).toBeLessThanOrEqual(element.clientWidth + 1);
         expect(element.getBoundingClientRect().right).withContext(selector).toBeLessThanOrEqual(width + 1);

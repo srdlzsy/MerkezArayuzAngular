@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
-import type { ExpiryShelfListItemDto } from '@interfaces';
+import { Subject, of } from 'rxjs';
+import type { ExpiryShelfCheckDto, ExpiryShelfListItemDto, ExpiryShelfListResponse, ExpiryShelfSuggestionDto } from '@interfaces';
 import { StokIslemleriService } from '../../../../core/api/module-services/stok-islemleri.service';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { SktRafKontroluComponent } from './skt-raf-kontrolu.component';
@@ -112,6 +112,75 @@ describe('SKT date tracking', () => {
     component.addBatch();
     component.updateBatch(1, 'expiryDate', row.expiryDate);
     component.updateBatch(1, 'quantity', 4);
+    component.save();
+    expect(service.createExpiryShelfCheck).not.toHaveBeenCalled();
+  });
+
+  it('cancels an older list query and keeps the latest one loading', () => {
+    const { component } = create();
+    const older = new Subject<ExpiryShelfListResponse>();
+    const latest = new Subject<ExpiryShelfListResponse>();
+    service.getExpiryShelfChecks.and.returnValues(older, latest);
+    component.load();
+    component.setSearch('new');
+    component.load();
+    expect(older.observed).toBeFalse();
+    expect(component.loading()).toBeTrue();
+    const response: ExpiryShelfListResponse = {
+      items: [{ ...row, stockCode: 'new' }], totalCount: 1,
+      summary: { expired: 0, critical: 0, approaching: 0, recheckDue: 0, tracked: 1, safe: 0 }
+    };
+    latest.next(response);
+    latest.complete();
+    older.next({ ...response, items: [row] });
+    expect(component.response()).toBe(response);
+    expect(component.loading()).toBeFalse();
+  });
+
+  it('cancels product and history reads when their dialogs close', () => {
+    const suggestions = new Subject<ExpiryShelfSuggestionDto[]>();
+    const history = new Subject<ExpiryShelfCheckDto[]>();
+    service.searchExpiryShelfSuggestions.and.returnValue(suggestions);
+    service.getExpiryShelfHistory.and.returnValue(history);
+    const { component } = create();
+    component.openCreate();
+    expect(suggestions.observed).toBeTrue();
+    component.closeCreate();
+    expect(suggestions.observed).toBeFalse();
+    expect(component.suggestionLoading()).toBeFalse();
+    component.openHistory(row);
+    expect(history.observed).toBeTrue();
+    component.closeHistory();
+    expect(history.observed).toBeFalse();
+    expect(component.historyLoading()).toBeFalse();
+    expect(component.historyOpen()).toBeFalse();
+  });
+
+  it('keeps the edited batch input mounted and locks it while saving', async () => {
+    const pending = new Subject<ExpiryShelfCheckDto>();
+    service.createExpiryShelfCheck.and.returnValue(pending);
+    const { component, fixture } = create();
+    component.openRecheck(row);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const input = fixture.nativeElement.querySelector('.batch-row input[type="number"]') as HTMLInputElement;
+    component.updateBatch(0, 'quantity', 7);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.batch-row input[type="number"]')).toBe(input);
+    component.save();
+    fixture.detectChanges();
+    expect(input.matches(':disabled')).toBeTrue();
+    component.updateBatch(0, 'quantity', 9);
+    expect(component.batches()[0].quantity).toBe(7);
+    pending.complete();
+  });
+
+  it('rejects empty batches and non-finite quantities', () => {
+    const { component } = create();
+    component.openRecheck(row);
+    component.batches.set([]);
+    component.save();
+    component.batches.set([{ expiryDate: row.expiryDate, quantity: Infinity }]);
     component.save();
     expect(service.createExpiryShelfCheck).not.toHaveBeenCalled();
   });

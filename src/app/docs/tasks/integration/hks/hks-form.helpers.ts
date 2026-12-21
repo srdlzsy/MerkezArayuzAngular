@@ -53,6 +53,14 @@ export function hksAt(value: unknown, path: HksPath): unknown {
   value);
 }
 
+export function hksTemplateAt(value: unknown, path: HksPath): unknown {
+  return path.reduce<unknown>((node, key) => {
+    if (Array.isArray(node) && typeof key === 'number') return node[key] ?? node[0];
+    return node !== null && typeof node === 'object'
+      ? (node as Record<string | number, unknown>)[key] : undefined;
+  }, value);
+}
+
 export function hksSet(value: unknown, path: HksPath, next: unknown): void {
   const parent = hksAt(value, path.slice(0, -1));
   const key = path.at(-1);
@@ -72,9 +80,13 @@ export function hksInputType(value: unknown): 'checkbox' | 'number' | 'date' | '
   return 'text';
 }
 
-export function hksFormValue(value: unknown, raw: string | boolean): unknown {
+export function hksFormValue(value: unknown, raw: string | number | boolean | null): unknown {
   if (typeof value === 'boolean') return raw === true;
-  if (typeof value === 'number') return raw === '' ? 0 : Number(raw);
+  if (typeof value === 'number') {
+    if (raw === '' || raw === null) return null;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
   if (hksInputType(value) === 'date') return raw ? `${raw}T00:00:00` : '';
   return raw;
 }

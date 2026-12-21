@@ -1,4 +1,4 @@
-import { hksAt, hksClone, hksEntries, hksFormValue, hksInputType, hksLabel, hksSet } from './hks-form.helpers';
+import { hksAt, hksClone, hksEntries, hksFormValue, hksInputType, hksLabel, hksSet, hksTemplateAt } from './hks-form.helpers';
 
 describe('HKS form helpers', () => {
   it('preserves the generated request shape while editing nested arrays', () => {
@@ -20,5 +20,20 @@ describe('HKS form helpers', () => {
     expect(hksLabel('BildirimServisReferansKunyeler')).toBe('Referans kunyeler');
     expect(hksLabel('MalinMiktari')).toBe('Miktar');
     expect(hksEntries(null)).toEqual([]);
+  });
+
+  it('resolves field types and nested row templates for appended rows', () => {
+    const template = [{ Date: '2026-12-21T00:00:00', Items: [{ Quantity: 0 }] }];
+    expect(hksInputType(hksTemplateAt(template, [2, 'Date']))).toBe('date');
+    expect(hksTemplateAt(template, [2, 'Items'])).toEqual([{ Quantity: 0 }]);
+    expect(hksTemplateAt(template, [2, 'Items', 3, 'Quantity'])).toBe(0);
+  });
+
+  it('does not turn empty or invalid numeric input into a real zero', () => {
+    expect(hksFormValue(0, '')).toBeNull();
+    expect(hksFormValue(0, null)).toBeNull();
+    expect(hksFormValue(0, 'invalid')).toBeNull();
+    expect(hksFormValue(0, 0)).toBe(0);
+    expect(hksFormValue(0, '12.5')).toBe(12.5);
   });
 });

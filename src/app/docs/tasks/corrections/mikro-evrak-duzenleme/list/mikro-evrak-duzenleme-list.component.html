@@ -23,6 +23,7 @@
       <input
         type="text"
         maxlength="20"
+        [disabled]="isWriting()"
         [(ngModel)]="documentSearch.documentSerie"
         [ngModelOptions]="{ standalone: true }"
         placeholder="Örn. F143"
@@ -34,6 +35,7 @@
       <input
         type="number"
         min="0"
+        [disabled]="isWriting()"
         [(ngModel)]="documentSearch.documentOrderNo"
         [ngModelOptions]="{ standalone: true }"
         (keyup.enter)="searchDocuments()"
@@ -66,21 +68,24 @@
         [disabled]="isWriting()"
         (click)="selectDocumentCandidate(candidate)"
       >
-        <span class="candidate-table">{{ candidate.mikroTable }}</span>
-        <strong>{{ candidate.documentFamilyName }}</strong>
+        <span class="candidate-heading">
+          <strong>{{ candidate.documentSerie || '-' }}/{{ candidate.documentOrderNo }}</strong>
+          <span>{{ candidate.documentFamilyName }}</span>
+        </span>
         <span class="candidate-reference">
           {{ candidate.referenceName || candidate.referenceCode || candidateWarehouseLabel(candidate) }}
         </span>
         <span class="candidate-identities">
           <code *ngFor="let identity of candidateIdentityParts(candidate)">{{ identity }}</code>
         </span>
-        <small>
+        <small class="candidate-summary">
           {{ candidate.documentDate | date: 'dd.MM.yyyy' }} ·
           {{ candidateWarehouseLabel(candidate) }} ·
           {{ candidate.lineCount }} satır ·
           {{ candidate.totalQuantity | number: '1.0-3' }} miktar ·
           {{ candidate.totalAmount | number: '1.2-2' }} tutar
         </small>
+        <small class="candidate-table">{{ candidate.mikroTable }}</small>
         <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
       </button>
     </div>
@@ -88,9 +93,9 @@
 
   <article class="selected-document-identity" *ngIf="selectedDocumentCandidate() as candidate" [hidden]="candidate.documentFamily !== activeTab()">
     <div>
-      <span class="candidate-table">{{ candidate.mikroTable }}</span>
       <strong>{{ candidate.documentSerie }}/{{ candidate.documentOrderNo }}</strong>
       <span>{{ candidate.documentFamilyName }}</span>
+      <span class="candidate-table">{{ candidate.mikroTable }}</span>
     </div>
     <div class="candidate-identities">
       <code *ngFor="let identity of candidateIdentityParts(candidate)">{{ identity }}</code>
@@ -660,6 +665,7 @@
           </div>
 
           <div class="editor-actions">
+            <span class="save-state">{{ changedStockCardFieldCount() }} değişiklik</span>
             <button type="button" class="secondary-action" (click)="resetStockCard()">
               Değişiklikleri Geri Al
             </button>
@@ -851,6 +857,7 @@
           </div>
 
           <div class="editor-actions">
+            <span class="save-state">{{ changedWarehouseCardFieldCount() }} değişiklik</span>
             <button type="button" class="secondary-action" (click)="resetWarehouseCard()">
               Degisiklikleri Geri Al
             </button>
@@ -1016,6 +1023,7 @@
           </div>
 
           <div class="editor-actions">
+            <span class="save-state">{{ changedCustomerCardFieldCount() }} değişiklik</span>
             <button type="button" class="secondary-action" (click)="resetCustomerCard()">
               Degisiklikleri Geri Al
             </button>
@@ -1160,8 +1168,8 @@
         </article>
 
         <article class="editor-panel">
-          <div class="form-section">
-            <h4>Evrak üst bilgileri</h4>
+          <details class="form-section header-section" [open]="document.lines.length <= 1">
+            <summary>Evrak üst bilgileri</summary>
             <div class="form-grid">
               <label
                 *ngFor="let field of stockHeaderFields; trackBy: trackByField"
@@ -1178,7 +1186,7 @@
                 />
               </label>
             </div>
-          </div>
+          </details>
 
           <div class="line-stack-header">
             <span class="line-match-count">{{ visibleLineCount() }} / {{ document.lines.length }} satır</span>
@@ -1220,6 +1228,7 @@
               [expanded]="expandAllLines() || document.lines.length === 1"
             >
               <summary>
+                <i class="fa-solid fa-chevron-down line-chevron" aria-hidden="true"></i>
                 <span class="line-index">{{ entry.index + 1 }}</span>
                 <strong>{{ entry.line.stockCode }} · {{ entry.line.stockName }}</strong>
                 <span>{{ entry.line.quantity | number: '1.0-3' }} {{ entry.line.unitName }}</span>
@@ -1247,6 +1256,7 @@
           <p class="line-empty-state" *ngIf="!visibleLineCount()">Aramayla eşleşen satır bulunamadı.</p>
 
           <div class="editor-actions">
+            <span class="save-state">{{ changedStockMovementCount() }} değişiklik</span>
             <button type="button" class="secondary-action" (click)="resetStockMovement()">
               Değişiklikleri Geri Al
             </button>
@@ -1455,6 +1465,7 @@
               [expanded]="expandAllLines() || document.lines.length === 1"
             >
               <summary>
+                <i class="fa-solid fa-chevron-down line-chevron" aria-hidden="true"></i>
                 <span class="line-index">{{ entry.index + 1 }}</span>
                 <strong>{{ entry.line.stockCode }} · {{ entry.line.stockName }}</strong>
                 <span>{{ entry.line.quantity1 | number: '1.0-3' }} {{ entry.line.unitName }}</span>
@@ -1482,6 +1493,7 @@
           <p class="line-empty-state" *ngIf="!visibleLineCount()">Aramayla eşleşen satır bulunamadı.</p>
 
           <div class="editor-actions">
+            <span class="save-state">{{ changedInventoryCountCount() }} değişiklik</span>
             <button type="button" class="secondary-action" (click)="resetInventoryCount()">
               Değişiklikleri Geri Al
             </button>
@@ -1618,8 +1630,8 @@
         </article>
 
         <article class="editor-panel">
-          <div class="form-section">
-            <h4>Evrak üst bilgileri</h4>
+          <details class="form-section header-section" [open]="document.lines.length <= 1">
+            <summary>Evrak üst bilgileri</summary>
             <div class="form-grid">
               <label
                 *ngFor="let field of customerHeaderFields; trackBy: trackByField"
@@ -1636,7 +1648,7 @@
                 />
               </label>
             </div>
-          </div>
+          </details>
 
           <div class="line-stack-header">
             <span class="line-match-count">{{ visibleLineCount() }} / {{ document.lines.length }} satır</span>
@@ -1678,6 +1690,7 @@
               [expanded]="expandAllLines() || document.lines.length === 1"
             >
               <summary>
+                <i class="fa-solid fa-chevron-down line-chevron" aria-hidden="true"></i>
                 <span class="line-index">{{ entry.index + 1 }}</span>
                 <strong>{{ entry.line.customerCode }} · {{ entry.line.customerTitle }}</strong>
                 <span class="doc-badge badge-sm" *ngIf="entry.line.movementTypeName">{{ entry.line.movementTypeName }}</span>
@@ -1707,6 +1720,7 @@
           <p class="line-empty-state" *ngIf="!visibleLineCount()">Aramayla eşleşen satır bulunamadı.</p>
 
           <div class="editor-actions">
+            <span class="save-state">{{ changedCustomerMovementCount() }} değişiklik</span>
             <button type="button" class="secondary-action" (click)="resetCustomerMovement()">
               Değişiklikleri Geri Al
             </button>
@@ -1870,8 +1884,8 @@
         </article>
 
         <article class="editor-panel">
-          <div class="form-section">
-            <h4>Sipariş üst bilgileri</h4>
+          <details class="form-section header-section" [open]="document.lines.length <= 1">
+            <summary>Sipariş üst bilgileri</summary>
             <div class="form-grid">
               <label
                 *ngFor="let field of companyOrderHeaderFields; trackBy: trackByField"
@@ -1903,7 +1917,7 @@
                 <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
               </label>
             </div>
-          </div>
+          </details>
 
           <div class="line-stack-header">
             <span class="line-match-count">{{ visibleLineCount() }} / {{ document.lines.length }} satır</span>
@@ -1945,6 +1959,7 @@
               [expanded]="expandAllLines() || document.lines.length === 1"
             >
               <summary>
+                <i class="fa-solid fa-chevron-down line-chevron" aria-hidden="true"></i>
                 <span class="line-index">{{ entry.index + 1 }}</span>
                 <strong>{{ entry.line.stockCode }} · {{ entry.line.stockName }}</strong>
                 <span class="doc-badge badge-sm" *ngIf="entry.line.remainingQuantity != null && entry.line.remainingQuantity > 0">Kalan: {{ entry.line.remainingQuantity | number: '1.0-3' }}</span>
@@ -1975,6 +1990,7 @@
           <p class="line-empty-state" *ngIf="!visibleLineCount()">Aramayla eşleşen satır bulunamadı.</p>
 
           <div class="editor-actions">
+            <span class="save-state">{{ changedCompanyOrderCount() }} değişiklik</span>
             <button type="button" class="secondary-action" (click)="resetCompanyOrder()">
               Değişiklikleri Geri Al
             </button>
@@ -2138,8 +2154,8 @@
         </article>
 
         <article class="editor-panel">
-          <div class="form-section">
-            <h4>Sipariş üst bilgileri</h4>
+          <details class="form-section header-section" [open]="document.lines.length <= 1">
+            <summary>Sipariş üst bilgileri</summary>
             <div class="form-grid">
               <label
                 *ngFor="let field of warehouseOrderHeaderFields; trackBy: trackByField"
@@ -2171,7 +2187,7 @@
                 <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
               </label>
             </div>
-          </div>
+          </details>
 
           <div class="line-stack-header">
             <span class="line-match-count">{{ visibleLineCount() }} / {{ document.lines.length }} satır</span>
@@ -2213,6 +2229,7 @@
               [expanded]="expandAllLines() || document.lines.length === 1"
             >
               <summary>
+                <i class="fa-solid fa-chevron-down line-chevron" aria-hidden="true"></i>
                 <span class="line-index">{{ entry.index + 1 }}</span>
                 <strong>{{ entry.line.stockCode }} · {{ entry.line.stockName }}</strong>
                 <span class="doc-badge badge-sm" *ngIf="entry.line.remainingQuantity != null && entry.line.remainingQuantity > 0">Kalan: {{ entry.line.remainingQuantity | number: '1.0-3' }}</span>
@@ -2243,6 +2260,7 @@
           <p class="line-empty-state" *ngIf="!visibleLineCount()">Aramayla eşleşen satır bulunamadı.</p>
 
           <div class="editor-actions">
+            <span class="save-state">{{ changedWarehouseOrderCount() }} değişiklik</span>
             <button type="button" class="secondary-action" (click)="resetWarehouseOrder()">
               Değişiklikleri Geri Al
             </button>
@@ -2361,6 +2379,7 @@
           </div>
 
           <div class="editor-actions">
+            <span class="save-state">{{ changedBanknoteTrackFieldCount() }} değişiklik</span>
             <button type="button" class="secondary-action" (click)="resetBanknoteTrack()">
               Degisiklikleri Geri Al
             </button>

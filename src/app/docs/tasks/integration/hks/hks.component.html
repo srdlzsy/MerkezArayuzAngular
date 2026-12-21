@@ -4,14 +4,14 @@
       <h1>Hal Kayit Sistemi</h1>
       <p>Hal Kayit Sistemi islemleri</p>
     </div>
-    <button type="button" class="icon-button" (click)="refresh()" [disabled]="loading()" title="Islemleri yenile" aria-label="Islemleri yenile">
+    <button type="button" class="icon-button" (click)="refresh()" [disabled]="loading() || running()" title="Islemleri yenile" aria-label="Islemleri yenile">
       <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
     </button>
   </header>
 
   <div class="service-tabs" role="tablist" aria-label="HKS servisleri">
     @for (item of groups; track item.id) {
-      <button type="button" role="tab" [attr.aria-selected]="group() === item.id" [class.active]="group() === item.id" (click)="chooseGroup(item.id)">
+      <button type="button" role="tab" [attr.aria-selected]="group() === item.id" [class.active]="group() === item.id" [disabled]="loading() || running()" (click)="chooseGroup(item.id)">
         {{ item.label }}
       </button>
     }
@@ -26,7 +26,7 @@
   <div class="workspace-grid">
     <nav class="operation-list" aria-label="HKS islemleri">
       @for (operation of visibleOperations(); track operation.code) {
-        <button type="button" [class.active]="selected()?.code === operation.code" (click)="select(operation)">
+        <button type="button" [class.active]="selected()?.code === operation.code" [disabled]="loading() || running()" (click)="select(operation)">
           <span>{{ label(operation.name) }}</span>
           @if (operation.isWrite) { <small>Kayit</small> }
         </button>
@@ -48,11 +48,11 @@
           <div class="alert warning">KUNYENET HKS'ye bildirim gonderirken bu islemi acmayin. Belirsiz yanitta yeniden gondermeden once HKS kaydini kontrol edin.</div>
         }
 
-        <div class="request-form">
+        <fieldset class="request-form" [disabled]="loading() || running() || !operation.isEnabled">
           <ng-container [ngTemplateOutlet]="requestFields" [ngTemplateOutletContext]="{ node: request, path: [] }"></ng-container>
-        </div>
+        </fieldset>
         <div class="panel-actions">
-          <button type="button" class="execute-button" (click)="execute()" [disabled]="running() || !operation.isEnabled">
+          <button type="button" class="execute-button" (click)="execute()" [disabled]="loading() || running() || !operation.isEnabled">
             <i class="fa-solid" [class.fa-magnifying-glass]="!operation.isWrite" [class.fa-paper-plane]="operation.isWrite" aria-hidden="true"></i>
             {{ running() ? 'Isleniyor...' : operation.isWrite ? 'HKS Kaydi Olustur' : 'Sorgula' }}
           </button>
@@ -101,16 +101,16 @@
                 [ngTemplateOutletContext]="{ node: entry[1], path: path.concat(entry[0]) }"></ng-container>
             </fieldset>
           } @else {
-            <label class="field" [class.checkbox-field]="inputType(entry[1]) === 'checkbox'">
+            <label class="field" [class.checkbox-field]="inputType(entry[1], path.concat(entry[0])) === 'checkbox'">
               <span>{{ label(entry[0]) }}</span>
-              @if (inputType(entry[1]) === 'checkbox') {
+              @if (inputType(entry[1], path.concat(entry[0])) === 'checkbox') {
                 <input type="checkbox" [ngModel]="entry[1]" (ngModelChange)="change(path.concat(entry[0]), entry[1], $event)"
                   [disabled]="running() || !selected()?.isEnabled" />
               } @else {
-                <input [type]="inputType(entry[1])" [ngModel]="inputValue(entry[1])"
+                <input [type]="inputType(entry[1], path.concat(entry[0]))" [ngModel]="inputValue(entry[1])"
                   (ngModelChange)="change(path.concat(entry[0]), entry[1], $event)"
                   [readonly]="entry[0] === 'UniqueId'" [disabled]="running() || !selected()?.isEnabled"
-                  [attr.step]="inputType(entry[1]) === 'number' ? 'any' : null" />
+                  [attr.step]="inputType(entry[1], path.concat(entry[0])) === 'number' ? 'any' : null" />
               }
             </label>
           }
@@ -118,7 +118,7 @@
       </div>
     } @else {
       <label class="field"><span>Deger</span>
-        <input [type]="inputType(node)" [ngModel]="inputValue(node)"
+        <input [type]="inputType(node, path)" [ngModel]="inputValue(node)"
           (ngModelChange)="change(path, node, $event)" [disabled]="running() || !selected()?.isEnabled" />
       </label>
     }

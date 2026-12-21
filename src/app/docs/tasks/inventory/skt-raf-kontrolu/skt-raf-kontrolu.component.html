@@ -223,6 +223,7 @@
               </div>
               <div class="movement-summary" *ngIf="movementEstimateByFirstRow().get(row.batchId) as estimate"
                    title="Ürün toplamına ait yaklaşık hesap. Mikro hareketleri SKT partisini belirtmez; raf miktarıyla mağaza hareketleri farklı olabilir.">
+                <span>Ürün toplamı:</span>
                 <ng-container *ngIf="estimate.status === 'Ready' || estimate.status === 'RecheckRequired'; else estimateUnavailable">
                   <span>Gözlenen {{ estimate.observedQuantity | number: '1.0-3' }}</span>
                   <span>+ Giriş {{ estimate.enteredQuantity | number: '1.0-3' }}</span>
@@ -335,7 +336,7 @@
       </button>
     </div>
 
-    <div class="modal-body">
+    <fieldset class="modal-body form-fields" [disabled]="saving()">
       <div class="product-search" *ngIf="!selectedProduct()">
         <label>
           <span>Ürün Ara</span>
@@ -423,7 +424,7 @@
           </div>
 
           <div class="batch-list">
-            <div class="batch-row" *ngFor="let batch of batches(); let i = index">
+            <div class="batch-row" *ngFor="let batch of batches(); let i = index; trackBy: trackBatch">
               <span class="batch-index">#{{ i + 1 }}</span>
               <label>
                 <span>Son Kullanma Tarihi</span>
@@ -469,7 +470,7 @@
           ></textarea>
         </label>
       </ng-container>
-    </div>
+    </fieldset>
 
     <footer class="modal-foot" *ngIf="selectedProduct()">
       <button type="button" class="secondary-button" [disabled]="saving()" (click)="closeCreate()">
@@ -517,7 +518,7 @@
       </button>
     </div>
 
-    <div class="modal-body">
+    <fieldset class="modal-body form-fields" [disabled]="saving()">
       <div class="action-choice-block">
         <span class="field-caption">Alınan Aksiyon</span>
         <div class="action-choice-grid">
@@ -557,7 +558,7 @@
           (ngModelChange)="setActionNote($event)"
         ></textarea>
       </label>
-    </div>
+    </fieldset>
 
     <footer class="modal-foot">
       <button type="button" class="secondary-button" [disabled]="saving()" (click)="closeAction()">
@@ -584,8 +585,8 @@
     </header>
     <div class="modal-body">
       <div class="batch-row">
-        <label *ngIf="canUseAllWarehouses()"><span>Depo</span><input type="number" min="1" [ngModel]="historyWarehouseNo()" (ngModelChange)="historyWarehouseNo.set($event)" /></label>
-        <label><span>Stok Kodu</span><input [ngModel]="historyStockCode()" (ngModelChange)="historyStockCode.set($event)" (keyup.enter)="loadHistory()" /></label>
+        <label *ngIf="canUseAllWarehouses()"><span>Depo</span><input type="number" min="1" [disabled]="historyLoading()" [ngModel]="historyWarehouseNo()" (ngModelChange)="historyWarehouseNo.set($event)" /></label>
+        <label><span>Stok Kodu</span><input [disabled]="historyLoading()" [ngModel]="historyStockCode()" (ngModelChange)="historyStockCode.set($event)" (keyup.enter)="loadHistory()" /></label>
         <button type="button" class="icon-button" title="Geçmişi getir" aria-label="Geçmişi getir" [disabled]="historyLoading()" (click)="loadHistory()"><i class="fa-solid fa-magnifying-glass"></i></button>
       </div>
       <div class="alert error" *ngIf="modalError() as message" role="alert">{{ message }}</div>

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
@@ -8,10 +8,11 @@ import {
   EntegrasyonIslemleriService,
   HksOperationDto
 } from '../../../../core/api/module-services/entegrasyon-islemleri.service';
+import { generateClientRequestId } from '../../../../core/api/furpa-merkez-api.utils';
 import { getErrorMessage } from '../../settings/settings-task.helpers';
 import {
   HksPath, hksAt, hksClone, hksDisplayValue, hksEntries, hksFormValue,
-  hksInputType, hksLabel, hksSet
+  hksInputType, hksLabel, hksSet, hksTemplateAt
 } from './hks-form.helpers';
 
 type HksServiceGroup = 'genel' | 'urun' | 'bildirim';
@@ -19,6 +20,7 @@ type HksServiceGroup = 'genel' | 'urun' | 'bildirim';
 @Component({
   selector: 'app-hks',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CommonModule, FormsModule],
   templateUrl: './hks.component.html',
   styleUrl: './hks.component.scss'
@@ -48,7 +50,6 @@ export class HksComponent {
   private requestTemplate: unknown = {};
   protected readonly fields = hksEntries;
   protected readonly label = hksLabel;
-  protected readonly inputType = hksInputType;
   protected readonly displayValue = hksDisplayValue;
 
   constructor() {
@@ -56,6 +57,7 @@ export class HksComponent {
   }
 
   protected refresh(): void {
+    if (this.loading() || this.running()) return;
     this.loading.set(true);
     this.error.set('');
     this.api.getHksOperations().pipe(
@@ -74,11 +76,17 @@ export class HksComponent {
   }
 
   protected chooseGroup(group: HksServiceGroup): void {
+    if (this.loading() || this.running() || this.group() === group) return;
     this.group.set(group);
     this.select(this.visibleOperations()[0] ?? null);
   }
 
   protected select(operation: HksOperationDto | null): void {
+    if (this.running()) return;
+    if (operation && this.selected()?.code === operation.code) {
+      this.selected.set(operation);
+      return;
+    }
     this.selected.set(operation);
     this.result.set(null);
     this.responseCode.set('');
@@ -100,13 +108,21 @@ export class HksComponent {
     return hksInputType(value) === 'date' ? String(value).slice(0, 10) : value;
   }
 
-  protected change(path: HksPath, current: unknown, raw: string | boolean): void {
-    hksSet(this.request, path, hksFormValue(current, raw));
+  protected inputType(value: unknown, path: HksPath): ReturnType<typeof hksInputType> {
+    return hksInputType(hksTemplateAt(this.requestTemplate, path) ?? value);
+  }
+
+  protected change(path: HksPath, current: unknown, raw: string | number | boolean | null): void {
+    if (this.loading() || this.running() || !this.selected()?.isEnabled) return;
+    const value = hksFormValue(hksTemplateAt(this.requestTemplate, path) ?? current, raw);
+    if (path.length === 0) this.request = value;
+    else hksSet(this.request, path, value);
   }
 
   protected addRow(path: HksPath): void {
+    if (this.loading() || this.running() || !this.selected()?.isEnabled || !this.canAddRow(path)) return;
     const rows = hksAt(this.request, path);
-    const templateRows = hksAt(this.requestTemplate, path);
+    const templateRows = hksTemplateAt(this.requestTemplate, path);
     if (!Array.isArray(rows) || !Array.isArray(templateRows)) return;
     const item = hksClone(templateRows[0] ?? {});
     this.assignUniqueIds(item);
@@ -114,6 +130,7 @@ export class HksComponent {
   }
 
   protected removeRow(path: HksPath, index: number): void {
+    if (this.loading() || this.running() || !this.selected()?.isEnabled || !this.canRemoveRow(path)) return;
     const rows = hksAt(this.request, path);
     if (Array.isArray(rows)) rows.splice(index, 1);
   }
@@ -133,14 +150,14 @@ export class HksComponent {
       value.forEach(item => this.assignUniqueIds(item));
     } else if (value !== null && typeof value === 'object') {
       const record = value as Record<string, unknown>;
-      if (typeof record['UniqueId'] === 'string') record['UniqueId'] = crypto.randomUUID();
+      if (typeof record['UniqueId'] === 'string') record['UniqueId'] = generateClientRequestId();
       Object.values(record).forEach(item => this.assignUniqueIds(item));
     }
   }
 
   protected execute(): void {
     const operation = this.selected();
-    if (!operation || !operation.isEnabled || this.running()) return;
+    if (!operation || !operation.isEnabled || this.running() || this.loading()) return;
 
     if (operation.isWrite && !window.confirm(
       'Bu islem HKS kaydi olusturur. KUNYENET gonderimi durduruldu mu ve bu bildirim HKS\'de daha once kaydedilmedi mi?'
@@ -151,7 +168,7 @@ export class HksComponent {
     this.result.set(null);
     this.responseCode.set('');
     this.responseMessages.set([]);
-    this.api.executeHksOperation(operation.code, this.request).pipe(
+    this.api.executeHksOperation(operation.code, hksClone(this.request)).pipe(
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.running.set(false))
     ).subscribe({

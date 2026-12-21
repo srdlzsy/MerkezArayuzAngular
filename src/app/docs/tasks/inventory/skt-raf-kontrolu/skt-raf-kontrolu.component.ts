@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { finalize } from 'rxjs';
+import { finalize, Subscription } from 'rxjs';
 import type {
   ExpiryShelfActionType,
   ExpiryShelfCheckDto,
@@ -24,6 +24,7 @@ import type {
 
 import { StokIslemleriService } from '../../../../core/api/module-services/stok-islemleri.service';
 import { AuthService } from '../../../../core/auth/services/auth.service';
+import { generateClientRequestId } from '../../../../core/api/furpa-merkez-api.utils';
 import { currentUserCanUseAllWarehouses } from '../../core/admin-warehouse.helpers';
 import { getErrorMessage } from '../../settings/settings-task.helpers';
 
@@ -34,6 +35,7 @@ interface DraftBatch {
 
 const PERMISSION_PREFIX = 'stok-islemleri.skt-raf-kontrolu';
 const ALL_WAREHOUSES_PERMISSION = `${PERMISSION_PREFIX}.all-warehouses`;
+const DATE_TIME_FORMAT = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
 const STATUSES: readonly ExpiryShelfStatus[] = [
   'Expired',
   'Critical',
@@ -95,6 +97,9 @@ export class SktRafKontroluComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
   private createRequestId = '';
+  private listSubscription?: Subscription;
+  private suggestionSubscription?: Subscription;
+  private historySubscription?: Subscription;
 
   protected readonly currentWarehouseNo = computed(() => this.auth.currentUser()?.depoNo ?? null);
   protected readonly canUseAllWarehouses = computed(() =>
@@ -133,9 +138,10 @@ export class SktRafKontroluComponent implements OnInit {
   }
 
   protected load(): void {
+    this.listSubscription?.unsubscribe();
     this.loading.set(true);
     this.error.set(null);
-    this.service
+    this.listSubscription = this.service
       .getExpiryShelfChecks({
         warehouseNo: this.resolveWarehouseNo(),
         status: this.status() || null,
@@ -168,6 +174,7 @@ export class SktRafKontroluComponent implements OnInit {
   }
 
   protected openCreate(): void {
+    if (this.saving()) return;
     this.resetCreate();
     this.modalError.set(null);
     this.createOpen.set(true);
@@ -175,9 +182,10 @@ export class SktRafKontroluComponent implements OnInit {
   }
 
   protected searchSuggestions(): void {
+    this.suggestionSubscription?.unsubscribe();
     this.suggestionLoading.set(true);
     this.modalError.set(null);
-    this.service
+    this.suggestionSubscription = this.service
       .searchExpiryShelfSuggestions({
         warehouseNo: this.resolveWarehouseNo() ?? this.currentWarehouseNo(),
         search: this.suggestionSearch().trim() || null,
@@ -195,6 +203,8 @@ export class SktRafKontroluComponent implements OnInit {
   }
 
   protected selectProduct(product: ExpiryShelfSuggestionDto): void {
+    if (this.saving()) return;
+    this.suggestionSubscription?.unsubscribe();
     if (this.selectedProduct()?.stockCode !== product.stockCode) {
       this.batches.set([{ expiryDate: '', quantity: null }]);
       this.note.set('');
@@ -205,16 +215,19 @@ export class SktRafKontroluComponent implements OnInit {
   }
 
   protected addBatch(): void {
+    if (this.saving()) return;
     this.batches.update((items) => [...items, { expiryDate: '', quantity: null }]);
     this.modalError.set(null);
   }
 
   protected removeBatch(index: number): void {
+    if (this.saving() || this.batches().length <= 1) return;
     this.batches.update((items) => items.filter((_, i) => i !== index));
     this.modalError.set(null);
   }
 
   protected updateBatch(index: number, key: keyof DraftBatch, value: string | number | null): void {
+    if (this.saving()) return;
     this.batches.update((items) =>
       items.map((item, i) => (i === index ? { ...item, [key]: value } : item)),
     );
@@ -226,8 +239,8 @@ export class SktRafKontroluComponent implements OnInit {
     const product = this.selectedProduct();
     const batches = this.batches();
     if (
-      !product ||
-      batches.some((item) => !item.expiryDate || !item.quantity || item.quantity <= 0)
+      !product || !batches.length ||
+      batches.some((item) => !item.expiryDate || !item.quantity || !Number.isFinite(Number(item.quantity)) || item.quantity <= 0)
     ) {
       this.modalError.set('Ürün, SKT ve sıfırdan büyük miktar zorunludur.');
       return;
@@ -275,6 +288,7 @@ export class SktRafKontroluComponent implements OnInit {
   }
 
   protected openRecheck(row: ExpiryShelfListItemDto): void {
+    if (this.saving()) return;
     this.resetCreate();
     if (this.canUseAllWarehouses()) this.warehouseNo.set(String(row.warehouseNo));
     this.selectedProduct.set({
@@ -288,6 +302,7 @@ export class SktRafKontroluComponent implements OnInit {
   }
 
   protected openAction(row: ExpiryShelfListItemDto, type: ExpiryShelfActionType = 'CheckedNoIssue'): void {
+    if (this.saving()) return;
     this.modalError.set(null);
     this.actionRow.set(row);
     this.actionType.set(type);
@@ -305,6 +320,7 @@ export class SktRafKontroluComponent implements OnInit {
   protected saveAction(): void {
     const row = this.actionRow();
     if (!row || this.saving()) return;
+    const actionType = this.actionType();
     if (this.isClosingAction() && this.actionNote().trim().length < 5) {
       this.modalError.set('Kapatma veya silme nedeni en az 5 karakter olmalıdır.');
       return;
@@ -314,7 +330,7 @@ export class SktRafKontroluComponent implements OnInit {
     this.service
       .addExpiryShelfAction(row.checkId, {
         batchId: row.batchId,
-        type: this.actionType(),
+        type: actionType,
         quantity: this.isClosingAction() ? null : this.actionQuantity(),
         note: this.actionNote().trim() || null,
       })
@@ -325,8 +341,8 @@ export class SktRafKontroluComponent implements OnInit {
       .subscribe({
         next: () => {
           this.actionRow.set(null);
-          this.info.set(this.actionType() === 'TrackingClosed' ? 'SKT takibi kapatıldı.'
-            : this.actionType() === 'RecordCancelled' ? 'SKT kaydı iptal edildi.' : `${row.stockName} için aksiyon kaydedildi.`);
+          this.info.set(actionType === 'TrackingClosed' ? 'SKT takibi kapatıldı.'
+            : actionType === 'RecordCancelled' ? 'SKT kaydı iptal edildi.' : `${row.stockName} için aksiyon kaydedildi.`);
           this.load();
         },
         error: (e: unknown) => this.modalError.set(getErrorMessage(e, 'Aksiyon kaydedilemedi.')),
@@ -334,6 +350,7 @@ export class SktRafKontroluComponent implements OnInit {
   }
 
   protected openHistory(row?: ExpiryShelfListItemDto): void {
+    this.historySubscription?.unsubscribe();
     this.history.set([]);
     this.modalError.set(null);
     this.historyStockCode.set(row?.stockCode ?? '');
@@ -343,7 +360,7 @@ export class SktRafKontroluComponent implements OnInit {
   }
 
   protected loadHistory(): void {
-    if (this.historyLoading()) return;
+    this.historySubscription?.unsubscribe();
     const warehouseNo = this.historyWarehouseNo();
     const stockCode = this.historyStockCode().trim();
     if (!warehouseNo || warehouseNo <= 0 || !stockCode) {
@@ -353,7 +370,7 @@ export class SktRafKontroluComponent implements OnInit {
     this.historyLoading.set(true);
     this.modalError.set(null);
     this.history.set([]);
-    this.service.getExpiryShelfHistory({ warehouseNo, stockCode, take: 50 })
+    this.historySubscription = this.service.getExpiryShelfHistory({ warehouseNo, stockCode, take: 50 })
       .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.historyLoading.set(false)))
       .subscribe({
         next: (items: ExpiryShelfCheckDto[]) => this.history.set(items),
@@ -362,7 +379,9 @@ export class SktRafKontroluComponent implements OnInit {
   }
 
   protected closeHistory(): void {
-    if (!this.historyLoading()) this.historyOpen.set(false);
+    this.historySubscription?.unsubscribe();
+    this.historyOpen.set(false);
+    this.modalError.set(null);
   }
 
   protected statusLabel(value: ExpiryShelfStatus): string {
@@ -433,13 +452,12 @@ export class SktRafKontroluComponent implements OnInit {
     if (!value) return '—';
     const parsed = new Date(value);
     if (Number.isNaN(parsed.getTime())) return value;
-    return new Intl.DateTimeFormat('tr-TR', { dateStyle: 'short', timeStyle: 'short' }).format(
-      parsed,
-    );
+    return DATE_TIME_FORMAT.format(parsed);
   }
 
   protected closeCreate(): void {
     if (!this.saving()) {
+      this.suggestionSubscription?.unsubscribe();
       this.createOpen.set(false);
       this.modalError.set(null);
     }
@@ -464,6 +482,7 @@ export class SktRafKontroluComponent implements OnInit {
     this.note.set(value);
   }
   protected setActionType(value: ExpiryShelfActionType): void {
+    if (this.saving()) return;
     this.actionType.set(value);
     if (this.isClosingAction()) this.actionQuantity.set(null);
   }
@@ -475,6 +494,7 @@ export class SktRafKontroluComponent implements OnInit {
   }
 
   protected trackRow = (_: number, item: ExpiryShelfListItemDto): string => item.batchId;
+  protected trackBatch = (index: number): number => index;
   protected trackSuggestion = (_: number, item: ExpiryShelfSuggestionDto): string => item.stockCode;
 
   private resolveWarehouseNo(): number | null {
@@ -493,6 +513,7 @@ export class SktRafKontroluComponent implements OnInit {
   }
 
   private resetCreate(): void {
+    this.suggestionSubscription?.unsubscribe();
     this.createRequestId = this.newId();
     this.selectedProduct.set(null);
     this.suggestionSearch.set('');
@@ -502,8 +523,6 @@ export class SktRafKontroluComponent implements OnInit {
   }
 
   private newId(): string {
-    return (
-      globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`
-    );
+    return generateClientRequestId();
   }
 }

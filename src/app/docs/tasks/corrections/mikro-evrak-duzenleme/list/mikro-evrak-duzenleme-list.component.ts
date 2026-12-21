@@ -454,6 +454,7 @@ export class MikroEvrakDuzenlemeListComponent {
     }
 
     const requestRevision = ++this.documentSearchRevision;
+    this.readSubscriptions.get('document-search')?.unsubscribe();
     this.busyAction.set('document-search');
     this.feedback.set(null);
     this.documentCandidates.set([]);
@@ -628,10 +629,11 @@ export class MikroEvrakDuzenlemeListComponent {
   }
 
   protected searchStockCards(): void {
-    if (!this.canList()) {
+    if (!this.canList() || this.isWriting()) {
       return;
     }
 
+    this.readSubscriptions.get('stock-search')?.unsubscribe();
     this.busyAction.set('stock-search');
     this.feedback.set(null);
     this.trackReadSubscription(
@@ -657,10 +659,11 @@ export class MikroEvrakDuzenlemeListComponent {
   }
 
   protected loadStockCard(stockCode: string): void {
-    if (!this.canDetail()) {
+    if (!this.canDetail() || this.isWriting()) {
       return;
     }
 
+    this.readSubscriptions.get('stock-detail')?.unsubscribe();
     this.busyAction.set('stock-detail');
     this.feedback.set(null);
     this.stockCardWarehouseSettings.set([]);
@@ -1227,7 +1230,6 @@ export class MikroEvrakDuzenlemeListComponent {
   }
 
   private trackReadSubscription(slot: string, subscription: Subscription): void {
-    this.readSubscriptions.get(slot)?.unsubscribe();
     this.readSubscriptions.set(slot, subscription);
   }
 
