@@ -1,7 +1,8 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { signal } from '@angular/core';
-import { of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
+import type { IEtiketBasimProduct, ProductLookupItemDto } from '@interfaces';
 
 import { AddLabel } from './add-label';
 import { AramaService } from '../../../../../core/api/module-services/arama.service';
@@ -13,6 +14,7 @@ describe('AddLabel', () => {
   let fixture: ComponentFixture<AddLabel>;
   let dialogRef: jasmine.SpyObj<DialogRef>;
   let kasaIslemleriService: jasmine.SpyObj<KasaIslemleriService>;
+  let aramaService: jasmine.SpyObj<AramaService>;
 
   beforeEach(async () => {
     dialogRef = jasmine.createSpyObj<DialogRef>('DialogRef', ['close']);
@@ -20,6 +22,8 @@ describe('AddLabel', () => {
       'KasaIslemleriService',
       ['getEtiketUrunDetayi']
     );
+    aramaService = jasmine.createSpyObj<AramaService>('AramaService', ['searchPrices']);
+    aramaService.searchPrices.and.returnValue(of([]));
 
     await TestBed.configureTestingModule({
       imports: [AddLabel],
@@ -30,9 +34,7 @@ describe('AddLabel', () => {
         },
         {
           provide: AramaService,
-          useValue: {
-            searchPrices: jasmine.createSpy('searchPrices').and.returnValue(of([]))
-          }
+          useValue: aramaService
         },
         { provide: KasaIslemleriService, useValue: kasaIslemleriService },
         {
@@ -59,7 +61,7 @@ describe('AddLabel', () => {
     expect(component).toBeTruthy();
   });
 
-  it('resolves manual product through the label endpoint before closing', () => {
+  it('selects first and only adds the resolved label when explicitly confirmed, without closing', () => {
     const resolvedProduct = {
       productCode: '016222',
       productName: 'Kampanyali Urun',
@@ -80,11 +82,90 @@ describe('AddLabel', () => {
       }
     } as any;
     kasaIslemleriService.getEtiketUrunDetayi.and.returnValue(of(resolvedProduct));
+    const added = jasmine.createSpy('productAdded');
+    component.productAdded.subscribe(added);
 
     (component as any).selectProduct({ stockCode: '016222' });
 
+    expect(kasaIslemleriService.getEtiketUrunDetayi).not.toHaveBeenCalled();
+    expect(added).not.toHaveBeenCalled();
+    (component as any).addSelectedProduct();
+
     expect(kasaIslemleriService.getEtiketUrunDetayi).toHaveBeenCalledWith('016222', 110);
-    expect(dialogRef.close).toHaveBeenCalledWith(resolvedProduct);
+    expect(added).toHaveBeenCalledOnceWith(resolvedProduct);
+    expect(dialogRef.close).not.toHaveBeenCalled();
+    expect((component as any).selectedProduct).toBeNull();
+    expect((component as any).addedCount).toBe(1);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.primary-button').disabled).toBeTrue();
+    expect(fixture.nativeElement.querySelector('.feedback-success').textContent).toContain('Kampanyali Urun');
+  });
+
+  it('supports consecutive additions and prevents duplicate clicks during a request', () => {
+    const request = new Subject<IEtiketBasimProduct>();
+    const first = { productCode: '001', productName: 'Birinci' } as IEtiketBasimProduct;
+    const second = { productCode: '002', productName: 'Ikinci' } as IEtiketBasimProduct;
+    const added = jasmine.createSpy('productAdded');
+    component.productAdded.subscribe(added);
+    kasaIslemleriService.getEtiketUrunDetayi.and.returnValue(request);
+
+    (component as any).selectProduct({ stockCode: '001' });
+    (component as any).addSelectedProduct();
+    (component as any).addSelectedProduct();
+    (component as any).selectProduct({ stockCode: '002' });
+    expect(kasaIslemleriService.getEtiketUrunDetayi).toHaveBeenCalledTimes(1);
+    request.next(first);
+    request.complete();
+
+    kasaIslemleriService.getEtiketUrunDetayi.and.returnValue(of(second));
+    (component as any).selectProduct({ stockCode: '002' });
+    (component as any).addSelectedProduct();
+
+    expect(added.calls.allArgs()).toEqual([[first], [second]]);
+    expect((component as any).addedCount).toBe(2);
+    expect(dialogRef.close).not.toHaveBeenCalled();
+  });
+
+  it('keeps the selection on error so the product can be retried', () => {
+    kasaIslemleriService.getEtiketUrunDetayi.and.returnValue(throwError(() => new Error('Network')));
+    const added = jasmine.createSpy('productAdded');
+    component.productAdded.subscribe(added);
+    const product = { stockCode: '016222' };
+
+    (component as any).selectProduct(product);
+    (component as any).addSelectedProduct();
+
+    expect((component as any).selectedProduct).toBe(product);
+    expect((component as any).isResolvingProduct).toBeFalse();
+    expect((component as any).feedbackMessage).toContain('tekrar deneyin');
+    expect(added).not.toHaveBeenCalled();
+    expect(dialogRef.close).not.toHaveBeenCalled();
+  });
+
+  it('cancels outdated search results when the query is cleared or changed', fakeAsync(() => {
+    const request = new Subject<ProductLookupItemDto[]>();
+    aramaService.searchPrices.and.returnValue(request);
+    (component as any).searchText = 'sut';
+    (component as any).onSearchChange();
+    tick(280);
+    expect(request.observed).toBeTrue();
+
+    (component as any).searchText = '';
+    (component as any).onSearchChange();
+    expect(request.observed).toBeFalse();
+    request.next([{ stockCode: 'OLD' } as ProductLookupItemDto]);
+    expect((component as any).findProducts).toEqual([]);
+    expect((component as any).isSearching).toBeFalse();
+  }));
+
+  it('cancels an unfinished addition when the dialog is destroyed', () => {
+    const request = new Subject<IEtiketBasimProduct>();
+    kasaIslemleriService.getEtiketUrunDetayi.and.returnValue(request);
+    (component as any).selectProduct({ stockCode: '001' });
+    (component as any).addSelectedProduct();
+    expect(request.observed).toBeTrue();
+    fixture.destroy();
+    expect(request.observed).toBeFalse();
   });
 });
 

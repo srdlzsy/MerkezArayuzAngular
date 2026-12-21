@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+import { CommonModule, DOCUMENT } from '@angular/common';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 
 import {
@@ -26,6 +26,7 @@ type PrintOrientation = 'auto' | 'portrait' | 'landscape';
 })
 export class ApiListTableComponent<Row extends object = object> {
   private readonly inPlacePrintService = inject(InPlacePrintService);
+  private readonly document = inject(DOCUMENT);
 
   readonly rows = input.required<readonly Row[]>();
   readonly columns = input.required<readonly ApiListTableColumn<Row>[]>();
@@ -738,6 +739,11 @@ export class ApiListTableComponent<Row extends object = object> {
       return;
     }
 
+    const printRoot = this.document.getElementById(this.printRootId);
+    if (!printRoot) {
+      return;
+    }
+
     this.printGeneratedAt.set(this.formatPrintDate(new Date()));
     this.isPrinting.set(true);
     const pageMargin = this.compactPrint() ? '5mm 6mm' : '11mm 12mm';
@@ -756,14 +762,16 @@ export class ApiListTableComponent<Row extends object = object> {
         body {
           width: auto !important;
           height: auto !important;
+          min-height: 0 !important;
+          max-height: none !important;
           margin: 0 !important;
           padding: 0 !important;
           background: #fff !important;
           overflow: visible !important;
         }
 
-        body * {
-          visibility: hidden !important;
+        body.api-list-printing > :not(#${this.printRootId}) {
+          display: none !important;
         }
 
         #${this.printRootId},
@@ -773,15 +781,16 @@ export class ApiListTableComponent<Row extends object = object> {
 
         #${this.printRootId} {
           display: block !important;
-          position: absolute !important;
-          inset: 0 auto auto 0 !important;
+          position: static !important;
+          inset: auto !important;
           width: 100% !important;
-          min-height: 100% !important;
+          min-height: 0 !important;
           color: #000 !important;
           background: #fff !important;
         }
       }
     `,
+      mount: { element: printRoot, documentClassName: 'api-list-printing' },
       cleanupTimeoutMs: 30_000,
       afterPrint: () => this.isPrinting.set(false)
     });

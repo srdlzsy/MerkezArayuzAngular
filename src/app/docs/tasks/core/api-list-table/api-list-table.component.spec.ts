@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
-import { InPlacePrintService } from '../document-print/in-place-print.service';
+import { InPlacePrintService, type InPlacePrintRequest } from '../document-print/in-place-print.service';
 import { ApiListTableComponent } from './api-list-table.component';
 import {
   buildWarehouseMovementListColumns,
@@ -187,6 +187,65 @@ describe('ApiListTableComponent', () => {
     expect(print).toHaveBeenCalled();
     expect(print.calls.mostRecent().args[0].styles).toContain('margin: 5mm 6mm');
     expect(print.calls.mostRecent().args[0].styles).toContain('size: A4 portrait');
+  });
+
+  it('excludes a long application layout from pagination without clipping the print rows', async () => {
+    const print = jasmine.createSpy('print').and.resolveTo(true);
+    TestBed.configureTestingModule({
+      imports: [ApiListTableComponent],
+      providers: [{ provide: InPlacePrintService, useValue: { print } }]
+    });
+    const fixture = TestBed.createComponent(ApiListTableComponent<TestRow>);
+    const printRows = Array.from({ length: 35 }, (_, index) => ({ id: index, name: `Urun ${index}`, amount: 1 }));
+    fixture.componentRef.setInput('rows', printRows);
+    fixture.componentRef.setInput('columns', columns);
+    fixture.detectChanges();
+    await (fixture.componentInstance as unknown as TableTestAccess).printList();
+    fixture.detectChanges();
+
+    const request = print.calls.mostRecent().args[0] as InPlacePrintRequest;
+    const root = fixture.nativeElement.querySelector('.api-list-print-root') as HTMLElement;
+    expect(request.mount).toEqual({ element: root, documentClassName: 'api-list-printing' });
+    expect(root.querySelectorAll('tbody tr').length).toBe(35);
+
+    const frame = document.createElement('iframe');
+    frame.style.cssText = 'position:fixed;left:-10000px;width:198mm;height:100px;border:0';
+    document.body.appendChild(frame);
+    try {
+      const doc = frame.contentDocument!;
+      const view = frame.contentWindow!;
+      const styles = Array.from(document.querySelectorAll('style'))
+        .filter((style) => style.textContent?.includes('.api-list-print-root'))
+        .map((style) => style.textContent).join('\n');
+      const style = doc.createElement('style');
+      style.textContent = `${styles}\n${request.styles}`.replace(/@media print/g, '@media all');
+      doc.head.appendChild(style);
+      doc.body.classList.add(request.mount!.documentClassName!);
+      const application = doc.createElement('app-root');
+      application.style.height = '5000px';
+      application.style.display = 'block';
+      doc.body.append(application);
+      const printRoot = doc.importNode(root, true);
+      doc.body.append(printRoot);
+
+      expect(view.getComputedStyle(application).display).toBe('none');
+      expect(view.getComputedStyle(printRoot).position).toBe('static');
+      expect(view.getComputedStyle(doc.body).overflow).toBe('visible');
+      expect(printRoot.getBoundingClientRect().height).toBeGreaterThan(100);
+      expect(doc.body.getBoundingClientRect().height).toBeLessThan(1050);
+
+      const tbody = printRoot.querySelector('tbody')!;
+      const prototypeRow = tbody.firstElementChild!;
+      for (let index = 0; index < 180; index += 1) {
+        tbody.append(prototypeRow.cloneNode(true));
+      }
+      expect(doc.body.getBoundingClientRect().height).toBeGreaterThan(1050);
+      expect(printRoot.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(
+        tbody.lastElementChild!.getBoundingClientRect().bottom
+      );
+    } finally {
+      frame.remove();
+    }
   });
 
   it('keeps portrait A4 by default even for dense tables', async () => {

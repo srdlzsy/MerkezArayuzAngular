@@ -101,4 +101,29 @@ describe('InPlacePrintService', () => {
     originalParent.remove();
     flush();
   }));
+
+  it('restores the root and page state when the browser cannot start printing', fakeAsync(() => {
+    spyOn(window, 'print').and.throwError('Print unavailable');
+    spyOn(window, 'focus');
+    const parent = document.createElement('div');
+    const root = document.createElement('section');
+    parent.append(root);
+    document.body.append(parent);
+    const afterPrint = jasmine.createSpy('afterPrint');
+    let started: boolean | undefined;
+
+    void service.print({
+      styleId: 'test-print-style', styles: '', awaitFonts: false,
+      mount: { element: root, documentClassName: 'test-printing' }, afterPrint
+    }).then((result) => started = result);
+    tick(32);
+
+    expect(started).toBeFalse();
+    expect(root.parentNode).toBe(parent);
+    expect(document.body.classList).not.toContain('test-printing');
+    expect(document.getElementById('test-print-style')).toBeNull();
+    expect(afterPrint).toHaveBeenCalledTimes(1);
+    parent.remove();
+    flush();
+  }));
 });

@@ -2,32 +2,31 @@
   <header class="dialog-head">
     <div>
       <p class="eyebrow">Manuel Ekleme</p>
-      <h3>Etiket icin urun sec</h3>
-      <p>Stok kodu, barkod, barkodun son haneleri veya urun adi ile arayin.</p>
+      <h3>Etiket için ürün seç</h3>
     </div>
-    <button type="button" class="ghost-button" (click)="closeDialog()">Kapat</button>
+    <button type="button" class="ghost-button" [disabled]="isResolvingProduct" (click)="closeDialog()">Kapat</button>
   </header>
 
   <div class="search-panel">
     <label class="field">
-      <span>Urun Ara</span>
+      <span>Ürün Ara</span>
       <input
         type="search"
         [(ngModel)]="searchText"
         (ngModelChange)="onSearchChange()"
-        placeholder="Orn: 013500, 321158 veya sut"
+        placeholder="Stok kodu, barkod veya ürün adı"
         autocomplete="off"
         autofocus
       />
     </label>
 
-    <p class="search-help">
-      Barkod eksikse en az 6 rakam yazin; birden fazla sonuc gelirse dogru urunu listeden secin.
-    </p>
   </div>
 
-  <p class="feedback" *ngIf="feedbackMessage">{{ feedbackMessage }}</p>
-  <p class="feedback feedback-loading" *ngIf="isSearching">Araniyor...</p>
+  <p class="feedback" role="status" *ngIf="feedbackMessage">{{ feedbackMessage }}</p>
+  <p class="feedback feedback-loading" role="status" *ngIf="isSearching">Aranıyor...</p>
+  <p class="feedback feedback-success" role="status" *ngIf="addedCount">
+    {{ lastAddedName }} listeye eklendi. Eklenen: {{ addedCount }}
+  </p>
 
   <div class="results" *ngIf="findProducts.length">
     <button
@@ -35,6 +34,8 @@
       class="result-card"
       *ngFor="let item of findProducts"
       [disabled]="isResolvingProduct"
+      [class.is-selected]="selectedProduct === item"
+      [attr.aria-pressed]="selectedProduct === item"
       (click)="selectProduct(item)"
     >
       <span class="result-main">
@@ -50,6 +51,13 @@
   </div>
 
   <footer class="dialog-foot">
-    <button type="button" class="secondary-button" [disabled]="isResolvingProduct" (click)="closeDialog()">Vazgec</button>
+    <div class="selected-product" *ngIf="selectedProduct as product">
+      <span>Seçili ürün</span>
+      <strong>{{ product.stockName || product.stockCode }}</strong>
+    </div>
+    <button type="button" class="primary-button" [disabled]="!selectedProduct || isResolvingProduct" (click)="addSelectedProduct()">
+      <i class="fa-solid fa-plus" aria-hidden="true"></i>
+      {{ isResolvingProduct ? 'Ekleniyor...' : 'Listeye Ekle' }}
+    </button>
   </footer>
 </section>

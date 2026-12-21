@@ -365,6 +365,27 @@ describe('ApiTaskListPageBase', () => {
     expect(sessionStorage.length).toBe(0);
   });
 
+  it('uses yesterday for both bounds, including at a year boundary', () => {
+    jasmine.clock().install();
+    jasmine.clock().mockDate(new Date(2027, 0, 1, 10));
+    try {
+      const fixture = TestBed.createComponent(TestListPageComponent);
+      const component = fixture.componentInstance as any;
+      component.responses.push(of([]), of([{ seri: 'DUN', sira: 1 }]));
+      fixture.detectChanges();
+
+      component.applyDatePreset('yesterday');
+
+      expect(component.startDate()).toBe('2026-12-31');
+      expect(component.endDate()).toBe('2026-12-31');
+      expect(component.isDatePresetActive('yesterday')).toBeTrue();
+      expect(component.isDatePresetActive('today')).toBeFalse();
+      expect(component.rows()).toEqual([{ seri: 'DUN', sira: 1 }]);
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
+
   it('aborts an in-flight slow request when applying a quick date preset', () => {
     const fixture = TestBed.createComponent(TestListPageComponent);
     const component = fixture.componentInstance as any;

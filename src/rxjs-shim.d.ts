@@ -1,4 +1,8 @@
 declare module 'rxjs' {
+  export { Subject } from 'rxjs/internal/Subject';
+  export { Subscription } from 'rxjs/internal/Subscription';
+  export { takeUntil } from 'rxjs/internal/operators/takeUntil';
+
   export type Observable<T = any> = any;
   export type OperatorFunction<T = any, R = any> = any;
 

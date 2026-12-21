@@ -14,6 +14,7 @@
             type="date"
             [value]="startDate()"
             (input)="updateStartDate($any($event.target).value ?? '')"
+            (keydown.enter)="submitQueryFilters()"
           />
         </label>
 
@@ -23,6 +24,7 @@
             type="date"
             [value]="endDate()"
             (input)="updateEndDate($any($event.target).value ?? '')"
+            (keydown.enter)="submitQueryFilters()"
           />
         </label>
 
@@ -35,6 +37,7 @@
             [value]="adminWarehouseNo()"
             placeholder="Tum"
             (input)="updateAdminWarehouseNo($any($event.target).value ?? '')"
+            (keydown.enter)="submitQueryFilters()"
           />
         </label>
 
@@ -45,13 +48,22 @@
           </div>
         </ng-template>
 
-        <button type="button" class="task-action task-action-secondary query-create" (click)="openCreate()">
+        <button type="button" class="task-action task-action-secondary query-create" *ngIf="canCreate" [disabled]="!canOpenCreate()" (click)="openCreate()">
           Olustur
         </button>
 
-        <button type="button" class="task-action task-action-primary query-submit" (click)="loadRows()" [disabled]="isLoading()">
+        <button type="button" class="task-action task-action-primary query-submit" (click)="submitQueryFilters()" [disabled]="isLoading()">
           {{ isLoading() ? 'Yukleniyor...' : 'Listele' }}
         </button>
+      </div>
+      <div class="query-meta-bar">
+        <div class="query-presets" role="group" aria-label="Hızlı tarih aralığı">
+          <button type="button" class="preset-chip" [class.is-active]="isDatePresetActive('today')" (click)="applyDatePreset('today')">Bugün</button>
+          <button type="button" class="preset-chip" [class.is-active]="isDatePresetActive('yesterday')" (click)="applyDatePreset('yesterday')">Dün</button>
+          <button type="button" class="preset-chip" [class.is-active]="isDatePresetActive('last7')" (click)="applyDatePreset('last7')">Son 7 Gün</button>
+          <button type="button" class="preset-chip" [class.is-active]="isDatePresetActive('last30')" (click)="applyDatePreset('last30')">Son 30 Gün</button>
+          <button type="button" class="preset-chip" [class.is-active]="isDatePresetActive('thisMonth')" (click)="applyDatePreset('thisMonth')">Bu Ay</button>
+        </div>
       </div>
     </article>
 

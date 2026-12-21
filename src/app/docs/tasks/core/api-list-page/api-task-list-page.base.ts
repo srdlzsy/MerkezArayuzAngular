@@ -849,11 +849,13 @@ export abstract class ApiTaskListPageBase<
     this.loadRows();
   }
 
-  protected applyDatePreset(preset: 'today' | 'last7' | 'last30' | 'thisMonth'): void {
+  protected applyDatePreset(preset: 'today' | 'yesterday' | 'last7' | 'last30' | 'thisMonth'): void {
     const today = this.formatAsInputDate(new Date());
     let start = today;
 
-    if (preset === 'last7') {
+    if (preset === 'yesterday') {
+      start = this.getRelativeDate(-1);
+    } else if (preset === 'last7') {
       start = this.getRelativeDate(-6);
     } else if (preset === 'last30') {
       start = this.getRelativeDate(-29);
@@ -863,12 +865,16 @@ export abstract class ApiTaskListPageBase<
 
     this.abortInFlightListRequest();
     this.startDate.set(start);
-    this.endDate.set(today);
+    this.endDate.set(preset === 'yesterday' ? start : today);
     this.loadRows();
   }
 
-  protected isDatePresetActive(preset: 'today' | 'last7' | 'last30' | 'thisMonth'): boolean {
+  protected isDatePresetActive(preset: 'today' | 'yesterday' | 'last7' | 'last30' | 'thisMonth'): boolean {
     const today = this.formatAsInputDate(new Date());
+    if (preset === 'yesterday') {
+      const yesterday = this.getRelativeDate(-1);
+      return this.startDate().trim() === yesterday && this.endDate().trim() === yesterday;
+    }
     if (this.endDate().trim() !== today) {
       return false;
     }

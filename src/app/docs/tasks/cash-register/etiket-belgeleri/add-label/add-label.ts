@@ -1,9 +1,9 @@
 import { DialogRef } from '@angular/cdk/dialog';
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, OnDestroy, inject } from '@angular/core';
+import { Component, DestroyRef, OnDestroy, inject, output } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { catchError, finalize, of } from 'rxjs';
+import { Subscription, catchError, finalize, of } from 'rxjs';
 import type { IEtiketBasimProduct, ProductLookupItemDto } from '@interfaces';
 
 import { AramaService } from '../../../../../core/api/module-services/arama.service';
@@ -18,27 +18,40 @@ import { AuthService } from '../../../../../core/auth/services/auth.service';
   styleUrls: ['./add-label.css']
 })
 export class AddLabel implements OnDestroy {
+  readonly productAdded = output<IEtiketBasimProduct>();
   protected searchText = '';
   protected isSearching = false;
   protected isResolvingProduct = false;
   protected feedbackMessage = '';
   protected findProducts: ProductLookupItemDto[] = [];
+  protected selectedProduct: ProductLookupItemDto | null = null;
+  protected addedCount = 0;
+  protected lastAddedName = '';
 
   private readonly destroyRef = inject(DestroyRef);
-  private readonly dialogRef = inject(DialogRef<IEtiketBasimProduct | undefined>);
+  private readonly dialogRef = inject(DialogRef<void>);
   private readonly aramaService = inject(AramaService);
   private readonly kasaIslemleriService = inject(KasaIslemleriService);
   private readonly authService = inject(AuthService);
   private searchTimer: number | undefined;
   private searchRequestId = 0;
+  private searchSubscription?: Subscription;
 
   ngOnDestroy(): void {
     this.clearSearchTimer();
+    this.searchSubscription?.unsubscribe();
   }
 
   protected onSearchChange(): void {
     const query = this.searchText.trim();
     this.clearSearchTimer();
+    ++this.searchRequestId;
+    this.searchSubscription?.unsubscribe();
+    this.isSearching = false;
+    this.findProducts = [];
+    if (!this.isResolvingProduct) {
+      this.selectedProduct = null;
+    }
 
     if (!query) {
       this.findProducts = [];
@@ -65,7 +78,7 @@ export class AddLabel implements OnDestroy {
 
     const warehouseNo = this.authService.currentUser()?.depoNo ?? undefined;
 
-    this.aramaService
+    this.searchSubscription = this.aramaService
       .searchPrices(query, warehouseNo)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
@@ -99,7 +112,21 @@ export class AddLabel implements OnDestroy {
       return;
     }
 
-    const productCode = product.stockCode?.trim();
+    if (!product.stockCode?.trim()) {
+      this.feedbackMessage = 'Secilen urunun stok kodu bulunamadi.';
+      return;
+    }
+
+    this.selectedProduct = product;
+    this.feedbackMessage = '';
+  }
+
+  protected addSelectedProduct(): void {
+    if (this.isResolvingProduct || !this.selectedProduct) {
+      return;
+    }
+
+    const productCode = this.selectedProduct.stockCode?.trim();
     const warehouseNo = this.authService.currentUser()?.depoNo ?? undefined;
 
     if (!productCode) {
@@ -120,7 +147,11 @@ export class AddLabel implements OnDestroy {
       )
       .subscribe({
         next: (labelProduct: IEtiketBasimProduct) => {
-          this.dialogRef.close(labelProduct);
+          this.selectedProduct = null;
+          this.addedCount += 1;
+          this.lastAddedName = labelProduct.productName || labelProduct.productCode || '';
+          this.feedbackMessage = '';
+          this.productAdded.emit(labelProduct);
         },
         error: () => {
           this.feedbackMessage =

@@ -1,7 +1,8 @@
-import { signal } from '@angular/core';
+import { EventEmitter, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Dialog } from '@angular/cdk/dialog';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
+import type { IEtiketBasimProduct } from '@interfaces';
 
 import { KasaIslemleriService } from '../../../../../core/api/module-services/kasa-islemleri.service';
 import { AuthService } from '../../../../../core/auth/services/auth.service';
@@ -11,6 +12,34 @@ import { ETIKET_TIPLERI } from '../etiket-belgeleri.config';
 import { EtiketBelgeleriListComponent } from './etiket-belgeleri-list.component';
 
 describe('EtiketBelgeleriListComponent manual product rows', () => {
+  it('adds products immediately while the dialog stays open and stops listening on close', () => {
+    const productAdded = new EventEmitter<IEtiketBasimProduct>();
+    const closed = new Subject<void>();
+    const dialog = {
+      open: jasmine.createSpy('open').and.returnValue({ componentInstance: { productAdded }, closed })
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AuthService, useValue: { currentUser: signal(null) } },
+        { provide: KasaIslemleriService, useValue: {} },
+        { provide: InPlacePrintService, useValue: {} },
+        { provide: Dialog, useValue: dialog }
+      ]
+    });
+    const component = TestBed.runInInjectionContext(() => new EtiketBelgeleriListComponent()) as any;
+    const product = { productCode: '001', productName: 'Test', price: 10 } as IEtiketBasimProduct;
+
+    component.openAddProductDialog();
+    productAdded.emit(product);
+    productAdded.emit(product);
+
+    expect(component.products().length).toBe(2);
+    expect(component.products()[0].__etiketRowKey).not.toBe(component.products()[1].__etiketRowKey);
+    closed.next();
+    productAdded.emit(product);
+    expect(component.products().length).toBe(2);
+  });
+
   it('isolates the label root from the application layout while printing', async () => {
     const print = jasmine.createSpy('print').and.resolveTo(true);
 

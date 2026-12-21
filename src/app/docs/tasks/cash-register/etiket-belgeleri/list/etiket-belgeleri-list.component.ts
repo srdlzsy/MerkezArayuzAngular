@@ -9,9 +9,9 @@ import {
   inject,
   signal
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { outputToObservable, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { finalize } from 'rxjs';
+import { finalize, takeUntil } from 'rxjs';
 import type {
   IEtiketBasimProduct,
   ILabelDocument
@@ -808,13 +808,13 @@ export class EtiketBelgeleriListComponent {
       backdropClass: 'docs-task-dialog-backdrop'
     });
 
-    dialogRef.closed
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((product: IEtiketBasimProduct | undefined) => {
-        if (!product) {
-          return;
-        }
+    if (!dialogRef.componentInstance) {
+      return;
+    }
 
+    outputToObservable(dialogRef.componentInstance.productAdded)
+      .pipe(takeUntil(dialogRef.closed), takeUntilDestroyed(this.destroyRef))
+      .subscribe((product: IEtiketBasimProduct) => {
         const productWithRowKey = this.withProductRowKey(this.withApiPromotion(product));
 
         this.products.update((items) => [...items, productWithRowKey]);
