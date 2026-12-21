@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -53,6 +53,7 @@ import {
 import { exportRowsToExcel } from '../../../core/excel-export/excel-export.utils';
 import { DocumentPrintService } from '../../../core/document-print/document-print.service';
 import { TrendyolGoReadRequest } from './trendyol-go-read-request';
+import { indexStores, trendGoTrackBy } from './trendyol-go-list-identity';
 import { buildTrendyolGoOrderExport } from './trendyol-go-order-export';
 import { TrendyolGoNavigationComponent } from './trendyol-go-navigation.component';
 import { TRENDYOL_GO_TABS, VIEW_PERMISSION_ACTIONS, type TrendyolGoView } from './trendyol-go-navigation.config';
@@ -148,6 +149,7 @@ const TASK_ID = 'trendyol-go';
 const PERMISSION_PREFIX = 'entegrasyon-islemleri.trendyol-go';
 const PREVIEW_PAGE_SIZE = 100;
 const DIRECT_STORE_DISPATCH_PARALLELISM = 3;
+const EMPTY_STRING_ARRAY: readonly string[] = [];
 
 type FeedbackTone = 'success' | 'error' | 'info';
 
@@ -170,6 +172,7 @@ interface OrderImageLightboxItem {
 @Component({
   selector: 'app-trendyol-go-list',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CommonModule, ReactiveFormsModule, TrendyolGoNavigationComponent],
   templateUrl: './trendyol-go-list.component.html',
   styleUrl: './trendyol-go-list.component.scss'
@@ -218,6 +221,13 @@ export class TrendyolGoListComponent {
 
   protected readonly connectionStatus = signal<TrendyolGoConnectionStatusDto | null>(null);
   protected readonly stores = signal<TrendyolGoStoreMappingDto[]>([]);
+  private readonly storeIndexes = computed(() => indexStores(this.stores()));
+  private readonly storesById = computed(() => this.storeIndexes().byId);
+  private readonly storesByWarehouseNo = computed(() => this.storeIndexes().byWarehouseNo);
+  private readonly workflowSummaryCache = new WeakMap<
+    ITrendyolGoBatchWorkflowApiDto,
+    ITrendyolGoWorkflowSummaryView
+  >();
   protected readonly selectedStoreId = signal<number | null>(null);
   protected readonly directTargetScope = signal<DirectTargetScope>('single');
   protected readonly directSyncWebProductStocks = signal<boolean>(true);
@@ -1807,7 +1817,7 @@ export class TrendyolGoListComponent {
   }
 
   protected getBrandCatalogMikroUsage(trendyolBrandId: number): readonly string[] {
-    return this.brandCatalogMikroUsageMap().get(trendyolBrandId) ?? [];
+    return this.brandCatalogMikroUsageMap().get(trendyolBrandId) ?? EMPTY_STRING_ARRAY;
   }
 
   protected isPotentiallyInactiveBrand(brandId?: number | null): boolean {
@@ -2675,7 +2685,7 @@ export class TrendyolGoListComponent {
 
   protected getOrderStoreMeta(storeId: number | null | undefined): TrendyolGoStoreMappingDto | null {
     if (!storeId) return null;
-    return this.stores().find((s) => s.storeId === storeId) ?? null;
+    return this.storesById().get(storeId) ?? null;
   }
 
   protected filterOrdersByStatus(status: string): void {
@@ -4536,13 +4546,19 @@ export class TrendyolGoListComponent {
   }
 
   protected getWorkflowSummaryView(item: ITrendyolGoBatchWorkflowApiDto): ITrendyolGoWorkflowSummaryView {
-    return parseTrendyolGoWorkflowSummary(item);
+    const cached = this.workflowSummaryCache.get(item);
+    if (cached) {
+      return cached;
+    }
+    const parsed = parseTrendyolGoWorkflowSummary(item);
+    this.workflowSummaryCache.set(item, parsed);
+    return parsed;
   }
 
   protected getStoreLabelForWarehouse(warehouseNo: number, storeId?: number): string {
-    const matched = this.stores().find(
-      (s) => (storeId && s.storeId === storeId) || s.warehouseNo === warehouseNo
-    );
+    const matched =
+      (storeId ? this.storesById().get(storeId) : undefined) ??
+      this.storesByWarehouseNo().get(warehouseNo);
     return matched ? `${matched.storeName} (Depo ${warehouseNo})` : `Depo ${warehouseNo}`;
   }
 
@@ -5679,19 +5695,26 @@ export class TrendyolGoListComponent {
     return this.busyAction() === `${prefix}:${prefix === 'limits' ? orderId : packageId}`;
   }
 
-  protected trackByStore = (_index: number, store: TrendyolGoStoreMappingDto): number => store.storeId;
-  protected trackDirectItem = (
-    _index: number,
-    item: ITrendyolGoDirectPriceStockItemApiDto
-  ): string => item.barcode;
-  protected trackCatalogItem = (
-    index: number,
-    item: ITrendyolGoCatalogPreviewItemApiDto
-  ): string => item.barcode || item.stockCode || `catalog-${index}`;
-  protected trackBatchDetailItem = (
-    index: number,
-    item: ITrendyolGoBatchItemRowView
-  ): string => `${item.barcode || item.stockCode || 'row'}-${index}`;
+  protected trackByStore = trendGoTrackBy.store;
+  protected trackByOrderLine = trendGoTrackBy.orderLine;
+  protected trackByClaim = trendGoTrackBy.claim;
+  protected trackByClaimItem = trendGoTrackBy.claimItem;
+  protected trackByStoreProduct = trendGoTrackBy.storeProduct;
+  protected trackByBatchWorkflow = (index: number, item: ITrendyolGoBatchWorkflowApiDto): string =>
+    this.getWorkflowRowKey(item, index);
+  protected trackByPriceStockPreviewItem = trendGoTrackBy.priceStockPreviewItem;
+  protected trackByString = trendGoTrackBy.string;
+  protected trackByBrandOption = trendGoTrackBy.brandOption;
+  protected trackByMikroLookup = trendGoTrackBy.mikroLookup;
+  protected trackByBrandMapping = trendGoTrackBy.brandMapping;
+  protected trackByCategoryMapping = trendGoTrackBy.categoryMapping;
+  protected trackByProductOverride = trendGoTrackBy.productOverride;
+  protected trackByProductBrandOverride = trendGoTrackBy.productBrandOverride;
+  protected trackByTrendyolCategory = trendGoTrackBy.trendyolCategory;
+  protected trackByQuickMappingGroup = trendGoTrackBy.quickMappingGroup;
+  protected trackDirectItem = trendGoTrackBy.directItem;
+  protected trackCatalogItem = trendGoTrackBy.catalogItem;
+  protected trackBatchDetailItem = trendGoTrackBy.batchDetailItem;
   protected trackByOrder = (index: number, order: JsonRecord): string =>
     this.getPackageId(order) || this.getOrderId(order) || this.getOrderNumber(order) || `${index}`;
 

@@ -467,7 +467,6 @@
         <span>{{ selectedDateLabel() }}</span>
         <span>•</span>
         <span>{{ scopeLabel() }}</span>
-        <span *ngIf="lastLoadedAt()">• Son yükleme: {{ formatDate(lastLoadedAt()) }}</span>
       </div>
 
       <div class="sort-toolbar price-group-sort-bar" *ngIf="selectedReport() === 'sube-fiyat-farklari'">

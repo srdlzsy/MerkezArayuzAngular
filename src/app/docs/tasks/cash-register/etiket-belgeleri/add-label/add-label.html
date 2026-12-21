@@ -38,13 +38,24 @@
           aria-hidden="true"
         ></i>
         <input
-          type="search"
+          #searchInput
+          type="text"
           [(ngModel)]="searchText"
           (ngModelChange)="onSearchChange()"
+          (keydown.enter)="onSearchEnter()"
           placeholder="Stok kodu, barkod veya ürün adı yazın..."
           autocomplete="off"
-          autofocus
         />
+        <button
+          *ngIf="searchText"
+          type="button"
+          class="search-clear"
+          aria-label="Aramayı temizle"
+          title="Temizle"
+          (click)="clearSearch()"
+        >
+          <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
       </label>
     </div>
 
@@ -71,7 +82,7 @@
         <button
           type="button"
           class="result-card"
-          *ngFor="let item of findProducts"
+          *ngFor="let item of findProducts; trackBy: trackByProduct"
           [disabled]="isResolvingProduct"
           [class.is-selected]="selectedProduct === item"
           [attr.aria-pressed]="selectedProduct === item"

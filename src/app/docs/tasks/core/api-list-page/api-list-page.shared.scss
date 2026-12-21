@@ -570,24 +570,3 @@ pre {
     width: 100%;
   }
 }
-
-.loaded-list-context {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.35rem 0.75rem;
-  min-width: 0;
-  color: var(--operation-text-secondary);
-  font-size: var(--operation-caption-size);
-  overflow-wrap: anywhere;
-}
-
-.loaded-list-context small {
-  color: var(--operation-muted);
-  font-size: inherit;
-}
-
-.loaded-list-context .task-action {
-  width: auto;
-  margin-left: auto;
-}

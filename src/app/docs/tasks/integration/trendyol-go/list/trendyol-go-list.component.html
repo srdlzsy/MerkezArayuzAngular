@@ -277,11 +277,6 @@
     </section>
 
     <section class="orders-workspace">
-      <div class="orders-loaded-context" *ngIf="lastOrdersLoad() as loaded">
-        <strong>{{ loaded.scope }}</strong>
-        <span *ngIf="loaded.startDate && loaded.endDate">{{ loaded.startDate | date:'dd.MM.yyyy' }} - {{ loaded.endDate | date:'dd.MM.yyyy' }}</span>
-        <small>Son yükleme: {{ loaded.loadedAt | date:'HH:mm' }}</small>
-      </div>
       <!-- ACTION & PAGINATION STRIP -->
       <div class="orders-toolbar">
         <div class="orders-toolbar-left">
@@ -419,7 +414,7 @@
 
             <!-- PRODUCT THUMBNAILS STRIP -->
             <div class="order-thumbs" [class.is-empty]="!card.lines.length">
-              <ng-container *ngFor="let line of card.lines | slice:0:4">
+              <ng-container *ngFor="let line of card.lines | slice:0:4; trackBy: trackByOrderLine">
                 <div
                   class="order-thumb-wrap"
                   [class.is-clickable-thumb]="!!line.imageUrl"
@@ -623,7 +618,7 @@
                 </thead>
                 <tbody>
                   <tr
-                    *ngFor="let line of card.lines"
+                    *ngFor="let line of card.lines; trackBy: trackByOrderLine"
                     [class.is-cancelled-line]="line.cancelledItemCount > 0 && line.activeItemCount === 0"
                   >
                     <td>
@@ -850,7 +845,7 @@
     </div>
 
     <div class="claims-card-list" *ngIf="claimsList().length > 0; else emptyClaimsState">
-      <article class="claim-card" *ngFor="let claim of claimsList()" [attr.data-tone]="claim.statusTone">
+      <article class="claim-card" *ngFor="let claim of claimsList(); trackBy: trackByClaim" [attr.data-tone]="claim.statusTone">
         <header class="claim-card-head">
           <div class="claim-card-title">
             <span class="status-pill" [attr.data-tone]="claim.statusTone">{{ claim.statusLabel }}</span>
@@ -878,7 +873,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let ci of claim.items">
+              <tr *ngFor="let ci of claim.items; trackBy: trackByClaimItem">
                 <td data-label="Ürün">
                   <strong>{{ ci.productName }}</strong>
                   <small *ngIf="ci.customerNote">{{ ci.customerNote }}</small>
@@ -1046,7 +1041,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let prod of storeProducts()" [class.is-selected]="selectedStoreProductBarcodes().has(prod.barcode)">
+          <tr *ngFor="let prod of storeProducts(); trackBy: trackByStoreProduct" [class.is-selected]="selectedStoreProductBarcodes().has(prod.barcode)">
             <td class="product-select-cell">
               <input
                 type="checkbox"
@@ -1821,7 +1816,7 @@
             </thead>
             <tbody>
               <tr
-                *ngFor="let item of preview.items"
+                *ngFor="let item of preview.items; trackBy: trackByPriceStockPreviewItem"
                 [class.is-selected]="selectedBarcodes().has(item.barcode)"
               >
                 <td>
@@ -2498,7 +2493,7 @@
           </tr>
         </thead>
         <tbody>
-          <ng-container *ngFor="let item of filteredBatchWorkflows(); let i = index">
+          <ng-container *ngFor="let item of filteredBatchWorkflows(); let i = index; trackBy: trackByBatchWorkflow">
             <tr
               *ngIf="getWorkflowSummaryView(item) as summaryView"
               [class.is-wf-issue]="item.status === 'Failed' || item.status === 'PartiallySucceeded'"
@@ -2924,7 +2919,7 @@
                 <button
                   type="button"
                   class="quick-pick-item"
-                  *ngFor="let mb of filteredManagementMikroBrands()"
+                  *ngFor="let mb of filteredManagementMikroBrands(); trackBy: trackByMikroLookup"
                   [class.is-picked]="managementBrandMappingForm.controls.mikroBrandCode.value === mb.code"
                   (click)="pickManagementMikroBrand(mb)"
                 >
@@ -2972,7 +2967,7 @@
                 <button
                   type="button"
                   class="brand-pick-chip"
-                  *ngFor="let brand of managementBrandSearchResults()"
+                  *ngFor="let brand of managementBrandSearchResults(); trackBy: trackByBrandOption"
                   [class.is-picked]="managementBrandMappingForm.controls.trendyolBrandId.value === brand.id"
                   (click)="pickManagementBrand(brand)"
                 >
@@ -3043,7 +3038,7 @@
             </div>
             <div class="rule-list is-tall-rule-list">
               <div
-                *ngFor="let item of filteredManagementBrandMappings()"
+                *ngFor="let item of filteredManagementBrandMappings(); trackBy: trackByBrandMapping"
                 [class.is-active-rule]="managementBrandMappingForm.controls.mikroBrandCode.value === item.mikroBrandCode"
                 [class.is-warn-rule]="isPotentiallyInactiveBrand(item.trendyolBrandId)"
                 [class.is-deleting-row]="isDeletingManagementItem(item.id)"
@@ -3122,7 +3117,7 @@
                 <button
                   type="button"
                   class="quick-pick-item"
-                  *ngFor="let mc of filteredManagementMikroCategories()"
+                  *ngFor="let mc of filteredManagementMikroCategories(); trackBy: trackByMikroLookup"
                   [class.is-picked]="managementCategoryMappingForm.controls.mikroCategoryCode.value === mc.code"
                   (click)="pickManagementMikroCategory(mc)"
                 >
@@ -3179,7 +3174,7 @@
                 <button
                   type="button"
                   class="quick-pick-item"
-                  *ngFor="let category of filteredManagementTrendyolCategories()"
+                  *ngFor="let category of filteredManagementTrendyolCategories(); trackBy: trackByTrendyolCategory"
                   [class.is-picked]="managementCategoryFormSelectedId() === category.categoryId"
                   (click)="pickManagementTrendyolCategory(category.categoryId)"
                 >
@@ -3253,7 +3248,7 @@
             </div>
             <div class="rule-list is-tall-rule-list">
               <div
-                *ngFor="let item of filteredManagementCategoryMappings()"
+                *ngFor="let item of filteredManagementCategoryMappings(); trackBy: trackByCategoryMapping"
                 [class.is-active-rule]="managementCategoryMappingForm.controls.mikroCategoryCode.value === item.mikroCategoryCode"
                 [class.is-deleting-row]="isDeletingManagementItem(item.id)"
               >
@@ -3389,7 +3384,7 @@
             </div>
             <div class="rule-list is-tall-rule-list">
               <div
-                *ngFor="let item of filteredManagementProductOverrides()"
+                *ngFor="let item of filteredManagementProductOverrides(); trackBy: trackByProductOverride"
                 [class.is-deleting-row]="isDeletingManagementItem(item.id)"
               >
                 <div class="mgmt-rule-pair">
@@ -3556,7 +3551,7 @@
 
             <div class="rule-list is-tall-rule-list">
               <div
-                *ngFor="let item of filteredManagementProductBrandOverrides()"
+                *ngFor="let item of filteredManagementProductBrandOverrides(); trackBy: trackByProductBrandOverride"
                 [class.is-warn-rule]="isPotentiallyInactiveBrand(item.trendyolBrandId)"
                 [class.is-deleting-row]="isDeletingManagementItem(item.id)"
               >
@@ -3651,7 +3646,7 @@
           <div class="mgmt-brand-catalog-grid" *ngIf="!brandCatalogLoading()">
             <article
               class="mgmt-brand-tile"
-              *ngFor="let brand of brandCatalogItems()"
+              *ngFor="let brand of brandCatalogItems(); trackBy: trackByBrandOption"
               [class.is-mapped-tile]="getBrandCatalogMikroUsage(brand.id).length > 0"
               [class.is-warn-tile]="isPotentiallyInactiveBrand(brand.id)"
             >
@@ -5005,7 +5000,7 @@
                   <button
                     type="button"
                     class="qm-group-item"
-                    *ngFor="let group of quickMappingVisibleBrandGroups()"
+                    *ngFor="let group of quickMappingVisibleBrandGroups(); trackBy: trackByQuickMappingGroup"
                     [class.is-active]="quickMappingActiveBrandGroup()?.key === group.key"
                     [class.is-done]="!!group.saved || !!group.alreadyMappedBrandId"
                     (click)="selectQuickMappingBrandGroup(group.key)"
@@ -5172,7 +5167,7 @@
                 <button
                   type="button"
                   class="qm-group-item"
-                  *ngFor="let group of quickMappingVisibleCategoryGroups()"
+                  *ngFor="let group of quickMappingVisibleCategoryGroups(); trackBy: trackByQuickMappingGroup"
                   [class.is-active]="quickMappingActiveCategoryGroup()?.key === group.key"
                   [class.is-done]="!!group.saved || !!group.alreadyMappedCategoryId"
                   (click)="selectQuickMappingCategoryGroup(group.key)"
@@ -5278,7 +5273,7 @@
                     <button
                       type="button"
                       class="quick-pick-item"
-                      *ngFor="let cat of quickMappingFilteredLeafCategories()"
+                      *ngFor="let cat of quickMappingFilteredLeafCategories(); trackBy: trackByTrendyolCategory"
                       [class.is-picked]="quickMappingSelectedCategoryId() === cat.categoryId"
                       (click)="selectQuickMappingCategory(cat.categoryId)"
                     >

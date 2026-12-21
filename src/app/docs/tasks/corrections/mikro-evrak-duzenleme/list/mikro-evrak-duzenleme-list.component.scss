@@ -1318,6 +1318,20 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--operation
 .danger-action-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.25rem 0 0.75rem; }
 .line-stack-header { flex-wrap: wrap; }
 .line-stack-header .line-search-box { min-width: 0; flex-basis: 220px; }
+.line-card,
+.result-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 48px;
+}
+.editor-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(4px);
+}
 @container mikro-editor (max-width: 560px) {
   .field input, .primary-action, .secondary-action, .danger-action, .hard-danger-action { min-height: 44px; }
   .document-finder { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0.65rem; }

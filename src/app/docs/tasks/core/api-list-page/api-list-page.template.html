@@ -79,7 +79,7 @@
         </button>
 
         <button type="button" class="task-action task-action-primary query-submit" (click)="submitQueryFilters()" [disabled]="isLoading()">
-          {{ isLoading() ? 'Yukleniyor...' : 'Listele' }}
+          {{ isLoading() ? 'Yukleniyor...' : hasUnappliedQuery() ? 'Filtreleri Uygula' : 'Listele' }}
         </button>
 
         <button
@@ -175,14 +175,6 @@
         </div>
       </div>
     </article>
-
-    <div class="loaded-list-context" *ngIf="loadedQuery() && !isLoading()">
-      <span>{{ loadedQuery()?.warehouseLabel }} · {{ loadedQuery()?.startDate | date:'dd.MM.yyyy' }} - {{ loadedQuery()?.endDate | date:'dd.MM.yyyy' }}</span>
-      <small *ngIf="lastLoadedAt()">Son yükleme: {{ lastLoadedAt() | date:'HH:mm' }}</small>
-      <button type="button" class="task-action task-action-primary" *ngIf="hasUnappliedQuery()" (click)="submitQueryFilters()">
-        <i class="fa-solid fa-filter" aria-hidden="true"></i> Filtreleri Uygula
-      </button>
-    </div>
 
     <article class="state-card state-card-info" *ngIf="safeCreatePendingRecords().length as pendingCount">
       <h3>Bekleyen Guvenli Kayitlar ({{ pendingCount }})</h3>

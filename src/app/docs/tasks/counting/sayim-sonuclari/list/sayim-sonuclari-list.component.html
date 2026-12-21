@@ -53,7 +53,7 @@
         </button>
 
         <button type="button" class="task-action task-action-primary query-submit" (click)="submitQueryFilters()" [disabled]="isLoading()">
-          {{ isLoading() ? 'Yukleniyor...' : 'Listele' }}
+          {{ isLoading() ? 'Yukleniyor...' : hasUnappliedQuery() ? 'Filtreleri Uygula' : 'Listele' }}
         </button>
       </div>
       <div class="query-meta-bar">
@@ -66,12 +66,6 @@
         </div>
       </div>
     </article>
-
-    <div class="loaded-list-context" *ngIf="loadedQuery() && !isLoading()">
-      <span>{{ loadedQuery()?.warehouseLabel }} · {{ loadedQuery()?.startDate | date:'dd.MM.yyyy' }} - {{ loadedQuery()?.endDate | date:'dd.MM.yyyy' }}</span>
-      <small>Son yükleme: {{ lastLoadedAt() | date:'HH:mm' }}</small>
-      <button type="button" class="task-action task-action-primary" *ngIf="hasUnappliedQuery()" (click)="submitQueryFilters()">Filtreleri Uygula</button>
-    </div>
 
     <article class="state-card state-card-error" *ngIf="errorMessage() as errorMessage">
       <h3>Liste Yuklenemedi</h3>

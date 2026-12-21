@@ -260,7 +260,6 @@
       <div class="context-cluster">
         <span class="context-badge">{{ activeTabDefinition().label }}</span>
         <span class="context-badge">{{ scopeLabel() }}</span>
-        <span *ngIf="lastLoadedAt()"><i class="fa-regular fa-clock"></i> Son yükleme: {{ lastLoadedAt() }}</span>
       </div>
       <strong>{{ filterForm.getRawValue().startDate }} - {{ filterForm.getRawValue().endDate }}</strong>
     </div>

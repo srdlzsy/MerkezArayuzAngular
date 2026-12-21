@@ -1212,36 +1212,36 @@
           </div>
 
           <div class="line-stack">
-            <ng-container *ngFor="let line of document.lines; let index = index; trackBy: trackByGuid">
-              <details appMikroLazyEditor #lineEditor="mikroLazyEditor"
-*ngIf="matchesLineFilter(line)"
-                class="line-card"
-                [expanded]="expandAllLines() || document.lines.length === 1"
-              >
-                <summary>
-                  <span class="line-index">{{ index + 1 }}</span>
-                  <strong>{{ line.stockCode }} · {{ line.stockName }}</strong>
-                  <span>{{ line.quantity | number: '1.0-3' }} {{ line.unitName }}</span>
-                </summary>
-                <div class="form-grid line-form-grid" *ngIf="lineEditor.open()">
-                  <small class="line-identity">Kayıt Kimliği: <code>{{ line.movementGuid }}</code></small>
-                  <label
-                    *ngFor="let field of stockLineFields; trackBy: trackByField"
-                    class="field"
-                    [class.field-wide]="field.wide"
-                  >
-                    <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
-                    <input
-                      [type]="field.type || 'text'"
-                      [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
-                      [ngModel]="fieldValue(line, field.key)"
-                      [ngModelOptions]="{ standalone: true }"
-                      (ngModelChange)="setField(line, field.key, $event)"
-                    />
-                  </label>
-                </div>
-              </details>
-            </ng-container>
+            <details
+              appMikroLazyEditor
+              #lineEditor="mikroLazyEditor"
+              *ngFor="let entry of filteredStockMovementLines(); trackBy: trackByFilteredLine"
+              class="line-card"
+              [expanded]="expandAllLines() || document.lines.length === 1"
+            >
+              <summary>
+                <span class="line-index">{{ entry.index + 1 }}</span>
+                <strong>{{ entry.line.stockCode }} · {{ entry.line.stockName }}</strong>
+                <span>{{ entry.line.quantity | number: '1.0-3' }} {{ entry.line.unitName }}</span>
+              </summary>
+              <div class="form-grid line-form-grid" *ngIf="lineEditor.open()">
+                <small class="line-identity">Kayıt Kimliği: <code>{{ entry.line.movementGuid }}</code></small>
+                <label
+                  *ngFor="let field of stockLineFields; trackBy: trackByField"
+                  class="field"
+                  [class.field-wide]="field.wide"
+                >
+                  <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
+                  <input
+                    [type]="field.type || 'text'"
+                    [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
+                    [ngModel]="fieldValue(entry.line, field.key)"
+                    [ngModelOptions]="{ standalone: true }"
+                    (ngModelChange)="setField(entry.line, field.key, $event)"
+                  />
+                </label>
+              </div>
+            </details>
           </div>
 
           <p class="line-empty-state" *ngIf="!visibleLineCount()">Aramayla eşleşen satır bulunamadı.</p>
@@ -1447,43 +1447,43 @@
           </div>
 
           <div class="line-stack">
-            <ng-container *ngFor="let line of document.lines; let index = index; trackBy: trackByGuid">
-              <details appMikroLazyEditor #lineEditor="mikroLazyEditor"
-*ngIf="matchesLineFilter(line)"
-                class="line-card"
-                [expanded]="expandAllLines() || document.lines.length === 1"
-              >
-                <summary>
-                  <span class="line-index">{{ index + 1 }}</span>
-                  <strong>{{ line.stockCode }} · {{ line.stockName }}</strong>
-                  <span>{{ line.quantity1 | number: '1.0-3' }} {{ line.unitName }}</span>
-                </summary>
-                <div class="form-grid line-form-grid" *ngIf="lineEditor.open()">
-                  <small class="line-identity">Kayıt Kimliği: <code>{{ line.countGuid }}</code></small>
-                  <label
-                    *ngFor="let field of inventoryCountLineFields; trackBy: trackByField"
-                    class="field"
-                    [class.field-wide]="field.wide"
-                  >
-                    <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
-                    <input
-                      [type]="field.type || 'text'"
-                      [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
-                      [ngModel]="fieldValue(line, field.key)"
-                      [ngModelOptions]="{ standalone: true }"
-                      (ngModelChange)="setField(line, field.key, $event)"
-                    />
-                  </label>
-                </div>
-              </details>
-            </ng-container>
+            <details
+              appMikroLazyEditor
+              #lineEditor="mikroLazyEditor"
+              *ngFor="let entry of filteredInventoryCountLines(); trackBy: trackByFilteredLine"
+              class="line-card"
+              [expanded]="expandAllLines() || document.lines.length === 1"
+            >
+              <summary>
+                <span class="line-index">{{ entry.index + 1 }}</span>
+                <strong>{{ entry.line.stockCode }} · {{ entry.line.stockName }}</strong>
+                <span>{{ entry.line.quantity1 | number: '1.0-3' }} {{ entry.line.unitName }}</span>
+              </summary>
+              <div class="form-grid line-form-grid" *ngIf="lineEditor.open()">
+                <small class="line-identity">Kayıt Kimliği: <code>{{ entry.line.countGuid }}</code></small>
+                <label
+                  *ngFor="let field of inventoryCountLineFields; trackBy: trackByField"
+                  class="field"
+                  [class.field-wide]="field.wide"
+                >
+                  <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
+                  <input
+                    [type]="field.type || 'text'"
+                    [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
+                    [ngModel]="fieldValue(entry.line, field.key)"
+                    [ngModelOptions]="{ standalone: true }"
+                    (ngModelChange)="setField(entry.line, field.key, $event)"
+                  />
+                </label>
+              </div>
+            </details>
           </div>
 
           <p class="line-empty-state" *ngIf="!visibleLineCount()">Aramayla eşleşen satır bulunamadı.</p>
 
           <div class="editor-actions">
             <button type="button" class="secondary-action" (click)="resetInventoryCount()">
-              Degisiklikleri Geri Al
+              Değişiklikleri Geri Al
             </button>
             <button
               type="button"
@@ -1491,7 +1491,7 @@
               [disabled]="!canUpdate() || !changedInventoryCountCount() || isBusy('inventory-count-save')"
               (click)="saveInventoryCount()"
             >
-              {{ isBusy('inventory-count-save') ? 'Kaydediliyor...' : 'Sayim Sonucunu Guncelle' }}
+              {{ isBusy('inventory-count-save') ? 'Kaydediliyor...' : 'Sayım Sonucunu Güncelle' }}
             </button>
           </div>
         </article>
@@ -1670,38 +1670,38 @@
           </div>
 
           <div class="line-stack">
-            <ng-container *ngFor="let line of document.lines; let index = index; trackBy: trackByGuid">
-              <details appMikroLazyEditor #lineEditor="mikroLazyEditor"
-*ngIf="matchesLineFilter(line)"
-                class="line-card"
-                [expanded]="expandAllLines() || document.lines.length === 1"
-              >
-                <summary>
-                  <span class="line-index">{{ index + 1 }}</span>
-                  <strong>{{ line.customerCode }} · {{ line.customerTitle }}</strong>
-                  <span class="doc-badge badge-sm" *ngIf="line.movementTypeName">{{ line.movementTypeName }}</span>
-                  <span class="doc-badge badge-sm" *ngIf="line.normalReturnName">{{ line.normalReturnName }}</span>
-                  <span>{{ line.amount | number: '1.2-2' }} tutar</span>
-                </summary>
-                <div class="form-grid line-form-grid" *ngIf="lineEditor.open()">
-                  <small class="line-identity">Kayıt Kimliği: <code>{{ line.movementGuid }}</code></small>
-                  <label
-                    *ngFor="let field of customerLineFields; trackBy: trackByField"
-                    class="field"
-                    [class.field-wide]="field.wide"
-                  >
-                    <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
-                    <input
-                      [type]="field.type || 'text'"
-                      [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
-                      [ngModel]="fieldValue(line, field.key)"
-                      [ngModelOptions]="{ standalone: true }"
-                      (ngModelChange)="setField(line, field.key, $event)"
-                    />
-                  </label>
-                </div>
-              </details>
-            </ng-container>
+            <details
+              appMikroLazyEditor
+              #lineEditor="mikroLazyEditor"
+              *ngFor="let entry of filteredCustomerMovementLines(); trackBy: trackByFilteredLine"
+              class="line-card"
+              [expanded]="expandAllLines() || document.lines.length === 1"
+            >
+              <summary>
+                <span class="line-index">{{ entry.index + 1 }}</span>
+                <strong>{{ entry.line.customerCode }} · {{ entry.line.customerTitle }}</strong>
+                <span class="doc-badge badge-sm" *ngIf="entry.line.movementTypeName">{{ entry.line.movementTypeName }}</span>
+                <span class="doc-badge badge-sm" *ngIf="entry.line.normalReturnName">{{ entry.line.normalReturnName }}</span>
+                <span>{{ entry.line.amount | number: '1.2-2' }} tutar</span>
+              </summary>
+              <div class="form-grid line-form-grid" *ngIf="lineEditor.open()">
+                <small class="line-identity">Kayıt Kimliği: <code>{{ entry.line.movementGuid }}</code></small>
+                <label
+                  *ngFor="let field of customerLineFields; trackBy: trackByField"
+                  class="field"
+                  [class.field-wide]="field.wide"
+                >
+                  <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
+                  <input
+                    [type]="field.type || 'text'"
+                    [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
+                    [ngModel]="fieldValue(entry.line, field.key)"
+                    [ngModelOptions]="{ standalone: true }"
+                    (ngModelChange)="setField(entry.line, field.key, $event)"
+                  />
+                </label>
+              </div>
+            </details>
           </div>
 
           <p class="line-empty-state" *ngIf="!visibleLineCount()">Aramayla eşleşen satır bulunamadı.</p>
@@ -1937,46 +1937,46 @@
           </div>
 
           <div class="line-stack">
-            <ng-container *ngFor="let line of document.lines; let index = index; trackBy: trackByGuid">
-              <details appMikroLazyEditor #lineEditor="mikroLazyEditor"
-*ngIf="matchesLineFilter(line)"
-                class="line-card"
-                [expanded]="expandAllLines() || document.lines.length === 1"
-              >
-                <summary>
-                  <span class="line-index">{{ index + 1 }}</span>
-                  <strong>{{ line.stockCode }} · {{ line.stockName }}</strong>
-                  <span class="doc-badge badge-sm" *ngIf="line.remainingQuantity != null && line.remainingQuantity > 0">Kalan: {{ line.remainingQuantity | number: '1.0-3' }}</span>
-                  <span class="doc-badge badge-sm badge-success" *ngIf="line.remainingQuantity === 0">Tamamlandı</span>
-                  <span>{{ line.quantity | number: '1.0-3' }} {{ line.unitName || '' }}</span>
-                </summary>
-                <div class="form-grid line-form-grid" *ngIf="lineEditor.open()">
-                  <small class="line-identity">Kayıt Kimliği: <code>{{ line.orderGuid }}</code></small>
-                  <label
-                    *ngFor="let field of companyOrderLineFields; trackBy: trackByField"
-                    class="field"
-                    [class.field-wide]="field.wide"
-                    [class.checkbox-field]="field.type === 'checkbox'"
-                  >
-                    <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
-                    <input
-                      [type]="field.type || 'text'"
-                      [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
-                      [ngModel]="fieldValue(line, field.key)"
-                      [ngModelOptions]="{ standalone: true }"
-                      (ngModelChange)="setField(line, field.key, $event)"
-                    />
-                  </label>
-                </div>
-              </details>
-            </ng-container>
+            <details
+              appMikroLazyEditor
+              #lineEditor="mikroLazyEditor"
+              *ngFor="let entry of filteredCompanyOrderLines(); trackBy: trackByFilteredLine"
+              class="line-card"
+              [expanded]="expandAllLines() || document.lines.length === 1"
+            >
+              <summary>
+                <span class="line-index">{{ entry.index + 1 }}</span>
+                <strong>{{ entry.line.stockCode }} · {{ entry.line.stockName }}</strong>
+                <span class="doc-badge badge-sm" *ngIf="entry.line.remainingQuantity != null && entry.line.remainingQuantity > 0">Kalan: {{ entry.line.remainingQuantity | number: '1.0-3' }}</span>
+                <span class="doc-badge badge-sm badge-success" *ngIf="entry.line.remainingQuantity === 0">Tamamlandı</span>
+                <span>{{ entry.line.quantity | number: '1.0-3' }} {{ entry.line.unitName || '' }}</span>
+              </summary>
+              <div class="form-grid line-form-grid" *ngIf="lineEditor.open()">
+                <small class="line-identity">Kayıt Kimliği: <code>{{ entry.line.orderGuid }}</code></small>
+                <label
+                  *ngFor="let field of companyOrderLineFields; trackBy: trackByField"
+                  class="field"
+                  [class.field-wide]="field.wide"
+                  [class.checkbox-field]="field.type === 'checkbox'"
+                >
+                  <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
+                  <input
+                    [type]="field.type || 'text'"
+                    [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
+                    [ngModel]="fieldValue(entry.line, field.key)"
+                    [ngModelOptions]="{ standalone: true }"
+                    (ngModelChange)="setField(entry.line, field.key, $event)"
+                  />
+                </label>
+              </div>
+            </details>
           </div>
 
           <p class="line-empty-state" *ngIf="!visibleLineCount()">Aramayla eşleşen satır bulunamadı.</p>
 
           <div class="editor-actions">
             <button type="button" class="secondary-action" (click)="resetCompanyOrder()">
-              Degisiklikleri Geri Al
+              Değişiklikleri Geri Al
             </button>
             <button
               type="button"
@@ -2205,46 +2205,46 @@
           </div>
 
           <div class="line-stack">
-            <ng-container *ngFor="let line of document.lines; let index = index; trackBy: trackByGuid">
-              <details appMikroLazyEditor #lineEditor="mikroLazyEditor"
-*ngIf="matchesLineFilter(line)"
-                class="line-card"
-                [expanded]="expandAllLines() || document.lines.length === 1"
-              >
-                <summary>
-                  <span class="line-index">{{ index + 1 }}</span>
-                  <strong>{{ line.stockCode }} · {{ line.stockName }}</strong>
-                  <span class="doc-badge badge-sm" *ngIf="line.remainingQuantity != null && line.remainingQuantity > 0">Kalan: {{ line.remainingQuantity | number: '1.0-3' }}</span>
-                  <span class="doc-badge badge-sm badge-success" *ngIf="line.remainingQuantity === 0">Teslim Edildi</span>
-                  <span>{{ line.quantity | number: '1.0-3' }} {{ line.unitName || '' }}</span>
-                </summary>
-                <div class="form-grid line-form-grid" *ngIf="lineEditor.open()">
-                  <small class="line-identity">Kayıt Kimliği: <code>{{ line.orderGuid }}</code></small>
-                  <label
-                    *ngFor="let field of warehouseOrderLineFields; trackBy: trackByField"
-                    class="field"
-                    [class.field-wide]="field.wide"
-                    [class.checkbox-field]="field.type === 'checkbox'"
-                  >
-                    <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
-                    <input
-                      [type]="field.type || 'text'"
-                      [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
-                      [ngModel]="fieldValue(line, field.key)"
-                      [ngModelOptions]="{ standalone: true }"
-                      (ngModelChange)="setField(line, field.key, $event)"
-                    />
-                  </label>
-                </div>
-              </details>
-            </ng-container>
+            <details
+              appMikroLazyEditor
+              #lineEditor="mikroLazyEditor"
+              *ngFor="let entry of filteredWarehouseOrderLines(); trackBy: trackByFilteredLine"
+              class="line-card"
+              [expanded]="expandAllLines() || document.lines.length === 1"
+            >
+              <summary>
+                <span class="line-index">{{ entry.index + 1 }}</span>
+                <strong>{{ entry.line.stockCode }} · {{ entry.line.stockName }}</strong>
+                <span class="doc-badge badge-sm" *ngIf="entry.line.remainingQuantity != null && entry.line.remainingQuantity > 0">Kalan: {{ entry.line.remainingQuantity | number: '1.0-3' }}</span>
+                <span class="doc-badge badge-sm badge-success" *ngIf="entry.line.remainingQuantity === 0">Teslim Edildi</span>
+                <span>{{ entry.line.quantity | number: '1.0-3' }} {{ entry.line.unitName || '' }}</span>
+              </summary>
+              <div class="form-grid line-form-grid" *ngIf="lineEditor.open()">
+                <small class="line-identity">Kayıt Kimliği: <code>{{ entry.line.orderGuid }}</code></small>
+                <label
+                  *ngFor="let field of warehouseOrderLineFields; trackBy: trackByField"
+                  class="field"
+                  [class.field-wide]="field.wide"
+                  [class.checkbox-field]="field.type === 'checkbox'"
+                >
+                  <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
+                  <input
+                    [type]="field.type || 'text'"
+                    [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
+                    [ngModel]="fieldValue(entry.line, field.key)"
+                    [ngModelOptions]="{ standalone: true }"
+                    (ngModelChange)="setField(entry.line, field.key, $event)"
+                  />
+                </label>
+              </div>
+            </details>
           </div>
 
           <p class="line-empty-state" *ngIf="!visibleLineCount()">Aramayla eşleşen satır bulunamadı.</p>
 
           <div class="editor-actions">
             <button type="button" class="secondary-action" (click)="resetWarehouseOrder()">
-              Degisiklikleri Geri Al
+              Değişiklikleri Geri Al
             </button>
             <button
               type="button"

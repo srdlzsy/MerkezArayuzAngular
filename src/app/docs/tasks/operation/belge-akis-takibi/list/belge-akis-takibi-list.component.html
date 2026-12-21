@@ -297,7 +297,6 @@
       <span class="record-count compact-count">
         {{ rows().length }} / {{ totalCount() }} kayıt
       </span>
-      <span *ngIf="lastLoadedAt()">Son yükleme: {{ formatDate(lastLoadedAt()) }}</span>
       <span>{{ flowScopeLabel() }}</span>
       <span class="result-limit-note" *ngIf="hasMore()">
         Daha eski kayıtlar sonraki sayfada hazır.

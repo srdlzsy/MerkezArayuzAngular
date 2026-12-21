@@ -6,7 +6,7 @@
 .dialog-shell {
   box-sizing: border-box;
   width: 100%;
-  max-height: min(620px, calc(100dvh - 2rem));
+  max-height: min(640px, calc(100dvh - 2rem));
   display: flex;
   flex-direction: column;
   background: #ffffff;
@@ -15,6 +15,7 @@
 }
 
 .dialog-head {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -63,7 +64,9 @@
   color: #0f172a;
   font-size: 0.98rem;
   font-weight: 800;
-  line-height: 1.2;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
 .dialog-head-actions {
@@ -90,6 +93,9 @@
 .close-button {
   width: 32px;
   height: 32px;
+  flex: 0 0 32px;
+  padding: 0;
+  margin: 0;
   display: grid;
   place-items: center;
   border: 1px solid #e2e8f0;
@@ -97,6 +103,7 @@
   background: #ffffff;
   color: #475569;
   font-size: 0.92rem;
+  line-height: 1;
   cursor: pointer;
   transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
@@ -112,7 +119,8 @@
   min-height: 0;
   overflow-y: auto;
   padding: 0.85rem 1rem;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 0.65rem;
 }
 
@@ -151,7 +159,7 @@
   box-sizing: border-box;
   width: 100%;
   height: 40px;
-  padding: 0.45rem 0.75rem 0.45rem 2.25rem;
+  padding: 0.45rem 2.25rem 0.45rem 2.25rem;
   border: 1px solid #cbd5e1;
   border-radius: 10px;
   color: #0f172a;
@@ -160,6 +168,27 @@
   font-size: 0.88rem;
   outline: 0;
   transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.search-clear {
+  position: absolute;
+  right: 0.45rem;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #64748b;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.search-clear:hover {
+  background: #e2e8f0;
+  color: #0f172a;
 }
 
 .search-field input::placeholder {
@@ -200,7 +229,9 @@
 }
 
 .results-section {
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   gap: 0.4rem;
 }
 
@@ -222,9 +253,10 @@
 }
 
 .results {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 0.4rem;
-  max-height: 268px;
+  max-height: min(300px, 42dvh);
   overflow-y: auto;
   padding-right: 0.15rem;
 }
@@ -239,6 +271,8 @@
 }
 
 .result-card {
+  width: 100%;
+  box-sizing: border-box;
   display: grid;
   gap: 0.34rem;
   padding: 0.58rem 0.72rem;
@@ -341,6 +375,7 @@
 }
 
 .dialog-foot {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;

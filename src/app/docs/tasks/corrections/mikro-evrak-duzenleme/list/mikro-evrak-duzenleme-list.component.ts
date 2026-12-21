@@ -1,9 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { finalize } from 'rxjs';
+import { Subscription, finalize } from 'rxjs';
 import type {
   BanknoteTrackDetailDto,
   BanknoteTrackPatchHttpRequest,
@@ -28,7 +28,6 @@ import type {
   MikroDocumentCandidateDto,
   MikroDocumentDeleteResponse,
   MikroDocumentFieldCatalogDto,
-  MikroDocumentFieldCatalogFieldDto,
   StockCardDetailDto,
   StockCardListItemDto,
   StockCardPatchHttpRequest,
@@ -90,7 +89,6 @@ import {
   INVENTORY_COUNT_HEADER_FIELDS,
   INVENTORY_COUNT_LINE_FIELDS,
   MIKRO_EDITOR_TABS,
-  MIKRO_EDITOR_FIELD_CONTEXTS,
   TAB_PERMISSION_ACTIONS,
   mikroCandidateIdentityParts,
   STOCK_CARD_BOOLEAN_FIELDS,
@@ -108,11 +106,21 @@ import {
   WAREHOUSE_ORDER_HEADER_FIELDS,
   WAREHOUSE_ORDER_LINE_FIELDS
 } from './mikro-evrak-duzenleme.helpers';
+import {
+  type FilteredLineItem,
+  applyFieldCatalogLabels,
+  buildFieldCatalogMap,
+  buildFieldMetadataCache,
+  filterDocumentLines,
+  lineMatchesQuery
+} from './mikro-editor-list-helpers';
 
 const PERMISSION_PREFIX = 'duzeltme-islemleri.mikro-evrak-duzenleme';
+
 @Component({
   selector: 'app-mikro-evrak-duzenleme-list',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CommonModule, FormsModule, CustomerAddressEditorComponent, MikroEditorNavigationComponent, MikroLazyEditorDirective],
   templateUrl: './mikro-evrak-duzenleme-list.component.html',
   styleUrl: './mikro-evrak-duzenleme-list.component.scss'
@@ -151,6 +159,7 @@ export class MikroEvrakDuzenlemeListComponent {
   private readonly confirmDialog = inject(AppConfirmDialogService);
   private readonly destroyRef = inject(DestroyRef);
   private documentSearchRevision = 0;
+  private readonly readSubscriptions = new Map<string, Subscription>();
 
   protected readonly activeTab = signal<EditorTab>('stock-card');
   protected readonly showDocumentFinder = computed(() => ['stock-movement', 'customer-movement', 'company-order', 'warehouse-order'].includes(this.activeTab()));
@@ -202,26 +211,46 @@ export class MikroEvrakDuzenlemeListComponent {
   protected readonly warehouseOrderMatches = signal<WarehouseOrderDocumentDto[]>([]);
   protected readonly lineSearchText = signal<string>('');
   protected readonly expandAllLines = signal<boolean>(false);
+  private readonly normalizedLineSearch = computed(() =>
+    this.lineSearchText().trim().toLocaleLowerCase('tr-TR')
+  );
+  protected readonly filteredStockMovementLines = computed<readonly FilteredLineItem<StockMovementDocumentLineDto>[]>(() =>
+    filterDocumentLines(this.stockMovementDraft()?.lines, this.normalizedLineSearch())
+  );
+  protected readonly filteredInventoryCountLines = computed<readonly FilteredLineItem<InventoryCountDocumentLineDto>[]>(() =>
+    filterDocumentLines(this.inventoryCountDraft()?.lines, this.normalizedLineSearch())
+  );
+  protected readonly filteredCustomerMovementLines = computed<readonly FilteredLineItem<CustomerMovementDocumentLineDto>[]>(() =>
+    filterDocumentLines(this.customerMovementDraft()?.lines, this.normalizedLineSearch())
+  );
+  protected readonly filteredCompanyOrderLines = computed<readonly FilteredLineItem<CompanyOrderDocumentLineDto>[]>(() =>
+    filterDocumentLines(this.companyOrderDraft()?.lines, this.normalizedLineSearch())
+  );
+  protected readonly filteredWarehouseOrderLines = computed<readonly FilteredLineItem<WarehouseOrderDocumentLineDto>[]>(() =>
+    filterDocumentLines(this.warehouseOrderDraft()?.lines, this.normalizedLineSearch())
+  );
   protected readonly visibleLineCount = computed(() => {
-    const documents = { 'stock-movement': this.stockMovementDraft(), 'inventory-count': this.inventoryCountDraft(),
-      'customer-movement': this.customerMovementDraft(), 'company-order': this.companyOrderDraft(), 'warehouse-order': this.warehouseOrderDraft() };
-    return documents[this.activeTab() as keyof typeof documents]?.lines.filter(line => this.matchesLineFilter(line)).length ?? 0;
+    switch (this.activeTab()) {
+      case 'stock-movement':
+        return this.filteredStockMovementLines().length;
+      case 'inventory-count':
+        return this.filteredInventoryCountLines().length;
+      case 'customer-movement':
+        return this.filteredCustomerMovementLines().length;
+      case 'company-order':
+        return this.filteredCompanyOrderLines().length;
+      case 'warehouse-order':
+        return this.filteredWarehouseOrderLines().length;
+      default:
+        return 0;
+    }
   });
   protected readonly banknoteTrack = signal<BanknoteTrackDetailDto | null>(null);
   protected readonly banknoteTrackDraft = signal<BanknoteTrackDetailDto | null>(null);
   protected readonly fieldCatalogLoading = signal(false);
   private readonly fieldCatalog = signal<MikroDocumentFieldCatalogDto | null>(null);
-  private readonly fieldCatalogFieldMap = computed(() => {
-    const map = new Map<string, MikroDocumentFieldCatalogFieldDto>();
-
-    for (const section of this.fieldCatalog()?.sections ?? []) {
-      for (const field of section.fields ?? []) {
-        map.set(`${section.code}|${field.apiField}`, field);
-      }
-    }
-
-    return map;
-  });
+  private readonly fieldCatalogFieldMap = computed(() => buildFieldCatalogMap(this.fieldCatalog()));
+  private readonly fieldMetadataByDefinition = computed(() => buildFieldMetadataCache(this.fieldCatalogFieldMap()));
 
   protected stockSearch = {
     searchText: '',
@@ -313,6 +342,12 @@ export class MikroEvrakDuzenlemeListComponent {
   });
 
   constructor() {
+    this.destroyRef.onDestroy(() => {
+      for (const sub of this.readSubscriptions.values()) {
+        sub.unsubscribe();
+      }
+      this.readSubscriptions.clear();
+    });
     const firstVisibleTab = (this.visibleTabs().find(tab => tab.group === 'documents') ?? this.visibleTabs()[0])?.id;
     if (firstVisibleTab) {
       this.activeTab.set(firstVisibleTab);
@@ -423,48 +458,51 @@ export class MikroEvrakDuzenlemeListComponent {
     this.feedback.set(null);
     this.documentCandidates.set([]);
     this.selectedDocumentCandidate.set(null);
-    this.service
-      .findDocuments({ documentSerie, documentOrderNo })
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => {
-          if (requestRevision === this.documentSearchRevision && this.busyAction() === 'document-search') {
-            this.busyAction.set(null);
+    this.trackReadSubscription(
+      'document-search',
+      this.service
+        .findDocuments({ documentSerie, documentOrderNo })
+        .pipe(
+          takeUntilDestroyed(this.destroyRef),
+          finalize(() => {
+            if (requestRevision === this.documentSearchRevision && this.busyAction() === 'document-search') {
+              this.busyAction.set(null);
+            }
+          })
+        )
+        .subscribe({
+          next: (documents: MikroDocumentCandidateDto[]) => {
+            if (requestRevision !== this.documentSearchRevision) {
+              return;
+            }
+            this.documentCandidates.set(documents);
+            if (documents.length === 0) {
+              this.feedback.set({
+                tone: 'error',
+                title: 'Evrak bulunamadi',
+                message: `${documentSerie}/${documentOrderNo} STOK_HAREKETLERI, CARI_HESAP_HAREKETLERI, SIPARISLER ve DEPOLAR_ARASI_SIPARISLER tablolarinda bulunamadi.`
+              });
+              return;
+            }
+
+            if (documents.length === 1) {
+              this.selectDocumentCandidate(documents[0]);
+              return;
+            }
+
+            this.feedback.set({
+              tone: 'info',
+              title: 'Birden fazla Mikro evraki bulundu',
+              message: `${documents.length} fiziksel evraktan duzenlemek istediginizi secin.`
+            });
+          },
+          error: (error: unknown) => {
+            if (requestRevision === this.documentSearchRevision) {
+              this.handleError(error, 'Mikro evraklari aranirken hata olustu.');
+            }
           }
         })
-      )
-      .subscribe({
-        next: (documents: MikroDocumentCandidateDto[]) => {
-          if (requestRevision !== this.documentSearchRevision) {
-            return;
-          }
-          this.documentCandidates.set(documents);
-          if (documents.length === 0) {
-            this.feedback.set({
-              tone: 'error',
-              title: 'Evrak bulunamadi',
-              message: `${documentSerie}/${documentOrderNo} STOK_HAREKETLERI, CARI_HESAP_HAREKETLERI, SIPARISLER ve DEPOLAR_ARASI_SIPARISLER tablolarinda bulunamadi.`
-            });
-            return;
-          }
-
-          if (documents.length === 1) {
-            this.selectDocumentCandidate(documents[0]);
-            return;
-          }
-
-          this.feedback.set({
-            tone: 'info',
-            title: 'Birden fazla Mikro evraki bulundu',
-            message: `${documents.length} fiziksel evraktan duzenlemek istediginizi secin.`
-          });
-        },
-        error: (error: unknown) => {
-          if (requestRevision === this.documentSearchRevision) {
-            this.handleError(error, 'Mikro evraklari aranirken hata olustu.');
-          }
-        }
-      });
+    );
   }
 
   protected selectDocumentCandidate(candidate: MikroDocumentCandidateDto): void {
@@ -596,21 +634,26 @@ export class MikroEvrakDuzenlemeListComponent {
 
     this.busyAction.set('stock-search');
     this.feedback.set(null);
-    this.service
-      .searchStockCards(this.stockSearch)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.busyAction.set(null))
-      )
-      .subscribe({
-        next: (rows: StockCardListItemDto[]) => {
-          this.stockCards.set(rows ?? []);
-          if (!rows?.length) {
-            this.setInfo('Kayıt bulunamadı', 'Arama ölçütlerine uygun stok kartı bulunamadı.');
-          }
-        },
-        error: (error: unknown) => this.handleError(error, 'Stok kartları getirilemedi.')
-      });
+    this.trackReadSubscription(
+      'stock-search',
+      this.service
+        .searchStockCards(this.stockSearch)
+        .pipe(
+          takeUntilDestroyed(this.destroyRef),
+          finalize(() => {
+            if (this.busyAction() === 'stock-search') this.busyAction.set(null);
+          })
+        )
+        .subscribe({
+          next: (rows: StockCardListItemDto[]) => {
+            this.stockCards.set(rows ?? []);
+            if (!rows?.length) {
+              this.setInfo('Kayıt bulunamadı', 'Arama ölçütlerine uygun stok kartı bulunamadı.');
+            }
+          },
+          error: (error: unknown) => this.handleError(error, 'Stok kartları getirilemedi.')
+        })
+    );
   }
 
   protected loadStockCard(stockCode: string): void {
@@ -624,20 +667,25 @@ export class MikroEvrakDuzenlemeListComponent {
     this.selectWarehouseSetting(null);
     this.stockSalesPrices.set([]);
     this.selectSalesPrice(null);
-    this.service
-      .getStockCard(stockCode)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.busyAction.set(null))
-      )
-      .subscribe({
-        next: (card: StockCardDetailDto) => {
-          this.applyStockCard(card);
-          this.loadStockCardWarehouseSettings();
-          this.loadStockSalesPrices();
-        },
-        error: (error: unknown) => this.handleError(error, 'Stok kartı detayı getirilemedi.')
-      });
+    this.trackReadSubscription(
+      'stock-detail',
+      this.service
+        .getStockCard(stockCode)
+        .pipe(
+          takeUntilDestroyed(this.destroyRef),
+          finalize(() => {
+            if (this.busyAction() === 'stock-detail') this.busyAction.set(null);
+          })
+        )
+        .subscribe({
+          next: (card: StockCardDetailDto) => {
+            this.applyStockCard(card);
+            this.loadStockCardWarehouseSettings();
+            this.loadStockSalesPrices();
+          },
+          error: (error: unknown) => this.handleError(error, 'Stok kartı detayı getirilemedi.')
+        })
+    );
   }
 
   protected saveStockCard(): void {
@@ -1175,9 +1223,12 @@ export class MikroEvrakDuzenlemeListComponent {
     `${item.header.warehouseNo}-${item.header.documentNo}-${item.header.documentDate}`;
 
   protected matchesLineFilter(line: object): boolean {
-    const query = this.lineSearchText().trim().toLocaleLowerCase('tr-TR');
-    return !query || ['stockCode', 'stockName', 'customerCode', 'customerTitle', 'barcode', 'description', 'description1']
-      .some(key => String((line as EditableRecord)[key] ?? '').toLocaleLowerCase('tr-TR').includes(query));
+    return lineMatchesQuery(line, this.normalizedLineSearch());
+  }
+
+  private trackReadSubscription(slot: string, subscription: Subscription): void {
+    this.readSubscriptions.get(slot)?.unsubscribe();
+    this.readSubscriptions.set(slot, subscription);
   }
 
   protected toggleExpandAllLines(): void {
@@ -1894,7 +1945,7 @@ export class MikroEvrakDuzenlemeListComponent {
     value: boolean
   ): void {
     (draft as unknown as EditableRecord)[key] = this.normalizeFieldInputValue(key, value);
-    this.warehouseSettingDraft.set(this.clone(draft));
+    this.warehouseSettingDraft.set({ ...draft });
   }
 
   protected resetWarehouseDraft(): void {
@@ -2203,20 +2254,43 @@ export class MikroEvrakDuzenlemeListComponent {
 
   protected setField(target: object, key: string, value: unknown): void {
     (target as EditableRecord)[key] = this.normalizeFieldInputValue(key, value);
-    if (this.activeTab() === 'stock-card') this.stockCardDraft.update((draft) => (draft ? this.clone(draft) : null));
-    if (this.activeTab() === 'stock-card') this.salesPriceDraft.update((draft) => (draft ? this.clone(draft) : null));
-    if (this.activeTab() === 'warehouse-card') this.warehouseCardDraft.update((draft) => (draft ? this.clone(draft) : null));
-    if (this.activeTab() === 'customer-card') this.customerCardDraft.update((draft) => (draft ? this.clone(draft) : null));
-    if (this.activeTab() === 'stock-movement') this.stockMovementDraft.update((draft) => (draft ? this.clone(draft) : null));
-    if (this.activeTab() === 'inventory-count') this.inventoryCountDraft.update((draft) => (draft ? this.clone(draft) : null));
-    if (this.activeTab() === 'customer-movement') this.customerMovementDraft.update((draft) => (draft ? this.clone(draft) : null));
-    if (this.activeTab() === 'company-order') this.companyOrderDraft.update((draft) => (draft ? this.clone(draft) : null));
-    if (this.activeTab() === 'warehouse-order') this.warehouseOrderDraft.update((draft) => (draft ? this.clone(draft) : null));
-    if (this.activeTab() === 'banknote-track') this.banknoteTrackDraft.update((draft) => (draft ? this.clone(draft) : null));
+    switch (this.activeTab()) {
+      case 'stock-card':
+        if (target === this.salesPriceDraft()) {
+          this.salesPriceDraft.update((draft) => (draft ? { ...draft } : null));
+        } else {
+          this.stockCardDraft.update((draft) => (draft ? { ...draft } : null));
+        }
+        break;
+      case 'warehouse-card':
+        this.warehouseCardDraft.update((draft) => (draft ? { ...draft } : null));
+        break;
+      case 'customer-card':
+        this.customerCardDraft.update((draft) => (draft ? { ...draft } : null));
+        break;
+      case 'stock-movement':
+        this.stockMovementDraft.update((draft) => (draft ? { ...draft } : null));
+        break;
+      case 'inventory-count':
+        this.inventoryCountDraft.update((draft) => (draft ? { ...draft } : null));
+        break;
+      case 'customer-movement':
+        this.customerMovementDraft.update((draft) => (draft ? { ...draft } : null));
+        break;
+      case 'company-order':
+        this.companyOrderDraft.update((draft) => (draft ? { ...draft } : null));
+        break;
+      case 'warehouse-order':
+        this.warehouseOrderDraft.update((draft) => (draft ? { ...draft } : null));
+        break;
+      case 'banknote-track':
+        this.banknoteTrackDraft.update((draft) => (draft ? { ...draft } : null));
+        break;
+    }
   }
 
   protected isFieldEditable(field: FieldDefinition): boolean {
-    return this.getFieldMetadata(field)?.editable ?? true;
+    return this.fieldMetadataByDefinition().get(field)?.editable ?? true;
   }
 
   protected getFieldMaxLength(field: FieldDefinition): number | null {
@@ -2224,19 +2298,7 @@ export class MikroEvrakDuzenlemeListComponent {
   }
 
   protected getFieldHint(field: FieldDefinition): string | null {
-    const metadata = this.getFieldMetadata(field);
-
-    if (!metadata) {
-      return null;
-    }
-
-    const mikroColumn =
-      metadata.mikroTable && metadata.mikroColumn && metadata.mikroColumn !== '-'
-        ? `${metadata.mikroTable}.${metadata.mikroColumn}`
-        : '';
-    const parts = [mikroColumn, metadata.description?.trim()].filter(Boolean);
-
-    return parts.length ? parts.join(' - ') : null;
+    return this.fieldMetadataByDefinition().get(field)?.hint ?? null;
   }
 
   protected sameSalesPriceForTemplate(
@@ -2267,6 +2329,16 @@ export class MikroEvrakDuzenlemeListComponent {
       | CompanyOrderDocumentLineDto
       | WarehouseOrderDocumentLineDto
   ): string => 'movementGuid' in row ? row.movementGuid : 'countGuid' in row ? row.countGuid : row.orderGuid;
+  protected trackByFilteredLine = (
+    _index: number,
+    entry: FilteredLineItem<
+      | StockMovementDocumentLineDto
+      | InventoryCountDocumentLineDto
+      | CustomerMovementDocumentLineDto
+      | CompanyOrderDocumentLineDto
+      | WarehouseOrderDocumentLineDto
+    >
+  ): string => this.trackByGuid(_index, entry.line);
   protected trackByStockMovementMatch = (
     _index: number,
     document: StockMovementDocumentDto
@@ -2277,59 +2349,7 @@ export class MikroEvrakDuzenlemeListComponent {
   protected trackByField = (_index: number, field: FieldDefinition): string => field.key;
 
   private applyFieldCatalogLabels(): void {
-    for (const context of MIKRO_EDITOR_FIELD_CONTEXTS) {
-      for (const field of context.fields) {
-        const metadata = this.getFieldMetadata(field);
-
-        if (metadata?.displayName?.trim()) {
-          field.label = metadata.displayName.trim();
-        }
-      }
-    }
-  }
-
-  private getFieldMetadata(field: FieldDefinition): MikroDocumentFieldCatalogFieldDto | null {
-    const context = this.getFieldContext(field);
-
-    if (!context) {
-      return null;
-    }
-
-    const fieldMap = this.fieldCatalogFieldMap();
-
-    for (const apiField of this.getFieldApiCandidates(context, field.key)) {
-      const metadata = fieldMap.get(`${context.sectionCode}|${apiField}`);
-
-      if (metadata) {
-        return metadata;
-      }
-    }
-
-    const section = this.fieldCatalog()?.sections?.find(
-      (item) => item.code === context.sectionCode
-    );
-
-    return (
-      section?.fields?.find((metadata) =>
-        this.getFieldApiCandidates(context, field.key).includes(metadata.apiField)
-      ) ?? null
-    );
-  }
-
-  private getFieldContext(field: FieldDefinition) {
-    return MIKRO_EDITOR_FIELD_CONTEXTS.find((context) => context.fields.includes(field)) ?? null;
-  }
-
-  private getFieldApiCandidates(context: (typeof MIKRO_EDITOR_FIELD_CONTEXTS)[number], key: string): string[] {
-    if (context.scope === 'line') {
-      return [`lines[].${key}`, key];
-    }
-
-    if (context.scope === 'header') {
-      return [`header.${key}`, key];
-    }
-
-    return [key];
+    applyFieldCatalogLabels(this.fieldCatalogFieldMap());
   }
 
   private normalizeFieldInputValue(key: string, value: unknown): unknown {
@@ -2656,12 +2676,33 @@ export class MikroEvrakDuzenlemeListComponent {
     );
   }
 
+  private countFieldDiffs(
+    original: object,
+    draft: object,
+    fields: readonly FieldDefinition[]
+  ): number {
+    const originalRecord = original as EditableRecord;
+    const draftRecord = draft as EditableRecord;
+    let count = 0;
+
+    for (const field of fields) {
+      if (
+        this.isFieldEditable(field) &&
+        !this.valuesEqual(originalRecord[field.key], draftRecord[field.key])
+      ) {
+        count++;
+      }
+    }
+
+    return count;
+  }
+
   private countChanges(
     original: object | null,
     draft: object | null,
     fields: readonly FieldDefinition[]
   ): number {
-    return original && draft ? Object.keys(this.buildPatch(original, draft, fields)).length : 0;
+    return original && draft ? this.countFieldDiffs(original, draft, fields) : 0;
   }
 
   private countDocumentChanges(
@@ -2675,25 +2716,22 @@ export class MikroEvrakDuzenlemeListComponent {
       return 0;
     }
 
-    const headerCount = Object.keys(
-      this.buildPatch(original.header, draft.header, headerFields)
-    ).length;
-    const originalLines = new Map(
-      original.lines.map((line) => {
-        const record = line as EditableRecord;
-        return [String(record[lineKey] ?? ''), record] as const;
-      })
-    );
-    const lineCount = draft.lines.reduce((count, line) => {
+    let total = this.countFieldDiffs(original.header, draft.header, headerFields);
+    const originalLines = new Map<string, EditableRecord>();
+    for (const line of original.lines) {
+      const record = line as EditableRecord;
+      originalLines.set(String(record[lineKey] ?? ''), record);
+    }
+
+    for (const line of draft.lines) {
       const record = line as EditableRecord;
       const originalLine = originalLines.get(String(record[lineKey] ?? ''));
-      return (
-        count +
-        (originalLine ? Object.keys(this.buildPatch(originalLine, record, lineFields)).length : 0)
-      );
-    }, 0);
+      if (originalLine) {
+        total += this.countFieldDiffs(originalLine, record, lineFields);
+      }
+    }
 
-    return headerCount + lineCount;
+    return total;
   }
 
   private validateLookup(lookup: {

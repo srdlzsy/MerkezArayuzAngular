@@ -1,6 +1,6 @@
 import { DialogRef } from '@angular/cdk/dialog';
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, OnDestroy, inject, output } from '@angular/core';
+import { AfterViewInit, Component, DestroyRef, ElementRef, OnDestroy, ViewChild, inject, output } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Subscription, catchError, finalize, of } from 'rxjs';
@@ -17,7 +17,8 @@ import { AuthService } from '../../../../../core/auth/services/auth.service';
   templateUrl: './add-label.html',
   styleUrls: ['./add-label.css']
 })
-export class AddLabel implements OnDestroy {
+export class AddLabel implements AfterViewInit, OnDestroy {
+  @ViewChild('searchInput') private searchInputRef?: ElementRef<HTMLInputElement>;
   readonly productAdded = output<IEtiketBasimProduct>();
   protected searchText = '';
   protected isSearching = false;
@@ -34,13 +35,47 @@ export class AddLabel implements OnDestroy {
   private readonly kasaIslemleriService = inject(KasaIslemleriService);
   private readonly authService = inject(AuthService);
   private searchTimer: number | undefined;
+  private focusTimer: number | undefined;
   private searchRequestId = 0;
   private searchSubscription?: Subscription;
 
+  ngAfterViewInit(): void {
+    this.focusTimer = window.setTimeout(() => {
+      this.searchInputRef?.nativeElement.focus();
+    }, 0);
+  }
+
   ngOnDestroy(): void {
     this.clearSearchTimer();
+    if (this.focusTimer !== undefined) {
+      window.clearTimeout(this.focusTimer);
+      this.focusTimer = undefined;
+    }
     this.searchSubscription?.unsubscribe();
   }
+
+  protected clearSearch(): void {
+    this.searchText = '';
+    this.onSearchChange();
+    this.searchInputRef?.nativeElement.focus();
+  }
+
+  protected onSearchEnter(): void {
+    if (this.selectedProduct && !this.isResolvingProduct) {
+      this.addSelectedProduct();
+      return;
+    }
+
+    const query = this.searchText.trim();
+    if (query.length >= 2) {
+      this.clearSearchTimer();
+      this.searchSubscription?.unsubscribe();
+      this.searchProducts(query);
+    }
+  }
+
+  protected trackByProduct = (index: number, item: ProductLookupItemDto): string =>
+    `${item.stockCode || ''}|${item.barcode || ''}|${index}`;
 
   protected onSearchChange(): void {
     const query = this.searchText.trim();

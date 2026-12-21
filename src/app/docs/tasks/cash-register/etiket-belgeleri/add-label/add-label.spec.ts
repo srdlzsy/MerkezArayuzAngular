@@ -167,5 +167,20 @@ describe('AddLabel', () => {
     fixture.destroy();
     expect(request.observed).toBeFalse();
   });
+
+  it('renders the full dialog heading and supports clearing and Enter-triggered search', () => {
+    const heading = fixture.nativeElement.querySelector('.dialog-head h3') as HTMLElement;
+    expect(heading.textContent?.trim()).toBe('Etiket için ürün seç');
+
+    aramaService.searchPrices.and.returnValue(of([{ stockCode: '001', stockName: 'Sut', price: 10 } as ProductLookupItemDto]));
+    (component as any).searchText = 'sut';
+    (component as any).onSearchEnter();
+    expect(aramaService.searchPrices).toHaveBeenCalledOnceWith('sut', 110);
+    expect((component as any).findProducts.length).toBe(1);
+
+    (component as any).clearSearch();
+    expect((component as any).searchText).toBe('');
+    expect((component as any).findProducts).toEqual([]);
+  });
 });
 
