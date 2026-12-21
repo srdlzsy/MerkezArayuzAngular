@@ -3,21 +3,20 @@
     <div>
       <p class="eyebrow">Düzeltme İşlemleri</p>
       <h2>{{ page.title }}</h2>
-      <p class="subtitle">{{ page.subtitle }}</p>
     </div>
 
-    <div class="permission-strip">
-      <span [class.is-active]="canList()">Liste</span>
-      <span [class.is-active]="canDetail()">Detay</span>
-      <span [class.is-active]="canUpdate()">Güncelle</span>
-    </div>
+    <span class="access-state" [class.is-readonly]="!canUpdate()">
+      <i class="fa-solid" [class.fa-pen-to-square]="canUpdate()" [class.fa-lock]="!canUpdate()" aria-hidden="true"></i>
+      {{ canUpdate() ? 'Düzenleme' : 'Salt Okunur' }}
+    </span>
   </header>
 
-  <section class="document-finder" aria-label="Mikro evrak arama">
+  <app-mikro-editor-navigation [allowedTabs]="visibleTabIds()" [activeTab]="activeTab()"
+    [disabled]="isWriting()" (tabSelected)="selectTab($event)" />
+
+  <section class="document-finder" *ngIf="showDocumentFinder()" aria-label="Mikro evrak arama">
     <div class="document-finder-copy">
-      <p class="panel-kicker">MIKRO EVRAK BULUCU</p>
-      <h3>Seri ve sıra ile bütün evraklarda ara</h3>
-      <p>Stok, cari, firma siparişi ve depo siparişi tablolarını birlikte tarar.</p>
+      <h3>Evrak Ara</h3>
     </div>
     <label class="field">
       <span>Belge Serisi</span>
@@ -43,20 +42,19 @@
     <button
       type="button"
       class="primary-action"
-      [disabled]="!canDetail() || isBusy('document-search')"
+      [disabled]="!canDetail() || isWriting() || isBusy('document-search')"
       (click)="searchDocuments()"
       title="Seri ve sıra numarasını tüm desteklenen Mikro evrak tablolarında ara"
     >
       <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-      {{ isBusy('document-search') ? 'Aranıyor...' : 'Bütün Evraklarda Ara' }}
+      {{ isBusy('document-search') ? 'Aranıyor...' : 'Evrakı Bul' }}
     </button>
   </section>
 
   <section class="document-candidate-panel" *ngIf="documentCandidates().length">
     <header>
       <div>
-        <p class="panel-kicker">AYNI SERİ / SIRA EŞLEŞMELERİ</p>
-        <h3>Düzenlenecek fiziksel evrakı seçin</h3>
+        <h3>Eşleşen Evraklar</h3>
       </div>
       <strong>{{ documentCandidates().length }} evrak</strong>
     </header>
@@ -65,6 +63,7 @@
         type="button"
         class="document-candidate-row"
         *ngFor="let candidate of documentCandidates(); trackBy: trackByDocumentCandidate"
+        [disabled]="isWriting()"
         (click)="selectDocumentCandidate(candidate)"
       >
         <span class="candidate-table">{{ candidate.mikroTable }}</span>
@@ -87,7 +86,7 @@
     </div>
   </section>
 
-  <article class="selected-document-identity" *ngIf="selectedDocumentCandidate() as candidate">
+  <article class="selected-document-identity" *ngIf="selectedDocumentCandidate() as candidate" [hidden]="candidate.documentFamily !== activeTab()">
     <div>
       <span class="candidate-table">{{ candidate.mikroTable }}</span>
       <strong>{{ candidate.documentSerie }}/{{ candidate.documentOrderNo }}</strong>
@@ -99,22 +98,10 @@
     </div>
   </article>
 
-  <nav class="tab-strip" aria-label="Mikro evrak türleri">
-    <button
-      *ngFor="let tab of visibleTabs()"
-      type="button"
-      class="tab-button"
-      [class.is-active]="activeTab() === tab.id"
-      (click)="selectTab(tab.id)"
-    >
-      <i class="fa-solid" [ngClass]="tab.icon"></i>
-      <span>{{ tab.label }}</span>
-    </button>
-  </nav>
-
   <article
     *ngIf="feedback() as state"
     class="feedback"
+    role="status" aria-live="polite"
     [class.feedback-error]="state.tone === 'error'"
     [class.feedback-success]="state.tone === 'success'"
   >
@@ -217,9 +204,10 @@
                 class="field"
                 [class.field-wide]="field.wide"
               >
-                <span>{{ field.label }}</span>
+                <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
                 <input
                   type="text"
+                  [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
                   [ngModel]="fieldValue(draft, field.key)"
                   [ngModelOptions]="{ standalone: true }"
                   (ngModelChange)="setField(draft, field.key, $event)"
@@ -239,9 +227,10 @@
                 *ngFor="let field of stockCardNumberFields; trackBy: trackByField"
                 class="field"
               >
-                <span>{{ field.label }}</span>
+                <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
                 <input
                   type="number"
+                  [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
                   [ngModel]="fieldValue(draft, field.key)"
                   [ngModelOptions]="{ standalone: true }"
                   (ngModelChange)="setField(draft, field.key, $event)"
@@ -255,11 +244,12 @@
               >
                 <input
                   type="checkbox"
+                  [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
                   [ngModel]="fieldValue(draft, field.key)"
                   [ngModelOptions]="{ standalone: true }"
                   (ngModelChange)="setField(draft, field.key, $event)"
                 />
-                <span>{{ field.label }}</span>
+                <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
               </label>
             </div>
           </div>
@@ -395,11 +385,12 @@
                   >
                     <input
                       type="checkbox"
+                      [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
                       [ngModel]="fieldValue(warehouseDraft, field.key)"
                       [ngModelOptions]="{ standalone: true }"
                       (ngModelChange)="setWarehouseField(warehouseDraft, field.key, $event)"
                     />
-                    <span>{{ field.label }}</span>
+                    <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
                   </label>
                 </div>
 
@@ -531,9 +522,10 @@
                       *ngFor="let field of stockSalesPriceFields; trackBy: trackByField"
                       class="field"
                     >
-                      <span>{{ field.label }}</span>
+                      <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
                       <input
                         type="number"
+                        [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
                         [ngModel]="fieldValue(priceDraft, field.key)"
                         [ngModelOptions]="{ standalone: true }"
                         (ngModelChange)="setField(priceDraft, field.key, $event)"
@@ -799,9 +791,10 @@
                 class="field"
                 [class.field-wide]="field.wide"
               >
-                <span>{{ field.label }}</span>
+                <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
                 <input
                   type="text"
+                  [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
                   [ngModel]="fieldValue(draft, field.key)"
                   [ngModelOptions]="{ standalone: true }"
                   (ngModelChange)="setField(draft, field.key, $event)"
@@ -817,9 +810,10 @@
                 *ngFor="let field of warehouseCardNumberFields; trackBy: trackByField"
                 class="field"
               >
-                <span>{{ field.label }}</span>
+                <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
                 <input
                   type="number"
+                  [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
                   [ngModel]="fieldValue(draft, field.key)"
                   [ngModelOptions]="{ standalone: true }"
                   (ngModelChange)="setField(draft, field.key, $event)"
@@ -829,9 +823,10 @@
                 *ngFor="let field of warehouseCardDateFields; trackBy: trackByField"
                 class="field"
               >
-                <span>{{ field.label }}</span>
+                <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
                 <input
                   type="date"
+                  [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
                   [ngModel]="fieldValue(draft, field.key)"
                   [ngModelOptions]="{ standalone: true }"
                   (ngModelChange)="setField(draft, field.key, $event)"
@@ -845,11 +840,12 @@
               >
                 <input
                   type="checkbox"
+                  [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
                   [ngModel]="fieldValue(draft, field.key)"
                   [ngModelOptions]="{ standalone: true }"
                   (ngModelChange)="setField(draft, field.key, $event)"
                 />
-                <span>{{ field.label }}</span>
+                <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
               </label>
             </div>
           </div>
@@ -973,9 +969,10 @@
                 class="field"
                 [class.field-wide]="field.wide"
               >
-                <span>{{ field.label }}</span>
+                <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
                 <input
                   type="text"
+                  [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
                   [ngModel]="fieldValue(draft, field.key)"
                   [ngModelOptions]="{ standalone: true }"
                   (ngModelChange)="setField(draft, field.key, $event)"
@@ -991,9 +988,10 @@
                 *ngFor="let field of customerCardNumberFields; trackBy: trackByField"
                 class="field"
               >
-                <span>{{ field.label }}</span>
+                <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
                 <input
                   type="number"
+                  [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
                   [ngModel]="fieldValue(draft, field.key)"
                   [ngModelOptions]="{ standalone: true }"
                   (ngModelChange)="setField(draft, field.key, $event)"
@@ -1007,11 +1005,12 @@
               >
                 <input
                   type="checkbox"
+                  [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
                   [ngModel]="fieldValue(draft, field.key)"
                   [ngModelOptions]="{ standalone: true }"
                   (ngModelChange)="setField(draft, field.key, $event)"
                 />
-                <span>{{ field.label }}</span>
+                <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
               </label>
             </div>
           </div>
@@ -1048,6 +1047,8 @@
     </section>
 
     <section *ngSwitchCase="'stock-movement'" class="document-workspace">
+      <details class="advanced-lookup">
+        <summary><i class="fa-solid fa-sliders" aria-hidden="true"></i> Ayrıntılı Arama</summary>
       <article class="lookup-bar stock-movement-lookup">
         <div class="lookup-title">
           <p class="panel-kicker">STOK_HAREKETLERI</p>
@@ -1086,6 +1087,7 @@
           {{ isBusy('movement-load') ? 'Aranıyor...' : 'Evrakı Bul' }}
         </button>
       </article>
+      </details>
 
       <article class="movement-match-panel" *ngIf="stockMovementMatches().length">
         <header class="movement-match-head">
@@ -1166,9 +1168,10 @@
                 class="field"
                 [class.field-wide]="field.wide"
               >
-                <span>{{ field.label }}</span>
+                <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
                 <input
                   [type]="field.type || 'text'"
+                  [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
                   [ngModel]="fieldValue(document.header, field.key)"
                   [ngModelOptions]="{ standalone: true }"
                   (ngModelChange)="setField(document.header, field.key, $event)"
@@ -1178,6 +1181,7 @@
           </div>
 
           <div class="line-stack-header">
+            <span class="line-match-count">{{ visibleLineCount() }} / {{ document.lines.length }} satır</span>
             <div class="line-search-box">
               <i class="fa-solid fa-magnifying-glass"></i>
               <input
@@ -1209,26 +1213,27 @@
 
           <div class="line-stack">
             <ng-container *ngFor="let line of document.lines; let index = index; trackBy: trackByGuid">
-              <details
-                *ngIf="matchesLineFilter(line.stockCode, line.stockName, line.description)"
+              <details appMikroLazyEditor #lineEditor="mikroLazyEditor"
+*ngIf="matchesLineFilter(line)"
                 class="line-card"
-                [open]="expandAllLines() || document.lines.length === 1"
+                [expanded]="expandAllLines() || document.lines.length === 1"
               >
                 <summary>
                   <span class="line-index">{{ index + 1 }}</span>
                   <strong>{{ line.stockCode }} · {{ line.stockName }}</strong>
                   <span>{{ line.quantity | number: '1.0-3' }} {{ line.unitName }}</span>
-                  <code>{{ line.movementGuid }}</code>
                 </summary>
-                <div class="form-grid line-form-grid">
+                <div class="form-grid line-form-grid" *ngIf="lineEditor.open()">
+                  <small class="line-identity">Kayıt Kimliği: <code>{{ line.movementGuid }}</code></small>
                   <label
                     *ngFor="let field of stockLineFields; trackBy: trackByField"
                     class="field"
                     [class.field-wide]="field.wide"
                   >
-                    <span>{{ field.label }}</span>
+                    <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
                     <input
                       [type]="field.type || 'text'"
+                      [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
                       [ngModel]="fieldValue(line, field.key)"
                       [ngModelOptions]="{ standalone: true }"
                       (ngModelChange)="setField(line, field.key, $event)"
@@ -1238,6 +1243,8 @@
               </details>
             </ng-container>
           </div>
+
+          <p class="line-empty-state" *ngIf="!visibleLineCount()">Aramayla eşleşen satır bulunamadı.</p>
 
           <div class="editor-actions">
             <button type="button" class="secondary-action" (click)="resetStockMovement()">
@@ -1251,6 +1258,11 @@
             >
               {{ isBusy('movement-save') ? 'Kaydediliyor...' : 'Stok Hareketini Güncelle' }}
             </button>
+          </div>
+
+          <details class="danger-actions" *ngIf="canDelete()">
+            <summary><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Silme İşlemleri</summary>
+            <div class="danger-action-buttons">
             <button
               type="button"
               class="danger-action"
@@ -1267,7 +1279,8 @@
             >
               Fiziksel Sil
             </button>
-          </div>
+            </div>
+          </details>
         </article>
       </ng-container>
 
@@ -1390,9 +1403,10 @@
                 class="field"
                 [class.field-wide]="field.wide"
               >
-                <span>{{ field.label }}</span>
+                <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
                 <input
                   [type]="field.type || 'text'"
+                  [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
                   [ngModel]="fieldValue(document.header, field.key)"
                   [ngModelOptions]="{ standalone: true }"
                   (ngModelChange)="setField(document.header, field.key, $event)"
@@ -1402,6 +1416,7 @@
           </div>
 
           <div class="line-stack-header">
+            <span class="line-match-count">{{ visibleLineCount() }} / {{ document.lines.length }} satır</span>
             <div class="line-search-box">
               <i class="fa-solid fa-magnifying-glass"></i>
               <input
@@ -1433,26 +1448,27 @@
 
           <div class="line-stack">
             <ng-container *ngFor="let line of document.lines; let index = index; trackBy: trackByGuid">
-              <details
-                *ngIf="matchesLineFilter(line.stockCode, line.stockName, line.barcode)"
+              <details appMikroLazyEditor #lineEditor="mikroLazyEditor"
+*ngIf="matchesLineFilter(line)"
                 class="line-card"
-                [open]="expandAllLines() || document.lines.length === 1"
+                [expanded]="expandAllLines() || document.lines.length === 1"
               >
                 <summary>
                   <span class="line-index">{{ index + 1 }}</span>
                   <strong>{{ line.stockCode }} · {{ line.stockName }}</strong>
                   <span>{{ line.quantity1 | number: '1.0-3' }} {{ line.unitName }}</span>
-                  <code>{{ line.countGuid }}</code>
                 </summary>
-                <div class="form-grid line-form-grid">
+                <div class="form-grid line-form-grid" *ngIf="lineEditor.open()">
+                  <small class="line-identity">Kayıt Kimliği: <code>{{ line.countGuid }}</code></small>
                   <label
                     *ngFor="let field of inventoryCountLineFields; trackBy: trackByField"
                     class="field"
                     [class.field-wide]="field.wide"
                   >
-                    <span>{{ field.label }}</span>
+                    <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
                     <input
                       [type]="field.type || 'text'"
+                      [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
                       [ngModel]="fieldValue(line, field.key)"
                       [ngModelOptions]="{ standalone: true }"
                       (ngModelChange)="setField(line, field.key, $event)"
@@ -1462,6 +1478,8 @@
               </details>
             </ng-container>
           </div>
+
+          <p class="line-empty-state" *ngIf="!visibleLineCount()">Aramayla eşleşen satır bulunamadı.</p>
 
           <div class="editor-actions">
             <button type="button" class="secondary-action" (click)="resetInventoryCount()">
@@ -1489,6 +1507,8 @@
     </section>
 
     <section *ngSwitchCase="'customer-movement'" class="document-workspace">
+      <details class="advanced-lookup">
+        <summary><i class="fa-solid fa-sliders" aria-hidden="true"></i> Ayrıntılı Arama</summary>
       <article class="lookup-bar">
         <div class="lookup-title">
           <p class="panel-kicker">CARI_HESAP_HAREKETLERI</p>
@@ -1527,6 +1547,7 @@
           {{ isBusy('customer-load') ? 'Getiriliyor...' : 'Evrakı Bul' }}
         </button>
       </article>
+      </details>
 
       <article class="movement-match-panel" *ngIf="customerMovementMatches().length">
         <header class="movement-match-head">
@@ -1605,9 +1626,10 @@
                 class="field"
                 [class.field-wide]="field.wide"
               >
-                <span>{{ field.label }}</span>
+                <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
                 <input
                   [type]="field.type || 'text'"
+                  [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
                   [ngModel]="fieldValue(document.header, field.key)"
                   [ngModelOptions]="{ standalone: true }"
                   (ngModelChange)="setField(document.header, field.key, $event)"
@@ -1617,6 +1639,7 @@
           </div>
 
           <div class="line-stack-header">
+            <span class="line-match-count">{{ visibleLineCount() }} / {{ document.lines.length }} satır</span>
             <div class="line-search-box">
               <i class="fa-solid fa-magnifying-glass"></i>
               <input
@@ -1648,10 +1671,10 @@
 
           <div class="line-stack">
             <ng-container *ngFor="let line of document.lines; let index = index; trackBy: trackByGuid">
-              <details
-                *ngIf="matchesLineFilter(line.customerCode, line.customerTitle, line.description)"
+              <details appMikroLazyEditor #lineEditor="mikroLazyEditor"
+*ngIf="matchesLineFilter(line)"
                 class="line-card"
-                [open]="expandAllLines() || document.lines.length === 1"
+                [expanded]="expandAllLines() || document.lines.length === 1"
               >
                 <summary>
                   <span class="line-index">{{ index + 1 }}</span>
@@ -1659,17 +1682,18 @@
                   <span class="doc-badge badge-sm" *ngIf="line.movementTypeName">{{ line.movementTypeName }}</span>
                   <span class="doc-badge badge-sm" *ngIf="line.normalReturnName">{{ line.normalReturnName }}</span>
                   <span>{{ line.amount | number: '1.2-2' }} tutar</span>
-                  <code>{{ line.movementGuid }}</code>
                 </summary>
-                <div class="form-grid line-form-grid">
+                <div class="form-grid line-form-grid" *ngIf="lineEditor.open()">
+                  <small class="line-identity">Kayıt Kimliği: <code>{{ line.movementGuid }}</code></small>
                   <label
                     *ngFor="let field of customerLineFields; trackBy: trackByField"
                     class="field"
                     [class.field-wide]="field.wide"
                   >
-                    <span>{{ field.label }}</span>
+                    <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
                     <input
                       [type]="field.type || 'text'"
+                      [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
                       [ngModel]="fieldValue(line, field.key)"
                       [ngModelOptions]="{ standalone: true }"
                       (ngModelChange)="setField(line, field.key, $event)"
@@ -1679,6 +1703,8 @@
               </details>
             </ng-container>
           </div>
+
+          <p class="line-empty-state" *ngIf="!visibleLineCount()">Aramayla eşleşen satır bulunamadı.</p>
 
           <div class="editor-actions">
             <button type="button" class="secondary-action" (click)="resetCustomerMovement()">
@@ -1692,6 +1718,11 @@
             >
               {{ isBusy('customer-save') ? 'Kaydediliyor...' : 'Cari Hareketi Güncelle' }}
             </button>
+          </div>
+
+          <details class="danger-actions" *ngIf="canDelete()">
+            <summary><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Silme İşlemleri</summary>
+            <div class="danger-action-buttons">
             <button
               type="button"
               class="danger-action"
@@ -1708,7 +1739,8 @@
             >
               Fiziksel Sil
             </button>
-          </div>
+            </div>
+          </details>
         </article>
       </ng-container>
 
@@ -1722,6 +1754,8 @@
     </section>
 
     <section *ngSwitchCase="'company-order'" class="document-workspace">
+      <details class="advanced-lookup">
+        <summary><i class="fa-solid fa-sliders" aria-hidden="true"></i> Ayrıntılı Arama</summary>
       <article class="lookup-bar order-lookup-bar">
         <div class="lookup-title">
           <p class="panel-kicker">SIPARISLER</p>
@@ -1768,6 +1802,7 @@
           {{ isBusy('company-order-load') ? 'Getiriliyor...' : 'Siparişi Bul' }}
         </button>
       </article>
+      </details>
 
       <article class="movement-match-panel" *ngIf="companyOrderMatches().length">
         <header class="movement-match-head">
@@ -1843,9 +1878,10 @@
                 class="field"
                 [class.field-wide]="field.wide"
               >
-                <span>{{ field.label }}</span>
+                <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
                 <input
                   [type]="field.type || 'text'"
+                  [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
                   [ngModel]="fieldValue(document.header, field.key)"
                   [ngModelOptions]="{ standalone: true }"
                   (ngModelChange)="setField(document.header, field.key, $event)"
@@ -1859,16 +1895,18 @@
               >
                 <input
                   type="checkbox"
+                  [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
                   [ngModel]="fieldValue(document.header, field.key)"
                   [ngModelOptions]="{ standalone: true }"
                   (ngModelChange)="setField(document.header, field.key, $event)"
                 />
-                <span>{{ field.label }}</span>
+                <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
               </label>
             </div>
           </div>
 
           <div class="line-stack-header">
+            <span class="line-match-count">{{ visibleLineCount() }} / {{ document.lines.length }} satır</span>
             <div class="line-search-box">
               <i class="fa-solid fa-magnifying-glass"></i>
               <input
@@ -1900,10 +1938,10 @@
 
           <div class="line-stack">
             <ng-container *ngFor="let line of document.lines; let index = index; trackBy: trackByGuid">
-              <details
-                *ngIf="matchesLineFilter(line.stockCode, line.stockName, line.description1)"
+              <details appMikroLazyEditor #lineEditor="mikroLazyEditor"
+*ngIf="matchesLineFilter(line)"
                 class="line-card"
-                [open]="expandAllLines() || document.lines.length === 1"
+                [expanded]="expandAllLines() || document.lines.length === 1"
               >
                 <summary>
                   <span class="line-index">{{ index + 1 }}</span>
@@ -1911,18 +1949,19 @@
                   <span class="doc-badge badge-sm" *ngIf="line.remainingQuantity != null && line.remainingQuantity > 0">Kalan: {{ line.remainingQuantity | number: '1.0-3' }}</span>
                   <span class="doc-badge badge-sm badge-success" *ngIf="line.remainingQuantity === 0">Tamamlandı</span>
                   <span>{{ line.quantity | number: '1.0-3' }} {{ line.unitName || '' }}</span>
-                  <code>{{ line.orderGuid }}</code>
                 </summary>
-                <div class="form-grid line-form-grid">
+                <div class="form-grid line-form-grid" *ngIf="lineEditor.open()">
+                  <small class="line-identity">Kayıt Kimliği: <code>{{ line.orderGuid }}</code></small>
                   <label
                     *ngFor="let field of companyOrderLineFields; trackBy: trackByField"
                     class="field"
                     [class.field-wide]="field.wide"
                     [class.checkbox-field]="field.type === 'checkbox'"
                   >
-                    <span>{{ field.label }}</span>
+                    <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
                     <input
                       [type]="field.type || 'text'"
+                      [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
                       [ngModel]="fieldValue(line, field.key)"
                       [ngModelOptions]="{ standalone: true }"
                       (ngModelChange)="setField(line, field.key, $event)"
@@ -1932,6 +1971,8 @@
               </details>
             </ng-container>
           </div>
+
+          <p class="line-empty-state" *ngIf="!visibleLineCount()">Aramayla eşleşen satır bulunamadı.</p>
 
           <div class="editor-actions">
             <button type="button" class="secondary-action" (click)="resetCompanyOrder()">
@@ -1945,6 +1986,11 @@
             >
               {{ isBusy('company-order-save') ? 'Kaydediliyor...' : 'Firma Siparisini Guncelle' }}
             </button>
+          </div>
+
+          <details class="danger-actions" *ngIf="canDelete()">
+            <summary><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Silme İşlemleri</summary>
+            <div class="danger-action-buttons">
             <button
               type="button"
               class="danger-action"
@@ -1961,7 +2007,8 @@
             >
               Fiziksel Sil
             </button>
-          </div>
+            </div>
+          </details>
         </article>
       </ng-container>
 
@@ -1975,6 +2022,8 @@
     </section>
 
     <section *ngSwitchCase="'warehouse-order'" class="document-workspace">
+      <details class="advanced-lookup">
+        <summary><i class="fa-solid fa-sliders" aria-hidden="true"></i> Ayrıntılı Arama</summary>
       <article class="lookup-bar warehouse-order-lookup-bar">
         <div class="lookup-title">
           <p class="panel-kicker">DEPOLAR_ARASI_SIPARISLER</p>
@@ -2021,6 +2070,7 @@
           {{ isBusy('warehouse-order-load') ? 'Getiriliyor...' : 'Siparişi Bul' }}
         </button>
       </article>
+      </details>
 
       <article class="movement-match-panel" *ngIf="warehouseOrderMatches().length">
         <header class="movement-match-head">
@@ -2096,9 +2146,10 @@
                 class="field"
                 [class.field-wide]="field.wide"
               >
-                <span>{{ field.label }}</span>
+                <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
                 <input
                   [type]="field.type || 'text'"
+                  [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
                   [ngModel]="fieldValue(document.header, field.key)"
                   [ngModelOptions]="{ standalone: true }"
                   (ngModelChange)="setField(document.header, field.key, $event)"
@@ -2112,16 +2163,18 @@
               >
                 <input
                   type="checkbox"
+                  [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
                   [ngModel]="fieldValue(document.header, field.key)"
                   [ngModelOptions]="{ standalone: true }"
                   (ngModelChange)="setField(document.header, field.key, $event)"
                 />
-                <span>{{ field.label }}</span>
+                <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
               </label>
             </div>
           </div>
 
           <div class="line-stack-header">
+            <span class="line-match-count">{{ visibleLineCount() }} / {{ document.lines.length }} satır</span>
             <div class="line-search-box">
               <i class="fa-solid fa-magnifying-glass"></i>
               <input
@@ -2153,10 +2206,10 @@
 
           <div class="line-stack">
             <ng-container *ngFor="let line of document.lines; let index = index; trackBy: trackByGuid">
-              <details
-                *ngIf="matchesLineFilter(line.stockCode, line.stockName, line.description)"
+              <details appMikroLazyEditor #lineEditor="mikroLazyEditor"
+*ngIf="matchesLineFilter(line)"
                 class="line-card"
-                [open]="expandAllLines() || document.lines.length === 1"
+                [expanded]="expandAllLines() || document.lines.length === 1"
               >
                 <summary>
                   <span class="line-index">{{ index + 1 }}</span>
@@ -2164,18 +2217,19 @@
                   <span class="doc-badge badge-sm" *ngIf="line.remainingQuantity != null && line.remainingQuantity > 0">Kalan: {{ line.remainingQuantity | number: '1.0-3' }}</span>
                   <span class="doc-badge badge-sm badge-success" *ngIf="line.remainingQuantity === 0">Teslim Edildi</span>
                   <span>{{ line.quantity | number: '1.0-3' }} {{ line.unitName || '' }}</span>
-                  <code>{{ line.orderGuid }}</code>
                 </summary>
-                <div class="form-grid line-form-grid">
+                <div class="form-grid line-form-grid" *ngIf="lineEditor.open()">
+                  <small class="line-identity">Kayıt Kimliği: <code>{{ line.orderGuid }}</code></small>
                   <label
                     *ngFor="let field of warehouseOrderLineFields; trackBy: trackByField"
                     class="field"
                     [class.field-wide]="field.wide"
                     [class.checkbox-field]="field.type === 'checkbox'"
                   >
-                    <span>{{ field.label }}</span>
+                    <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
                     <input
                       [type]="field.type || 'text'"
+                      [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
                       [ngModel]="fieldValue(line, field.key)"
                       [ngModelOptions]="{ standalone: true }"
                       (ngModelChange)="setField(line, field.key, $event)"
@@ -2185,6 +2239,8 @@
               </details>
             </ng-container>
           </div>
+
+          <p class="line-empty-state" *ngIf="!visibleLineCount()">Aramayla eşleşen satır bulunamadı.</p>
 
           <div class="editor-actions">
             <button type="button" class="secondary-action" (click)="resetWarehouseOrder()">
@@ -2198,6 +2254,11 @@
             >
               {{ isBusy('warehouse-order-save') ? 'Kaydediliyor...' : 'Depo Siparisini Guncelle' }}
             </button>
+          </div>
+
+          <details class="danger-actions" *ngIf="canDelete()">
+            <summary><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Silme İşlemleri</summary>
+            <div class="danger-action-buttons">
             <button
               type="button"
               class="danger-action"
@@ -2214,7 +2275,8 @@
             >
               Fiziksel Sil
             </button>
-          </div>
+            </div>
+          </details>
         </article>
       </ng-container>
 
@@ -2286,9 +2348,10 @@
                 *ngFor="let field of banknoteTrackFields; trackBy: trackByField"
                 class="field"
               >
-                <span>{{ field.label }}</span>
+                <span [attr.title]="getFieldHint(field)">{{ field.label }}</span>
                 <input
                   [type]="field.type || 'text'"
+                  [disabled]="!canUpdate() || isWriting() || !isFieldEditable(field)"
                   [ngModel]="fieldValue(draft, field.key)"
                   [ngModelOptions]="{ standalone: true }"
                   (ngModelChange)="setField(draft, field.key, $event)"
@@ -2309,6 +2372,11 @@
             >
               {{ isBusy('banknote-track-save') ? 'Kaydediliyor...' : 'Banknot Takibini Guncelle' }}
             </button>
+          </div>
+
+          <details class="danger-actions" *ngIf="canDelete()">
+            <summary><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Silme İşlemleri</summary>
+            <div class="danger-action-buttons">
             <button
               type="button"
               class="danger-action"
@@ -2317,7 +2385,8 @@
             >
               {{ isBusy('banknote-track-delete') ? 'Siliniyor...' : 'Banknot Takibini Sil' }}
             </button>
-          </div>
+            </div>
+          </details>
         </article>
       </ng-container>
 

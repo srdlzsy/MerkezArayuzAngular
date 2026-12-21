@@ -70,6 +70,8 @@ import { DOCS_PAGES } from '../../../../config/docs-pages.config';
 import { DocsContentPage } from '../../../../models/docs.models';
 import { getErrorMessage } from '../../../settings/settings-task.helpers';
 import { CustomerAddressEditorComponent } from './customer-address-editor/customer-address-editor.component';
+import { MikroEditorNavigationComponent } from './mikro-editor-navigation.component';
+import { MikroLazyEditorDirective } from './mikro-lazy-editor.directive';
 import {
   BANKNOTE_TRACK_FIELDS,
   type BusyAction,
@@ -84,11 +86,13 @@ import {
   type EditableRecord,
   type EditorTab,
   type Feedback,
-  type FieldContext,
   type FieldDefinition,
   INVENTORY_COUNT_HEADER_FIELDS,
   INVENTORY_COUNT_LINE_FIELDS,
   MIKRO_EDITOR_TABS,
+  MIKRO_EDITOR_FIELD_CONTEXTS,
+  TAB_PERMISSION_ACTIONS,
+  mikroCandidateIdentityParts,
   STOCK_CARD_BOOLEAN_FIELDS,
   STOCK_CARD_NUMBER_FIELDS,
   STOCK_CARD_TEXT_FIELDS,
@@ -106,42 +110,10 @@ import {
 } from './mikro-evrak-duzenleme.helpers';
 
 const PERMISSION_PREFIX = 'duzeltme-islemleri.mikro-evrak-duzenleme';
-const TAB_PERMISSION_ACTIONS: Record<EditorTab, { view: string; manage: string; delete?: string }> = {
-  'stock-card': { view: 'stock-card-view', manage: 'stock-card-manage' },
-  'warehouse-card': { view: 'warehouse-card-view', manage: 'warehouse-card-manage' },
-  'customer-card': { view: 'customer-card-view', manage: 'customer-card-manage' },
-  'stock-movement': {
-    view: 'stock-movement-view',
-    manage: 'stock-movement-manage',
-    delete: 'stock-movement-delete'
-  },
-  'inventory-count': { view: 'inventory-count-view', manage: 'inventory-count-manage' },
-  'customer-movement': {
-    view: 'customer-movement-view',
-    manage: 'customer-movement-manage',
-    delete: 'customer-movement-delete'
-  },
-  'company-order': {
-    view: 'company-order-view',
-    manage: 'company-order-manage',
-    delete: 'company-order-delete'
-  },
-  'warehouse-order': {
-    view: 'warehouse-order-view',
-    manage: 'warehouse-order-manage',
-    delete: 'warehouse-order-delete'
-  },
-  'banknote-track': {
-    view: 'banknote-track-view',
-    manage: 'banknote-track-manage',
-    delete: 'banknote-track-delete'
-  }
-};
-
 @Component({
   selector: 'app-mikro-evrak-duzenleme-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, CustomerAddressEditorComponent],
+  imports: [CommonModule, FormsModule, CustomerAddressEditorComponent, MikroEditorNavigationComponent, MikroLazyEditorDirective],
   templateUrl: './mikro-evrak-duzenleme-list.component.html',
   styleUrl: './mikro-evrak-duzenleme-list.component.scss'
 })
@@ -181,7 +153,10 @@ export class MikroEvrakDuzenlemeListComponent {
   private documentSearchRevision = 0;
 
   protected readonly activeTab = signal<EditorTab>('stock-card');
+  protected readonly showDocumentFinder = computed(() => ['stock-movement', 'customer-movement', 'company-order', 'warehouse-order'].includes(this.activeTab()));
   protected readonly busyAction = signal<BusyAction | null>(null);
+  protected readonly isWriting = computed(() => /-(save|delete)$/.test(this.busyAction() ?? '') ||
+    ['save', 'delete', 'bulk'].includes(this.warehouseBusyAction() ?? ''));
   protected readonly feedback = signal<Feedback | null>(null);
   protected readonly documentCandidates = signal<MikroDocumentCandidateDto[]>([]);
   protected readonly selectedDocumentCandidate = signal<MikroDocumentCandidateDto | null>(null);
@@ -227,6 +202,11 @@ export class MikroEvrakDuzenlemeListComponent {
   protected readonly warehouseOrderMatches = signal<WarehouseOrderDocumentDto[]>([]);
   protected readonly lineSearchText = signal<string>('');
   protected readonly expandAllLines = signal<boolean>(false);
+  protected readonly visibleLineCount = computed(() => {
+    const documents = { 'stock-movement': this.stockMovementDraft(), 'inventory-count': this.inventoryCountDraft(),
+      'customer-movement': this.customerMovementDraft(), 'company-order': this.companyOrderDraft(), 'warehouse-order': this.warehouseOrderDraft() };
+    return documents[this.activeTab() as keyof typeof documents]?.lines.filter(line => this.matchesLineFilter(line)).length ?? 0;
+  });
   protected readonly banknoteTrack = signal<BanknoteTrackDetailDto | null>(null);
   protected readonly banknoteTrackDraft = signal<BanknoteTrackDetailDto | null>(null);
   protected readonly fieldCatalogLoading = signal(false);
@@ -242,33 +222,6 @@ export class MikroEvrakDuzenlemeListComponent {
 
     return map;
   });
-  private readonly fieldContexts: readonly FieldContext[] = [
-    { sectionCode: 'stock-card', scope: 'body', fields: STOCK_CARD_TEXT_FIELDS },
-    { sectionCode: 'stock-card', scope: 'body', fields: STOCK_CARD_NUMBER_FIELDS },
-    { sectionCode: 'stock-card', scope: 'body', fields: STOCK_CARD_BOOLEAN_FIELDS },
-    { sectionCode: 'stock-card-warehouse', scope: 'body', fields: STOCK_CARD_WAREHOUSE_FIELDS },
-    { sectionCode: 'stock-sales-price', scope: 'body', fields: STOCK_SALES_PRICE_FIELDS },
-    { sectionCode: 'warehouse-card', scope: 'body', fields: WAREHOUSE_CARD_TEXT_FIELDS },
-    { sectionCode: 'warehouse-card', scope: 'body', fields: WAREHOUSE_CARD_NUMBER_FIELDS },
-    { sectionCode: 'warehouse-card', scope: 'body', fields: WAREHOUSE_CARD_DATE_FIELDS },
-    { sectionCode: 'warehouse-card', scope: 'body', fields: WAREHOUSE_CARD_BOOLEAN_FIELDS },
-    { sectionCode: 'customer-card', scope: 'body', fields: CUSTOMER_CARD_TEXT_FIELDS },
-    { sectionCode: 'customer-card', scope: 'body', fields: CUSTOMER_CARD_NUMBER_FIELDS },
-    { sectionCode: 'customer-card', scope: 'body', fields: CUSTOMER_CARD_BOOLEAN_FIELDS },
-    { sectionCode: 'stock-movement', scope: 'header', fields: STOCK_HEADER_FIELDS },
-    { sectionCode: 'stock-movement', scope: 'line', fields: STOCK_LINE_FIELDS },
-    { sectionCode: 'inventory-count', scope: 'header', fields: INVENTORY_COUNT_HEADER_FIELDS },
-    { sectionCode: 'inventory-count', scope: 'line', fields: INVENTORY_COUNT_LINE_FIELDS },
-    { sectionCode: 'customer-movement', scope: 'header', fields: CUSTOMER_HEADER_FIELDS },
-    { sectionCode: 'customer-movement', scope: 'line', fields: CUSTOMER_LINE_FIELDS },
-    { sectionCode: 'company-order', scope: 'header', fields: COMPANY_ORDER_HEADER_FIELDS },
-    { sectionCode: 'company-order', scope: 'header', fields: COMPANY_ORDER_BOOLEAN_FIELDS },
-    { sectionCode: 'company-order', scope: 'line', fields: COMPANY_ORDER_LINE_FIELDS },
-    { sectionCode: 'warehouse-order', scope: 'header', fields: WAREHOUSE_ORDER_HEADER_FIELDS },
-    { sectionCode: 'warehouse-order', scope: 'header', fields: WAREHOUSE_ORDER_BOOLEAN_FIELDS },
-    { sectionCode: 'warehouse-order', scope: 'line', fields: WAREHOUSE_ORDER_LINE_FIELDS },
-    { sectionCode: 'banknote-track', scope: 'body', fields: BANKNOTE_TRACK_FIELDS }
-  ];
 
   protected stockSearch = {
     searchText: '',
@@ -348,6 +301,7 @@ export class MikroEvrakDuzenlemeListComponent {
   protected readonly visibleTabs = computed(() =>
     this.tabs.filter((tab) => this.canViewTab(tab.id))
   );
+  protected readonly visibleTabIds = computed(() => this.visibleTabs().map(tab => tab.id));
   protected readonly canList = computed(() => this.visibleTabs().length > 0);
   protected readonly canDetail = computed(() => this.canList());
   protected readonly canUpdate = computed(() =>
@@ -359,7 +313,7 @@ export class MikroEvrakDuzenlemeListComponent {
   });
 
   constructor() {
-    const firstVisibleTab = this.visibleTabs()[0]?.id;
+    const firstVisibleTab = (this.visibleTabs().find(tab => tab.group === 'documents') ?? this.visibleTabs()[0])?.id;
     if (firstVisibleTab) {
       this.activeTab.set(firstVisibleTab);
     }
@@ -446,7 +400,7 @@ export class MikroEvrakDuzenlemeListComponent {
   );
 
   protected selectTab(tab: EditorTab): void {
-    if (!this.canViewTab(tab)) {
+    if (!this.canViewTab(tab) || this.isWriting()) {
       return;
     }
     this.activeTab.set(tab);
@@ -456,6 +410,7 @@ export class MikroEvrakDuzenlemeListComponent {
   }
 
   protected searchDocuments(): void {
+    if (this.isWriting()) return;
     const documentSerie = this.documentSearch.documentSerie.trim();
     const documentOrderNo = Number(this.documentSearch.documentOrderNo);
     if (!this.canDetail() || !documentSerie || !Number.isInteger(documentOrderNo) || documentOrderNo < 0) {
@@ -473,7 +428,7 @@ export class MikroEvrakDuzenlemeListComponent {
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {
-          if (requestRevision === this.documentSearchRevision) {
+          if (requestRevision === this.documentSearchRevision && this.busyAction() === 'document-search') {
             this.busyAction.set(null);
           }
         })
@@ -513,6 +468,11 @@ export class MikroEvrakDuzenlemeListComponent {
   }
 
   protected selectDocumentCandidate(candidate: MikroDocumentCandidateDto): void {
+    if (this.isWriting()) return;
+    if (!this.canViewTab(candidate.documentFamily)) {
+      this.setInfo('Görüntüleme yetkisi gerekli', 'Bu evrak türünü görüntüleme yetkiniz bulunmuyor.');
+      return;
+    }
     this.selectedDocumentCandidate.set(candidate);
     this.documentCandidates.set([]);
 
@@ -573,42 +533,7 @@ export class MikroEvrakDuzenlemeListComponent {
     this.loadWarehouseOrder();
   }
 
-  protected candidateIdentityParts(candidate: MikroDocumentCandidateDto): string[] {
-    if (candidate.documentFamily === 'stock-movement') {
-      return [
-        `sth_evraktip: ${candidate.documentType} - ${candidate.documentTypeName}`,
-        `sth_tip: ${candidate.movementTypes.join(', ')} - ${candidate.movementTypeNames.join(' / ')}`,
-        `sth_cins: ${candidate.movementKind} - ${candidate.movementKindName}`,
-        `sth_normal_iade: ${candidate.normalReturn} - ${candidate.normalReturnName}`,
-        `sth_cikis_depo_no: ${candidate.outputWarehouseNo ?? '-'}`,
-        `sth_giris_depo_no: ${candidate.inputWarehouseNo ?? '-'}`
-      ];
-    }
-
-    if (candidate.documentFamily === 'customer-movement') {
-      return [
-        `cha_evrak_tip: ${candidate.documentType} - ${candidate.documentTypeName}`,
-        `cha_tip: ${candidate.movementTypes.join(', ')} - ${candidate.movementTypeNames.join(' / ')}`,
-        `cha_cinsi: ${candidate.movementKind} - ${candidate.movementKindName}`,
-        `cha_normal_Iade: ${candidate.normalReturn} - ${candidate.normalReturnName}`,
-        `cha_kod: ${candidate.referenceCode || '-'}`
-      ];
-    }
-
-    if (candidate.documentFamily === 'company-order') {
-      return [
-        `sip_tip: ${candidate.orderType} - ${candidate.orderTypeName}`,
-        `sip_cins: ${candidate.orderKind} - ${candidate.orderKindName}`,
-        `sip_depono: ${candidate.warehouseNo ?? '-'}`,
-        `sip_musteri_kod: ${candidate.referenceCode || '-'}`
-      ];
-    }
-
-    return [
-      `ssip_cikdepo: ${candidate.outputWarehouseNo ?? '-'}`,
-      `ssip_girdepo: ${candidate.inputWarehouseNo ?? '-'}`
-    ];
-  }
+  protected readonly candidateIdentityParts = mikroCandidateIdentityParts;
 
   protected candidateWarehouseLabel(candidate: MikroDocumentCandidateDto): string {
     if (candidate.inputWarehouseNo || candidate.outputWarehouseNo) {
@@ -1249,16 +1174,10 @@ export class MikroEvrakDuzenlemeListComponent {
   protected trackByInventoryCountMatch = (_: number, item: InventoryCountDocumentDto): string =>
     `${item.header.warehouseNo}-${item.header.documentNo}-${item.header.documentDate}`;
 
-  protected matchesLineFilter(stockCode?: string | null, stockName?: string | null, description?: string | null): boolean {
-    const query = this.lineSearchText().trim().toLowerCase();
-    if (!query) {
-      return true;
-    }
-    return (
-      (stockCode?.toLowerCase().includes(query) ?? false) ||
-      (stockName?.toLowerCase().includes(query) ?? false) ||
-      (description?.toLowerCase().includes(query) ?? false)
-    );
+  protected matchesLineFilter(line: object): boolean {
+    const query = this.lineSearchText().trim().toLocaleLowerCase('tr-TR');
+    return !query || ['stockCode', 'stockName', 'customerCode', 'customerTitle', 'barcode', 'description', 'description1']
+      .some(key => String((line as EditableRecord)[key] ?? '').toLocaleLowerCase('tr-TR').includes(query));
   }
 
   protected toggleExpandAllLines(): void {
@@ -2284,16 +2203,16 @@ export class MikroEvrakDuzenlemeListComponent {
 
   protected setField(target: object, key: string, value: unknown): void {
     (target as EditableRecord)[key] = this.normalizeFieldInputValue(key, value);
-    this.stockCardDraft.update((draft) => (draft ? this.clone(draft) : null));
-    this.salesPriceDraft.update((draft) => (draft ? this.clone(draft) : null));
-    this.warehouseCardDraft.update((draft) => (draft ? this.clone(draft) : null));
-    this.customerCardDraft.update((draft) => (draft ? this.clone(draft) : null));
-    this.stockMovementDraft.update((draft) => (draft ? this.clone(draft) : null));
-    this.inventoryCountDraft.update((draft) => (draft ? this.clone(draft) : null));
-    this.customerMovementDraft.update((draft) => (draft ? this.clone(draft) : null));
-    this.companyOrderDraft.update((draft) => (draft ? this.clone(draft) : null));
-    this.warehouseOrderDraft.update((draft) => (draft ? this.clone(draft) : null));
-    this.banknoteTrackDraft.update((draft) => (draft ? this.clone(draft) : null));
+    if (this.activeTab() === 'stock-card') this.stockCardDraft.update((draft) => (draft ? this.clone(draft) : null));
+    if (this.activeTab() === 'stock-card') this.salesPriceDraft.update((draft) => (draft ? this.clone(draft) : null));
+    if (this.activeTab() === 'warehouse-card') this.warehouseCardDraft.update((draft) => (draft ? this.clone(draft) : null));
+    if (this.activeTab() === 'customer-card') this.customerCardDraft.update((draft) => (draft ? this.clone(draft) : null));
+    if (this.activeTab() === 'stock-movement') this.stockMovementDraft.update((draft) => (draft ? this.clone(draft) : null));
+    if (this.activeTab() === 'inventory-count') this.inventoryCountDraft.update((draft) => (draft ? this.clone(draft) : null));
+    if (this.activeTab() === 'customer-movement') this.customerMovementDraft.update((draft) => (draft ? this.clone(draft) : null));
+    if (this.activeTab() === 'company-order') this.companyOrderDraft.update((draft) => (draft ? this.clone(draft) : null));
+    if (this.activeTab() === 'warehouse-order') this.warehouseOrderDraft.update((draft) => (draft ? this.clone(draft) : null));
+    if (this.activeTab() === 'banknote-track') this.banknoteTrackDraft.update((draft) => (draft ? this.clone(draft) : null));
   }
 
   protected isFieldEditable(field: FieldDefinition): boolean {
@@ -2358,15 +2277,12 @@ export class MikroEvrakDuzenlemeListComponent {
   protected trackByField = (_index: number, field: FieldDefinition): string => field.key;
 
   private applyFieldCatalogLabels(): void {
-    for (const context of this.fieldContexts) {
+    for (const context of MIKRO_EDITOR_FIELD_CONTEXTS) {
       for (const field of context.fields) {
         const metadata = this.getFieldMetadata(field);
 
         if (metadata?.displayName?.trim()) {
-          const columnName = metadata.mikroColumn?.trim();
-          field.label = columnName && columnName !== '-'
-            ? `${metadata.displayName.trim()} (${columnName})`
-            : metadata.displayName.trim();
+          field.label = metadata.displayName.trim();
         }
       }
     }
@@ -2400,11 +2316,11 @@ export class MikroEvrakDuzenlemeListComponent {
     );
   }
 
-  private getFieldContext(field: FieldDefinition): FieldContext | null {
-    return this.fieldContexts.find((context) => context.fields.includes(field)) ?? null;
+  private getFieldContext(field: FieldDefinition) {
+    return MIKRO_EDITOR_FIELD_CONTEXTS.find((context) => context.fields.includes(field)) ?? null;
   }
 
-  private getFieldApiCandidates(context: FieldContext, key: string): string[] {
+  private getFieldApiCandidates(context: (typeof MIKRO_EDITOR_FIELD_CONTEXTS)[number], key: string): string[] {
     if (context.scope === 'line') {
       return [`lines[].${key}`, key];
     }
