@@ -178,7 +178,9 @@ export class ApiAyarlariListComponent implements OnInit {
     const confirmed = await this.confirmDialog.confirm({
       title: selected.isCritical ? 'Kritik ayar degistirilsin mi?' : 'Ayar kaydedilsin mi?',
       message: `${selected.displayName} ayarlari Auth DB uzerinden etkinlestirilecek.`,
-      details: 'Degisiklik tum API instance larinda en gec 10 saniye icinde uygulanir.',
+      details: selected.sectionName === 'Hks' && this.getBooleanValue('enableNotifications')
+        ? 'HKS bildirim kaydi acilacak. KUNYENET yazicisini durdurup bekleyen ve sonucu belirsiz kayitlari kontrol etmeden devam etmeyin. Degisiklik tum API instance larinda en gec 10 saniye icinde uygulanir.'
+        : 'Degisiklik tum API instance larinda en gec 10 saniye icinde uygulanir.',
       confirmText: 'Kaydet',
       tone: selected.isCritical ? 'danger' : 'warning',
     });

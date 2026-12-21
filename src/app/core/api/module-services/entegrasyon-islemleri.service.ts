@@ -239,6 +239,7 @@ export interface HksOperationDto {
   permissionCode: string;
   isWrite: boolean;
   isEnabled: boolean;
+  disabledReason?: string | null;
   requestTemplate: unknown;
 }
 

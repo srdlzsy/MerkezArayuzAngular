@@ -9,6 +9,10 @@ import {
   HksOperationDto
 } from '../../../../core/api/module-services/entegrasyon-islemleri.service';
 import { getErrorMessage } from '../../settings/settings-task.helpers';
+import {
+  HksPath, hksAt, hksClone, hksDisplayValue, hksEntries, hksFormValue,
+  hksInputType, hksLabel, hksSet
+} from './hks-form.helpers';
 
 type HksServiceGroup = 'genel' | 'urun' | 'bildirim';
 
@@ -34,13 +38,18 @@ export class HksComponent {
   protected readonly loading = signal(false);
   protected readonly running = signal(false);
   protected readonly error = signal('');
-  protected readonly result = signal('');
+  protected readonly result = signal<unknown | null>(null);
   protected readonly responseCode = signal('');
   protected readonly responseMessages = signal<string[]>([]);
   protected readonly visibleOperations = computed(() =>
     this.operations().filter((item) => item.service === this.group())
   );
-  protected requestText = '{}';
+  protected request: unknown = {};
+  private requestTemplate: unknown = {};
+  protected readonly fields = hksEntries;
+  protected readonly label = hksLabel;
+  protected readonly inputType = hksInputType;
+  protected readonly displayValue = hksDisplayValue;
 
   constructor() {
     this.refresh();
@@ -71,40 +80,83 @@ export class HksComponent {
 
   protected select(operation: HksOperationDto | null): void {
     this.selected.set(operation);
-    this.result.set('');
+    this.result.set(null);
     this.responseCode.set('');
     this.responseMessages.set([]);
     this.error.set('');
-    this.requestText = JSON.stringify(operation?.requestTemplate ?? {}, null, 2);
+    this.requestTemplate = operation?.requestTemplate ?? {};
+    this.request = hksClone(this.requestTemplate);
+    if (operation?.isWrite) this.assignUniqueIds(this.request);
+  }
+
+  protected asArray(value: unknown): unknown[] { return Array.isArray(value) ? value : []; }
+  protected isArray(value: unknown): boolean { return Array.isArray(value); }
+
+  protected isObject(value: unknown): boolean {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  protected inputValue(value: unknown): unknown {
+    return hksInputType(value) === 'date' ? String(value).slice(0, 10) : value;
+  }
+
+  protected change(path: HksPath, current: unknown, raw: string | boolean): void {
+    hksSet(this.request, path, hksFormValue(current, raw));
+  }
+
+  protected addRow(path: HksPath): void {
+    const rows = hksAt(this.request, path);
+    const templateRows = hksAt(this.requestTemplate, path);
+    if (!Array.isArray(rows) || !Array.isArray(templateRows)) return;
+    const item = hksClone(templateRows[0] ?? {});
+    this.assignUniqueIds(item);
+    rows.push(item);
+  }
+
+  protected removeRow(path: HksPath, index: number): void {
+    const rows = hksAt(this.request, path);
+    if (Array.isArray(rows)) rows.splice(index, 1);
+  }
+
+  protected canAddRow(path: HksPath): boolean {
+    const rows = hksAt(this.request, path);
+    return Array.isArray(rows) && (path.length > 0 || !this.selected()?.isWrite || rows.length < 100);
+  }
+
+  protected canRemoveRow(path: HksPath): boolean {
+    const rows = hksAt(this.request, path);
+    return Array.isArray(rows) && (path.length > 0 || !this.selected()?.isWrite || rows.length > 1);
+  }
+
+  private assignUniqueIds(value: unknown): void {
+    if (Array.isArray(value)) {
+      value.forEach(item => this.assignUniqueIds(item));
+    } else if (value !== null && typeof value === 'object') {
+      const record = value as Record<string, unknown>;
+      if (typeof record['UniqueId'] === 'string') record['UniqueId'] = crypto.randomUUID();
+      Object.values(record).forEach(item => this.assignUniqueIds(item));
+    }
   }
 
   protected execute(): void {
     const operation = this.selected();
     if (!operation || !operation.isEnabled || this.running()) return;
 
-    let request: unknown;
-    try {
-      request = JSON.parse(this.requestText);
-    } catch {
-      this.error.set('Istek gecerli JSON olmali.');
-      return;
-    }
-
     if (operation.isWrite && !window.confirm(
-      'Bu islem HKS kaydi olusturur. KUNYENET gonderimi kapatildi ve kayit HKS\'de kontrol edildi mi?'
+      'Bu islem HKS kaydi olusturur. KUNYENET gonderimi durduruldu mu ve bu bildirim HKS\'de daha once kaydedilmedi mi?'
     )) return;
 
     this.running.set(true);
     this.error.set('');
-    this.result.set('');
+    this.result.set(null);
     this.responseCode.set('');
     this.responseMessages.set([]);
-    this.api.executeHksOperation(operation.code, request).pipe(
+    this.api.executeHksOperation(operation.code, this.request).pipe(
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.running.set(false))
     ).subscribe({
       next: (response: unknown) => {
-        this.result.set(JSON.stringify(response, null, 2));
+        this.result.set(response);
         if (response && typeof response === 'object') {
           const body = response as Record<string, unknown>;
           this.responseCode.set(String(body['IslemKodu'] ?? ''));
@@ -119,8 +171,4 @@ export class HksComponent {
     });
   }
 
-  protected label(operation: HksOperationDto): string {
-    return operation.name.replace(/^(GenelServis|UrunService|BildirimServis)/, '')
-      .replace(/([a-z])([A-Z])/g, '$1 $2');
-  }
 }
