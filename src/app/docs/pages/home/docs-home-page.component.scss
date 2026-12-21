@@ -204,6 +204,7 @@
 }
 
 .compact-field input,
+.compact-field select,
 .field input,
 .field select,
 .field textarea {
@@ -224,6 +225,10 @@
   min-width: 138px;
 }
 
+.compact-field select {
+  min-width: 138px;
+}
+
 .compact-field-depot input {
   min-width: 96px;
   width: 108px;
@@ -234,6 +239,7 @@
 }
 
 .compact-field input:focus,
+.compact-field select:focus,
 .field input:focus,
 .field select:focus,
 .field textarea:focus {

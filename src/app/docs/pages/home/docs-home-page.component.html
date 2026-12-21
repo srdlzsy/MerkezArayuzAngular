@@ -15,6 +15,10 @@
           </span>
 
           <ng-container *ngIf="warehousePriorities() as priorities">
+            <span class="scope-pill" *ngIf="priorities.isDateRange">
+              <i class="fa-regular fa-calendar" aria-hidden="true"></i>
+              <span>{{ priorities.startDate | date:'dd.MM.yyyy' }} - {{ priorities.endDate | date:'dd.MM.yyyy' }}</span>
+            </span>
             <span
               class="status-pill"
               [ngClass]="severityClass(priorities.overallStatus)"
@@ -33,13 +37,34 @@
 
       <div class="priority-tools">
         <label class="compact-field">
+          <span>Dönem</span>
+          <select [value]="priorityDateMode()" (change)="setPriorityDateMode($any($event.target).value)">
+            <option value="standard">Standart</option>
+            <option value="range">Tarih aralığı</option>
+          </select>
+        </label>
+        <label class="compact-field" *ngIf="priorityDateMode() === 'standard'">
           <span>Tarih</span>
           <input
             type="date"
+            max="9999-12-30"
             [value]="priorityDate()"
             (change)="setPriorityDate($any($event.target).value)"
           />
         </label>
+
+        <ng-container *ngIf="priorityDateMode() === 'range'">
+          <label class="compact-field">
+            <span>Başlangıç</span>
+            <input type="date" [value]="priorityStartDate()" [max]="priorityEndDate() || '9999-12-30'"
+              (input)="priorityStartDate.set($any($event.target).value)" />
+          </label>
+          <label class="compact-field">
+            <span>Bitiş</span>
+            <input type="date" [value]="priorityEndDate()" [min]="priorityStartDate()" max="9999-12-30"
+              (input)="priorityEndDate.set($any($event.target).value)" />
+          </label>
+        </ng-container>
 
         <label class="compact-field compact-field-depot" *ngIf="isAdminUser()">
           <span>Depo</span>
@@ -65,7 +90,7 @@
             [ngClass]="prioritiesLoading() ? 'fa-circle-notch fa-spin' : 'fa-rotate'"
             aria-hidden="true"
           ></i>
-          <span>{{ prioritiesLoading() ? 'Yükleniyor' : 'Yenile' }}</span>
+          <span>{{ prioritiesLoading() ? 'Yükleniyor' : priorityDateMode() === 'range' ? 'Uygula' : 'Yenile' }}</span>
         </button>
       </div>
     </header>

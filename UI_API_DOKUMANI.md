@@ -1,5 +1,19 @@
 # FurpaMerkezApi UI API Dokumani
 
+## Anasayfa - Istege Bagli Tarih Araligi
+
+`GET /api/home/depo-oncelikleri` mevcut `date` parametresini destekler.
+Angular ilk acilista `Standart` modundadir: bekleyenler 01.11.2026'dan secili
+gune kadar, sevk/kabul yalniz secili gun icin hesaplanir. `Donem > Tarih
+araligi` ile baslangic/bitis girilip `Uygula` secilirse `startDate`, `endDate`
+birlikte gonderilir. Iki gun de dahildir; aralik `date` degerinden onceliklidir.
+Eksik/ters aralik `400` doner. Yanit `startDate`, `endDate`, `isDateRange`
+alanlarini ekler. `todayShipment` / `todayReceiving` kodlari korunur, etiketler
+`Donemdeki Sevk` / `Donemdeki Kabul` olur. Kartlarin acacagi modullere ayni
+tarih araligi tasinir. Acik talepler/duyurular tarih filtresinden bagimsizdir.
+Standart moda donus eski tarih-only sorgusunu yeniden calistirir. Depo
+yetkileri degismez; eski Terminal surumleri icin guncelleme gerekmez.
+
 Bu dokuman, mevcut backend durumuna gore frontend/UI tasarimi ve entegrasyonu icin hazirlanmistir.
 
 Son hedefli kontrol: 2026-11-11. Kayitli 810 method/route ve 770 JSON modeli koddan uretilen sozlesmeyle; auth, CORS, dogrudan IIS barindirma, Mikro create/readback, firma e-irsaliye, guvenli retry, terminal sozlesme kopyalari, worker heartbeat/backlog ve veritabani izleme anlatimlari kaynak kod ve Production ayarlariyla karsilastirildi.
@@ -26141,7 +26155,7 @@ Bu bolum test hostundaki ApiExplorer ve Swagger metadata'sindan otomatik uretili
 | GET | `/api/green-grocer/reports/type-options` | JWT + green-grocer.reports.list |  | 401: ProblemDetails<br>403: ProblemDetails<br>200: IReadOnlyCollection&lt;GreenGrocerTypeOptionDto&gt; |
 | GET | `/api/green-grocer/reports/urun` | JWT + green-grocer.reports.list | query: Date / string (date-time)<br>query: DateToGet / string (date-time)<br>query: WarehouseNo / integer (int32)<br>query: TypeCode / string<br>query: Search / string<br>query: IncludeLazyBranches / boolean<br>query: Take / integer (int32) | 401: ProblemDetails<br>403: ProblemDetails<br>200: IReadOnlyCollection&lt;GreenGrocerProductReportGroupDto&gt;<br>400: ProblemDetails |
 | GET | `/api/green-grocer/reports/yesillik` | JWT + green-grocer.reports.list | query: Date / string (date-time)<br>query: DateToGet / string (date-time)<br>query: WarehouseNo / integer (int32)<br>query: TypeCode / string<br>query: Search / string<br>query: IncludeLazyBranches / boolean<br>query: Take / integer (int32) | 401: ProblemDetails<br>403: ProblemDetails<br>200: IReadOnlyCollection&lt;GreenGrocerGreenReportItemDto&gt;<br>400: ProblemDetails |
-| GET | `/api/home/depo-oncelikleri` | JWT | query: Date / string (date)<br>query: WarehouseNo / integer (int32) | 401: ProblemDetails<br>403: ProblemDetails<br>200: HomeWarehousePrioritiesDto<br>400: ProblemDetails |
+| GET | `/api/home/depo-oncelikleri` | JWT | query: Date / string (date)<br>query: StartDate / string (date)<br>query: EndDate / string (date)<br>query: WarehouseNo / integer (int32) | 401: ProblemDetails<br>403: ProblemDetails<br>200: HomeWarehousePrioritiesDto<br>400: ProblemDetails |
 | GET | `/api/home/duyurular` | JWT | query: IncludeRead / boolean<br>query: Take / integer (int32) | 401: ProblemDetails<br>200: IReadOnlyCollection&lt;AnnouncementDto&gt;<br>400: ProblemDetails |
 | GET | `/api/home/duyurular/ozet` | JWT |  | 401: ProblemDetails<br>200: AnnouncementSummaryDto |
 | PATCH | `/api/home/duyurular/{id}/okundu` | JWT | path: id / string (uuid) (zorunlu) | 401: ProblemDetails<br>200: AnnouncementDto<br>404: ProblemDetails |
@@ -31757,12 +31771,15 @@ Enum degerleri JSON sozlesmesinde bulunur.
 | JSON alani | Tip | Zorunlu | Sinirlar |
 |---|---|---|---|
 | `date` | string (date) | Hayir |  |
+| `endDate` | string (date) | Hayir |  |
 | `generatedAtUtc` | string (date-time) | Hayir |  |
 | `headline` | string | Hayir | nullable |
+| `isDateRange` | boolean | Hayir |  |
 | `metrics` | FurpaMerkezApi.Application.Modules.Home.DepoOncelikleri.HomePriorityMetricDto[] | Hayir | nullable |
 | `overallStatus` | string | Hayir | nullable |
 | `priorities` | FurpaMerkezApi.Application.Modules.Home.DepoOncelikleri.HomePriorityItemDto[] | Hayir | nullable |
 | `quickActions` | FurpaMerkezApi.Application.Modules.Home.DepoOncelikleri.HomeQuickActionDto[] | Hayir | nullable |
+| `startDate` | string (date) | Hayir |  |
 | `warehouseName` | string | Hayir | nullable |
 | `warehouseNo` | integer (int32) | Hayir | nullable |
 

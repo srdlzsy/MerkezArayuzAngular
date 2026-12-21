@@ -3,7 +3,7 @@ import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { finalize } from 'rxjs';
+import { finalize, Subscription } from 'rxjs';
 import type {
   AnnouncementDto,
   AnnouncementSummaryDto,
@@ -69,8 +69,12 @@ export class DocsHomePageComponent {
   private readonly ortakIslemlerService = inject(OrtakIslemlerService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private prioritiesRequest?: Subscription;
 
   protected readonly priorityDate = signal(this.getToday());
+  protected readonly priorityDateMode = signal('standard');
+  protected readonly priorityStartDate = signal(this.getToday());
+  protected readonly priorityEndDate = signal(this.getToday());
   protected readonly priorityWarehouseNoInput = signal('');
   protected readonly warehousePriorities = signal<HomeWarehousePrioritiesDto | null>(null);
   protected readonly prioritiesLoading = signal(false);
@@ -162,13 +166,23 @@ export class DocsHomePageComponent {
   }
 
   protected loadWarehousePriorities(): void {
+    this.prioritiesRequest?.unsubscribe();
     const date = this.priorityDate().trim();
+    const isDateRange = this.priorityDateMode() === 'range';
+    const startDate = this.priorityStartDate().trim();
+    const endDate = this.priorityEndDate().trim();
 
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    if (
+      isDateRange
+        ? !this.isValidPriorityDate(startDate) || !this.isValidPriorityDate(endDate) || startDate > endDate
+        : !this.isValidPriorityDate(date)
+    ) {
       this.prioritiesMessage.set({
         tone: 'error',
         title: 'Tarih hatalı',
-        text: 'Depo öncelikleri için geçerli bir tarih seçin.'
+        text: isDateRange
+          ? 'Geçerli başlangıç ve bitiş tarihlerini girin. Başlangıç, bitişten sonra olamaz.'
+          : 'Depo öncelikleri için geçerli bir tarih seçin.'
       });
       return;
     }
@@ -176,9 +190,9 @@ export class DocsHomePageComponent {
     this.prioritiesLoading.set(true);
     this.prioritiesMessage.set(null);
 
-    this.homeService
+    this.prioritiesRequest = this.homeService
       .getWarehousePriorities({
-        date,
+        ...(isDateRange ? { startDate, endDate } : { date }),
         warehouseNo: this.isAdminUser() ? this.toOptionalNumber(this.priorityWarehouseNoInput()) : null
       })
       .pipe(
@@ -207,6 +221,17 @@ export class DocsHomePageComponent {
   protected setPriorityDate(value: string): void {
     this.priorityDate.set(value);
     if (/^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
+      this.loadWarehousePriorities();
+    }
+  }
+
+  protected setPriorityDateMode(value: string): void {
+    this.prioritiesRequest?.unsubscribe();
+    this.priorityDateMode.set(value === 'range' ? 'range' : 'standard');
+    if (value === 'range') {
+      this.priorityStartDate.set(this.priorityDate());
+      this.priorityEndDate.set(this.priorityDate());
+    } else {
       this.loadWarehousePriorities();
     }
   }
@@ -251,7 +276,7 @@ export class DocsHomePageComponent {
     if (parsedRoute.pathname === '/stok-islemleri/stok-anomali-merkezi') {
       const endDate = this.warehousePriorities()?.date ?? this.priorityDate();
       if (!queryParams['startDate']) {
-        queryParams['startDate'] = this.resolveOperationalStartDate(endDate);
+        queryParams['startDate'] = this.warehousePriorities()?.startDate ?? this.resolveOperationalStartDate(endDate);
       }
       if (!queryParams['endDate']) {
         queryParams['endDate'] = endDate;
@@ -644,6 +669,15 @@ export class DocsHomePageComponent {
       : MINIMUM_OPERATIONAL_START_DATE;
   }
 
+  private isValidPriorityDate(value: string): boolean {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value === '9999-12-31') {
+      return false;
+    }
+
+    const parsed = new Date(`${value}T00:00:00Z`);
+    return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  }
+
   private getToday(): string {
     const now = new Date();
     const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
@@ -663,7 +697,7 @@ export class DocsHomePageComponent {
 
     if (typeof httpError.error === 'object' && httpError.error !== null) {
       const body = httpError.error as Record<string, unknown>;
-      const bodyMessage = body['message'] ?? body['title'] ?? body['detail'];
+      const bodyMessage = body['message'] ?? body['detail'] ?? body['title'];
 
       if (typeof bodyMessage === 'string' && bodyMessage.trim()) {
         return bodyMessage;

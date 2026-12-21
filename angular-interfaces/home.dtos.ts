@@ -2,6 +2,8 @@ export type HomeWarehousePrioritySeverity = 'critical' | 'warning' | 'info' | 'h
 
 export interface HomeWarehousePrioritiesHttpRequest {
   date?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
   warehouseNo?: number | null;
 }
 
@@ -31,6 +33,9 @@ export interface HomeQuickActionDto {
 
 export interface HomeWarehousePrioritiesDto {
   date: string;
+  startDate?: string;
+  endDate?: string;
+  isDateRange?: boolean;
   generatedAtUtc: string;
   warehouseNo: number | null;
   warehouseName: string | null;
