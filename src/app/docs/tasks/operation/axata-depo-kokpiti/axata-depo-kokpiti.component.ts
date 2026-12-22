@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { catchError, finalize, forkJoin, map, Observable, of } from 'rxjs';
@@ -24,6 +24,9 @@ import type {
   AxataSynchronizationManualDocumentCandidatesDto
 } from '../../../../core/api/module-services/entegrasyon-islemleri.service';
 import { EntegrasyonIslemleriService } from '../../../../core/api/module-services/entegrasyon-islemleri.service';
+import { AuthService } from '../../../../core/auth/services/auth.service';
+import { currentUserHasPermission, normalizePermissionCode } from '../../core/admin-warehouse.helpers';
+import { AxataReadRequests } from './axata-read-requests';
 
 type CockpitTab = 'actions' | 'documents' | 'overview' | 'trace' | 'performance' | 'fillrate' | 'capacity';
 type AxataOrderTaskCode = 'issued-warehouse-order-sync' | 'received-company-order-sync';
@@ -60,9 +63,14 @@ type DeliveryImportOutcome = {
   templateUrl: './axata-depo-kokpiti.component.html',
   styleUrl: './axata-depo-kokpiti.component.scss'
 })
-export class AxataDepoKokpitiComponent implements OnInit {
+export class AxataDepoKokpitiComponent implements OnInit, OnDestroy {
   private readonly api = inject(AxataWarehouseOperationsApiService);
   private readonly integrationApi = inject(EntegrasyonIslemleriService);
+  private readonly auth = inject(AuthService);
+  private readonly reads = new AxataReadRequests();
+  private actionWarnings: Record<'orders' | 'deliveries', string[]> = { orders: [], deliveries: [] };
+  readonly canReadIntegration = computed(() => this.hasIntegrationPermission('detail'));
+  readonly canTransfer = computed(() => this.hasIntegrationPermission('create'));
 
   activeTab: CockpitTab = 'actions';
   searchTerm = '';
@@ -146,11 +154,24 @@ export class AxataDepoKokpitiComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.loadOverview();
-    this.loadActionDesk();
+    if (this.canReadIntegration()) this.loadActionDesk();
+    else { this.activeTab = 'documents'; this.loadDocuments(); }
+  }
+
+  ngOnDestroy(): void { this.reads.clear(); }
+
+  private hasIntegrationPermission(action: 'detail' | 'create'): boolean {
+    const code = `entegrasyon-islemleri.axata-senkronizasyonu.${action}`;
+    const keys = [
+      ...this.auth.getTaskPermissionCodes('axata-senkronizasyonu'),
+      ...this.auth.getTaskPermissionKeys('axata-senkronizasyonu')
+    ].map(normalizePermissionCode);
+    return currentUserHasPermission(this.auth.currentUser(), code) ||
+      keys.includes(code) || keys.includes(action);
   }
 
   setTab(tab: CockpitTab): void {
+    if (tab === 'actions' && !this.canReadIntegration()) return;
     this.activeTab = tab;
     this.errorMessage.set(null);
     if (tab === 'documents' && !this.documents()) this.loadDocuments();
@@ -170,11 +191,11 @@ export class AxataDepoKokpitiComponent implements OnInit {
     if (this.activeTab === 'trace' && this.searchTerm.trim()) this.searchTrace();
   }
 
-  loadActionDesk(clearMessage: boolean = true): void {
-    this.actionLoading.set(true);
+  loadActionDesk(clearMessage: boolean = true, scope: 'all' | 'orders' | 'deliveries' = 'all'): void {
+    if (!this.canReadIntegration() || (this.actionLoading() && !this.reads.busy('actions'))) return;
     if (clearMessage) this.actionMessage.set(null);
-    forkJoin({
-      warehouseOrders: this.recoverActionSource(
+    this.reads.run('actions', `${this.actionDate}:${scope}`, () => forkJoin({
+      warehouseOrders: scope === 'deliveries' ? of(null) : this.recoverActionSource(
         this.integrationApi.getAxataManualDocumentCandidates('issued-warehouse-order-sync', {
           warehouseNo: 50,
           startDate: this.actionDate,
@@ -184,7 +205,7 @@ export class AxataDepoKokpitiComponent implements OnInit {
         }),
         'Depo siparişleri okunamadı'
       ),
-      companyOrders: this.recoverActionSource(
+      companyOrders: scope === 'deliveries' ? of(null) : this.recoverActionSource(
         this.integrationApi.getAxataManualDocumentCandidates('received-company-order-sync', {
           warehouseNo: 50,
           startDate: this.actionDate,
@@ -194,20 +215,18 @@ export class AxataDepoKokpitiComponent implements OnInit {
         }),
         'Firma siparişleri okunamadı'
       ),
-      deliveries: this.recoverActionSource(
+      deliveries: scope === 'orders' ? of(null) : this.recoverActionSource(
         this.integrationApi.previewAxataC01OutboundDeliveryImport(200, this.actionDate),
         'AXATA sevkleri okunamadı'
       )
-    })
-      .pipe(finalize(() => this.actionLoading.set(false)))
-      .subscribe({
-        next: ({ warehouseOrders, companyOrders, deliveries }: {
-          warehouseOrders: ActionSourceResult<AxataSynchronizationManualDocumentCandidatesDto>;
-          companyOrders: ActionSourceResult<AxataSynchronizationManualDocumentCandidatesDto>;
-          deliveries: ActionSourceResult<AxataOutboundDeliveryImportPreviewDto>;
+    }), ({ warehouseOrders, companyOrders, deliveries }: {
+          warehouseOrders: ActionSourceResult<AxataSynchronizationManualDocumentCandidatesDto> | null;
+          companyOrders: ActionSourceResult<AxataSynchronizationManualDocumentCandidatesDto> | null;
+          deliveries: ActionSourceResult<AxataOutboundDeliveryImportPreviewDto> | null;
         }) => {
-          const warehouseItems = warehouseOrders.data?.items ?? [];
-          const companyItems = companyOrders.data?.items ?? [];
+          const warehouseItems = warehouseOrders?.data?.items ?? [];
+          const companyItems = companyOrders?.data?.items ?? [];
+          if (scope !== 'deliveries') {
           this.orderCandidates.set([
             ...warehouseItems.map((item) => ({
               ...item,
@@ -220,7 +239,10 @@ export class AxataDepoKokpitiComponent implements OnInit {
               typeLabel: 'Alınan firma siparişi'
             }))
           ].sort((left, right) => left.documentReference.localeCompare(right.documentReference, 'tr')));
-          const deliveryItems = deliveries.data?.documents ?? [];
+          this.selectedOrderReferences.set(new Set());
+          }
+          const deliveryItems = deliveries?.data?.documents ?? [];
+          if (scope !== 'orders') {
           this.deliveryCandidates.set(deliveryItems.filter((item) =>
             this.isImportDeliveryAction(this.resolveDeliveryAction(item))
           ));
@@ -228,43 +250,52 @@ export class AxataDepoKokpitiComponent implements OnInit {
             const action = this.resolveDeliveryAction(item);
             return !this.isImportDeliveryAction(action) && action !== 'NoAction';
           }));
+          this.selectedDeliveryReferences.set(new Set());
+          }
           const hiddenOrderCount =
-            (warehouseOrders.data?.totalRecordCount ?? 0) + (companyOrders.data?.totalRecordCount ?? 0) -
-            (warehouseOrders.data?.returnedRecordCount ?? 0) - (companyOrders.data?.returnedRecordCount ?? 0);
+            (warehouseOrders?.data?.totalRecordCount ?? 0) + (companyOrders?.data?.totalRecordCount ?? 0) -
+            (warehouseOrders?.data?.returnedRecordCount ?? 0) - (companyOrders?.data?.returnedRecordCount ?? 0);
           const hiddenDeliveryCount = Math.max(
             0,
-            (deliveries.data?.totalFetchedDocumentCount ?? 0) - (deliveries.data?.returnedDocumentCount ?? 0)
+            (deliveries?.data?.totalFetchedDocumentCount ?? 0) - (deliveries?.data?.returnedDocumentCount ?? 0)
           );
-          const warnings = [warehouseOrders.warning, companyOrders.warning, deliveries.warning].filter(
-            (warning): warning is string => !!warning
-          );
-          if (hiddenOrderCount > 0) warnings.push(`${hiddenOrderCount} sipariş liste sınırının dışında kaldı.`);
-          if (hiddenDeliveryCount > 0) warnings.push(`${hiddenDeliveryCount} sevk liste sınırının dışında kaldı.`);
+          if (scope !== 'deliveries') {
+            this.actionWarnings.orders = [warehouseOrders?.warning, companyOrders?.warning].filter(
+              (warning): warning is string => !!warning
+            );
+            if (hiddenOrderCount > 0) this.actionWarnings.orders.push(`${hiddenOrderCount} sipariş liste sınırının dışında kaldı.`);
+          }
+          if (scope !== 'orders') {
+            this.actionWarnings.deliveries = deliveries?.warning ? [deliveries.warning] : [];
+            if (hiddenDeliveryCount > 0) this.actionWarnings.deliveries.push(`${hiddenDeliveryCount} sevk liste sınırının dışında kaldı.`);
+          }
+          const warnings = [...this.actionWarnings.orders, ...this.actionWarnings.deliveries];
           this.actionListWarning.set(warnings.length > 0
             ? `${warnings.join(' ')} Gelişmiş AXATA ekranından ayrıntılı kontrol edebilirsiniz.`
             : null);
-          this.selectedOrderReferences.set(new Set());
-          this.selectedDeliveryReferences.set(new Set());
-        },
-        error: (error: unknown) => this.handleActionError(error)
-      });
+        }, (error) => this.handleActionError(error),
+        () => this.actionLoading.set(this.reads.busy('actions')));
   }
 
   toggleOrder(item: ActionOrderCandidate): void {
+    if (!this.canTransfer() || this.actionLoading()) return;
     this.selectedOrderReferences.update((current) => this.toggleSetValue(current, this.orderKey(item)));
   }
 
   toggleDelivery(item: IAxataOutboundDeliveryImportDocumentApiDto): void {
+    if (!this.canTransfer() || this.actionLoading()) return;
     this.selectedDeliveryReferences.update((current) => this.toggleSetValue(current, this.deliveryKey(item)));
   }
 
   toggleAllOrders(): void {
+    if (!this.canTransfer() || this.actionLoading()) return;
     const visible = this.filteredOrderCandidates();
     const allSelected = visible.length > 0 && visible.every((item) => this.isOrderSelected(item));
     this.selectedOrderReferences.set(allSelected ? new Set() : new Set(visible.map((item) => this.orderKey(item))));
   }
 
   toggleAllDeliveries(): void {
+    if (!this.canTransfer() || this.actionLoading()) return;
     const visible = this.filteredDeliveryCandidates();
     const allSelected = visible.length > 0 && visible.every((item) => this.isDeliverySelected(item));
     this.selectedDeliveryReferences.set(allSelected ? new Set() : new Set(visible.map((item) => this.deliveryKey(item))));
@@ -394,7 +425,7 @@ export class AxataDepoKokpitiComponent implements OnInit {
   }
 
   reconcileDelivery(item: IAxataOutboundDeliveryImportDocumentApiDto): void {
-    if (!this.canReconcileDelivery(item)) return;
+    if (!this.canTransfer() || this.actionLoading() || !this.canReconcileDelivery(item)) return;
     this.actionLoading.set(true);
     this.actionMessage.set(null);
     this.deliveryImportResults.set([]);
@@ -406,6 +437,7 @@ export class AxataDepoKokpitiComponent implements OnInit {
   }
 
   dispatchSelectedOrders(): void {
+    if (!this.canTransfer() || this.actionLoading()) return;
     const selected = this.orderCandidates().filter((item) => this.isOrderSelected(item));
     if (!selected.length) {
       this.actionMessage.set("AXATA'ya gönderilecek en az bir sipariş seçin.");
@@ -439,7 +471,7 @@ export class AxataDepoKokpitiComponent implements OnInit {
         ));
 
     forkJoin(operations)
-      .pipe(finalize(() => this.actionLoading.set(false)))
+      .pipe(finalize(() => this.actionLoading.set(this.reads.busy('actions'))))
       .subscribe((results: DispatchGroupOutcome[]) => {
         const succeeded = results.reduce((sum, item) => sum + (item.result?.succeededDocumentCount ?? 0), 0);
         const failed = results.reduce(
@@ -456,11 +488,14 @@ export class AxataDepoKokpitiComponent implements OnInit {
           `${succeeded} sipariş AXATA'ya gönderildi, ${failed} sipariş hata aldı.` +
             (failureText ? ` ${failureText}` : '')
         );
-        this.loadActionDesk(false);
+        this.invalidateOperationalReads();
+        this.actionLoading.set(false);
+        this.loadActionDesk(false, 'orders');
       });
   }
 
   importSelectedDeliveries(): void {
+    if (!this.canTransfer() || this.actionLoading()) return;
     const selected = this.deliveryCandidates().filter((item) => this.isDeliverySelected(item));
     if (!selected.length) {
       this.actionMessage.set('Mikro’ya aktarılacak en az bir sevk seçin.');
@@ -496,12 +531,16 @@ export class AxataDepoKokpitiComponent implements OnInit {
       .subscribe({
         next: (response: AxataOutboundDeliveryImportExecuteDto) => {
           const result = response.results?.[0];
+          const success = response.failedDocumentCount === 0 &&
+            response.succeededDocumentCount > 0 && !!result &&
+            (result.createdMovementLineCount > 0 || result.acknowledged === true);
+          const failure = response.failures?.map((item) => item.errorMessage).filter(Boolean).join(' | ');
           results.push({
-            success: true,
+            success,
             reference,
-            message: result?.message || (result?.movementDocumentNo
+            message: success ? result.message || (result.movementDocumentNo
               ? `Mikro evrakı: ${result.movementDocumentNo}`
-              : 'İşlem tamamlandı.')
+              : 'İşlem tamamlandı.') : failure || 'Aktarım doğrulanamadı. Evrak izini kontrol edin; yeniden göndermeyin.'
           });
           this.importDeliveryQueue(selected, index + 1, results);
         },
@@ -521,13 +560,13 @@ export class AxataDepoKokpitiComponent implements OnInit {
     const failureText = results
       .filter((item) => !item.success)
       .slice(0, 3)
-      .map((item) => `${item.reference}: ${this.extractErrorDetail(item.error)}`)
+      .map((item) => `${item.reference}: ${item.message || this.extractErrorDetail(item.error)}`)
       .join(' | ');
     this.actionMessage.set(
       `${succeeded} sevk Mikro’ya aktarıldı, ${failed} sevk hata aldı.` + (failureText ? ` ${failureText}` : '')
     );
-    this.loadActionDesk(false);
-    this.loadOverview();
+    this.invalidateOperationalReads();
+    this.loadActionDesk(false, 'deliveries');
   }
 
   loadDocuments(resetPage: boolean = true): void {
@@ -545,8 +584,7 @@ export class AxataDepoKokpitiComponent implements OnInit {
     }
 
     if (resetPage) this.documentSkip = 0;
-    this.beginRequest();
-    this.api.getDocuments({
+    const query = {
       startDate: this.documentStartDate,
       endDate: this.documentEndDate,
       documentType: this.documentType === 'all' ? null : this.documentType,
@@ -554,12 +592,9 @@ export class AxataDepoKokpitiComponent implements OnInit {
       searchTerm: this.documentSearchTerm.trim() || null,
       skip: this.documentSkip,
       take: 500
-    })
-      .pipe(finalize(() => this.loading.set(false)))
-      .subscribe({
-        next: (data: AxataWarehouseDocumentList) => this.documents.set(data),
-        error: (error: unknown) => this.handleError(error)
-      });
+    };
+    this.loadRead<AxataWarehouseDocumentList>('documents', JSON.stringify(query),
+      () => this.api.getDocuments(query), (data) => this.documents.set(data));
   }
 
   previousDocumentPage(): void {
@@ -582,14 +617,8 @@ export class AxataDepoKokpitiComponent implements OnInit {
   }
 
   loadOverview(): void {
-    this.beginRequest();
-    this.api
-      .getOverview(null, this.selectedDate)
-      .pipe(finalize(() => this.loading.set(false)))
-      .subscribe({
-        next: (data: AxataWarehouseOverview) => this.overview.set(data),
-        error: (error: unknown) => this.handleError(error)
-      });
+    this.loadRead<AxataWarehouseOverview>('overview', this.selectedDate,
+      () => this.api.getOverview(null, this.selectedDate), (data) => this.overview.set(data));
   }
 
   searchTrace(): void {
@@ -598,15 +627,9 @@ export class AxataDepoKokpitiComponent implements OnInit {
       this.errorMessage.set('Sipariş, irsaliye veya sevk numarası girin.');
       return;
     }
-    this.beginRequest();
     this.traceResult.set(null);
-    this.api
-      .getTrace(term)
-      .pipe(finalize(() => this.loading.set(false)))
-      .subscribe({
-        next: (data: AxataDocumentTrace) => this.traceResult.set(data),
-        error: (error: unknown) => this.handleError(error)
-      });
+    this.loadRead<AxataDocumentTrace>('trace', term,
+      () => this.api.getTrace(term), (data) => this.traceResult.set(data));
   }
 
   traceOrder(orderNo: string): void {
@@ -617,42 +640,36 @@ export class AxataDepoKokpitiComponent implements OnInit {
 
   loadPerformance(): void {
     if (!this.validateReportDates()) return;
-    this.beginRequest();
-    this.api
-      .getPickingPerformance(this.reportStartDate, this.reportEndDate)
-      .pipe(finalize(() => this.loading.set(false)))
-      .subscribe({
-        next: (data: AxataPickingPerformance) => this.performance.set(data),
-        error: (error: unknown) => this.handleError(error)
-      });
+    this.loadRead<AxataPickingPerformance>('performance', `${this.reportStartDate}:${this.reportEndDate}`,
+      () => this.api.getPickingPerformance(this.reportStartDate, this.reportEndDate),
+      (data) => this.performance.set(data));
   }
 
   loadFillRate(): void {
     if (!this.validateReportDates()) return;
-    this.beginRequest();
-    this.api
-      .getFillRate(this.reportStartDate, this.reportEndDate)
-      .pipe(finalize(() => this.loading.set(false)))
-      .subscribe({
-        next: (data: AxataFillRate) => this.fillRate.set(data),
-        error: (error: unknown) => this.handleError(error)
-      });
+    this.loadRead<AxataFillRate>('fillrate', `${this.reportStartDate}:${this.reportEndDate}`,
+      () => this.api.getFillRate(this.reportStartDate, this.reportEndDate),
+      (data) => this.fillRate.set(data));
   }
 
   loadCapacity(): void {
-    this.beginRequest();
-    this.api
-      .getCapacity()
-      .pipe(finalize(() => this.loading.set(false)))
-      .subscribe({
-        next: (data: AxataCapacity) => this.capacity.set(data),
-        error: (error: unknown) => this.handleError(error)
-      });
+    this.loadRead<AxataCapacity>('capacity', 'current',
+      () => this.api.getCapacity(), (data) => this.capacity.set(data));
   }
 
-  private beginRequest(): void {
-    this.loading.set(true);
+  private loadRead<T>(channel: string, key: string, load: () => Observable<T>, receive: (data: T) => void): void {
     this.errorMessage.set(null);
+    this.reads.run(channel, key, load, receive, (error) => this.handleError(error),
+      () => this.loading.set(['documents', 'overview', 'trace', 'performance', 'fillrate', 'capacity']
+        .some((name) => this.reads.busy(name))));
+  }
+
+  private invalidateOperationalReads(): void {
+    for (const channel of ['overview', 'documents', 'performance', 'fillrate']) this.reads.cancel(channel);
+    this.overview.set(null);
+    this.documents.set(null);
+    this.performance.set(null);
+    this.fillRate.set(null);
   }
 
   private validateReportDates(): boolean {

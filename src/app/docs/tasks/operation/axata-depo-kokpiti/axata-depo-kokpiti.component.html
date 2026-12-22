@@ -30,6 +30,7 @@
     </div>
 
     <div class="header-actions">
+      @if (canReadIntegration()) {
       <a
         routerLink="/docs/api/axata-senkronizasyonu"
         class="advanced-link"
@@ -38,6 +39,7 @@
         <i class="fa fa-sliders" aria-hidden="true"></i>
         <span>Gelişmiş AXATA Ekranı</span>
       </a>
+      }
       <button
         type="button"
         class="refresh-btn"
@@ -53,6 +55,7 @@
 
   <!-- Segmented Navigation Tabs -->
   <nav class="cockpit-tabs" aria-label="AXATA depo kokpiti bölümleri">
+    @if (canReadIntegration()) {
     <button type="button" [class.active]="activeTab === 'actions'" (click)="setTab('actions')">
       <i class="fa fa-bolt" aria-hidden="true"></i>
       <span>Kolay İşlem Masası</span>
@@ -65,6 +68,7 @@
         </span>
       }
     </button>
+    }
     <button type="button" [class.active]="activeTab === 'documents'" (click)="setTab('documents')">
       <i class="fa fa-file-lines" aria-hidden="true"></i>
       <span>AXATA Evrakları</span>
@@ -108,7 +112,7 @@
   }
 
   <!-- TAB 1: KOLAY İŞLEM MASASI -->
-  @if (activeTab === 'actions') {
+  @if (activeTab === 'actions' && canReadIntegration()) {
     <div class="action-toolbar">
       <div class="toolbar-field-group">
         <div class="field-item">
@@ -241,6 +245,7 @@
                   <input
                     type="checkbox"
                     title="Tümünü seç / bırak"
+                    [disabled]="!canTransfer() || actionLoading()"
                     [checked]="filteredOrderCandidates().length > 0 && selectedOrderReferences().size === filteredOrderCandidates().length"
                     (change)="toggleAllOrders()"
                   />
@@ -264,6 +269,7 @@
                     <input
                       type="checkbox"
                       [checked]="isOrderSelected(item)"
+                      [disabled]="!canTransfer() || actionLoading()"
                       (change)="toggleOrder(item)"
                     />
                   </td>
@@ -292,6 +298,7 @@
           <div class="footer-meta">
             <span>Seçili Miktar: <strong>{{ selectedOrderQuantity() | number:'1.0-3' }}</strong></span>
           </div>
+          @if (canTransfer()) {
           <button
             type="button"
             class="command-button primary"
@@ -301,6 +308,7 @@
             <i class="fa fa-paper-plane" aria-hidden="true"></i>
             <span>Seçilen {{ selectedOrderReferences().size }} Siparişi Terminale Gönder</span>
           </button>
+          }
         </div>
       </article>
 
@@ -329,6 +337,7 @@
                     type="checkbox"
                     title="Tümünü seç / bırak"
                     [checked]="filteredDeliveryCandidates().length > 0 && selectedDeliveryReferences().size === filteredDeliveryCandidates().length"
+                    [disabled]="!canTransfer() || actionLoading()"
                     (change)="toggleAllDeliveries()"
                   />
                 </th>
@@ -351,6 +360,7 @@
                     <input
                       type="checkbox"
                       [checked]="isDeliverySelected(item)"
+                      [disabled]="!canTransfer() || actionLoading()"
                       (change)="toggleDelivery(item)"
                     />
                   </td>
@@ -384,6 +394,7 @@
           <div class="footer-meta">
             <span>Seçili Miktar: <strong>{{ selectedDeliveryQuantity() | number:'1.0-3' }}</strong></span>
           </div>
+          @if (canTransfer()) {
           <button
             type="button"
             class="command-button success"
@@ -393,6 +404,7 @@
             <i class="fa fa-truck-fast" aria-hidden="true"></i>
             <span>Seçilen {{ selectedDeliveryReferences().size }} Sevki Mikro'ya Aktar</span>
           </button>
+          }
         </div>
       </article>
     </section>
@@ -490,7 +502,7 @@
                   <td class="wrap-cell text-muted">{{ item.warning || '-' }}</td>
                   <td class="col-actions">
                     <div class="row-action-group">
-                      @if (canReconcileDelivery(item)) {
+                      @if (canTransfer() && canReconcileDelivery(item)) {
                         <button
                           type="button"
                           class="btn-action primary"

@@ -102,7 +102,11 @@ Bu tablo su anlama gelir:
 - C01/C02/G01/G02 siparis dispatch task'lari zamanli/canli calismada `Special1=1` olan kaynak siparis satirlarini tekrar aday yapmaz; AXATA basarili donerse kaynak sipariste `Special1=1` bayragi atilir.
 - C01 ve C02 siparis dispatch taramalari belge tarihinin yaninda Mikro olusturma/son guncelleme tarihini de dikkate alir. Boylece eski is tarihli fakat bugun yazilan siparis aday listesinden kacmaz.
 - C01, C02, G01 ve G02 dispatch belge bazinda yalitilir: tek belgenin hatasi ayni turdaki diger belgelerin gonderimini durdurmaz. Veri sorunu olan belge kontrollu aralikla yeniden denenirken saglam belgeler devam eder. Ayni hareket kodu ve belge AXATA `ENT000` icinde varsa ikinci WCF gonderimi yapilmaz; yalniz Mikro gonderim bayragi uzlastirilir.
+- Basarili C01/C02/G01/G02 siparis gonderimleri Belge Akis Takibine `AxataOrderSent` olarak yazilir. Basarili C01/C02/C03/C4/G01/G02 AXATA -> Mikro islemleri de `AxataDocumentImported` adimiyla ve AXATA dis belge numarasiyla kaydedilir. Basarisiz yazimlar basarili belge olusturmus gibi akisa eklenmez.
+- Worker siparis gonderimi ve genel aktarim icin bagimsiz kuyruklar kullanir. C01/C02/G01/G02 siparis gonderim kuyrugu varsayilan olarak dort tuketiciyle calisir; her siparis akisi diger hareket turunun bitmesini beklemez. Sevk/mal kabul donusleri ile firma/urun master gorevleri genel hatta calisir.
+- Genel hatta sevk ve mal kabul donusleri firma/urun master gorevlerinden once calistirilir. Tek bir AXATA isi `JobTimeoutMinutes` suresini asarsa basarisiz kapatilir; boylece ayni hattaki siradaki belgeler saatlerce beklemez. Varsayilan ve production degeri 10 dakikadir.
 - C01/C02/C03/C4/G01/G02/DynamicCensus import tarafinda eski worker'a gore daha guvenli sira vardir: once Mikro yazilir, sonra istenirse AXATA ack atilir.
+- C01/C02/C03/C4 ve G02 listelerinde AXATA basligi olusmus fakat teslimat satiri/miktari henuz olusmamis kayitlar batch kotasini tuketmez ve hata sayilmaz. Satirlar olustugunda sonraki turda otomatik islenir. Iptal edilmis outbound belgeler, bos olsalar bile AXATA tamamlanma onayi icin islenmeye devam eder.
 - Manuel body endpointleri kaldirilmamistir; operasyonel kurtarma ve elle gelen AXATA body verisi icin kullanilmaya devam eder.
 
 ## Yonalimlar
@@ -153,7 +157,7 @@ Sube hedef depo `50` olacak sekilde depo sevki veya depo iadesi olusturdugunda A
 6. Merkez depo fiziksel kabul yaptiginda AXATA `ENT016_MST/ENT016` G02 teslimat kaydi olusur.
 7. `g02-inbound-delivery-import` mevcut Mikro bekleyen sevk/iade fisini kabul eder, gercek kabul miktarlarini ve bagli siparisin `ssip_teslim_miktar`/`ssip_kapat_fl` alanlarini gunceller; bundan sonra AXATA kaydini tamamlandi olarak isaretler.
 
-Normal sevk ile depo iadesinin AXATA giris yonu aynidir. Mikro hareketinde normal sevk `sth_normal_iade=0`, depo iadesi `sth_normal_iade=1` olarak ayrilir. `C03` bu terminal create akisinin devam adimi degildir; AXATA kaynakli ayri/legacy depo iadesi importudur.
+Normal sevk ile depo iadesinin AXATA giris yonu aynidir. Mikro hareketinde normal sevk `sth_normal_iade=0`, depo iadesi `sth_normal_iade=1` olarak ayrilir. `C03` bu terminal create akisinin devam adimi degildir; AXATA kaynakli ayri/legacy firma iadesi importudur.
 
 UI/terminal bu otomasyonu kullaniciya ikinci bir kaydetme isi olarak gostermemelidir. Kullanici yalniz sevk veya iadeyi kaydeder; `F50` siparisinin uretilmesi, G02 dispatch ve sonraki mal kabul worker sorumlulugudur. Belge Akis Takibi'nde bu adimlar izlenebilir, ancak normal islem icin manuel dispatch butonu gerekmez.
 
@@ -253,9 +257,9 @@ Ana servisler:
 - `AxataSynchronizationService`
   - Overview, preview, job queue ve manual document operasyonlarini koordine eder.
 - `AxataSynchronizationQueue`
-  - In-memory job queue.
+  - Siparis dispatch ve genel aktarim icin birbirinden bagimsiz in-memory kuyruklar.
 - `AxataSynchronizationWorker`
-  - Queue'daki job'lari calistiran hosted service.
+  - Siparis dispatch hatti ile genel aktarim hattini eszamanli calistiran hosted service.
 - `AxataSynchronizationScheduler`
   - Config ile acilan periyodik task tetikleyici. Zamanlanmis isler, kullanici
     oturumuna bagli olmayan sabit servis kimligiyle kuyruga girer; boylece
@@ -559,6 +563,8 @@ Import:
 
 - `take`, `continueOnError`, `acknowledge` alir.
 - Uygun C01 teslimatlarini Mikro depolar arasi sevk fisine cevirir.
+- Mikro siparisi silinmis fakat AXATA'da pozitif, iptal olmayan fiziksel cikis satirlari bulunan belge de aktarilabilir. Bu yolda yeni siparis acilmaz, siparis teslim miktari guncellenmez ve sevk satirlari siparis GUID'i olmadan yazilir.
+- Siparissiz kurtarma evraki `sth_belge_no=C01-{AXATA sequence}` izi ve ayni sequence'ten uretilen sabit `ClientRequestId` ile tekrar calismaya karsi korunur.
 - Mikro fis tarihi import gunudur. AXATA `ENT006.S06ITAR` dun/onceki gun olsa bile Mikro `STOK_HAREKETLERI.sth_tarih` ve `sth_belge_tarih` backendin Mikro'ya yazdigi gun olarak set edilir.
 - `acknowledge=true` ise Mikro yazim basarili olduktan sonra `updIntegrationTableAsync` ile `ENT006.S06STAT=1` yapar.
 - Mikro sevk linki zaten varsa duplicate fis acmaz; uygun durumda sadece ack atabilir.
@@ -568,14 +574,14 @@ Belge bazli rescue:
 - `sentWarehouseOrdersMissingMikroShipments` listesindeki `documentSerie/documentOrderNo` ile calisir.
 - AXATA ana servisten `OrderNumber=seri.sira`, `MovementType=C01` ile teslimat detayini arar.
 - `status` verilmezse once `0`, sonra `1` denenir.
-- AXATA teslimat satirlari Mikro siparis satirlariyla guvenli eslesirse ve teslim miktari Mikro kalan siparis miktarini asmazsa Mikro sevk fisi olusturur.
+- AXATA teslimat satirlari Mikro siparis satirlariyla guvenli eslesirse Mikro sevk fisi olusturur. Siparis silinmisse depo/stok/miktar imzasi ve AXATA sequence duplicate kontrolunden sonra siparis baglantisiz kurtarma yolu kullanilir.
 - `sentWarehouseOrdersWithShipmentDifferences` listesindeki belgeler kismi sevk/satir farki uyarisi olarak incelenir; otomatik rescue/import butonu burada acilmaz.
 - POST body: `{ "status": "1", "acknowledge": false }`; `acknowledge` default olarak kapali tutulmalidir.
 
 Guvenli sira:
 
 1. AXATA pending delivery okunur.
-2. Mikro siparis satiri ve depo uyumu dogrulanir.
+2. Mikro siparis satiri ve depo uyumu dogrulanir; siparis silinmisse mevcut Mikro sevk izi depo/stok/miktar bazinda aranir.
 3. Mikro sevk fisi yazilir.
 4. Link/kalan miktar kontrolleri tamamlanir.
 5. Istenirse AXATA ack atilir.
@@ -770,8 +776,10 @@ Davranis:
 - Mevcut calisma profilinde tum `MikroWriteRouting` rotalari `Database` degerindedir. Worker insert, update, isaretleme ve silme islemlerinde dogrudan Mikro DB transaction yolunu kullanir; Mikro API yolu kodda desteklenmeye devam eder ancak konfigurasyonla yeniden acilmadikca calismaz.
 - Firma ve urun master gorevleri her turda tum katalogu gondermez. `ChangeLookbackMinutes` icinde yeni veya degismis kayitlari secer; urun aktarimi `BatchSize` kadar kodu bir sorgu paketinde isler.
 - C02 firma siparisleri eski worker ile ayni bicimde tum depolardan taranir. C01, G01 ve G02 siparis gorevleri merkez depo `50` kapsaminda calisir.
-- C02 firma sevki, C03 depo iadesi ve C4 firma iadesi Mikro stok hareketi sira numarasi `sth_evraktip + sth_evrakno_seri` benzersiz evreninden uretilir; hareket/iade turune gore tekrar eden sira olusturulmaz.
+- C01/C02/G01/G02 siparis gonderimleri agir AXATA -> Mikro import ve master gorevlerinden ayri kuyrukta, varsayilan dort tuketiciyle calisir. Scheduler ayni task icin ikinci aktif job olusturmaz; belge bazli idempotency kontrolleri korunur.
+- C02 firma sevki, C03 legacy firma iadesi ve C4 legacy 50 -> 51 depo transferi Mikro stok hareketi sira numarasi `sth_evraktip + sth_evrakno_seri` benzersiz evreninden uretilir; hareket/iade turune gore tekrar eden sira olusturulmaz. C4, tip 2 sevk fisidir; tip 17 nakliye/mal kabul akisi degildir.
 - AXATA'dan Mikro'ya donuslerde yalniz bekleyen durumdaki kayitlar okunur. Mikro yazimi basarili olduktan sonra AXATA status alani tamamlandi olarak isaretlenir; Mikro yazimi veya eslesme basarisizsa acknowledge yapilmaz ve kayit sonraki tur icin bekler.
+- Yalniz basligi bulunan C01/C02/C03/C4/G02 kayitlari hazir belge sayilmaz. Bunlar hata/deferred kaydi olusturmaz ve gercek satirli belgelerin `BatchSize` sinirinin disinda kalmasina neden olmaz.
 
 ### Eski Worker'dan Gecis
 
@@ -859,6 +867,8 @@ UI su ayrimi net yapmalidir:
 - C02 import `CompanyMovement` yazma rotasina uyar: `Database` modunda DB transaction, `MikroApi` modunda `IrsaliyeKaydetV2` calisir. UI ayni endpointi kullanir; mod secimi backend config isidir.
 - C03/C4 legacy importlar su an DB yazimidir; Mikro API kontrati netlesmeden `MikroWriteRouting` ile API yoluna alinmamalidir.
 - G01 icin `live/axata/inbound-atf/g01/*`, G02 icin `live/axata/inbound-deliveries/g02/*` route'lari kullanilmalidir.
+- G01 duplicate kontrolundeki `sth_sip_uid` listeleri en fazla 500 GUID'lik parcalarla sorgulanir ve her parcanin suresi olculur. `docs/UYGULAMA_INDEXLERI.sql` katalogu bu ana sorgu icin dar, filtreli `sth_sip_uid` indeksini tanimlar. Satir izi icin ikinci bir genis indeks eklenmez; 220 milyondan fazla satirli tabloda olusturma ve yazma maliyeti kazancindan yuksek bulunmustur.
+- C02/C03/C4 legacy hareketleri ve DynamicCensus `Database` yazimlari `MikroWriteBatching:AxataEnabled=true` iken merkezi tek-satir trigger writer'ini kullanir. AXATA ack ancak Mikro transaction'i tamamlandiktan sonra atilir.
 
 ## Bilinen Sinirlar
 
@@ -868,6 +878,7 @@ UI su ayrimi net yapmalidir:
 - Urun master task'i `Live` modunda `ENT004`, `ENT003_List` ve `ENT004_UNIT_List` iceren `addSKUMaster` paketlerini canli gonderir.
 - C01 ve G02 belge bazli rescue vardir; C02/C03/C4/G01 icin AXATA belge numarasi ile tek belge fetch/import endpoint'i yoktur.
 - C01 audit/panel iki ayri eksigi ayirir: gercekten Mikro sevk/link yoksa C01 import/rescue calistirilabilir; Mikro sipariste `ssip_teslim_miktar` doluysa veya mevcut sevk fisi bulunuyorsa otomatik import kapatilir ve belge manuel link/evrak izi incelemesine dusurulur.
+- Mikro siparisi sonradan silinmis C01 belgesinde AXATA fiziksel cikisi kaybolmaz: mevcut sevk yoksa `ImportWithoutOrder`, mevcut sevk varsa `ReconcileAndAcknowledge`, ayni sequence farkli icerikle bulunursa `InspectOnly` karari doner.
 - `AXATA teslim miktari Mikro siparis kalan miktarindan buyuk` hatasi genelde siparis teslim miktari zaten kapanmisken ayni AXATA sevkini tekrar Mikro'ya cevirmeye calismak anlamina gelir. Bu durumda ikinci sevk basilmamali; mevcut Mikro evragi ve `STOK_HAREKETLERI_EK.sth_subesip_uid` linki kontrol edilmelidir.
 - Mevcut C01 Mikro sevk aramasi performans icin `STOK_HAREKETLERI` uzerinde tarih, depo, hareket tipi ve stok kodu ile daraltilir; bellek tarafinda once aciklama=siparis no, sonra ayni stok/miktar imzasi eslestirilir. Pencere siparis tarihinden 1 gun once baslar ve 7 gun sonrasina kadar bakar.
 - EXT `getViewDataAsync` tabanli DynamicCensus import vardir; kalici inbox/retry tablosu yoktur.
@@ -900,6 +911,73 @@ Canli AXATA dogrulamasi icin sahada kontrol edilmesi gerekenler:
 - `company-receiving-sync` dispatch XML'inde `S13HKOD = G01`.
 - C01 audit ile manual candidates'in ayni `ssip_cikdepo` evrenine bakmasi.
 - C01 importta ack'in Mikro yazim basarisindan sonra atilmasi.
+
+## AXATA Depo Kokpiti
+
+`GET /api/operasyon-islemleri/axata-depo-operasyonlari/documents` endpointi AXATA canli
+veritabanindaki siparis, sevk ve mal kabul evraklarini ortak bir salt okunur listede sunar.
+Tarih araligi en fazla 31 gun, sayfa boyutu en fazla 500 kayittir. Evrak tipi, hareket tipi,
+durum ve serbest arama filtreleri desteklenir. Merkez depoya yonelmis ve henuz tamamlanmamis
+sevkler `isInTransit=true` olarak isaretlenir.
+
+Filtreler ve toplam kayit sayisi SQL tarafinda, sayfalama oncesinde hesaplanir. Evrak turu
+basina 5000 kayit kesintisi yoktur. Satir sayisi ve miktar detaylari yalniz secilen sayfanin
+basliklari icin okunur. Arama `%`, `_` ve `[` karakterlerini joker olarak degil, metin olarak arar.
+
+Karsilama orani raporu ozet, magaza ve eksik SKU sonuclarini tek `GROUPING SETS` sorgusuyla
+uretir; coklu sevk miktari her siparis satirinda siparis miktarina ustten sinirlanmaya devam eder.
+Performans ve karsilama raporlari firma, depo ve filtre bazinda 30 saniye bellekten sunulabilir.
+`metadata.generatedAtUtc` gercek uretim zamanini korur; bu onbellek aktarim veya ack kararinda kullanilmaz.
+Liste ve karsilama sorgulari `Debug` seviyesinde sure ve sonuc kayit sayilarini loglar.
+Bu sayilar SQL mantiksal/fiziksel okuma olcumu degildir; canli IO ve plan karsilastirmasi ayrica yapilmalidir.
+
+C01 onizleme cevabindaki `mikroCheckState` gercek Mikro eslesme sonucunu, `allowedAction` ise
+arayuzun gosterebilecegi guvenli islemi belirtir:
+
+- `ImportToMikro`: Mikro sevk fisi olusturulabilir.
+- `ImportWithoutOrder`: Mikro siparisi silinmistir; AXATA fiziksel cikisi otomatik yeni siparis acilmadan ve teslim miktari guncellenmeden sevk fisine cevrilebilir.
+- `ReconcileAndAcknowledge`: Mikro sevk linki satir ve miktar bazinda vardir; duplicate fis
+  olusturulmadan AXATA kuyrugu kapatilabilir.
+- `InspectOnly`: Otomatik yazma veya ack yapilmaz; kullanici evraki inceler.
+- `NoAction`: AXATA ve Mikro zaten senkron durumdadir.
+
+Angular bu karari hata metninden tahmin etmez. Iptal, sifir miktar, kayip siparis veya satir
+uyusmazligi bulunan evraklarda tek tikla ack acilmaz. Canli rampa yuklemeleri, toplama loglari,
+ENT006 kuyruk kayitlari, inbound detaylari, eksik SKU listesi, bolge performansi ve stok yeri
+tipleri de mevcut API cevaplarindan ekranda gosterilir.
+
+### Kokpit Veri Tutarliligi
+
+- Mikro'ya yazma veya AXATA kuyrugunu kapatma karari veren sorgular kirli okuma ile
+  calistirilmaz. Henuz commit edilmemis, yarim veya iki kez gorunebilen evraklara gore aksiyon
+  acilmamasi temel kuraldir.
+- Kokpit sorgulari AXATA ve Mikro kaynaklarina salt okunur baglanir; liste ve rapor ekranlari
+  hicbir evrak durumunu kendiliginden degistirmez.
+- Evrak ekranindaki `Bugun` ve `Dun` secimleri tek gun, `Son 7 Gun` secimi bugun dahil yedi
+  takvim gunu getirir. API en fazla 31 gunluk araligi kabul eder.
+- Yuzde gostergeleri ekranda `0-100` araliginda sinirlanir. Ham oran metni degistirilmez; kaynak
+  veride 100 ustu veya negatif bir deger varsa tablo degeri inceleme icin aynen korunur.
+- Toplu C01 aktarimi ayni seri/sira ile gelen farkli AXATA kayitlarini `axataSequenceNo` ile
+  ayirir ve Mikro yazimlarini sirali calistirir.
+
+Kokpit Angular ekraninda iki farkli amac ayni sayfada fakat ayri sekmelerde tutulur:
+
+1. `Kolay Islem Masasi`: Guvenli yazma ve kurtarma aksiyonlari.
+2. `AXATA Evraklari`, `Canli Operasyon`, `Evrak Izleme` ve rapor sekmeleri: Salt okunur izleme.
+
+Kolay islem masasinin aday/preview okumasi mevcut `entegrasyon-islemleri.axata-senkronizasyonu.detail`,
+aktarim butonlari ve handler'lari ise `.create` yetkisini kullanir. Kokpit liste yetkisi tek basina
+aktarim izni vermez; entegrasyon okuma yetkisi olmayan kullanici salt okunur evrak sekmesinden baslar.
+HTTP 200 tek basina basari degildir: UI `failedDocumentCount`, `succeededDocumentCount` ve ilgili
+sonucun yazim/ack teyidini kontrol eder. Bos, yalniz atlanan veya basarisiz cevap basari sayilmaz.
+Mevcut Mikro fisi icin yalniz AXATA ack'i tamamlanan, basari sayaci ve ack teyidi bulunan uzlastirma basarilidir.
+Siparis gonderiminden sonra yalniz siparis adaylari, C01 aktarimindan sonra yalniz sevk adaylari
+yenilenir. Eski ozet/evrak listesi gecersizlenir ve ilgili sekme acilinca yeniden okunur.
+Ayni filtreyle devam eden okuma tekrar baslatilmaz; filtre degisince onceki okuma iptal edilir.
+Bu iptal davranisi belge yazimlarina uygulanmaz. Canli operasyon ozeti sekme ilk acildiginda okunur.
+
+Bu ayrim sayesinde kullanici bir rapor satirini incelemeyi, Mikro'ya evrak yazma veya AXATA
+kuyrugunu kapatma islemiyle karistirmaz.
 
 ## Sonraki Faz Onerisi
 

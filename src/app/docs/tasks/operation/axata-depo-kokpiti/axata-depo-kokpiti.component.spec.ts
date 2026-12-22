@@ -1,12 +1,14 @@
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
+import { AuthService } from '../../../../core/auth/services/auth.service';
+import { provideRouter } from '@angular/router';
 
 import { AxataWarehouseOperationsApiService } from '../../../../core/api/module-services/axata-depo-operasyonlari.service';
 import { EntegrasyonIslemleriService } from '../../../../core/api/module-services/entegrasyon-islemleri.service';
 import { AxataDepoKokpitiComponent } from './axata-depo-kokpiti.component';
 
 describe('AxataDepoKokpitiComponent', () => {
-  function createComponent(options?: { deliveryError?: boolean; deliveries?: unknown[] }): {
+  function createComponent(options?: { deliveryError?: boolean; deliveries?: unknown[]; read?: boolean; write?: boolean }): {
     component: AxataDepoKokpitiComponent;
     integrationApi: jasmine.SpyObj<EntegrasyonIslemleriService>;
     warehouseApi: jasmine.SpyObj<AxataWarehouseOperationsApiService>;
@@ -64,6 +66,15 @@ describe('AxataDepoKokpitiComponent', () => {
 
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: {
+          currentUser: () => null,
+          getTaskPermissionCodes: () => [
+            ...(options?.read === false ? [] : ['entegrasyon-islemleri.axata-senkronizasyonu.detail']),
+            ...(options?.write === false ? [] : ['entegrasyon-islemleri.axata-senkronizasyonu.create'])
+          ],
+          getTaskPermissionKeys: () => []
+        } },
         { provide: EntegrasyonIslemleriService, useValue: integrationApi },
         { provide: AxataWarehouseOperationsApiService, useValue: warehouseApi }
       ]
@@ -77,6 +88,127 @@ describe('AxataDepoKokpitiComponent', () => {
   }
 
   afterEach(() => TestBed.resetTestingModule());
+
+  it('does not render transfer buttons for a read-only integration user', () => {
+    createComponent({ write: false });
+    spyOn(AxataDepoKokpitiComponent.prototype, 'ngOnInit').and.stub();
+    const fixture = TestBed.createComponent(AxataDepoKokpitiComponent);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.command-button.primary, .command-button.success').length).toBe(0);
+    expect(fixture.nativeElement.querySelectorAll('input[type="checkbox"]:enabled').length).toBe(0);
+    expect(fixture.nativeElement.textContent).toContain('AXATA Depo Kokpiti');
+    fixture.destroy();
+  });
+
+  it('refreshes only order sources after a successful dispatch', () => {
+    const { component, integrationApi, warehouseApi } = createComponent();
+    component.loadActionDesk();
+    integrationApi.previewAxataC01OutboundDeliveryImport.calls.reset();
+    integrationApi.getAxataManualDocumentCandidates.calls.reset();
+    component.toggleOrder(component.orderCandidates()[0]);
+    component.dispatchSelectedOrders();
+    expect(integrationApi.getAxataManualDocumentCandidates).toHaveBeenCalledTimes(2);
+    expect(integrationApi.previewAxataC01OutboundDeliveryImport).not.toHaveBeenCalled();
+    expect(warehouseApi.getOverview).not.toHaveBeenCalled();
+    expect(component.actionLoading()).toBeFalse();
+  });
+
+  it('keeps an unrelated source warning visible after refreshing orders only', () => {
+    const { component } = createComponent({ deliveryError: true });
+    component.loadActionDesk();
+    component.toggleOrder(component.orderCandidates()[0]);
+    component.dispatchSelectedOrders();
+    expect(component.actionListWarning()).toContain('AXATA sevkleri okunamadı');
+  });
+
+  it('accepts an acknowledgement-only reconciliation as confirmed success', () => {
+    const { component, integrationApi } = createComponent();
+    integrationApi.executeAxataC01OutboundDeliveryDocumentImport.and.returnValue(of({
+      succeededDocumentCount: 1, failedDocumentCount: 0, skippedDocumentCount: 1,
+      results: [{ createdMovementLineCount: 0, acknowledged: true, message: 'Kuyruk kapatildi' }]
+    } as never));
+    const item = createDelivery(265235);
+    component.reconcileDelivery({ ...item, allowedAction: 'ReconcileAndAcknowledge' } as never);
+    expect(component.deliveryImportResults()[0].success).toBeTrue();
+  });
+
+  it('reports HTTP 200 business failures without claiming a successful import', () => {
+    const { component, integrationApi } = createComponent();
+    integrationApi.executeAxataC01OutboundDeliveryDocumentImport.and.returnValue(of({
+      succeededDocumentCount: 0, failedDocumentCount: 1, results: [],
+      failures: [{ errorMessage: 'Satirlar eslesmiyor' }]
+    } as never));
+    const item = createDelivery(265235);
+    component.deliveryCandidates.set([item] as never);
+    component.toggleDelivery(item as never);
+    component.importSelectedDeliveries();
+    expect(component.deliveryImportResults()[0].success).toBeFalse();
+    expect(component.actionMessage()).toContain('Satirlar eslesmiyor');
+  });
+
+  it('does not treat an empty or skipped response as a confirmed import', () => {
+    const { component } = createComponent();
+    const item = createDelivery(265235);
+    component.deliveryCandidates.set([item] as never);
+    component.toggleDelivery(item as never);
+    component.importSelectedDeliveries();
+    expect(component.deliveryImportResults()[0].success).toBeFalse();
+  });
+
+  it('accepts confirmed imports and refreshes only deliveries', () => {
+    const { component, integrationApi, warehouseApi } = createComponent();
+    integrationApi.executeAxataC01OutboundDeliveryDocumentImport.and.returnValue(of({
+      succeededDocumentCount: 1, failedDocumentCount: 0,
+      results: [{ createdMovementLineCount: 2, acknowledged: true, message: 'Tamam' }]
+    } as never));
+    const item = createDelivery(265235);
+    component.deliveryCandidates.set([item] as never);
+    component.toggleDelivery(item as never);
+    component.importSelectedDeliveries();
+    expect(component.deliveryImportResults()[0].success).toBeTrue();
+    expect(integrationApi.getAxataManualDocumentCandidates).not.toHaveBeenCalled();
+    expect(warehouseApi.getOverview).not.toHaveBeenCalled();
+  });
+
+  it('enforces transfer permission in handlers as well as the template', () => {
+    const { component, integrationApi } = createComponent({ write: false });
+    const item = createDelivery(265235);
+    component.deliveryCandidates.set([item] as never);
+    component.toggleDelivery(item as never);
+    component.importSelectedDeliveries();
+    component.dispatchSelectedOrders();
+    component.reconcileDelivery({ ...item, allowedAction: 'ReconcileAndAcknowledge' } as never);
+    expect(component.canTransfer()).toBeFalse();
+    expect(integrationApi.executeAxataC01OutboundDeliveryDocumentImport).not.toHaveBeenCalled();
+    expect(integrationApi.dispatchAxataManualDocumentBatch).not.toHaveBeenCalled();
+  });
+
+  it('opens read-only documents without requesting integration sources for cockpit-only readers', () => {
+    const { component, integrationApi, warehouseApi } = createComponent({ read: false, write: false });
+    component.ngOnInit();
+    expect(component.activeTab).toBe('documents');
+    expect(warehouseApi.getDocuments).toHaveBeenCalledTimes(1);
+    expect(integrationApi.getAxataManualDocumentCandidates).not.toHaveBeenCalled();
+    expect(warehouseApi.getOverview).not.toHaveBeenCalled();
+  });
+
+  it('deduplicates active reads and cancels obsolete document searches', () => {
+    const { component, warehouseApi } = createComponent();
+    const old = new Subject<never>();
+    const latest = new Subject<never>();
+    warehouseApi.getDocuments.and.returnValues(old as never, latest as never);
+    component.loadDocuments();
+    component.loadDocuments();
+    expect(warehouseApi.getDocuments).toHaveBeenCalledTimes(1);
+    component.documentSearchTerm = 'new';
+    component.loadDocuments();
+    old.next({ totalCount: 100, items: [] } as never);
+    latest.next({ totalCount: 1, items: [] } as never);
+    latest.complete();
+    expect(component.documents()?.totalCount).toBe(1);
+    expect(component.loading()).toBeFalse();
+    component.ngOnDestroy();
+  });
 
   it('requests at most 200 C01 rows and applies the selected date on the server', () => {
     const { component, integrationApi } = createComponent();
