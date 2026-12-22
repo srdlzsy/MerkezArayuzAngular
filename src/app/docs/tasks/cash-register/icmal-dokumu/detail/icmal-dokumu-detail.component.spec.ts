@@ -184,6 +184,16 @@ describe('IcmalDokumuDetailComponent payment category', () => {
     ]);
   });
 
+  it('rejects card totals that would round to zero in the submitted request', () => {
+    const subject = createSubject();
+    subject.editableDetails = signal([]);
+    subject.editableBanknoteMovements = signal([]);
+    subject.editableGiftCheckMovements = signal([
+      { value: 1, giftCheckTypeID: 11, quantity: 1, total: 0.001 }
+    ]);
+    expect(subject.validateEditableRows()).toContain('Birlik Premium Kart');
+  });
+
   function createDetail(paymentTypeID: number, typeName: string): Record<string, unknown> {
     return {
       typeName,

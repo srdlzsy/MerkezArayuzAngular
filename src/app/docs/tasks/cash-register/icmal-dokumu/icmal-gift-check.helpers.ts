@@ -144,7 +144,7 @@ export function validateEditableGiftCheckMovements(
     const total = toSafeNumber(item.total);
 
     if (isFreeAmountGiftCheckType(typeId)) {
-      if (!Number.isInteger(quantity) || quantity <= 0 || total <= 0) {
+      if (!Number.isInteger(quantity) || quantity <= 0 || roundCurrency(total) <= 0) {
         return 'Birlik Premium Kart satiri icin adet (en az 1) ve sifirdan buyuk toplam tutar girilmelidir. Satiri kullanmayacaksan kaldir.';
       }
       continue;
