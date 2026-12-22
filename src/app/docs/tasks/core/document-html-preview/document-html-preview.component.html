@@ -1,28 +1,100 @@
 <section class="document-view">
-  <header>
-    <h2>{{ data.title }}</h2>
+  <header class="viewer-header">
+    <div class="title-group">
+      <span class="doc-badge" aria-hidden="true">
+        <i class="fa-solid fa-file-lines"></i>
+      </span>
+      <div class="title-copy">
+        <span class="eyebrow">Belge Önizleme · Alternatif Görünüm</span>
+        <h2>{{ data.title }}</h2>
+      </div>
+    </div>
+
     <div class="actions">
+      @if (loading() || (url() && !ready())) {
+        <span class="status-pill is-loading">
+          <i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i>
+          Yükleniyor
+        </span>
+      } @else if (ready()) {
+        <span class="status-pill is-ready">
+          <i class="fa-solid fa-check" aria-hidden="true"></i>
+          Hazır
+        </span>
+      }
+
       @if (url()) {
-        <button type="button" (click)="print()" [disabled]="!ready()" title="Yazdir / PDF olarak kaydet">
-          <i class="fa-solid fa-print" aria-hidden="true"></i> Yazdir
+        <button
+          type="button"
+          class="btn-primary"
+          (click)="print()"
+          [disabled]="!ready()"
+          title="Yazdır veya PDF olarak kaydet"
+        >
+          <i class="fa-solid fa-print" aria-hidden="true"></i>
+          <span>Yazdır / PDF</span>
         </button>
       }
-      <button type="button" class="icon" (click)="close()" title="Kapat" aria-label="Kapat">
+
+      <button
+        type="button"
+        class="btn-close"
+        (click)="close()"
+        title="Kapat"
+        aria-label="Kapat"
+      >
         <i class="fa-solid fa-xmark" aria-hidden="true"></i>
       </button>
     </div>
   </header>
-  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
-  @if (url(); as documentUrl) {
-    <iframe #documentFrame sandbox="allow-same-origin allow-modals" referrerpolicy="no-referrer"
-      [src]="documentUrl" [title]="data.title" (load)="onFrameLoaded()"></iframe>
-  } @else {
-    <div class="empty">
-      <p>PDF dosyasi alinamadi.</p>
-      <button type="button" (click)="load()" [disabled]="loading()">
-        <i class="fa-solid fa-file-lines" aria-hidden="true"></i>
-        {{ loading() ? 'Gorunum aliniyor...' : 'Alternatif gorunumu ac' }}
-      </button>
+
+  @if (error() && url()) {
+    <div class="inline-error" role="alert">
+      <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+      <span>{{ error() }}</span>
     </div>
   }
+
+  <div class="viewer-stage">
+    @if (url(); as documentUrl) {
+      <div class="sheet-wrap" [class.is-ready]="ready()">
+        @if (!ready()) {
+          <div class="stage-overlay" role="status">
+            <i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i>
+            <span>Belge hazırlanıyor...</span>
+          </div>
+        }
+        <iframe
+          #documentFrame
+          sandbox="allow-same-origin allow-modals"
+          referrerpolicy="no-referrer"
+          [src]="documentUrl"
+          [title]="data.title"
+          (load)="onFrameLoaded()"
+        ></iframe>
+      </div>
+    } @else if (loading()) {
+      <div class="state-card" role="status">
+        <span class="state-icon is-loading" aria-hidden="true">
+          <i class="fa-solid fa-circle-notch fa-spin"></i>
+        </span>
+        <h3>Belge görünümü açılıyor</h3>
+        <p>PDF dosyası alınamadığı için alternatif belge görünümü otomatik olarak yükleniyor...</p>
+      </div>
+    } @else {
+      <div class="state-card is-error">
+        <span class="state-icon is-error" aria-hidden="true">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </span>
+        <h3>Belge görünümü açılamadı</h3>
+        <p class="error-copy" role="alert">
+          {{ error() || 'PDF dosyası alınamadı.' }}
+        </p>
+        <button type="button" class="btn-primary" (click)="load()" [disabled]="loading()">
+          <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
+          <span>Tekrar Dene</span>
+        </button>
+      </div>
+    }
+  </div>
 </section>

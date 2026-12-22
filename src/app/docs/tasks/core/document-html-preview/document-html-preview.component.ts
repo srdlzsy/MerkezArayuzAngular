@@ -1,5 +1,5 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { Component, DestroyRef, ElementRef, ViewChild, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
 import { Observable, finalize } from 'rxjs';
@@ -18,7 +18,7 @@ export interface DocumentHtmlPreviewData {
   templateUrl: './document-html-preview.component.html',
   styleUrl: './document-html-preview.component.scss'
 })
-export class DocumentHtmlPreviewComponent {
+export class DocumentHtmlPreviewComponent implements OnInit {
   protected readonly data = inject<DocumentHtmlPreviewData>(DIALOG_DATA);
   private readonly dialogRef = inject(DialogRef);
   private readonly sanitizer = inject(DomSanitizer);
@@ -37,6 +37,10 @@ export class DocumentHtmlPreviewComponent {
     });
   }
 
+  ngOnInit(): void {
+    this.load();
+  }
+
   protected load(): void {
     if (this.loading() || this.url()) return;
     this.loading.set(true);
@@ -46,7 +50,7 @@ export class DocumentHtmlPreviewComponent {
       source = this.data.load();
     } catch {
       this.loading.set(false);
-      this.error.set('Alternatif gorunum istegi baslatilamadi. Tekrar deneyin.');
+      this.error.set('Alternatif görünüm isteği başlatılamadı. Tekrar deneyin.');
       return;
     }
     source.pipe(takeUntilDestroyed(this.destroyRef),
@@ -57,10 +61,10 @@ export class DocumentHtmlPreviewComponent {
           this.objectUrl = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
           this.url.set(this.sanitizer.bypassSecurityTrustResourceUrl(this.objectUrl));
         } catch {
-          this.error.set('Belgenin alternatif gorunumu hazirlanamadi.');
+          this.error.set('Belgenin alternatif görünümü hazırlanamadı.');
         }
       },
-      error: () => this.error.set('Alternatif gorunum de alinamadi. Bir sure sonra tekrar deneyin; belgeyi yeniden gondermeyin.')
+      error: () => this.error.set('Alternatif görünüm de alınamadı. Bir süre sonra tekrar deneyin; belgeyi yeniden göndermeyin.')
     });
   }
 
@@ -78,7 +82,7 @@ export class DocumentHtmlPreviewComponent {
       this.frame?.nativeElement.contentWindow?.focus();
       this.frame?.nativeElement.contentWindow?.print();
     } catch {
-      this.error.set('Yazdirma penceresi acilamadi. Tarayici izinlerini kontrol edin.');
+      this.error.set('Yazdırma penceresi açılamadı. Tarayıcı izinlerini kontrol edin.');
     }
   }
 

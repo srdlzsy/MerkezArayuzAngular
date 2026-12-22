@@ -16,7 +16,7 @@ describe('document HTML fallback', () => {
     expect(canOfferDocumentHtml(new Error('print failed'))).toBeFalse();
   });
 
-  it('does not load HTML just because PDF failed', () => {
+  it('opens the preview dialog when PDF fails', () => {
     const dialog = jasmine.createSpyObj('Dialog', ['open']);
     TestBed.configureTestingModule({ providers: [{ provide: Dialog, useValue: dialog }] });
     const load = jasmine.createSpy('load').and.returnValue(of({ htmlContent: '<p>Belge</p>' }));
@@ -26,7 +26,7 @@ describe('document HTML fallback', () => {
     expect(load).not.toHaveBeenCalled();
   });
 
-  it('marks an invoice once only after the isolated document loads, then releases its URL', async () => {
+  it('auto-loads the alternative view on open, notifies once after load, and releases its URL', async () => {
     const load = jasmine.createSpy('load').and.returnValue(of({ htmlContent: '<p>Belge</p>' }));
     const onOpened = jasmine.createSpy('onOpened');
     const revoke = spyOn(URL, 'revokeObjectURL').and.callThrough();
@@ -38,11 +38,6 @@ describe('document HTML fallback', () => {
       ]
     });
     const fixture = TestBed.createComponent(DocumentHtmlPreviewComponent);
-    fixture.detectChanges();
-    expect(load).not.toHaveBeenCalled();
-    expect(onOpened).not.toHaveBeenCalled();
-    const buttons = [...fixture.nativeElement.querySelectorAll('button')] as HTMLButtonElement[];
-    buttons.find(button => button.textContent?.includes('Alternatif'))!.click();
     fixture.detectChanges();
     expect(load).toHaveBeenCalledTimes(1);
     const frame: HTMLIFrameElement = fixture.nativeElement.querySelector('iframe');
@@ -61,22 +56,25 @@ describe('document HTML fallback', () => {
   });
 
   it('keeps the dialog retryable when the alternative service also fails', () => {
+    const load = jasmine.createSpy('load').and.returnValue(
+      throwError(() => new HttpErrorResponse({ status: 502 }))
+    );
     TestBed.configureTestingModule({
       imports: [DocumentHtmlPreviewComponent],
       providers: [
-        { provide: DIALOG_DATA, useValue: { title: 'F116/42', load: () =>
-          throwError(() => new HttpErrorResponse({ status: 502 })) } },
+        { provide: DIALOG_DATA, useValue: { title: 'F116/42', load } },
         { provide: DialogRef, useValue: jasmine.createSpyObj('DialogRef', ['close']) }
       ]
     });
     const fixture = TestBed.createComponent(DocumentHtmlPreviewComponent);
     fixture.detectChanges();
-    const button = [...fixture.nativeElement.querySelectorAll('button')].find(
-      (item: any) => item.textContent.includes('Alternatif')) as HTMLButtonElement;
-    button.click();
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[role=alert]').textContent).toContain('belgeyi yeniden gondermeyin');
-    expect(button.disabled).toBeFalse();
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(fixture.nativeElement.querySelector('[role=alert]').textContent).toContain('belgeyi yeniden göndermeyin');
+    const retryButton = [...fixture.nativeElement.querySelectorAll('button')].find(
+      (item: any) => item.textContent.includes('Tekrar Dene')) as HTMLButtonElement;
+    expect(retryButton.disabled).toBeFalse();
     expect(fixture.nativeElement.querySelector('iframe')).toBeNull();
+    retryButton.click();
+    expect(load).toHaveBeenCalledTimes(2);
   });
 });

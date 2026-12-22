@@ -17,7 +17,11 @@ export class DocumentHtmlPreviewService {
   offer(error: unknown, title: string, load: () => Observable<DocumentHtmlResponse>, onOpened?: () => void): boolean {
     if (!canOfferDocumentHtml(error)) return false;
     this.dialog.open<void, DocumentHtmlPreviewData>(DocumentHtmlPreviewComponent, {
-      data: { title, load, onOpened }, width: 'min(1180px, 96vw)', maxWidth: '96vw', height: '94dvh',
+      data: { title, load, onOpened },
+      width: 'min(1180px, 96vw)',
+      maxWidth: '96vw',
+      height: '94dvh',
+      backdropClass: 'docs-task-dialog-backdrop',
       ariaLabel: title
     });
     return true;
