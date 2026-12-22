@@ -209,6 +209,13 @@ export const AYAR_ISLEMLERI_TASK_SOURCE = {
               payload: 'MoveCashRegisterTerminalGroupHttpRequest',
             },
             {
+              method: 'PUT',
+              path: '/api/ayar-islemleri/kasa-pos-terminalleri/subeler/{branchNo}/kasalar/{cashNo}/terminal-gruplari/{terminalNo}/yeniden-adlandir',
+              description:
+                'Terminal/finans no grubundaki tum banka satirlarinin PAV/finans numarasini toplu duzeltir veya mevcut gruba birlestirir',
+              payload: 'RenameCashRegisterTerminalGroupHttpRequest',
+            },
+            {
               method: 'DELETE',
               path: '/api/ayar-islemleri/kasa-pos-terminalleri/subeler/{branchNo}/kasalar/{cashNo}',
               description: 'Sube kapsaminda kasa tanimini siler',

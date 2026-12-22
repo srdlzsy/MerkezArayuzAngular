@@ -6,11 +6,13 @@
         <h2>{{ page.title }}</h2>
       </div>
       <div class="head-summary">
+        <a class="order-list-link" [routerLink]="orderListRoute"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Sipariş Listesi</a>
         <span class="scope-chip">{{ filteredOrders().length }} Sipariş Bekliyor</span>
         <button
           type="button"
           class="btn-approve-batch"
-          [disabled]="selectedCount() === 0 || approving()"
+          *ngIf="canApprove()"
+          [disabled]="selectedCount() === 0 || approving() || loading()"
           (click)="approveSelected()"
         >
           <i class="fa-solid fa-check-double"></i>
@@ -20,9 +22,10 @@
     </header>
 
     <!-- Bilgi / Sonuç Mesajı -->
-    <div class="batch-result alert alert-success" *ngIf="lastBatchResult() as res">
+    <div class="batch-result alert" *ngIf="lastBatchResult() as res"
+      [class.alert-success]="!res.failedDocumentKeys.length" [class.alert-danger]="res.failedDocumentKeys.length > 0" role="status">
       <i class="fa-solid fa-circle-check"></i>
-      <strong>{{ res.approvedCount }} adet sipariş başarıyla onaylandı ve çağrılabilir hale getirildi!</strong>
+      <strong>{{ res.totalRequested }} siparişten {{ res.approvedCount }} tanesi onaylandı.</strong>
       <span *ngIf="res.failedDocumentKeys?.length"> ({{ res.failedDocumentKeys.length }} adet sipariş onaylanamadı)</span>
     </div>
 
@@ -96,7 +99,7 @@
           type="button"
           class="btn-refresh"
           (click)="loadOrders()"
-          [disabled]="loading() || dateRangeInvalid()"
+          [disabled]="!canList() || loading() || approving() || dateRangeInvalid()"
         >
           <i class="fa-solid fa-sync" [class.fa-spin]="loading()"></i> Yenile
         </button>
@@ -127,6 +130,7 @@
             <th class="col-checkbox">
               <input
                 type="checkbox"
+                [disabled]="!canApprove() || approving()"
                 [checked]="isAllSelected()"
                 (change)="toggleSelectAll()"
                 aria-label="Görünen siparişlerin tamamını seç"
@@ -151,6 +155,7 @@
             <td class="col-checkbox" data-label="Seçim">
               <input
                 type="checkbox"
+                [disabled]="!canApprove() || approving()"
                 [checked]="selectedKeys().has(getOrderKey(o))"
                 (change)="toggleSelect(o)"
                 [attr.aria-label]="o.documentSerie + ' - ' + o.documentOrderNo + ' siparişini seç'"
@@ -175,8 +180,9 @@
               <button
                 type="button"
                 class="btn-approve"
+                *ngIf="canApprove()"
                 (click)="approveSingle(o)"
-                [disabled]="approving()"
+                [disabled]="approving() || loading()"
               >
                 <i class="fa-solid fa-check"></i> Onayla
               </button>

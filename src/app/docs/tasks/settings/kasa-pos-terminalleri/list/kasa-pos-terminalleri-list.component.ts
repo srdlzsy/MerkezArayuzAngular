@@ -58,6 +58,7 @@ type PosAction =
   | 'location-directory'
   | 'target-cash'
   | 'move'
+  | 'rename'
   | 'delete';
 
 @Component({
@@ -104,6 +105,12 @@ export class KasaPosTerminalleriListComponent {
     targetBranchNo: new FormControl<number | null>(null, [Validators.required, Validators.min(1)]),
     targetCashNo: new FormControl<number | null>(null, [Validators.required, Validators.min(1)]),
   });
+  protected readonly renameTerminalForm = new FormGroup({
+    newTerminalNo: new FormControl<string>('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(40)],
+    }),
+  });
   protected readonly searchControl = new FormControl<string>('', { nonNullable: true });
   protected readonly locationSearchControl = new FormControl<string>('', { nonNullable: true });
   protected readonly locationOnlySelectedBranchControl = new FormControl<boolean>(false, {
@@ -142,6 +149,7 @@ export class KasaPosTerminalleriListComponent {
   protected readonly selectedCashRegistry = signal<CashRegistryDto | null>(null);
   protected readonly editingTerminal = signal<CashRegisterTerminalDto | null>(null);
   protected readonly movingTerminalNo = signal<string | null>(null);
+  protected readonly renamingTerminalNo = signal<string | null>(null);
   protected readonly activeTab = signal<'terminals' | 'messages' | 'locations'>('terminals');
   protected readonly feedback = signal<ActionFeedback | null>(null);
   protected readonly loadingAction = signal<PosAction | null>(null);
@@ -202,6 +210,30 @@ export class KasaPosTerminalleriListComponent {
         `${item.terminalNo} ${item.bank} ${item.terminalId} ${item.merchantNo} ${item.paymentTypeNo ?? ''}`,
       ).includes(search),
     );
+  });
+  protected readonly renameMergeCandidates = computed(() => {
+    const current = this.renamingTerminalNo()?.trim();
+    if (!current) {
+      return [];
+    }
+
+    const seen = new Set<string>();
+    const candidates: string[] = [];
+    for (const item of this.terminals()) {
+      const candidate = item.terminalNo.trim();
+      if (
+        !candidate ||
+        candidate.localeCompare(current, 'tr', { sensitivity: 'accent' }) === 0
+      ) {
+        continue;
+      }
+      const key = candidate.toUpperCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        candidates.push(candidate);
+      }
+    }
+    return candidates;
   });
 
   constructor() {
@@ -552,7 +584,14 @@ export class KasaPosTerminalleriListComponent {
       )
       .subscribe({
         next: (terminals: CashRegisterTerminalDto[]) => {
-          this.terminals.set(this.sortTerminals(terminals ?? []));
+          const sorted = this.sortTerminals(terminals ?? []);
+          this.terminals.set(sorted);
+          if (!this.editingTerminal() && !this.terminalDraftForm.controls.terminalNo.value.trim()) {
+            const primaryNo = this.getPrimaryTerminalNoForSelectedCash(sorted);
+            if (primaryNo) {
+              this.terminalDraftForm.controls.terminalNo.setValue(primaryNo, { emitEvent: false });
+            }
+          }
 
           if (!terminals?.length) {
             this.feedback.set({
@@ -631,6 +670,8 @@ export class KasaPosTerminalleriListComponent {
       { emitEvent: false },
     );
     this.cancelTerminalEdit();
+    this.cancelMoveTerminalGroup();
+    this.cancelRenameTerminalGroup();
     this.loadTerminals();
   }
 
@@ -876,9 +917,12 @@ export class KasaPosTerminalleriListComponent {
       )
       .subscribe({
         next: (terminal: CashRegisterTerminalDto) => {
-          this.terminals.update((rows) =>
-            this.sortTerminals([...rows.filter((row) => row.id !== terminal.id), terminal]),
-          );
+          const updatedList = this.sortTerminals([
+            ...this.terminals().filter((row) => row.id !== terminal.id),
+            terminal,
+          ]);
+          this.terminals.set(updatedList);
+          this.syncSelectedCashFinanceNumber(updatedList);
           this.cancelTerminalEdit();
           this.loadDefinitionIssues();
           this.feedback.set({
@@ -986,6 +1030,7 @@ export class KasaPosTerminalleriListComponent {
       return;
     }
 
+    this.cancelRenameTerminalGroup();
     this.movingTerminalNo.set(terminal.terminalNo);
     this.moveTerminalForm.reset({
       targetBranchNo: selectedCash.branchNo,
@@ -994,6 +1039,135 @@ export class KasaPosTerminalleriListComponent {
     this.moveTargetCashRegistries.set(
       this.cashRegistries().filter((item) => item.cashNo !== selectedCash.cashNo),
     );
+  }
+
+  protected beginRenameTerminalGroup(terminalNo: string): void {
+    const selectedCash = this.selectedCashRegistry();
+    if (!this.canUpdate() || !selectedCash) {
+      return;
+    }
+
+    this.cancelMoveTerminalGroup();
+    this.renamingTerminalNo.set(terminalNo);
+    const otherCandidates = this.terminals()
+      .map((item) => item.terminalNo.trim())
+      .filter(
+        (item) =>
+          item.length > 0 &&
+          item.localeCompare(terminalNo.trim(), 'tr', { sensitivity: 'accent' }) !== 0,
+      );
+    const suggested = otherCandidates.length === 1 ? otherCandidates[0] : terminalNo;
+    this.renameTerminalForm.reset({
+      newTerminalNo: suggested,
+    });
+    setTimeout(() =>
+      document.getElementById('rename-terminal-panel')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      }),
+    );
+  }
+
+  protected cancelRenameTerminalGroup(): void {
+    this.renamingTerminalNo.set(null);
+    this.renameTerminalForm.reset({ newTerminalNo: '' });
+  }
+
+  protected applyRenameTargetSuggestion(targetTerminalNo: string): void {
+    this.renameTerminalForm.controls.newTerminalNo.setValue(targetTerminalNo);
+    this.renameTerminalForm.controls.newTerminalNo.markAsDirty();
+  }
+
+  protected async renameTerminalGroup(): Promise<void> {
+    if (this.loadingAction()) return;
+    const selectedCash = this.selectedCashRegistry();
+    const currentTerminalNo = this.renamingTerminalNo();
+    if (!selectedCash || !currentTerminalNo || this.renameTerminalForm.invalid || !this.canUpdate()) {
+      this.renameTerminalForm.markAllAsTouched();
+      return;
+    }
+
+    const newTerminalNo = getOptionalText(this.renameTerminalForm.controls.newTerminalNo.value);
+    if (!newTerminalNo) {
+      this.renameTerminalForm.markAllAsTouched();
+      return;
+    }
+
+    if (currentTerminalNo.localeCompare(newTerminalNo, 'tr', { sensitivity: 'accent' }) === 0) {
+      this.feedback.set({
+        tone: 'error',
+        title: 'Ayni POS/PAV numarasi',
+        message: 'Yeni POS/PAV numarasi mevcut numaradan farkli olmalidir.',
+      });
+      return;
+    }
+
+    const isMerging = this.terminals().some(
+      (item) =>
+        item.terminalNo.trim().localeCompare(newTerminalNo, 'tr', { sensitivity: 'accent' }) === 0,
+    );
+    const affectedCount = this.terminals().filter(
+      (item) =>
+        item.terminalNo.trim().localeCompare(currentTerminalNo, 'tr', { sensitivity: 'accent' }) ===
+        0,
+    ).length;
+
+    const confirmed = await this.confirmDialog.confirm({
+      title: isMerging ? 'POS/PAV grubu birlestirilsin mi?' : 'POS/PAV numarasi guncellensin mi?',
+      message: isMerging
+        ? `${currentTerminalNo} altindaki ${affectedCount} banka satiri ${newTerminalNo} grubuyla birlestirilecek.`
+        : `${currentTerminalNo} altindaki ${affectedCount} banka satirinin tamami ${newTerminalNo} olarak guncellenecek.`,
+      confirmText: isMerging ? 'Birlestir' : 'PAV No Guncelle',
+      tone: 'warning',
+    });
+    if (!confirmed || this.loadingAction() || !this.canUpdate() ||
+        this.selectedCashRegistry()?.branchNo !== selectedCash.branchNo ||
+        this.selectedCashRegistry()?.cashNo !== selectedCash.cashNo ||
+        this.renamingTerminalNo() !== currentTerminalNo) {
+      return;
+    }
+
+    this.loadingAction.set('rename');
+    this.feedback.set(null);
+    this.ayarIslemleriService
+      .renameCashRegisterTerminalGroup(selectedCash.branchNo, selectedCash.cashNo, currentTerminalNo, {
+        newTerminalNo,
+      })
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.loadingAction.set(null)),
+      )
+      .subscribe({
+        next: (updatedRows: CashRegisterTerminalDto[]) => {
+          if (this.selectedCashRegistry()?.branchNo !== selectedCash.branchNo ||
+              this.selectedCashRegistry()?.cashNo !== selectedCash.cashNo) {
+            this.loadDefinitionIssues();
+            return;
+          }
+          const updatedIds = new Set(updatedRows.map((row) => row.id));
+          const merged = this.sortTerminals([
+            ...this.terminals().filter((row) => !updatedIds.has(row.id)),
+            ...updatedRows,
+          ]);
+          this.terminals.set(merged);
+          this.syncSelectedCashFinanceNumber(merged);
+          this.cancelRenameTerminalGroup();
+          this.cancelTerminalEdit();
+          this.loadDefinitionIssues();
+          this.feedback.set({
+            tone: 'success',
+            title: isMerging ? 'POS/PAV grubu birlestirildi' : 'POS/PAV numarasi guncellendi',
+            message: `${updatedRows.length} banka satiri ${newTerminalNo} olarak guncellendi.`,
+          });
+        },
+        error: (error: unknown) => {
+          this.feedback.set({
+            tone: 'error',
+            title: 'POS/PAV numarasi guncellenemedi',
+            message: getErrorMessage(error, 'POS/PAV numarasi degistirilemedi.'),
+          });
+        },
+      });
   }
 
   protected cancelMoveTerminalGroup(): void {
@@ -1441,11 +1615,50 @@ export class KasaPosTerminalleriListComponent {
 
   private resetTerminalForm(): void {
     this.terminalDraftForm.reset({
-      terminalNo: '',
+      terminalNo: this.selectedCashRegistry() ? this.getPrimaryTerminalNoForSelectedCash() : '',
       bank: this.getDefaultTerminalBankName(),
       terminalId: '',
       merchantNo: '',
     });
+  }
+
+  private getPrimaryTerminalNoForSelectedCash(
+    rows: readonly CashRegisterTerminalDto[] = this.terminals(),
+  ): string {
+    const distinct = [
+      ...new Set(rows.map((item) => item.terminalNo.trim()).filter((item) => item.length > 0)),
+    ];
+    if (distinct.length === 1) {
+      return distinct[0];
+    }
+
+    const fromCash = this.selectedCashRegistry()?.cashFinanceNumber?.trim() ?? '';
+    return fromCash && !fromCash.includes(',') ? fromCash : '';
+  }
+
+  private syncSelectedCashFinanceNumber(rows: readonly CashRegisterTerminalDto[]): void {
+    const selectedCash = this.selectedCashRegistry();
+    if (!selectedCash) {
+      return;
+    }
+
+    const distinct = [
+      ...new Set(rows.map((item) => item.terminalNo.trim()).filter((item) => item.length > 0)),
+    ];
+    const nextFinanceNumber = distinct.join(', ');
+    const updatedCash: CashRegistryDto = {
+      ...selectedCash,
+      cashFinanceNumber: nextFinanceNumber,
+    };
+    this.selectedCashRegistry.set(updatedCash);
+    this.cashRegistries.update((items) =>
+      this.sortCashRegistries([
+        ...items.filter(
+          (item) => !(item.branchNo === updatedCash.branchNo && item.cashNo === updatedCash.cashNo),
+        ),
+        updatedCash,
+      ]),
+    );
   }
 
   private sortCashRegistries(rows: CashRegistryDto[]): CashRegistryDto[] {

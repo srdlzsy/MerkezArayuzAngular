@@ -8,13 +8,19 @@
     >
       <div class="report-command">
         <div>
-          <span class="section-kicker">Manav Raporlari</span>
           <h2>{{ current.title }}</h2>
         </div>
         <span class="scope-pill">{{ warehouseScopeLabel() }}</span>
       </div>
 
-      <div class="query-grid green-query-grid">
+      <button type="button" class="mobile-filter-toggle" *ngIf="isMobile()"
+        [attr.aria-expanded]="filtersExpanded()" aria-controls="manav-query-fields"
+        (click)="filtersExpanded.set(!filtersExpanded())">
+        <span><i class="fa-solid fa-sliders" aria-hidden="true"></i> Tarih / Depo</span>
+        <span>{{ lastLoadedDate() | date: 'dd.MM.yyyy' }}</span>
+      </button>
+
+      <div id="manav-query-fields" class="query-grid green-query-grid" [class.filters-collapsed]="isMobile() && !filtersExpanded()">
         <label class="field date-field">
           <span>Rapor Gunu</span>
           <input type="date" formControlName="targetDate" [max]="maxTargetDate" />
@@ -69,25 +75,31 @@
         <p>{{ branchDocumentCount() }}</p>
       </article>
       <article class="info-card">
-        <h3>Sube</h3>
+        <h3>Şube</h3>
         <p>{{ branchCount() }}</p>
       </article>
       <article class="info-card">
-        <h3>Urun</h3>
+        <h3>Ürün</h3>
         <p>{{ productRows().length }}</p>
       </article>
       <article class="info-card">
-        <h3>Eksik Sube</h3>
+        <h3>Eksik Şube</h3>
         <p>{{ lazyBranches().length }}</p>
       </article>
     </section>
 
-    <nav class="report-tabs" aria-label="GreenGrocer rapor sekmeleri">
+    <label class="report-tab-select" *ngIf="isMobile()">
+      <select aria-label="Rapor türü" [value]="activeTab()" (change)="selectTab($any($event.target).value)">
+        <option *ngFor="let tab of tabs; trackBy: trackByTab" [value]="tab.id">{{ tab.label }} ({{ getTabCount(tab.id) }})</option>
+      </select>
+    </label>
+    <nav class="report-tabs" *ngIf="!isMobile()" aria-label="GreenGrocer rapor sekmeleri">
       <button
         type="button"
         class="report-tab"
         *ngFor="let tab of tabs; trackBy: trackByTab"
         [class.report-tab-active]="activeTab() === tab.id"
+        [attr.aria-pressed]="activeTab() === tab.id"
         (click)="selectTab(tab.id)"
       >
         <span>{{ tab.label }}</span>
@@ -100,7 +112,6 @@
       <section class="task-item report-panel" data-report-print="summary" *ngSwitchCase="'summary'">
         <div class="panel-head">
           <div>
-            <span class="section-kicker">Genel Manav Raporu</span>
             <h3>Tip ve Urun Toplamlari</h3>
           </div>
           <div class="panel-actions">
@@ -116,8 +127,10 @@
               class="print-action"
               [disabled]="!canPrintReport('summary') || isPrinting()"
               (click)="printReport('summary')"
+              aria-label="Genel raporu yazdır" title="Genel raporu yazdır"
             >
-              {{ isPrinting() ? 'Hazırlanıyor...' : 'Yazdır' }}
+              <i class="fa-solid fa-print" aria-hidden="true"></i>
+              <span *ngIf="!isMobile()">{{ isPrinting() ? 'Hazırlanıyor...' : 'Yazdır' }}</span>
             </button>
           </div>
         </div>
@@ -154,7 +167,7 @@
                   <tr *ngFor="let item of group.items; trackBy: trackBySummary">
                     <td data-label="Urun">
                       <span class="product-name">{{ getProductName(item) }}</span>
-                      <small *ngIf="item.stockName">{{ item.stockName }}</small>
+                      <small *ngIf="item.stockName && item.stockName.trim() !== getProductName(item)">{{ item.stockName }}</small>
                     </td>
                     <td data-label="Kod">{{ getProductCode(item) }}</td>
                     <td data-label="Birim">{{ getUnitName(item) || '-' }}</td>
@@ -202,7 +215,6 @@
       >
         <div class="panel-head">
           <div>
-            <span class="section-kicker">Sube / Evrak Bazli Manav Raporu</span>
             <h3>Evraklar</h3>
           </div>
           <div class="panel-actions">
@@ -218,8 +230,10 @@
               class="print-action"
               [disabled]="!canPrintReport('byBranch') || isPrinting()"
               (click)="printReport('byBranch')"
+              aria-label="Tüm şube evraklarını yazdır" title="Tüm şube evraklarını yazdır"
             >
-              {{ isPrinting() ? 'Hazırlanıyor...' : 'Tümünü Yazdır' }}
+              <i class="fa-solid fa-print" aria-hidden="true"></i>
+              <span *ngIf="!isMobile()">{{ isPrinting() ? 'Hazırlanıyor...' : 'Tümünü Yazdır' }}</span>
             </button>
           </div>
         </div>
@@ -348,7 +362,6 @@
       >
         <div class="panel-head">
           <div>
-            <span class="section-kicker">Urun Bazli Manav Raporu</span>
             <h3>Urun Toplamlari</h3>
           </div>
           <div class="panel-actions">
@@ -362,7 +375,7 @@
             <button
               type="button"
               class="print-action"
-              *ngIf="selectedProduct()"
+              *ngIf="!isMobile() && selectedProduct()"
               [disabled]="isPrinting()"
               (click)="printSelectedProduct()"
             >
@@ -373,14 +386,16 @@
               class="print-action"
               [disabled]="!canPrintReport('byProduct') || isPrinting()"
               (click)="printReport('byProduct')"
+              aria-label="Tüm ürünleri yazdır" title="Tüm ürünleri yazdır"
             >
-              {{ isPrinting() ? 'Hazırlanıyor...' : 'Tümünü Yazdır' }}
+              <i class="fa-solid fa-print" aria-hidden="true"></i>
+              <span *ngIf="!isMobile()">{{ isPrinting() ? 'Hazırlanıyor...' : 'Tümünü Yazdır' }}</span>
             </button>
           </div>
         </div>
 
         <section class="product-workspace" *ngIf="productRows().length; else emptyProduct">
-          <div class="table-wrap product-list">
+          <div class="table-wrap product-list" *ngIf="!isMobile()">
             <table class="report-table product-table">
               <thead>
                 <tr>
@@ -400,7 +415,7 @@
                       <span class="type-pill">{{ item.typeLabel }}</span>
                     </td>
                     <td>
-                      <span class="product-name">{{ item.productName }}</span>
+                      <button type="button" class="product-select" (click)="$event.stopPropagation(); selectProduct(item)" [attr.aria-expanded]="selectedProduct()?.key === item.key">{{ item.productName }}</button>
                       <small>{{ item.productCode }}</small>
                     </td>
                     <td class="number-cell">
@@ -428,7 +443,7 @@
                     </td>
                     <td class="number-cell">{{ item.breakdownItems.length }}</td>
                   </tr>
-                  <tr class="mobile-product-detail" *ngIf="selectedProduct()?.key === item.key">
+                  <tr class="inline-product-detail" *ngIf="useInlineDetail() && selectedProduct()?.key === item.key">
                     <td colspan="4">
                       <ng-container
                         *ngTemplateOutlet="productDetail; context: { $implicit: item }"
@@ -440,29 +455,33 @@
             </table>
           </div>
 
-          <div class="mobile-product-list">
-            <details
-              class="mobile-product-card accordion-card"
+          <div class="mobile-product-list" *ngIf="isMobile()">
+            <article
+              class="mobile-product-card"
               *ngFor="let item of productRows(); let itemIndex = index; trackBy: trackByProduct"
-              [open]="itemIndex === 0"
             >
-              <summary class="mobile-product-head accordion-head">
-                <div>
-                  <span class="type-pill">{{ item.typeLabel }}</span>
+              <button type="button" class="mobile-product-head" (click)="toggleProduct(item)"
+                [attr.aria-expanded]="expandedProductKey() === item.key"
+                [attr.aria-controls]="'manav-product-' + itemIndex">
+                <span class="mobile-product-title">
                   <strong class="product-name">{{ item.productName }}</strong>
-                  <small>{{ item.productCode }} · {{ item.unitName || '-' }}</small>
-                </div>
-                <span class="panel-chip">{{ formatQuantity(item.quantity) }}</span>
-              </summary>
-              <div class="mobile-product-body">
+                  <small>{{ item.productCode }} · {{ item.typeLabel }}</small>
+                </span>
+                <span class="mobile-product-quantity">{{ formatQuantity(item.quantity) }}<small>{{ item.unitName || '-' }}</small></span>
+                <i class="fa-solid" [class.fa-chevron-down]="expandedProductKey() !== item.key" [class.fa-chevron-up]="expandedProductKey() === item.key" aria-hidden="true"></i>
+              </button>
+              <div class="mobile-product-body" [id]="'manav-product-' + itemIndex" *ngIf="expandedProductKey() === item.key">
+                <button type="button" class="print-action" [disabled]="isPrinting()" (click)="printSelectedProduct(item)">
+                  <i class="fa-solid fa-print" aria-hidden="true"></i> Ürünü Yazdır
+                </button>
                 <ng-container
                   *ngTemplateOutlet="productDetail; context: { $implicit: item }"
                 ></ng-container>
               </div>
-            </details>
+            </article>
           </div>
 
-          <article class="query-card product-detail" *ngIf="selectedProduct() as product">
+          <article class="query-card product-detail" *ngIf="!useInlineDetail() && selectedProduct() as product">
             <ng-container
               *ngTemplateOutlet="productDetail; context: { $implicit: product }"
             ></ng-container>
@@ -546,7 +565,6 @@
       <section class="task-item report-panel" data-report-print="greens" *ngSwitchCase="'greens'">
         <div class="panel-head">
           <div>
-            <span class="section-kicker">Yeşillik Raporu</span>
             <h3>Yeşillik Evrakları</h3>
           </div>
           <div class="panel-actions">
@@ -562,8 +580,10 @@
               class="print-action"
               [disabled]="!canPrintReport('greens') || isPrinting()"
               (click)="printReport('greens')"
+              aria-label="Tüm yeşillik evraklarını yazdır" title="Tüm yeşillik evraklarını yazdır"
             >
-              {{ isPrinting() ? 'Hazırlanıyor...' : 'Tümünü Yazdır' }}
+              <i class="fa-solid fa-print" aria-hidden="true"></i>
+              <span *ngIf="!isMobile()">{{ isPrinting() ? 'Hazırlanıyor...' : 'Tümünü Yazdır' }}</span>
             </button>
           </div>
         </div>

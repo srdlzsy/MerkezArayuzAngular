@@ -290,7 +290,7 @@ export const ORDERS_TASK_SOURCE = {
       id: 'verilen-firma-siparisleri-onay',
       title: 'Siparis Onay & Takip',
       subtitle:
-        'Satin alma personeli bazinda bekleyen siparisleri inceler ve toplu olarak mal kabule onaylar.',
+        'Verilen firma siparislerini istege bagli onaylar; mal kabul icin onay zorunlulugu getirmez.',
       baseRouteOrFile: '/api/siparis-islemleri/verilen-firma-siparisleri/onay-bekleyenler',
       highlights: [
         'Onay Bekleyen Siparisler Listesi',
@@ -312,15 +312,14 @@ export const ORDERS_TASK_SOURCE = {
               method: 'POST',
               path: '/api/siparis-islemleri/verilen-firma-siparisleri/onayla',
               description: 'Secilen siparisleri toplu veya tekil olarak onaylar',
-              payload: 'ApproveCompanyOrderListHttpRequest'
+              payload: 'BatchApproveCompanyOrdersHttpRequest'
             }
           ]
         }
       ],
       codeSample: JSON.stringify(
         {
-          userDefPerCode: '1001',
-          orders: [{ warehouseNo: 110, orderSeries: 'SP', orderSequence: 12345 }]
+          orders: [{ warehouseNo: 110, documentSerie: 'SP', documentOrderNo: 12345 }]
         },
         null,
         2
@@ -331,10 +330,12 @@ export const ORDERS_TASK_SOURCE = {
         '../tasks/orders/verilen-firma-siparisleri-onay/list/verilen-firma-siparisleri-onay-list.component'
       ).then((m) => m.VerilenFirmaSiparisleriOnayListComponent),
     {
+      parentTaskId: 'verilen-firma-siparisleri',
       accessKeyAliases: [
         'siparis-onay',
         'verilen-firma-siparisleri-onay',
-        'siparis-islemleri.verilen-firma-siparisleri.page',
+        'verilen-firma-siparisleri',
+        'siparis-islemleri.verilen-firma-siparisleri',
         'Sipariş Onay & Takip'
       ]
     }

@@ -1,4 +1,6 @@
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { RouterLink } from '@angular/router';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -19,12 +21,15 @@ import type {
 import { SiparisIslemleriService } from '../../../../../core/api/module-services/siparis-islemleri.service';
 import { AuthService } from '../../../../../core/auth/services/auth.service';
 import { DOCS_PAGES } from '../../../../config/docs-pages.config';
+import { getPrimaryTaskRoutePath } from '../../../../config/docs-task-source.config';
 import { DocsContentPage } from '../../../../models/docs.models';
+import { currentUserHasPermission } from '../../../core/admin-warehouse.helpers';
+import { resolveHttpErrorMessage } from '../../../core/api-error.helpers';
 
 @Component({
   selector: 'app-verilen-firma-siparisleri-onay-list',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './verilen-firma-siparisleri-onay-list.component.html',
   styleUrl: './verilen-firma-siparisleri-onay-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -33,6 +38,11 @@ export class VerilenFirmaSiparisleriOnayListComponent implements OnInit {
   private readonly siparisService = inject(SiparisIslemleriService);
   private readonly authService = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly orderListRoute = '/' + getPrimaryTaskRoutePath('verilen-firma-siparisleri');
+  protected readonly canList = computed(() => currentUserHasPermission(
+    this.authService.currentUser(), 'siparis-islemleri.verilen-firma-siparisleri.list'));
+  protected readonly canApprove = computed(() => currentUserHasPermission(
+    this.authService.currentUser(), 'siparis-islemleri.verilen-firma-siparisleri.update'));
 
   protected readonly page: DocsContentPage =
     DOCS_PAGES['verilen-firma-siparisleri-onay'] ?? {
@@ -100,7 +110,7 @@ export class VerilenFirmaSiparisleriOnayListComponent implements OnInit {
   }
 
   loadOrders(): void {
-    if (this.dateRangeInvalid()) {
+    if (!this.canList() || this.loading() || this.approving() || this.dateRangeInvalid()) {
       return;
     }
 
@@ -124,15 +134,18 @@ export class VerilenFirmaSiparisleriOnayListComponent implements OnInit {
           this.orders.set(res ?? []);
           this.selectedKeys.set(new Set<string>());
         },
-        error: () => {
+        error: (error: unknown) => {
           this.orders.set([]);
           this.selectedKeys.set(new Set<string>());
-          this.loadError.set('Siparişler yüklenemedi. Bağlantıyı kontrol edip yeniden deneyin.');
+          this.loadError.set(error instanceof HttpErrorResponse
+            ? resolveHttpErrorMessage(error, 'Siparisler yuklenemedi.')
+            : 'Siparisler yuklenemedi. Baglantiyi kontrol edip yeniden deneyin.');
         }
       });
   }
 
   toggleSelectAll(): void {
+    if (!this.canApprove() || this.loading() || this.approving()) return;
     const next = new Set<string>();
     if (!this.isAllSelected()) {
       this.filteredOrders().forEach((o) => next.add(this.getOrderKey(o)));
@@ -141,6 +154,7 @@ export class VerilenFirmaSiparisleriOnayListComponent implements OnInit {
   }
 
   toggleSelect(o: PendingApprovalCompanyOrderItemDto): void {
+    if (!this.canApprove() || this.loading() || this.approving()) return;
     const key = this.getOrderKey(o);
     const next = new Set(this.selectedKeys());
     if (next.has(key)) {
@@ -179,6 +193,7 @@ export class VerilenFirmaSiparisleriOnayListComponent implements OnInit {
   private executeApproval(
     items: Array<{ documentSerie: string; documentOrderNo: number; warehouseNo: number }>
   ): void {
+    if (!this.canApprove() || this.loading() || this.approving() || items.length === 0) return;
     this.approving.set(true);
     this.lastBatchResult.set(null);
     this.approvalError.set(null);
@@ -192,11 +207,14 @@ export class VerilenFirmaSiparisleriOnayListComponent implements OnInit {
       .subscribe({
         next: (res: BatchApproveCompanyOrdersResultDto) => {
           this.lastBatchResult.set(res);
+          this.approving.set(false);
           this.loadOrders();
         },
-        error: () => {
+        error: (error: unknown) => {
           this.lastBatchResult.set(null);
-          this.approvalError.set('Sipariş onaylanamadı. Listeyi yenileyip tekrar deneyin.');
+          this.approvalError.set(error instanceof HttpErrorResponse
+            ? resolveHttpErrorMessage(error, 'Siparis onaylanamadi.')
+            : 'Siparis onaylanamadi. Listeyi yenileyip tekrar deneyin.');
         }
       });
   }

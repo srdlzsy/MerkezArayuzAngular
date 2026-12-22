@@ -129,6 +129,22 @@
             Manuel Ürün Ekle
           </button>
         </div>
+        <div class="recent-products-source">
+          <label class="field recent-product-count">
+            <span>Son gelen ürün sayısı</span>
+            <input type="number" formControlName="recentProductCount" min="1" max="1000" step="1"
+              [attr.aria-invalid]="filtersForm.controls.recentProductCount.invalid" />
+          </label>
+          <button
+            type="button"
+            class="button button-secondary"
+            [disabled]="isBusy() || filtersForm.controls.recentProductCount.invalid"
+            (click)="loadRecentProducts()"
+          >
+            <i class="fa-solid fa-box-open" aria-hidden="true"></i>
+            Son Gelen Ürünleri Getir
+          </button>
+        </div>
       </div>
     </div>
 
@@ -812,13 +828,12 @@
       </div>
     </div>
 
-    <div
-      class="letter-filter-bar"
-      role="group"
-      aria-label="Ürün baş harfi filtresi"
+    <details
+      class="letter-filter-panel"
       *ngIf="availableProductLetters().length > 0"
     >
-      <span class="letter-filter-label">Baş harf:</span>
+      <summary>Baş harfe göre filtrele <strong *ngIf="selectedProductLetters().length">({{ selectedProductLetters().join(', ') }})</strong></summary>
+      <div class="letter-filter-bar" role="group" aria-label="Ürün baş harfi filtresi">
       <button
         type="button"
         class="letter-filter-chip letter-filter-all"
@@ -849,7 +864,8 @@
           Temizle
         </button>
       </span>
-    </div>
+      </div>
+    </details>
 
     <details class="hidden-products-panel" *ngIf="hiddenProductCount()">
       <summary>Yazdırmadan çıkarılan ürünler ({{ hiddenProductCount() }})</summary>

@@ -10,7 +10,7 @@ import {
   signal
 } from '@angular/core';
 import { outputToObservable, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ReactiveFormsModule } from '@angular/forms';
 import { finalize, takeUntil } from 'rxjs';
 import type {
   IEtiketBasimProduct,
@@ -57,6 +57,7 @@ import {
   resolveLabelPriceChangeStatus
 } from '../price-change-status';
 import { PrintChangePrice } from '../print-change-price/print-change-price';
+import { createLabelFiltersForm } from './etiket-belgeleri-list.form';
 import {
   SerbestAfisEtiketiComponent,
   type SerbestAfisVariant
@@ -97,26 +98,9 @@ const SAMPLE_PROMO_PREVIEW_PRODUCT: IEtiketBasimProduct = createPromoSampleProdu
 export class EtiketBelgeleriListComponent {
   protected readonly page: DocsContentPage = DOCS_PAGES['etiket-belgeleri'];
   protected readonly etiketTipleri = ETIKET_TIPLERI;
-  protected readonly filtersForm = new FormGroup({
-    labelType: new FormControl<string>(ETIKET_TIPLERI[0]?.etiketTipi ?? '', {
-      nonNullable: true,
-      validators: [Validators.required]
-    }),
-    startDate: new FormControl<string>(this.getDefaultStartDate(), {
-      nonNullable: true,
-      validators: [Validators.required]
-    }),
-    documentId: new FormControl<number | null>({
-      value: null,
-      disabled: true
-    }),
-    documentSearch: new FormControl<string>('', {
-      nonNullable: true
-    }),
-    productSearch: new FormControl<string>('', {
-      nonNullable: true
-    })
-  });
+  protected readonly filtersForm = createLabelFiltersForm(
+    ETIKET_TIPLERI[0]?.etiketTipi ?? '', this.getDefaultStartDate()
+  );
 
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialog = inject(Dialog);
@@ -715,6 +699,22 @@ export class EtiketBelgeleriListComponent {
     this.replaceProducts(
       () => this.kasaIslemleriService.getAktifPromosyonluUrunler(this.currentWarehouseNo()),
       'Aktif promosyonlar'
+    );
+  }
+
+  protected loadRecentProducts(): void {
+    if (this.isBusy()) return;
+    const countControl = this.filtersForm.controls.recentProductCount;
+    if (countControl.invalid) {
+      countControl.markAsTouched();
+      this.setFeedback('error', 'Gecersiz urun sayisi', 'Urun sayisi 1 ile 1000 arasinda tam sayi olmalidir.');
+      return;
+    }
+    const take = countControl.value;
+
+    this.replaceProducts(
+      () => this.kasaIslemleriService.getSonGelenEtiketUrunleri(this.currentWarehouseNo(), take),
+      `Son mal kabullerden ${take} urun`
     );
   }
 

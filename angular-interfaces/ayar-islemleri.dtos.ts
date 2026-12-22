@@ -115,6 +115,10 @@ export interface MoveCashRegisterTerminalGroupHttpRequest {
   targetCashNo: number;
 }
 
+export interface RenameCashRegisterTerminalGroupHttpRequest {
+  newTerminalNo: string;
+}
+
 export interface UpdateCashRegisterTypeHttpRequest {
   cashType: number;
 }

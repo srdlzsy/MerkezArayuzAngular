@@ -322,6 +322,7 @@ export class BelgeAkisTakibiListComponent implements OnInit {
   };
 
   protected readonly listResponse = signal<DocumentFlowListResponse | null>(null);
+  protected readonly filtersExpanded = signal(false);
   protected readonly rows = signal<readonly DocumentFlowListItemDto[]>([]);
   protected readonly warehouses = signal<readonly DocumentFlowWarehouseOptionDto[]>([]);
   protected readonly warehouseDropdownOpen = signal(false);
@@ -431,13 +432,14 @@ export class BelgeAkisTakibiListComponent implements OnInit {
       {
         key: 'documentType',
         label: 'Belge Tipi',
+        tableWidth: '120px',
         resolveValue: (row) => resolveDocumentTypeLabel(row.documentType)
       },
       {
         key: 'sourceWarehouseNo',
         label: 'Kaynak',
         allowWrap: true,
-        tableWidth: '160px',
+        tableWidth: '140px',
         mobilePriority: 'primary',
         resolveValue: (row) => formatWarehouse(row.sourceWarehouseNo)
       },
@@ -445,14 +447,14 @@ export class BelgeAkisTakibiListComponent implements OnInit {
         key: 'targetWarehouseNo',
         label: 'Hedef',
         allowWrap: true,
-        tableWidth: '160px',
+        tableWidth: '140px',
         mobilePriority: 'primary',
         resolveValue: (row) => formatWarehouse(row.targetWarehouseNo)
       },
       {
         key: 'documentNo',
         label: 'Belge No',
-        tableWidth: '156px',
+        tableWidth: '130px',
         mobilePriority: 'primary',
         resolveValue: (row) =>
           row.documentNo?.trim() || `${row.documentSerie || '-'} / ${row.documentOrderNo || '-'}`
@@ -461,24 +463,28 @@ export class BelgeAkisTakibiListComponent implements OnInit {
       {
         key: 'currentStep',
         label: 'Son Adım',
+        tableWidth: '120px',
         resolveValue: (row) => resolveStepLabel(row.currentStep)
       },
       {
         key: 'status',
         label: 'Durum',
         type: 'status',
+        tableWidth: '150px',
         resolveValue: (row) => resolveStatusGridLabel(row.status)
       },
       {
         key: 'lastChangedByUserName',
         label: 'İşlemi Yapan',
+        tableWidth: '190px',
+        allowWrap: true,
         resolveValue: (row) => row.lastChangedByUserName?.trim() || '-'
       },
       {
         key: 'lastError',
         label: 'Son Hata',
         allowWrap: true,
-        tableWidth: '180px',
+        tableWidth: '140px',
         resolveValue: (row) => row.lastError?.trim() || '-'
       },
       { key: 'updatedAtUtc', label: 'Güncelleme', type: 'date' }

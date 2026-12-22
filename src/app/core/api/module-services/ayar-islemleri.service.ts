@@ -31,6 +31,7 @@ import type {
   CreateCashRegisterHttpRequest,
   CreateCashRegisterTerminalHttpRequest,
   MoveCashRegisterTerminalGroupHttpRequest,
+  RenameCashRegisterTerminalGroupHttpRequest,
   UpdateCashRegisterTypeHttpRequest,
   CreateDeviceHttpRequest,
   DeviceDto,
@@ -404,6 +405,18 @@ export class AyarIslemleriService extends BaseApiService {
   ): Observable<CashRegisterTerminalDto[]> {
     return this.put<CashRegisterTerminalDto[], MoveCashRegisterTerminalGroupHttpRequest>(
       `ayar-islemleri/kasa-pos-terminalleri/subeler/${sourceBranchNo}/kasalar/${sourceCashNo}/terminal-gruplari/${encodeURIComponent(terminalNo)}/tasi`,
+      request,
+    );
+  }
+
+  renameCashRegisterTerminalGroup(
+    branchNo: number,
+    cashNo: number,
+    terminalNo: string,
+    request: RenameCashRegisterTerminalGroupHttpRequest,
+  ): Observable<CashRegisterTerminalDto[]> {
+    return this.put<CashRegisterTerminalDto[], RenameCashRegisterTerminalGroupHttpRequest>(
+      `ayar-islemleri/kasa-pos-terminalleri/subeler/${branchNo}/kasalar/${cashNo}/terminal-gruplari/${encodeURIComponent(terminalNo)}/yeniden-adlandir`,
       request,
     );
   }

@@ -8,6 +8,16 @@ import {
 import { TASK_ROUTES } from '../tasks/task-routes';
 
 describe('DOCS_TASK_REGISTRY', () => {
+  it('links subpages to an existing root task with matching page permissions', () => {
+    for (const registration of DOCS_TASK_REGISTRY.filter((task) => task.parentTaskId)) {
+      const parent = DOCS_TASK_REGISTRY.find((task) => task.id === registration.parentTaskId);
+      expect(parent).withContext(registration.id).toBeDefined();
+      expect(parent?.parentTaskId).withContext(registration.id).toBeUndefined();
+      expect(registration.requiredPermissionKeys).withContext(registration.id)
+        .toEqual(parent!.requiredPermissionKeys);
+    }
+  });
+
   it('keeps source, page and registry counts aligned', () => {
     expect(getDocsTaskSourceEntries().length).toBe(Object.keys(DOCS_PAGES).length);
     expect(DOCS_TASK_REGISTRY.length).toBe(Object.keys(DOCS_PAGES).length);

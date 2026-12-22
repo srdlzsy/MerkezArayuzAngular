@@ -4,11 +4,31 @@ import {
   buildDocsRegistryValidationResult
 } from './docs-registry-validation.service';
 import {
+  DOCS_TASK_REGISTRY,
   DocsTaskRegistration,
   normalizeDocsAccessKey
 } from './docs-menu.config';
 
 describe('docs-registry-validation.service', () => {
+  for (const backendKey of ['VerilenFirmaSiparisleri', 'verilen-firma-siparisleri']) {
+    it(`maps the approval subpage to the existing company order task (${backendKey})`, () => {
+      const registrations = DOCS_TASK_REGISTRY.filter((task) =>
+        ['verilen-firma-siparisleri', 'verilen-firma-siparisleri-onay'].includes(task.id)
+      );
+      const responsibilities: SorumlulukGorevVeYetkiResponseModel[] = [{
+        id: 1,
+        isim: 'Siparis Islemleri',
+        sebike: 'siparis-islemleri',
+        gorevler: [{ id: 1, isim: backendKey, sebike: backendKey, yetkiler: [] }]
+      }];
+      const result = buildDocsRegistryValidationResult(responsibilities, registrations);
+
+      expect(registrations.length).toBe(2);
+      expect(result.unknownBackendTasks).toEqual([]);
+      expect(result.unmappedFrontendTasks).toEqual([]);
+    });
+  }
+
   function buildRegistration(
     id: string,
     label: string,

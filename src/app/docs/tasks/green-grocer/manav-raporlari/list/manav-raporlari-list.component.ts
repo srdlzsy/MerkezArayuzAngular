@@ -1,7 +1,8 @@
 import { CommonModule } from '@angular/common';
+import { BreakpointObserver, type BreakpointState } from '@angular/cdk/layout';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, ViewChild, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import type {
   GreenGrocerProductCaseInfoDto,
@@ -34,20 +35,14 @@ import {
   exportRowsToExcel,
 } from '../../../core/excel-export/excel-export.utils';
 import { InPlacePrintService } from '../../../core/document-print/in-place-print.service';
+import { REPORT_TABS, type ReportTab, type ReportTabOption } from './manav-report-tabs';
 
-type ReportTab = 'summary' | 'byBranch' | 'byProduct' | 'greens';
 type FeedbackTone = 'error' | 'info' | 'success';
 
 interface PageFeedback {
   tone: FeedbackTone;
   title: string;
   message: string;
-}
-
-interface ReportTabOption {
-  id: ReportTab;
-  label: string;
-  description: string;
 }
 
 interface ProductReportRow {
@@ -117,29 +112,6 @@ const LIST_PERMISSION = 'green-grocer.reports.list';
 const UPDATE_PERMISSION = 'green-grocer.reports.update';
 const ALL_WAREHOUSES_PERMISSION = 'green-grocer.reports.all-warehouses';
 
-const REPORT_TABS: readonly ReportTabOption[] = [
-  {
-    id: 'summary',
-    label: 'Genel',
-    description: 'Urun ve tip bazinda toplam',
-  },
-  {
-    id: 'byBranch',
-    label: 'Sube / Evrak',
-    description: 'Siparis evraki kirilimi',
-  },
-  {
-    id: 'byProduct',
-    label: 'Urun',
-    description: 'Urun toplam ve evrak detayi',
-  },
-  {
-    id: 'greens',
-    label: 'Yesillik',
-    description: 'Tip 12 satirlari',
-  },
-];
-
 @Component({
   selector: 'app-manav-raporlari-list',
   standalone: true,
@@ -148,6 +120,17 @@ const REPORT_TABS: readonly ReportTabOption[] = [
   styleUrl: './manav-raporlari-list.component.scss',
 })
 export class ManavRaporlariListComponent {
+  private readonly viewport = toSignal<BreakpointState>(
+    inject(BreakpointObserver).observe(['(max-width: 760px)', '(max-width: 1180px)']),
+  );
+  protected readonly isMobile = computed(() =>
+    this.viewport()?.breakpoints['(max-width: 760px)'] ?? false,
+  );
+  protected readonly useInlineDetail = computed(() =>
+    this.viewport()?.breakpoints['(max-width: 1180px)'] ?? false,
+  );
+  protected readonly expandedProductKey = signal<string | null>(null);
+  protected readonly filtersExpanded = signal(false);
   protected readonly page: DocsContentPage = DOCS_PAGES[TASK_ID];
   protected readonly tabs = REPORT_TABS;
   protected readonly filtersForm = new FormGroup({
@@ -338,6 +321,11 @@ export class ManavRaporlariListComponent {
     this.selectedProductKey.set(row.key);
   }
 
+  protected toggleProduct(row: ProductReportRow): void {
+    this.selectProduct(row);
+    this.expandedProductKey.update((key) => key === row.key ? null : row.key);
+  }
+
   protected isExporting(tab: ReportTab): boolean {
     return this.exportingReport() === tab;
   }
@@ -449,8 +437,7 @@ export class ManavRaporlariListComponent {
     });
   }
 
-  protected async printSelectedProduct(): Promise<void> {
-    const product = this.selectedProduct();
+  protected async printSelectedProduct(product = this.selectedProduct()): Promise<void> {
     if (!product || this.isPrinting()) {
       return;
     }

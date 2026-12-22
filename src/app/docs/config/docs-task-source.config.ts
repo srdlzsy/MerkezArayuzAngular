@@ -176,6 +176,10 @@ export function getTaskAccessKeyAliases(
   return source[taskId]?.accessKeyAliases ?? [];
 }
 
+export function getTaskParentId(taskId: string): string | undefined {
+  return DOCS_TASK_SOURCE[taskId]?.parentTaskId;
+}
+
 export function getTaskRequiredPermissionCodes(
   taskId: string,
   source: Record<string, DocsTaskSource> = DOCS_TASK_SOURCE,

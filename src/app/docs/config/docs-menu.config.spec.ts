@@ -6,6 +6,41 @@ function pagePermission(sebike: string, id = 1) {
 }
 
 describe('docs-menu.config', () => {
+  it('opens company order approval under the parent task without adding a duplicate menu item', () => {
+    const permissions = [
+      pagePermission('siparis-islemleri.verilen-firma-siparisleri.page'),
+      { id: 2, isim: 'Listele', sebike: 'siparis-islemleri.verilen-firma-siparisleri.list' },
+      { id: 3, isim: 'Guncelle', sebike: 'siparis-islemleri.verilen-firma-siparisleri.update' }
+    ];
+    const sorumluluklar: Sorumluluk[] = [{
+      id: 1, isim: 'Siparis Islemleri', sebike: 'siparis-islemleri',
+      gorevler: [{
+        id: 11, isim: 'Verilen Firma Siparisleri', sebike: 'verilen-firma-siparisleri',
+        yetkiler: permissions
+      }]
+    }];
+    const taskId = 'verilen-firma-siparisleri-onay';
+
+    expect(hasDocsTaskAccess(taskId, sorumluluklar)).toBeTrue();
+    expect(getDocsTask(taskId, sorumluluklar)).toBe(sorumluluklar[0].gorevler[0]);
+    expect(getDocsTaskPermissions(taskId, sorumluluklar)).toEqual(permissions);
+    expect(buildDocsMenuForUser(sorumluluklar)[0].children.map((task) => task.id))
+      .toEqual(['verilen-firma-siparisleri']);
+
+    // Endpoint permissions alone must not open a page.
+    sorumluluklar[0].gorevler[0].yetkiler = permissions.slice(1);
+    expect(hasDocsTaskAccess(taskId, sorumluluklar)).toBeFalse();
+    expect(buildDocsMenuForUser(sorumluluklar)).toEqual([]);
+
+    sorumluluklar[0].gorevler[0].yetkiler = permissions.slice(0, 2);
+    expect(hasDocsTaskAccess(taskId, sorumluluklar)).toBeTrue();
+    expect(getDocsTaskPermissions(taskId, sorumluluklar).some((permission) =>
+      permission.sebike?.endsWith('.update')
+    )).toBeFalse();
+    expect(hasDocsTaskAccess(taskId, [], permissions.map((permission) => permission.sebike)))
+      .toBeFalse();
+  });
+
   it('builds the menu directly from the current user permission tree order', () => {
     const sorumluluklar: Sorumluluk[] = [
       {

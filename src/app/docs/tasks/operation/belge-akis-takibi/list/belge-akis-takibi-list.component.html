@@ -38,6 +38,13 @@
     </article>
 
     <section class="preset-bar" aria-label="Operasyonel hizli filtreler">
+      <select class="mobile-preset-select" aria-label="Operasyonel filtre"
+        [ngModel]="filters.preset" [ngModelOptions]="{ standalone: true }"
+        (ngModelChange)="selectPreset($event)">
+        <option *ngFor="let option of presetOptions; trackBy: trackByOption" [value]="option.value">
+          {{ option.label }}
+        </option>
+      </select>
       <div class="preset-chips">
         <button
           type="button"
@@ -82,7 +89,12 @@
       </div>
     </section>
 
-    <section class="filter-panel">
+    <button type="button" class="mobile-filter-toggle" [attr.aria-expanded]="filtersExpanded()"
+      aria-controls="flow-query-filters" (click)="filtersExpanded.set(!filtersExpanded())">
+      <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+      Filtreler <span>{{ filters.startDate | date: 'dd.MM.yyyy' }} - {{ filters.endDate | date: 'dd.MM.yyyy' }}</span>
+    </button>
+    <section id="flow-query-filters" class="filter-panel" [class.filters-collapsed]="!filtersExpanded()">
       <div class="filters-grid">
         <div class="field warehouse-picker" *ngIf="isAdminUser()">
           <span>Depo</span>

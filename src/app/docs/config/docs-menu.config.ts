@@ -4,11 +4,13 @@ import { DOCS_PAGES } from './docs-pages.config';
 import {
   getPrimaryTaskRoutePath,
   getTaskAccessKeyAliases,
+  getTaskParentId,
   getTaskRequiredPermissionCodes
 } from './docs-task-source.config';
 
 export interface DocsTaskRegistration {
   id: string;
+  parentTaskId?: string;
   label: string;
   summary: string;
   route: string;
@@ -114,6 +116,7 @@ function buildTaskRegistration(pageId: string): DocsTaskRegistration {
 
   return {
     id: pageId,
+    parentTaskId: getTaskParentId(pageId),
     label: page.title,
     summary: page.subtitle,
     route,
@@ -228,7 +231,7 @@ function findTaskRegistration(
   }
 
   const candidates = registrations.filter((registration) =>
-    hasAnySharedKey(registration.accessKeys, taskMatchKeys)
+    !registration.parentTaskId && hasAnySharedKey(registration.accessKeys, taskMatchKeys)
   );
 
   return filterCandidatesByResponsibility(candidates, buildResponsibilityMatchKeys(sorumluluk))[0] ?? null;
@@ -269,7 +272,9 @@ function findOpenTaskRegistration(
   const taskPermissionKeys = buildTaskPermissionKeySet(gorev);
   const responsibilityMatchKeys = buildResponsibilityMatchKeys(sorumluluk);
   const candidates = filterCandidatesByResponsibility(
-    registrations.filter((registration) => hasAnySharedKey(registration.accessKeys, taskMatchKeys)),
+    registrations.filter((registration) =>
+      !registration.parentTaskId && hasAnySharedKey(registration.accessKeys, taskMatchKeys)
+    ),
     responsibilityMatchKeys
   );
   let bestRegistration: DocsTaskRegistration | null = null;
@@ -367,7 +372,8 @@ function findMatchedTaskContexts(
   return sorumluluklar.flatMap((sorumluluk) =>
     (sorumluluk.gorevler ?? []).flatMap((gorev) => {
       const isMatch = registration
-        ? findTaskRegistration(sorumluluk, gorev, registrations)?.id === registration.id
+        ? findTaskRegistration(sorumluluk, gorev, registrations)?.id ===
+          (registration.parentTaskId ?? registration.id)
         : buildTaskMatchKeys(gorev).includes(normalizedTaskId);
 
       if (!isMatch) {

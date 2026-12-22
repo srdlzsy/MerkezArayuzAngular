@@ -1,6 +1,14 @@
 import { Component, input, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
+import { BehaviorSubject } from 'rxjs';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { BelgeAkisTakibiListComponent } from '../operation/belge-akis-takibi/list/belge-akis-takibi-list.component';
+import { OperasyonIslemleriService } from '../../../core/api/module-services/operasyon-islemleri.service';
+import { ManavRaporlariListComponent } from '../green-grocer/manav-raporlari/list/manav-raporlari-list.component';
+import { GreenGrocerService } from '../../../core/api/module-services/green-grocer.service';
+import type { InPlacePrintRequest } from './document-print/in-place-print.service';
 
 import { ApiListTableComponent } from './api-list-table/api-list-table.component';
 import { ApiListTableColumn } from './api-list-table/api-list-table.types';
@@ -200,6 +208,15 @@ class AdminShellLayout {
   </section></section></section>` })
 class LabelEditorLayout {}
 
+@Component({ standalone: true,
+  styleUrl: '../cash-register/etiket-belgeleri/list/etiket-belgeleri-list.component.scss',
+  template: `<section class="label-workspace"><div class="table-container"><table><tbody>
+    <tr><td data-label="Urun">DOMATES SALKIM</td><td class="copy-count-cell" data-label="Adet">
+      <div class="copy-count-stepper"><button class="copy-step-button">-</button>
+      <input class="copy-count-input" type="number" value="1" /><button class="copy-step-button">+</button></div>
+    </td></tr></tbody></table></div></section>` })
+class LabelQuantityLayout {}
+
 interface Viewport {
   root: HTMLElement;
   document: Document;
@@ -250,6 +267,175 @@ const ROW: DocumentRow = { date: '2026-12-18', reference: 'F110-12345',
 
 describe('Responsive operational layouts', () => {
   afterEach(() => document.querySelectorAll('.responsive-test-viewport').forEach((frame) => frame.remove()));
+
+  for (const width of [390, 1024, 1366]) {
+    it(`keeps document flow filters and status readable at ${width}px`, async () => {
+      const params = convertToParamMap({});
+      TestBed.configureTestingModule({ imports: [BelgeAkisTakibiListComponent], providers: [
+        { provide: ActivatedRoute, useValue: { queryParamMap: of(params), snapshot: { queryParamMap: params } } },
+        { provide: AuthService, useValue: {
+          currentUser: signal({ depoNo: 145, depoIsmi: 'MURADIYE', permissions: ['operasyon-islemleri.belge-akis-takibi.list'] }),
+          hasTaskAccess: () => true, getTaskPermissionCodes: () => [], getTaskPermissionKeys: () => []
+        } },
+        { provide: OperasyonIslemleriService, useValue: {
+          getDocumentFlowWarehouses: () => of([{ warehouseNo: 144, warehouseName: 'ALACAHIRKA' }, { warehouseNo: 145, warehouseName: 'MURADIYE' }]),
+          getDocumentFlows: () => of({trackingEnabled: true, totalCount: 1, items: [{
+            id: 'test', documentType: 'InterWarehouseShipment', sourceWarehouseNo: 144, targetWarehouseNo: 145,
+            documentSerie: 'F144', documentOrderNo: 3863, currentStep: 'DocumentCreated', status: 'Succeeded',
+            lastChangedByUserName: 'ALACAHIRKA Sube (144.sube)', updatedAtUtc: '2026-12-21T09:00:00Z'
+          }]})
+        } },
+        { provide: InPlacePrintService, useValue: {} }
+      ] });
+      const fixture = TestBed.createComponent(BelgeAkisTakibiListComponent);
+      fixture.detectChanges();
+      if (width > 1100) fixture.nativeElement.style.width = `${width - 240}px`;
+      const view = await atViewport(fixture.nativeElement, width, 768);
+      expect(view.document.documentElement.scrollWidth).toBeLessThanOrEqual(width + 1);
+      const status = view.root.querySelector('tbody .status-pill') as HTMLElement;
+      expect(status.textContent).toContain('Tamam');
+      expect(status.getBoundingClientRect().height).toBeLessThan(30);
+      expect(view.root.querySelector('tbody tr')!.getBoundingClientRect().top).toBeLessThan(650);
+      if (width < 720) {
+        const filters = view.root.querySelector('.filter-panel')!;
+        expect(view.window.getComputedStyle(filters).display).toBe('none');
+        (fixture.nativeElement.querySelector('.mobile-filter-toggle') as HTMLButtonElement).click();
+        fixture.detectChanges();
+        const expanded = await atViewport(fixture.nativeElement, width, 768);
+        expect(expanded.window.getComputedStyle(expanded.root.querySelector('.filter-panel')!).display).not.toBe('none');
+        expect(expanded.document.documentElement.scrollWidth).toBeLessThanOrEqual(width + 1);
+      }
+    });
+
+    it(`keeps label quantities inside their cells at ${width}px`, async () => {
+      TestBed.configureTestingModule({imports: [LabelQuantityLayout]});
+      const fixture = TestBed.createComponent(LabelQuantityLayout);
+      fixture.detectChanges();
+      const view = await atViewport(fixture.nativeElement, width, 768);
+      const cell = view.root.querySelector('.copy-count-cell') as HTMLElement;
+      expect(cell.scrollWidth).toBeLessThanOrEqual(cell.clientWidth + 1);
+      expect(view.window.getComputedStyle(view.root.querySelector('.table-container')!).maxHeight).toBe('none');
+      if (width < 640) expect(view.root.querySelector('.copy-step-button')!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    });
+  }
+
+  function manavFixture(width: number) {
+    const viewportState = (size: number) => ({ matches: size <= 1180, breakpoints: {
+      '(max-width: 760px)': size <= 760, '(max-width: 1180px)': size <= 1180
+    } });
+    const viewport = new BehaviorSubject(viewportState(width));
+    const items = ['ARMUT DEVECI UZUN URUN ADI', 'DOMATES SALKIM UZUN URUN ADI'].map((name, index) => ({
+      typeCode: '11', productCode: `00${index + 1}`, productName: name, stockName: name,
+      unitName: 'KG', totalQuantity: 1234.5, quantity: 1234.5,
+      items: [{ typeCode: '11', productCode: `00${index + 1}`, productName: name,
+        unitName: 'KG', branchNo: 145, branchName: 'MURADIYE UZUN SUBE ADI',
+        documentSerie: 'F145', documentOrderNo: 12345, quantity: 1234.5 }]
+    }));
+    let printedText = '';
+    const print = jasmine.createSpy('print').and.callFake(async (request: InPlacePrintRequest) => {
+      await request.beforePrint?.();
+      printedText = request.mount?.element.textContent ?? '';
+      request.afterPrint?.();
+      return true;
+    });
+    TestBed.configureTestingModule({ imports: [ManavRaporlariListComponent], providers: [
+      { provide: BreakpointObserver, useValue: { observe: () => viewport } },
+      { provide: AuthService, useValue: {
+        currentUser: signal({ depoNo: '145', depoAdi: 'MURADIYE', permissions: ['green-grocer.reports.all-warehouses'] }),
+        hasTaskAccess: () => true, getTaskPermissionCodes: () => []
+      } },
+      { provide: GreenGrocerService, useValue: {
+        getTypeOptions: () => of([]), getSummary: () => of(items), getByBranch: () => of({ items: [], lazyBranches: [] }),
+        getByProduct: () => of(items), getGreens: () => of(items.flatMap(item => item.items))
+      } },
+      { provide: AppConfirmDialogService, useValue: {} },
+      { provide: InPlacePrintService, useValue: { print } }
+    ] });
+    const fixture = TestBed.createComponent(ManavRaporlariListComponent);
+    fixture.detectChanges();
+    const selectTab = (index: number) => {
+      const select = fixture.nativeElement.querySelector('.report-tab-select select') as HTMLSelectElement | null;
+      if (select) {
+        select.selectedIndex = index;
+        select.dispatchEvent(new Event('change'));
+      } else {
+        (fixture.nativeElement.querySelectorAll('.report-tab')[index] as HTMLButtonElement).click();
+      }
+      fixture.detectChanges();
+    };
+    return { fixture, selectTab, print, printedText: () => printedText,
+      resize: (size: number) => { viewport.next(viewportState(size)); fixture.detectChanges(); } };
+  }
+
+  it('prints the expanded mobile product and only renders its breakdown', async () => {
+    const { fixture, selectTab, print, printedText, resize } = manavFixture(390);
+    selectTab(2);
+    expect(fixture.nativeElement.querySelector('.product-list')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('.product-detail-content').length).toBe(0);
+    const buttons = fixture.nativeElement.querySelectorAll('.mobile-product-head') as NodeListOf<HTMLButtonElement>;
+    buttons[1].click();
+    fixture.detectChanges();
+    expect(buttons[1].getAttribute('aria-expanded')).toBe('true');
+    expect(fixture.nativeElement.querySelectorAll('.product-detail-content').length).toBe(1);
+    (fixture.nativeElement.querySelector('.mobile-product-body .print-action') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(print).toHaveBeenCalledTimes(1);
+    expect(printedText()).toContain('DOMATES SALKIM');
+    expect(printedText()).not.toContain('ARMUT DEVECI');
+    buttons[0].click();
+    fixture.detectChanges();
+    expect(buttons[1].getAttribute('aria-expanded')).toBe('false');
+    buttons[0].click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.mobile-product-body')).toBeNull();
+    resize(1024);
+    expect(fixture.nativeElement.querySelector('.mobile-product-list')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('.inline-product-detail').length).toBe(1);
+    expect(fixture.nativeElement.querySelector('article.product-detail')).toBeNull();
+    resize(1920);
+    expect(fixture.nativeElement.querySelector('.inline-product-detail')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('article.product-detail').length).toBe(1);
+  });
+
+  for (const width of [320, 390, 760, 768, 1024, 1366, 1920]) {
+    it(`keeps Manav lists readable and compact at ${width}px`, async () => {
+      const { fixture, selectTab } = manavFixture(width);
+      fixture.nativeElement.style.display = 'block';
+      if (width > 1100) fixture.nativeElement.style.width = `${width - 240}px`;
+      if (width <= 760) {
+        const toggle = fixture.nativeElement.querySelector('.mobile-filter-toggle') as HTMLButtonElement;
+        expect(toggle.getAttribute('aria-expanded')).toBe('false');
+        toggle.click();
+        fixture.detectChanges();
+        const expanded = await atViewport(fixture.nativeElement, width, 768);
+        const fields = expanded.root.querySelector('.green-query-grid') as HTMLElement;
+        expect(fields.clientHeight).toBeGreaterThan(0);
+        expect(fields.scrollWidth).toBeLessThanOrEqual(fields.clientWidth + 1);
+        toggle.click();
+        fixture.detectChanges();
+      }
+      for (const tab of [0, 2, 3]) {
+        selectTab(tab);
+        if (tab === 2 && width <= 760) {
+          (fixture.nativeElement.querySelector('.mobile-product-head') as HTMLButtonElement).click();
+          fixture.detectChanges();
+        }
+        const view = await atViewport(fixture.nativeElement, width, 768);
+        expect(view.document.documentElement.scrollWidth).withContext(`tab ${tab}`).toBeLessThanOrEqual(width + 1);
+        const first = view.root.querySelector('.mobile-product-head, .report-table tbody tr') as HTMLElement;
+        expect(first.getBoundingClientRect().top).withContext(`first row, tab ${tab}`).toBeLessThan(600);
+        for (const element of Array.from(view.root.querySelectorAll<HTMLElement>('.report-tabs, .green-query-grid, .mobile-product-head'))) {
+          expect(element.scrollWidth).withContext(element.className).toBeLessThanOrEqual(element.clientWidth + 1);
+        }
+        if (width <= 760) {
+          const product = view.root.querySelector('.product-name')!;
+          expect(parseFloat(view.window.getComputedStyle(product).fontSize)).toBeGreaterThanOrEqual(14);
+          expect(view.root.querySelector('.report-metrics')!.getBoundingClientRect().height).toBeLessThan(90);
+          expect(view.root.querySelector('.report-tab-select')!.getBoundingClientRect().height).toBeLessThan(60);
+        }
+      }
+    });
+  }
 
   function trendyolFixture() {
     TestBed.configureTestingModule({ imports: [TrendyolGoListComponent], providers: [

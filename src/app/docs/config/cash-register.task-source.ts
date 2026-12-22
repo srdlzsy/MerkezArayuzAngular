@@ -106,6 +106,11 @@ export const CASH_REGISTER_TASK_SOURCE = {
             },
             {
               method: 'GET',
+              path: '/api/kasa-islemleri/etiket-belgeleri/son-gelen-urunler?warehouseNo=110&take=200',
+              description: 'Firma ve depodan mal kabul edilen son farkli urunleri getirir; varsayilan 200, take 1-1000'
+            },
+            {
+              method: 'GET',
               path: '/api/kasa-islemleri/etiket-belgeleri/{documentId}',
               description: 'Belge numarasina gore etiket satirlarini getirir'
             },

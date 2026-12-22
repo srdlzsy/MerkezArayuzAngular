@@ -24,6 +24,29 @@ describe('KasaIslemleriService label product sources', () => {
 
   afterEach(() => httpTesting.verify());
 
+  it('gets recent received products with an adjustable count and keeps print details', () => {
+    let products: IEtiketBasimProduct[] = [];
+    service.getSonGelenEtiketUrunleri(116, 350).subscribe((result: IEtiketBasimProduct[]) => products = result);
+    const request = httpTesting.expectOne(call =>
+      call.url.endsWith('/etiket-belgeleri/son-gelen-urunler'));
+    expect(request.request.method).toBe('GET');
+    expect(request.request.params.get('warehouseNo')).toBe('116');
+    expect(request.request.params.get('take')).toBe('350');
+    request.flush([{ productCode: '001', barcode: '8690000000001', price: 25,
+      unitName: 'ADET', packageFactor: '12', promotion: { isActive: true, effectiveUnitPrice: 20 } }]);
+    expect(products[0].barcode).toBe('8690000000001');
+    expect(products[0].packageFactor).toBe('12');
+    expect(products[0].promotion?.effectiveUnitPrice).toBe(20);
+  });
+
+  it('defaults recent products to 200 and lets the API resolve the session warehouse', () => {
+    service.getSonGelenEtiketUrunleri().subscribe();
+    const request = httpTesting.expectOne(call => call.url.endsWith('/son-gelen-urunler'));
+    expect(request.request.params.get('take')).toBe('200');
+    expect(request.request.params.has('warehouseNo')).toBeFalse();
+    request.flush([]);
+  });
+
   it('gets active promotions for a warehouse and supplies safe label defaults', () => {
     let products: IEtiketBasimProduct[] = [];
     service.getAktifPromosyonluUrunler(120).subscribe((result: IEtiketBasimProduct[]) => {

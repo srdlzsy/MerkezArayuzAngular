@@ -243,6 +243,13 @@ export class KasaIslemleriService extends BaseApiService {
     };
   }
 
+  getSonGelenEtiketUrunleri(warehouseNo?: number | null, take = 200): Observable<IEtiketBasimProduct[]> {
+    return this.getWithQuery<IFurpaLabelDocumentProductApiDto[]>(
+      'kasa-islemleri/etiket-belgeleri/son-gelen-urunler',
+      { warehouseNo: warehouseNo ?? undefined, take }
+    );
+  }
+
   getEtiketBelgesi(docId: number): Observable<IEtiketBasimProduct[]> {
     return this.get<IFurpaLabelDocumentProductApiDto[]>(`kasa-islemleri/etiket-belgeleri/${docId}`);
   }

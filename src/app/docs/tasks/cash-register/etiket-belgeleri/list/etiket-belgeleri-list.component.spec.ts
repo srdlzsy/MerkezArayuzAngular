@@ -12,6 +12,106 @@ import { ETIKET_TIPLERI } from '../etiket-belgeleri.config';
 import { EtiketBelgeleriListComponent } from './etiket-belgeleri-list.component';
 
 describe('EtiketBelgeleriListComponent manual product rows', () => {
+  function createRecentProductsComponent(request$: Subject<IEtiketBasimProduct[]>) {
+    const service = {
+      getSonGelenEtiketUrunleri: jasmine.createSpy('getSonGelenEtiketUrunleri').and.returnValue(request$),
+      getEklenenSonOnEtiketBelgesi: jasmine.createSpy('getEklenenSonOnEtiketBelgesi').and.returnValue(of([]))
+    };
+    TestBed.configureTestingModule({ providers: [
+      { provide: AuthService, useValue: { currentUser: signal({ depoNo: 116 }) } },
+      { provide: KasaIslemleriService, useValue: service },
+      { provide: InPlacePrintService, useValue: {} },
+      { provide: Dialog, useValue: {} }
+    ] });
+    const component = TestBed.runInInjectionContext(() => new EtiketBelgeleriListComponent()) as any;
+    return { component, service };
+  }
+
+  it('loads 200 recent products once while busy and makes them available for label printing', () => {
+    const request$ = new Subject<IEtiketBasimProduct[]>();
+    const { component, service } = createRecentProductsComponent(request$);
+    component.loadRecentProducts();
+    component.loadRecentProducts();
+    expect(service.getSonGelenEtiketUrunleri).toHaveBeenCalledOnceWith(116, 200);
+    expect(component.isLoadingProducts()).toBeTrue();
+    request$.next([{ productCode: '001', productName: 'Test', barcode: '8690000000001',
+      price: 25, unitName: 'ADET' } as IEtiketBasimProduct]);
+    request$.complete();
+    expect(component.isLoadingProducts()).toBeFalse();
+    expect(component.products().length).toBe(1);
+    expect(component.labelPrintProducts().length).toBe(1);
+    expect(component.lastLoadedSource()).toBe('Son mal kabullerden 200 urun');
+  });
+
+  it('validates the recent product count independently from the price-change date', () => {
+    const request$ = new Subject<IEtiketBasimProduct[]>();
+    const { component, service } = createRecentProductsComponent(request$);
+    for (const invalid of [0, -1, 1.5, 1001, null]) {
+      component.filtersForm.controls.recentProductCount.setValue(invalid);
+      component.loadRecentProducts();
+    }
+    expect(service.getSonGelenEtiketUrunleri).not.toHaveBeenCalled();
+    component.filtersForm.controls.startDate.setValue('');
+    component.filtersForm.controls.recentProductCount.setValue(350);
+    component.loadRecentProducts();
+    expect(service.getSonGelenEtiketUrunleri).toHaveBeenCalledOnceWith(116, 350);
+    request$.next([]);
+    request$.complete();
+    expect(component.feedback().tone).toBe('info');
+    expect(component.labelPrintProducts()).toEqual([]);
+  });
+
+  it('finishes loading after a recent-product error without enabling empty printing', () => {
+    const request$ = new Subject<IEtiketBasimProduct[]>();
+    const { component } = createRecentProductsComponent(request$);
+    component.loadRecentProducts();
+    request$.error(new Error('failed'));
+    expect(component.isLoadingProducts()).toBeFalse();
+    expect(component.feedback().tone).toBe('error');
+    expect(component.canPrintLabels()).toBeFalse();
+  });
+
+  it('renders an editable count and a working recent-products button without overlap', async () => {
+    const service = {
+      getSonGelenEtiketUrunleri: jasmine.createSpy('getSonGelenEtiketUrunleri').and.returnValue(of([])),
+      getEklenenSonOnEtiketBelgesi: jasmine.createSpy('getEklenenSonOnEtiketBelgesi').and.returnValue(of([]))
+    };
+    await TestBed.configureTestingModule({ imports: [EtiketBelgeleriListComponent], providers: [
+      { provide: AuthService, useValue: { currentUser: signal({ depoNo: 116 }) } },
+      { provide: KasaIslemleriService, useValue: service },
+      { provide: InPlacePrintService, useValue: {} },
+      { provide: Dialog, useValue: {} }
+    ] }).compileComponents();
+    const fixture = TestBed.createComponent(EtiketBelgeleriListComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const source = root.querySelector<HTMLElement>('.recent-products-source')!;
+    const input = source.querySelector<HTMLInputElement>('input')!;
+    const button = source.querySelector<HTMLButtonElement>('button')!;
+    expect(input.value).toBe('200');
+    input.value = '350';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    button.click();
+    expect(service.getSonGelenEtiketUrunleri).toHaveBeenCalledOnceWith(116, 350);
+
+    for (const width of [320, 375, 768, 1440]) {
+      root.style.width = `${width}px`;
+      fixture.detectChanges();
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      const bounds = source.getBoundingClientRect();
+      const field = source.querySelector('label')!.getBoundingClientRect();
+      const action = button.getBoundingClientRect();
+      expect(action.width).toBeGreaterThan(0);
+      expect(action.right).withContext(`button at ${width}px`).toBeLessThanOrEqual(bounds.right + 1);
+      expect(field.right).withContext(`field at ${width}px`).toBeLessThanOrEqual(bounds.right + 1);
+      expect(action.left >= field.right - 1 || action.top >= field.bottom - 1).toBeTrue();
+    }
+    fixture.destroy();
+  });
+
   it('adds products immediately while the dialog stays open and stops listening on close', () => {
     const productAdded = new EventEmitter<IEtiketBasimProduct>();
     const closed = new Subject<void>();

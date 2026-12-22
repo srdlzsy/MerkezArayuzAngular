@@ -15,6 +15,7 @@ export interface DocsTaskRouteSource {
 export interface DocsTaskSource {
   page: DocsContentPage;
   routes: readonly DocsTaskRouteSource[];
+  parentTaskId?: string;
   accessKeyAliases?: readonly string[];
   requiredPermissionCodes?: readonly string[];
 }
@@ -36,6 +37,7 @@ export function singleRouteTask(
   page: DocsContentPage,
   loadComponent: DocsTaskLoadComponent,
   options?: {
+    parentTaskId?: string;
     accessKeyAliases?: readonly string[];
     data?: DocsTaskRouteData;
     path?: string;
@@ -44,6 +46,7 @@ export function singleRouteTask(
 ): DocsTaskSource {
   return {
     page,
+    parentTaskId: options?.parentTaskId,
     accessKeyAliases: options?.accessKeyAliases,
     requiredPermissionCodes: options?.requiredPermissionCodes,
     routes: [

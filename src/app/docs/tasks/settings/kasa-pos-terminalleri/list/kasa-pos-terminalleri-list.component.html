@@ -671,25 +671,25 @@
                     *ngFor="let terminal of filteredTerminals(); trackBy: trackByTerminal"
                     [class.is-highlighted]="isHighlightedTerminal(terminal.terminalNo)"
                   >
-                    <td>
+                    <td data-label="PAV / Finans No">
                       <span class="badge-pav">{{ terminal.terminalNo }}</span>
                     </td>
-                    <td>
+                    <td data-label="Banka">
                       <span class="badge-bank">
                         <i class="fa-solid fa-building-columns"></i>
                         {{ getTerminalBankLabel(terminal.bank) }}
                       </span>
                     </td>
-                    <td>
+                    <td data-label="Terminal ID">
                       <span class="font-mono">{{ terminal.terminalId || '-' }}</span>
                     </td>
-                    <td>
+                    <td data-label="Merchant No">
                       <span class="font-mono">{{ terminal.merchantNo || '-' }}</span>
                     </td>
-                    <td>
+                    <td data-label="Ödeme Tipi">
                       <span class="badge-payment-type">{{ terminal.paymentTypeNo ?? '-' }}</span>
                     </td>
-                    <td style="text-align: right;">
+                    <td data-label="İşlemler">
                       <div class="row-actions">
                         <button
                           type="button"
@@ -699,6 +699,15 @@
                           title="Terminal Satırını Düzenle"
                         >
                           <i class="fa-solid fa-pen"></i>
+                        </button>
+                        <button
+                          type="button"
+                          class="btn-row-action"
+                          (click)="beginRenameTerminalGroup(terminal.terminalNo)"
+                          [disabled]="!canUpdate() || isLoading('rename') || isLoading('delete')"
+                          title="PAV / Finans Numarasını Toplu Düzelt veya Birleştir"
+                        >
+                          <i class="fa-solid fa-tag"></i>
                         </button>
                         <button
                           type="button"
@@ -806,7 +815,15 @@
                     Aynı PAV grubundaki banka satırları aynı kasada birleştirilir.
                   </small>
                   <small class="field-hint text-amber" *ngIf="isEditingMultiBankGroup()">
-                    Bu PAV çoklu banka satırı içeriyor. Kasa değişikliği için Taşı işlevini kullanın.
+                    Bu PAV çoklu banka satırı içeriyor. Numarayı toplu düzeltmek için
+                    <button
+                      type="button"
+                      class="btn-inline-link"
+                      (click)="beginRenameTerminalGroup(editingTerminal()!.terminalNo)"
+                    >
+                      PAV No Düzelt
+                    </button>
+                    işlevini, kasa değişikliği için Taşı işlevini kullanın.
                   </small>
                 </div>
 
@@ -931,6 +948,77 @@
                   </span>
                 </div>
               </div>
+            </div>
+
+            <!-- ============================================== -->
+            <!-- PAV / FİNANS NO DÜZELTME / BİRLEŞTİRME PANELİ  -->
+            <!-- ============================================== -->
+            <div id="rename-terminal-panel" class="move-panel-card" *ngIf="renamingTerminalNo() as currentTerminalNo">
+              <header class="move-head">
+                <i class="fa-solid fa-tag"></i>
+                <div>
+                  <h4>PAV / Finans Numarasını Düzelt veya Birleştir</h4>
+                  <p>
+                    <strong>{{ currentTerminalNo }}</strong> grubuna ait tüm banka satırlarının PAV/finans numarası toplu olarak güncellenecektir.
+                  </p>
+                </div>
+              </header>
+
+              <div class="rename-merge-bar" *ngIf="renameMergeCandidates().length">
+                <span>Bu kasadaki mevcut PAV ile birleştir:</span>
+                <button
+                  type="button"
+                  class="btn-issue-action"
+                  *ngFor="let candidate of renameMergeCandidates()"
+                  (click)="applyRenameTargetSuggestion(candidate)"
+                >
+                  <span>{{ candidate }}</span>
+                </button>
+              </div>
+
+              <form
+                class="move-form-grid"
+                [formGroup]="renameTerminalForm"
+                (ngSubmit)="renameTerminalGroup()"
+                novalidate
+              >
+                <div class="form-field">
+                  <label for="rename-current-terminal">Mevcut PAV / Finans No</label>
+                  <input id="rename-current-terminal" type="text" [value]="currentTerminalNo" readonly />
+                </div>
+
+                <div class="form-field">
+                  <label for="rename-new-terminal">Yeni / Doğru PAV / Finans No</label>
+                  <input
+                    id="rename-new-terminal"
+                    type="text"
+                    maxlength="40"
+                    formControlName="newTerminalNo"
+                    placeholder="Örn: PAV210010862"
+                  />
+                </div>
+
+                <div class="move-actions">
+                  <button
+                    type="submit"
+                    class="btn-action btn-primary"
+                    [disabled]="isLoading('rename') || !renameTerminalForm.valid"
+                  >
+                    <i class="fa-solid fa-tag" [class.is-spinning]="isLoading('rename')"></i>
+                    <span>{{ isLoading('rename') ? 'Güncelleniyor...' : 'PAV Numarasını Güncelle' }}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="btn-action btn-secondary"
+                    (click)="cancelRenameTerminalGroup()"
+                    [disabled]="isLoading('rename')"
+                  >
+                    <i class="fa-solid fa-xmark"></i>
+                    <span>Vazgeç</span>
+                  </button>
+                </div>
+              </form>
             </div>
 
             <!-- ============================================== -->

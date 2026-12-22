@@ -9,6 +9,16 @@
   gap: 1.25rem;
 }
 
+.order-list-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 40px;
+  color: var(--primary, #0066cc);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
 .workspace-head {
   display: flex;
   justify-content: space-between;
@@ -20,7 +30,7 @@
     font-size: 0.75rem;
     font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0;
     color: var(--primary, #0066cc);
   }
 
@@ -46,11 +56,11 @@
     }
 
     .btn-approve-batch {
-      background: #10b981;
+      background: #0f766e;
       color: #fff;
       border: none;
       padding: 0.45rem 1rem;
-      border-radius: 9999px;
+      border-radius: 6px;
       font-size: 0.875rem;
       font-weight: 600;
       cursor: pointer;
@@ -60,7 +70,7 @@
       transition: all 0.2s ease;
 
       &:hover:not(:disabled) {
-        background: #059669;
+        background: #115e59;
       }
 
       &:disabled {
@@ -78,6 +88,8 @@
   padding: 0.85rem 1.25rem;
   border-radius: 0.5rem;
   display: flex;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: 0.5rem;
   font-size: 0.9rem;
@@ -239,7 +251,7 @@
   }
 
   .btn-approve {
-    background: #10b981;
+    background: #0f766e;
     color: #fff;
     border: none;
     padding: 0.35rem 0.75rem;
@@ -252,7 +264,7 @@
     gap: 0.3rem;
 
     &:hover:not(:disabled) {
-      background: #059669;
+      background: #115e59;
     }
 
     &:disabled {
@@ -262,7 +274,7 @@
   }
 }
 
-.text-muted { color: #94a3b8; }
+.text-muted { color: #64748b; }
 
 @media (max-width: 900px) {
   .order-approval-page {
@@ -396,7 +408,7 @@
   }
 
   .approval-table .btn-approve {
-    min-height: 38px;
+    min-height: 44px;
     padding-inline: 0.9rem;
   }
 }
@@ -409,26 +421,34 @@
 
     .head-summary {
       display: grid;
-      grid-template-columns: 1fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.5rem;
+      .scope-chip { padding: 0.4rem; text-align: right; }
     }
 
     .btn-approve-batch {
+      grid-column: 1 / -1;
       justify-content: center;
-      min-height: 40px;
+      min-height: 44px;
     }
   }
 
   .filter-panel .filter-controls {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    .field input, .btn-refresh { min-height: 44px; }
 
     .search-field {
-      grid-column: auto;
+      grid-column: 1 / -1;
     }
+    .btn-refresh { grid-column: 1 / -1; }
   }
 
   .approval-table tbody tr {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .approval-table td[data-label="Tedarikçi"] { grid-column: 1 / -1; }
 
   .approval-table td {
     border-right: 0;
