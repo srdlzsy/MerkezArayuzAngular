@@ -331,6 +331,7 @@ export const ORDERS_TASK_SOURCE = {
       ).then((m) => m.VerilenFirmaSiparisleriOnayListComponent),
     {
       parentTaskId: 'verilen-firma-siparisleri',
+      requiredPermissionCodes: ['siparis-islemleri.verilen-firma-siparisleri.update'],
       accessKeyAliases: [
         'siparis-onay',
         'verilen-firma-siparisleri-onay',

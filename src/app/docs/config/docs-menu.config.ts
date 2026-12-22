@@ -453,6 +453,12 @@ export function hasDocsTaskAccess(
 
   const userPermissionKeys = buildUserPermissionKeySet(sorumluluklar, permissionCodes);
 
+  if (registration.parentTaskId && !hasDocsTaskAccess(
+    registration.parentTaskId, sorumluluklar, permissionCodes, resolvedRegistrations
+  )) {
+    return false;
+  }
+
   return findMatchedTaskContexts(taskId, sorumluluklar, resolvedRegistrations).some(
     ({ gorev, registration: matchedRegistration }) =>
       !!matchedRegistration &&

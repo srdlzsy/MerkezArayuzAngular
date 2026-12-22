@@ -1,5 +1,5 @@
 import { DOCS_PAGES } from './docs-pages.config';
-import { DOCS_TASK_REGISTRY } from './docs-menu.config';
+import { DOCS_TASK_REGISTRY, normalizeDocsAccessKey } from './docs-menu.config';
 import {
   DOCS_TASK_SOURCE,
   getDocsTaskSourceEntries,
@@ -8,13 +8,15 @@ import {
 import { TASK_ROUTES } from '../tasks/task-routes';
 
 describe('DOCS_TASK_REGISTRY', () => {
-  it('links subpages to an existing root task with matching page permissions', () => {
+  it('links subpages to an existing root task with explicit or inherited permissions', () => {
     for (const registration of DOCS_TASK_REGISTRY.filter((task) => task.parentTaskId)) {
       const parent = DOCS_TASK_REGISTRY.find((task) => task.id === registration.parentTaskId);
       expect(parent).withContext(registration.id).toBeDefined();
       expect(parent?.parentTaskId).withContext(registration.id).toBeUndefined();
       expect(registration.requiredPermissionKeys).withContext(registration.id)
-        .toEqual(parent!.requiredPermissionKeys);
+        .toEqual(DOCS_TASK_SOURCE[registration.id].requiredPermissionCodes
+          ? DOCS_TASK_SOURCE[registration.id].requiredPermissionCodes!.map(normalizeDocsAccessKey)
+          : parent!.requiredPermissionKeys);
     }
   });
 

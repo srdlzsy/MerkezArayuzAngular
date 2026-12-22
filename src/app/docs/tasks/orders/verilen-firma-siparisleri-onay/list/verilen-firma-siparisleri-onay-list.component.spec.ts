@@ -34,17 +34,22 @@ describe('Optional company order approval', () => {
     return { fixture, component: fixture.componentInstance, list, approve };
   }
 
-  it('allows list-only access without permitting approval', () => {
+  it('does not query or approve with ordinary list permission', () => {
     const { fixture, component, list, approve } = setup(['list']);
-    expect(list).toHaveBeenCalledTimes(1);
+    expect(list).not.toHaveBeenCalled();
     expect(fixture.nativeElement.querySelector('.btn-approve')).toBeNull();
     component.approveSingle(ORDER);
     expect(approve).not.toHaveBeenCalled();
   });
 
-  it('does not query without list permission', () => {
+  it('does not query without approval screen permission', () => {
     const { list } = setup([]);
     expect(list).not.toHaveBeenCalled();
+  });
+
+  it('loads the approval list with update permission', () => {
+    const { list } = setup(['update']);
+    expect(list).toHaveBeenCalledTimes(1);
   });
 
   it('prevents duplicate approvals and refreshes after success', () => {

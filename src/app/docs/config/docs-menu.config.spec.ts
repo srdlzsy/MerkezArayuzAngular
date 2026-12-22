@@ -33,7 +33,7 @@ describe('docs-menu.config', () => {
     expect(buildDocsMenuForUser(sorumluluklar)).toEqual([]);
 
     sorumluluklar[0].gorevler[0].yetkiler = permissions.slice(0, 2);
-    expect(hasDocsTaskAccess(taskId, sorumluluklar)).toBeTrue();
+    expect(hasDocsTaskAccess(taskId, sorumluluklar)).toBeFalse();
     expect(getDocsTaskPermissions(taskId, sorumluluklar).some((permission) =>
       permission.sebike?.endsWith('.update')
     )).toBeFalse();

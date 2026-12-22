@@ -30,13 +30,13 @@ export class VerilenFirmaSiparisleriListComponent extends ApiTaskListPageBase<IF
   private readonly router = inject(Router);
 
   protected override getAdditionalQueryActions(): readonly ApiListQueryAction[] {
-    return this.hasTaskActionPermission('list')
+    return this.hasTaskActionPermission('update')
       ? [{ key: 'order-approval', label: 'Siparis Onay & Takip', iconClass: 'fa-solid fa-list-check' }]
       : [];
   }
 
   protected override handleAdditionalQueryAction(key: string): void {
-    if (key === 'order-approval' && this.hasTaskActionPermission('list')) {
+    if (key === 'order-approval' && this.hasTaskActionPermission('update')) {
       void this.router.navigateByUrl('/' + getPrimaryTaskRoutePath('verilen-firma-siparisleri-onay'));
     }
   }

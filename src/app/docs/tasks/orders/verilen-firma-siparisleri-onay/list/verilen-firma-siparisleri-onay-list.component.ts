@@ -40,7 +40,7 @@ export class VerilenFirmaSiparisleriOnayListComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   protected readonly orderListRoute = '/' + getPrimaryTaskRoutePath('verilen-firma-siparisleri');
   protected readonly canList = computed(() => currentUserHasPermission(
-    this.authService.currentUser(), 'siparis-islemleri.verilen-firma-siparisleri.list'));
+    this.authService.currentUser(), 'siparis-islemleri.verilen-firma-siparisleri.update'));
   protected readonly canApprove = computed(() => currentUserHasPermission(
     this.authService.currentUser(), 'siparis-islemleri.verilen-firma-siparisleri.update'));
 
