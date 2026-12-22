@@ -183,6 +183,7 @@ export interface YevmiyeDetayHttpRequest {
 }
 
 export interface DonemAnaliziDto {
+  isComplete?: boolean;
   startDate: string;
   endDate: string;
   generatedAtUtc: string;
@@ -264,6 +265,7 @@ export interface DonemKapanisKontrolItemDto {
 }
 
 export interface TahsilatBankaMutabakatDto {
+  isComplete?: boolean;
   startDate: string;
   endDate: string;
   generatedAtUtc: string;
@@ -332,6 +334,7 @@ export interface YemekPazaryeriHavuzRowDto {
 }
 
 export interface KdvMatrahMutabakatDto {
+  isComplete?: boolean;
   startDate: string;
   endDate: string;
   generatedAtUtc: string;
@@ -384,6 +387,7 @@ export interface KdvAltHesapRowDto {
 }
 
 export interface EBelgeButunlukDto {
+  isComplete?: boolean;
   startDate: string;
   endDate: string;
   generatedAtUtc: string;
@@ -466,6 +470,7 @@ export interface EBelgeIrsaliyeIssueDto {
 }
 
 export interface YevmiyeSaglikDto {
+  isComplete?: boolean;
   startDate: string;
   endDate: string;
   generatedAtUtc: string;
@@ -539,6 +544,7 @@ export interface YevmiyeFisSatirDto {
 }
 
 export interface StokLojistikEtkisiDto {
+  isComplete?: boolean;
   startDate: string;
   endDate: string;
   generatedAtUtc: string;

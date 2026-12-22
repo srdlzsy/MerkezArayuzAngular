@@ -156,6 +156,17 @@ export class MuhasebeIzlemeMerkeziListComponent implements OnInit {
   private drawerSubscription: { unsubscribe(): void } | null = null;
 
   protected readonly isRangeTab = computed(() => RANGE_TABS.has(this.activeTab()));
+  protected readonly activeReportIncomplete = computed(() => {
+    switch (this.activeTab()) {
+      case 'period': return this.periodReport()?.isComplete === false;
+      case 'collections': return this.collectionsReport()?.isComplete === false;
+      case 'vat': return this.vatReport()?.isComplete === false;
+      case 'edocument': return this.eDocReport()?.isComplete === false;
+      case 'journalhealth': return this.journalHealthReport()?.isComplete === false;
+      case 'inventory': return this.inventoryReport()?.isComplete === false;
+      default: return false;
+    }
+  });
 
   protected readonly canUseAllWarehouses = computed(() =>
     currentUserCanUseAllWarehouses(this.authService.currentUser(), ALL_WAREHOUSES_PERMISSION)
@@ -394,6 +405,7 @@ export class MuhasebeIzlemeMerkeziListComponent implements OnInit {
   }
 
   protected selectTab(tab: MonitoringTab): void {
+    this.invalidateActiveRequest();
     this.activeTab.set(tab);
     this.errorMessage.set('');
   }
@@ -426,6 +438,7 @@ export class MuhasebeIzlemeMerkeziListComponent implements OnInit {
   }
 
   protected onDateChanged(value: string): void {
+    this.invalidateActiveRequest();
     this.selectedDate.set(value);
     this.overview.set(null);
     this.pavoReport.set(null);
@@ -469,7 +482,7 @@ export class MuhasebeIzlemeMerkeziListComponent implements OnInit {
 
   protected inspectDateInOverview(date: string): void {
     if (!date) return;
-    this.selectedDate.set(date.slice(0, 10));
+    this.onDateChanged(date.slice(0, 10));
     this.activeTab.set('overview');
     this.queryActiveTab();
   }
@@ -481,6 +494,7 @@ export class MuhasebeIzlemeMerkeziListComponent implements OnInit {
   }
 
   protected inspectWarehouseInTab(warehouseNo: number, tab: MonitoringTab, dateOverride?: string): void {
+    this.clearAllReports();
     if (this.canUseAllWarehouses()) {
       this.warehouseScope.set('single');
     }
@@ -493,6 +507,7 @@ export class MuhasebeIzlemeMerkeziListComponent implements OnInit {
   }
 
   protected jumpFromChecklist(item: DonemKapanisKontrolItemDto): void {
+    this.invalidateActiveRequest();
     const validTabs: readonly MonitoringTab[] = [
       'overview', 'period', 'pavo', 'zreport', 'collections', 'vat', 'edocument', 'journalhealth', 'inventory'
     ];
@@ -501,7 +516,7 @@ export class MuhasebeIzlemeMerkeziListComponent implements OnInit {
       : 'overview';
     this.activeTab.set(target);
     if (target === 'zreport' && this.endDate()) {
-      this.selectedDate.set(this.endDate());
+      this.onDateChanged(this.endDate());
     }
     this.queryActiveTab();
   }
@@ -540,7 +555,7 @@ export class MuhasebeIzlemeMerkeziListComponent implements OnInit {
   }
 
   protected loadOverview(): void {
-    this.startLoading();
+    if (!this.startLoading()) return;
     this.activeSubscription = this.api
       .getGunlukOzet(this.singleDayRequest())
       .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.finishLoading()))
@@ -555,7 +570,7 @@ export class MuhasebeIzlemeMerkeziListComponent implements OnInit {
   }
 
   protected loadPeriodAnalysis(): void {
-    this.startLoading();
+    if (!this.startLoading()) return;
     this.activeSubscription = this.api
       .getDonemAnalizi(this.rangeRequest())
       .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.finishLoading()))
@@ -569,7 +584,7 @@ export class MuhasebeIzlemeMerkeziListComponent implements OnInit {
   }
 
   protected loadPavo(): void {
-    this.startLoading();
+    if (!this.startLoading()) return;
     this.activeSubscription = this.api
       .getPosMikroMutabakat({
         ...this.singleDayRequest(),
@@ -588,7 +603,7 @@ export class MuhasebeIzlemeMerkeziListComponent implements OnInit {
   }
 
   protected loadZReport(): void {
-    this.startLoading();
+    if (!this.startLoading()) return;
     this.activeSubscription = this.api
       .getZRaporYevmiyeMutabakat(this.singleDayRequest())
       .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.finishLoading()))
@@ -603,7 +618,7 @@ export class MuhasebeIzlemeMerkeziListComponent implements OnInit {
   }
 
   protected loadCollections(): void {
-    this.startLoading();
+    if (!this.startLoading()) return;
     this.activeSubscription = this.api
       .getTahsilatBankaMutabakat(this.rangeRequest())
       .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.finishLoading()))
@@ -617,7 +632,7 @@ export class MuhasebeIzlemeMerkeziListComponent implements OnInit {
   }
 
   protected loadVat(): void {
-    this.startLoading();
+    if (!this.startLoading()) return;
     this.activeSubscription = this.api
       .getKdvMatrahMutabakat(this.rangeRequest())
       .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.finishLoading()))
@@ -631,7 +646,7 @@ export class MuhasebeIzlemeMerkeziListComponent implements OnInit {
   }
 
   protected loadEDocument(): void {
-    this.startLoading();
+    if (!this.startLoading()) return;
     this.activeSubscription = this.api
       .getEBelgeButunluk(this.rangeRequest())
       .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.finishLoading()))
@@ -645,7 +660,7 @@ export class MuhasebeIzlemeMerkeziListComponent implements OnInit {
   }
 
   protected loadJournalHealth(): void {
-    this.startLoading();
+    if (!this.startLoading()) return;
     this.activeSubscription = this.api
       .getYevmiyeSaglik(this.rangeRequest())
       .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.finishLoading()))
@@ -660,7 +675,7 @@ export class MuhasebeIzlemeMerkeziListComponent implements OnInit {
   }
 
   protected loadInventoryImpact(): void {
-    this.startLoading();
+    if (!this.startLoading()) return;
     this.activeSubscription = this.api
       .getStokLojistikEtkisi(this.rangeRequest())
       .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.finishLoading()))
@@ -699,6 +714,7 @@ export class MuhasebeIzlemeMerkeziListComponent implements OnInit {
   }
 
   protected async exportActiveTab(): Promise<void> {
+    if (this.activeReportIncomplete()) return;
     if (this.exporting() || !this.hasCurrentTabData()) {
       return;
     }
@@ -768,7 +784,7 @@ export class MuhasebeIzlemeMerkeziListComponent implements OnInit {
       case 'Waiting': return 'Bekleniyor';
       case 'Warning': return 'Uyarı';
       case 'Critical': return 'Kritik';
-      case 'SourceUnavailable': return 'Kaynak Yok';
+      case 'SourceUnavailable': return 'Kontrol Edilemedi';
       case 'NotApplicable': return 'Kayıt Yok';
       default: return status || '-';
     }
@@ -790,6 +806,7 @@ export class MuhasebeIzlemeMerkeziListComponent implements OnInit {
       case 'Unprocessed': return 'Mikro\'da Eksik';
       case 'AmountMismatch': return 'Tutar Farklı';
       case 'ProcessedMissingInMikro': return 'İşlendi / Mikro Yok';
+      case 'SourceUnavailable': return 'Kontrol Edilemedi';
       default: return category;
     }
   }
@@ -931,6 +948,7 @@ export class MuhasebeIzlemeMerkeziListComponent implements OnInit {
   }
 
   private clearRangeReports(): void {
+    this.invalidateActiveRequest();
     this.periodReport.set(null);
     this.collectionsReport.set(null);
     this.vatReport.set(null);
@@ -968,13 +986,25 @@ export class MuhasebeIzlemeMerkeziListComponent implements OnInit {
     };
   }
 
-  private startLoading(): void {
+  private invalidateActiveRequest(): void {
+    this.activeSubscription?.unsubscribe();
+    this.activeSubscription = null;
+    this.loading.set(false);
+    this.closeDrawer();
+  }
+
+  private startLoading(): boolean {
+    if (!this.canQuery()) {
+      this.errorMessage.set(this.rangeValidationError() || 'Lütfen geçerli bir depo seçin.');
+      return false;
+    }
     if (this.activeSubscription) {
       this.activeSubscription.unsubscribe();
       this.activeSubscription = null;
     }
     this.loading.set(true);
     this.errorMessage.set('');
+    return true;
   }
 
   private finishLoading(): void {

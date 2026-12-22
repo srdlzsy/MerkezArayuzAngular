@@ -44,7 +44,7 @@
               <small
                 *ngIf="periodReport() as pr"
                 [class.has-issue]="pr.summary.criticalCellCount > 0"
-              >{{ pr.summary.averageHealthScore }}p</small>
+              >{{ pr.isComplete === false || pr.summary.warehouseCount === 0 ? '-' : pr.summary.averageHealthScore + 'p' }}</small>
             </button>
             <button type="button" [class.active]="activeTab() === 'collections'" (click)="selectTab('collections')">
               <i class="fa-solid fa-building-columns"></i>
@@ -204,7 +204,7 @@
           <button
             type="button"
             class="secondary-action"
-            [disabled]="!hasCurrentTabData() || exporting() || loading()"
+            [disabled]="!hasCurrentTabData() || exporting() || loading() || activeReportIncomplete()"
             (click)="exportActiveTab()"
             title="Aktif sekmedeki verileri Excel (.xlsx) olarak indir"
           >
@@ -245,6 +245,11 @@
   <!-- ========================================================= -->
   <!-- TAB 1: GÜNLÜK KOKPİT                                      -->
   <!-- ========================================================= -->
+  <div class="message warning" *ngIf="activeReportIncomplete()">
+    <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+    <span>Bazı kaynaklar okunamadı. Mutabakat tamamlanamadı; eksik toplamlar ve Excel çıktısı gösterilmiyor.</span>
+  </div>
+
   <ng-container *ngIf="activeTab() === 'overview'">
     <ng-container *ngIf="overview() as report; else overviewEmpty">
       <div class="message warning" *ngFor="let warning of report.warnings">
@@ -370,9 +375,9 @@
         <i class="fa-solid fa-triangle-exclamation"></i><span>{{ warning }}</span>
       </div>
 
-      <section class="summary-grid compact">
+      <section class="summary-grid compact" *ngIf="report.isComplete !== false">
         <div class="summary-card"><span>Dönem / Şube</span><strong>{{ report.summary.dayCount }}g / {{ report.summary.warehouseCount }}</strong></div>
-        <div class="summary-card success"><span>Ortalama Sağlık</span><strong>{{ report.summary.averageHealthScore }} / 100</strong></div>
+        <div class="summary-card" [class.success]="report.summary.warehouseCount > 0 && report.summary.averageHealthScore >= 85"><span>Ortalama Sağlık</span><strong>{{ report.summary.warehouseCount > 0 ? report.summary.averageHealthScore + ' / 100' : '-' }}</strong></div>
         <div class="summary-card"><span>Toplam Mikro Satış</span><strong>{{ formatCompactMoney(report.summary.totalSalesAmount) }}</strong></div>
         <div class="summary-card"><span>Toplam Z Rapor</span><strong>{{ formatCompactMoney(report.summary.totalZReportAmount) }}</strong></div>
         <div class="summary-card warning"><span>Uyarı / Kritik Hücre</span><strong>{{ report.summary.warningCellCount }} / {{ report.summary.criticalCellCount }}</strong></div>
@@ -476,7 +481,7 @@
             <tbody>
               <tr *ngFor="let row of filteredHeatmapRows(); trackBy: trackHeatmapRow">
                 <td class="sticky-col"><strong>{{ row.warehouseNo }} - {{ row.warehouseName }}</strong></td>
-                <td class="num"><span class="score-pill" [ngClass]="healthScoreClass(row.healthScore)">{{ row.healthScore }}</span></td>
+                <td class="num"><span class="score-pill" [ngClass]="report.isComplete === false ? '' : healthScoreClass(row.healthScore)">{{ report.isComplete === false ? '-' : row.healthScore }}</span></td>
                 <td *ngFor="let cell of row.cells" class="heat-td">
                   <button
                     type="button"
@@ -485,7 +490,7 @@
                     [title]="heatmapCellTitle(row, cell)"
                     (click)="inspectWarehouseInTab(row.warehouseNo, 'zreport', cell.date)"
                   >
-                    {{ cell.zReportCount > 0 ? cell.journalCount + '/' + cell.zReportCount : '·' }}
+                    {{ cell.status === 'SourceUnavailable' ? '?' : cell.zReportCount > 0 ? cell.journalCount + '/' + cell.zReportCount : '·' }}
                   </button>
                 </td>
               </tr>
@@ -675,7 +680,7 @@
         <i class="fa-solid fa-triangle-exclamation"></i><span>{{ warning }}</span>
       </div>
 
-      <section class="summary-grid compact">
+      <section class="summary-grid compact" *ngIf="report.isComplete !== false">
         <div class="summary-card"><span>POS (Z Rapor / Kasa Özeti)</span><strong>{{ formatCompactMoney(report.summary.bankPosZReportTotal) }}</strong><small>Fark: {{ formatMoney(report.summary.bankPosDifference) }}</small></div>
         <div class="summary-card"><span>108 / 102 / 780 Hareket</span><strong>{{ formatCompactMoney(report.summary.bankAccounting108Total) }}</strong><small>102: {{ formatCompactMoney(report.summary.bankAccounting102Total) }} · 780: {{ formatCompactMoney(report.summary.bankCommission780Total) }}</small></div>
         <div class="summary-card"><span>Z Nakit / Çıkış</span><strong>{{ formatCompactMoney(report.summary.cashZReportTotal) }}</strong><small>Gider/Çıkış: {{ formatCompactMoney(report.summary.cashOutflowSummaryTotal) }}</small></div>
@@ -782,7 +787,7 @@
         <i class="fa-solid fa-triangle-exclamation"></i><span>{{ warning }}</span>
       </div>
 
-      <section class="summary-grid compact">
+      <section class="summary-grid compact" *ngIf="report.isComplete !== false">
         <div class="summary-card"><span>Z Rapor KDV</span><strong>{{ formatMoney(report.summary.zReportTaxTotal) }}</strong><small>Matrah: {{ formatCompactMoney(report.summary.zReportNetTotal) }}</small></div>
         <div class="summary-card"><span>Mikro Stok KDV</span><strong>{{ formatMoney(report.summary.mikroStockTaxTotal) }}</strong><small>Matrah: {{ formatCompactMoney(report.summary.mikroStockNetTotal) }}</small></div>
         <div class="summary-card"><span>600 Matrah / 391 KDV</span><strong>{{ formatMoney(report.summary.journal391Total) }}</strong><small>600: {{ formatCompactMoney(report.summary.journal600Total) }}</small></div>
@@ -874,7 +879,7 @@
         <i class="fa-solid fa-triangle-exclamation"></i><span>{{ warning }}</span>
       </div>
 
-      <section class="summary-grid compact">
+      <section class="summary-grid compact" *ngIf="report.isComplete !== false">
         <button type="button" class="summary-card is-clickable" [class.is-active]="eDocSubTab() === 'inbox' && inboxFilter() === ''" (click)="eDocSubTab.set('inbox'); inboxFilter.set('')">
           <span>Gelen E-Fatura</span><strong>{{ report.summary.inboxTotalCount }}</strong><small>Tüm gelenler</small>
         </button>
@@ -1040,7 +1045,7 @@
         <i class="fa-solid fa-triangle-exclamation"></i><span>{{ warning }}</span>
       </div>
 
-      <section class="summary-grid compact">
+      <section class="summary-grid compact" *ngIf="report.isComplete !== false">
         <div class="summary-card"><span>Toplam Fiş / Satır</span><strong>{{ report.summary.totalSlipCount }}</strong><small>{{ report.summary.totalLineCount }} satır</small></div>
         <button type="button" class="summary-card danger is-clickable" [class.is-active]="journalAnomalyFilter() === 'Unbalanced'" (click)="journalAnomalyFilter.set(journalAnomalyFilter() === 'Unbalanced' ? '' : 'Unbalanced')">
           <span>Borç ≠ Alacak</span><strong>{{ report.summary.unbalancedSlipCount }}</strong>
@@ -1140,7 +1145,7 @@
         <i class="fa-solid fa-triangle-exclamation"></i><span>{{ warning }}</span>
       </div>
 
-      <section class="summary-grid cols-5">
+      <section class="summary-grid cols-5" *ngIf="report.isComplete !== false">
         <div class="summary-card warning"><span>Yoldaki Sevk (3+ Gün)</span><strong>{{ report.summary.inTransitDocumentCount }} ({{ report.summary.delayedInTransitCount }})</strong><small>{{ formatCompactMoney(report.summary.inTransitTotalAmount) }}</small></div>
         <div class="summary-card"><span>Faturasız Mal Kabul</span><strong>{{ report.summary.uninvoicedReceivingCount }}</strong><small>{{ formatCompactMoney(report.summary.uninvoicedReceivingAmount) }}</small></div>
         <div class="summary-card"><span>Açık Firma İadesi</span><strong>{{ report.summary.openCompanyReturnCount }}</strong><small>{{ formatCompactMoney(report.summary.openCompanyReturnAmount) }}</small></div>
