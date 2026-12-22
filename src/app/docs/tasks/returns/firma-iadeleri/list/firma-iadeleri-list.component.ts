@@ -121,6 +121,8 @@ export class FirmaIadeleriListComponent extends ApiTaskListPageBase<IFurpaCompan
             this.openBlobInDialog(blob, documentLabel);
           },
           error: (error: unknown) => {
+            this.documentHtmlPreview.offer(error, row.documentNo || `${row.documentSerie}/${row.documentOrderNo}`,
+              () => this.iadeIslemleriService.getFirmaIadeEirsaliyeHtml(row.documentSerie, row.documentOrderNo, row.warehouseNo));
             this.errorMessage.set(
               this.resolveHttpErrorMessage(
                 error,

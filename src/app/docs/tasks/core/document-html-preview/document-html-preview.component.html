@@ -1,0 +1,28 @@
+<section class="document-view">
+  <header>
+    <h2>{{ data.title }}</h2>
+    <div class="actions">
+      @if (url()) {
+        <button type="button" (click)="print()" [disabled]="!ready()" title="Yazdir / PDF olarak kaydet">
+          <i class="fa-solid fa-print" aria-hidden="true"></i> Yazdir
+        </button>
+      }
+      <button type="button" class="icon" (click)="close()" title="Kapat" aria-label="Kapat">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+    </div>
+  </header>
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  @if (url(); as documentUrl) {
+    <iframe #documentFrame sandbox="allow-same-origin allow-modals" referrerpolicy="no-referrer"
+      [src]="documentUrl" [title]="data.title" (load)="onFrameLoaded()"></iframe>
+  } @else {
+    <div class="empty">
+      <p>PDF dosyasi alinamadi.</p>
+      <button type="button" (click)="load()" [disabled]="loading()">
+        <i class="fa-solid fa-file-lines" aria-hidden="true"></i>
+        {{ loading() ? 'Gorunum aliniyor...' : 'Alternatif gorunumu ac' }}
+      </button>
+    </div>
+  }
+</section>

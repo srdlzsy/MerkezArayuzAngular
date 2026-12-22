@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import type { DocumentHtmlResponse } from '../document-html-response';
 import type {
   IInvoicePreviewRequestApiDto,
   IInvoiceRenderedDocumentApiDto,
@@ -230,6 +231,11 @@ export class FaturaIslemleriService extends BaseApiService {
         PageSize: request.pageSize ?? undefined
       }
     );
+  }
+
+  getInvoiceViewingHtml(documentId: string) {
+    return this.get<DocumentHtmlResponse>(
+      `fatura-islemleri/fatura-goruntuleme/${encodeURIComponent(documentId)}/html`);
   }
 
   getInvoiceViewingPdf(documentId: string) {

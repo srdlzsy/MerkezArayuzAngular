@@ -140,6 +140,8 @@ export class DepolarArasiNakliyeSevkFisleriListComponent extends ApiTaskListPage
             this.openBlobInDialog(blob, documentLabel);
           },
           error: (error: unknown) => {
+            this.documentHtmlPreview.offer(error, row.documentNo || `${row.documentSerie}/${row.documentOrderNo}`,
+              () => this.sevkIslemleriService.getGidenDepolarArasiSevkEirsaliyeHtml(row.documentSerie, row.documentOrderNo, row.sourceWarehouseNo));
             this.errorMessage.set(
               this.resolveHttpErrorMessage(
                 error,

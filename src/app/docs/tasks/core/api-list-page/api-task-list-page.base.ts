@@ -24,6 +24,7 @@ import {
   PdfPreviewDialogData
 } from '../pdf-preview-dialog/pdf-preview-dialog.component';
 import { PdfPrintService } from '../document-print/pdf-print.service';
+import { DocumentHtmlPreviewService } from '../document-html-preview/document-html-preview.service';
 import {
   buildAllWarehousesPermissionCode,
   currentUserHasPermission,
@@ -78,6 +79,7 @@ export abstract class ApiTaskListPageBase<
   protected readonly destroyRef = inject(DestroyRef);
   private readonly listConfirmDialog = inject(AppConfirmDialogService);
   private readonly pdfPrintService = inject(PdfPrintService);
+  protected readonly documentHtmlPreview = inject(DocumentHtmlPreviewService);
   private readonly listActivatedRoute = inject(ActivatedRoute);
   protected readonly maxSafeAutoRangeDays = 90;
   private readonly listAuthService = inject(AuthService);

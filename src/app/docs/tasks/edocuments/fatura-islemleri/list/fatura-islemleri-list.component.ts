@@ -58,7 +58,9 @@ import {
 import { AuthService } from '../../../../../core/auth/services/auth.service';
 import { DocumentPrintService } from '../../../core/document-print/document-print.service';
 import { PdfPrintService } from '../../../core/document-print/pdf-print.service';
+import { DocumentHtmlPreviewService } from '../../../core/document-html-preview/document-html-preview.service';
 import { InvoiceMobileListComponent } from './invoice-mobile-list.component';
+import { printViewingInvoice } from './invoice-viewing-print.helpers';
 import {
   compareSendingSortValue,
   getInvoiceScenario,
@@ -184,6 +186,7 @@ export class FaturaIslemleriListComponent {
   private readonly faturaIslemleriService = inject(FaturaIslemleriService);
   private readonly documentPrintService = inject(DocumentPrintService);
   private readonly pdfPrintService = inject(PdfPrintService);
+  private readonly documentHtmlPreview = inject(DocumentHtmlPreviewService);
   private readonly previewObjectUrlCache = new Map<string, string>();
   private readonly previewResourceUrlCache = new Map<string, SafeResourceUrl>();
   private viewingPdfObjectUrl: string | null = null;
@@ -1353,6 +1356,9 @@ export class FaturaIslemleriListComponent {
           });
         },
         error: (error: HttpErrorResponse) => {
+          this.documentHtmlPreview.offer(error, summary.invoiceId,
+            () => this.faturaIslemleriService.getInvoiceViewingHtml(documentId),
+            () => this.updateInvoicePrintedState(summary, true, 'alternative-view'));
           this.feedback.set({
             tone: 'error',
             title: 'PDF acilamadi',
@@ -2662,25 +2668,10 @@ export class FaturaIslemleriListComponent {
     item: InvoiceViewingListItemDto,
     source: string
   ): Promise<void> {
-    const invoiceUuid = item.documentId?.trim();
-
-    if (!invoiceUuid) {
-      throw new Error('Satirin teknik Uyumsoft UUID bilgisi bulunamadi.');
-    }
-
-    const blob = await firstValueFrom(
-      this.faturaIslemleriService.getInvoiceViewingPrintPdf(invoiceUuid)
-    );
-
-    await this.pdfPrintService.print({ blob, title: item.invoiceId });
-
-    const response = await firstValueFrom(
-      this.faturaIslemleriService.updateInvoiceViewingPrintedState(item.documentId, {
-        isPrinted: true,
-        source
-      })
-    );
-
+    const response = await printViewingInvoice(this.faturaIslemleriService, this.pdfPrintService,
+      item, source, error => this.documentHtmlPreview.offer(error, item.invoiceId,
+        () => this.faturaIslemleriService.getInvoiceViewingHtml(item.documentId),
+        () => this.updateInvoicePrintedState(item, true, 'alternative-view')));
     this.mergeViewingSummary(response.summary);
   }
 

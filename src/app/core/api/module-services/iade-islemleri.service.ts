@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import type { DocumentHtmlResponse } from '../document-html-response';
 import { Observable } from 'rxjs';
 
 import type {
@@ -292,6 +293,17 @@ export class IadeIslemleriService extends BaseApiService {
       request
     );
   }
+
+  getFirmaIadeEirsaliyeHtml(documentSerie: string, documentOrderNo: number, warehouseNo?: number) {
+    return this.get<DocumentHtmlResponse>(this.withWarehouseQuery(
+      `iade-islemleri/firma-iadeleri/${encodeURIComponent(documentSerie)}/${documentOrderNo}/e-irsaliye/html`, warehouseNo));
+  }
+
+  getDepoIadeEirsaliyeHtml(documentSerie: string, documentOrderNo: number, warehouseNo?: number) {
+    return this.get<DocumentHtmlResponse>(this.withWarehouseQuery(
+      `iade-islemleri/depo-iadeleri/${encodeURIComponent(documentSerie)}/${documentOrderNo}/e-irsaliye/html`, warehouseNo));
+  }
+
 
   getFirmaIadeEirsaliyePdf(
     documentSerie: string,

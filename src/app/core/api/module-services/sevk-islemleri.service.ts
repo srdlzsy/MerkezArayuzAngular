@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import type { DocumentHtmlResponse } from '../document-html-response';
 import { Observable } from 'rxjs';
 
 import type {
@@ -180,6 +181,17 @@ export class SevkIslemleriService extends BaseApiService {
       request
     );
   }
+
+  getGidenFirmaSevkEirsaliyeHtml(documentSerie: string, documentOrderNo: number, warehouseNo?: number) {
+    return this.get<DocumentHtmlResponse>(this.withWarehouseQuery(
+      `sevk-islemleri/firma-sevkleri/giden/${encodeURIComponent(documentSerie)}/${documentOrderNo}/e-irsaliye/html`, warehouseNo));
+  }
+
+  getGidenDepolarArasiSevkEirsaliyeHtml(documentSerie: string, documentOrderNo: number, warehouseNo?: number) {
+    return this.get<DocumentHtmlResponse>(this.withWarehouseQuery(
+      `sevk-islemleri/depolar-arasi-sevkler/giden/${encodeURIComponent(documentSerie)}/${documentOrderNo}/e-irsaliye/html`, warehouseNo));
+  }
+
 
   getGidenFirmaSevkEirsaliyePdf(
     documentSerie: string,

@@ -16,6 +16,7 @@ import { SevkIslemleriService } from '../../../../core/api/module-services/sevk-
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { DocsTaskDialogBase } from '../task-dialog.base';
 import { PdfPreviewDialogComponent } from '../pdf-preview-dialog/pdf-preview-dialog.component';
+import { DocumentHtmlPreviewService } from '../document-html-preview/document-html-preview.service';
 
 export type EDespatchDialogKind =
   | 'company-shipment'
@@ -59,6 +60,7 @@ export class EDespatchDialogComponent extends DocsTaskDialogBase<EDespatchDialog
   private readonly sevkIslemleriService = inject(SevkIslemleriService);
   private readonly iadeIslemleriService = inject(IadeIslemleriService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly documentHtmlPreview = inject(DocumentHtmlPreviewService);
   private readonly dialogData: EDespatchDialogData = this.data ?? {
     kind: 'company-shipment',
     pageTitle: 'E-Irsaliye',
@@ -202,6 +204,8 @@ export class EDespatchDialogComponent extends DocsTaskDialogBase<EDespatchDialog
 
           this.pdfLoading.set(false);
           this.pdfRetrying.set(false);
+          this.documentHtmlPreview.offer(error, this.response()?.eDespatchDocumentNo || this.row.belgeNo,
+            () => this.resolveHtmlRequest());
           this.pdfError.set(
             this.resolveError(
               error,
@@ -424,6 +428,20 @@ export class EDespatchDialogComponent extends DocsTaskDialogBase<EDespatchDialog
 
     clearTimeout(this.driverSearchTimer);
     this.driverSearchTimer = null;
+  }
+
+  private resolveHtmlRequest() {
+    const { seri, sira, warehouseNo } = this.row;
+    switch (this.dialogData.kind) {
+      case 'warehouse-shipment':
+        return this.sevkIslemleriService.getGidenDepolarArasiSevkEirsaliyeHtml(seri, sira, warehouseNo);
+      case 'company-return':
+        return this.iadeIslemleriService.getFirmaIadeEirsaliyeHtml(seri, sira, warehouseNo);
+      case 'warehouse-return':
+        return this.iadeIslemleriService.getDepoIadeEirsaliyeHtml(seri, sira, warehouseNo);
+      default:
+        return this.sevkIslemleriService.getGidenFirmaSevkEirsaliyeHtml(seri, sira, warehouseNo);
+    }
   }
 
   private resolvePdfRequest(): Observable<Blob> {

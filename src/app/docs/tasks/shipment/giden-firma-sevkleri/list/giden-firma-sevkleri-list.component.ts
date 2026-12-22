@@ -108,6 +108,8 @@ export class GidenFirmaSevkleriListComponent extends ApiTaskListPageBase<IFurpaC
             this.openBlobInDialog(blob, row.documentNo || `${row.documentSerie}/${row.documentOrderNo}`);
           },
           error: (error: unknown) => {
+            this.documentHtmlPreview.offer(error, row.documentNo || `${row.documentSerie}/${row.documentOrderNo}`,
+              () => this.sevkIslemleriService.getGidenFirmaSevkEirsaliyeHtml(row.documentSerie, row.documentOrderNo, row.warehouseNo));
             this.errorMessage.set(
               this.resolveHttpErrorMessage(
                 error,
