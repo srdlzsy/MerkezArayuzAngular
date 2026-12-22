@@ -329,10 +329,17 @@
                   <input type="number" min="0" [value]="row.typeSelection" readonly />
                 </td>
                 <td data-label="Adet">
-                  <input type="number" min="0" [value]="row.item.quantity" (input)="updateEditableGiftCheck(row.index, 'quantity', $any($event.target).value)" />
+                  <input type="number" min="0" step="1" [value]="row.item.quantity" (input)="updateEditableGiftCheck(row.index, 'quantity', $any($event.target).value)" />
                 </td>
                 <td data-label="Toplam">
-                  <input type="number" min="0" step="0.01" [value]="row.item.total" (input)="updateEditableGiftCheck(row.index, 'total', $any($event.target).value)" />
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    [value]="row.item.total"
+                    [attr.placeholder]="row.isFreeAmount ? 'Toplam tutar (TL)' : null"
+                    (input)="updateEditableGiftCheck(row.index, 'total', $any($event.target).value)"
+                  />
                 </td>
                 <td data-label="Islem">
                   <button type="button" class="remove-line-button" [disabled]="isSaving()" (click)="removeEditableGiftCheck(row.index)">
@@ -634,7 +641,7 @@
             </thead>
             <tbody>
               <tr *ngFor="let item of giftCheckMovements()">
-                <td>{{ item.value | number:'1.2-2' }} TL</td>
+                <td>{{ getGiftCheckMovementDisplayLabel(item) }}</td>
                 <td>{{ item.quantity }}</td>
                 <td>{{ item.total | number:'1.2-2' }} TL</td>
               </tr>

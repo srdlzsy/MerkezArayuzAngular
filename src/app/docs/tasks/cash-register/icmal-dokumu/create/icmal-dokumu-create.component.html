@@ -514,7 +514,16 @@
               </label>
               <label class="field">
                 <span>Deger</span>
-                <input type="number" step="0.01" min="0" inputmode="decimal" formControlName="value" (focus)="clearZeroOnFocus(group.controls.value)" (input)="recalculateGiftCheckTotal(index)" (blur)="normalizeGiftCheckLine(index)" />
+                <input
+                  *ngIf="isFreeAmountGiftCheckGroup(group); else fixedGiftCheckValue"
+                  type="text"
+                  value="Serbest Tutar"
+                  readonly
+                  tabindex="-1"
+                />
+                <ng-template #fixedGiftCheckValue>
+                  <input type="number" step="0.01" min="0" inputmode="decimal" formControlName="value" (focus)="clearZeroOnFocus(group.controls.value)" (input)="recalculateGiftCheckTotal(index)" (blur)="normalizeGiftCheckLine(index)" />
+                </ng-template>
               </label>
               <label class="field">
                 <span>Adet</span>
@@ -522,7 +531,21 @@
               </label>
               <label class="field">
                 <span>Toplam</span>
-                <input type="number" step="0.01" min="0" inputmode="decimal" formControlName="total" readonly tabindex="-1" />
+                <input
+                  *ngIf="isFreeAmountGiftCheckGroup(group); else readonlyGiftCheckTotal"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  inputmode="decimal"
+                  formControlName="total"
+                  placeholder="Toplam tutar (TL)"
+                  (focus)="clearZeroOnFocus(group.controls.total)"
+                  (input)="recalculateGiftCheckTotal(index)"
+                  (blur)="normalizeGiftCheckLine(index)"
+                />
+                <ng-template #readonlyGiftCheckTotal>
+                  <input type="number" step="0.01" min="0" inputmode="decimal" formControlName="total" readonly tabindex="-1" />
+                </ng-template>
               </label>
               <button type="button" class="row-remove" (click)="removeGiftCheck(index)">Kaldir</button>
             </article>

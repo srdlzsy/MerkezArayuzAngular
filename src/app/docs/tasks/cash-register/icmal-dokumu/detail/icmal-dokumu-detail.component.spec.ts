@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { IcmalDokumuDetailComponent } from './icmal-dokumu-detail.component';
 
 describe('IcmalDokumuDetailComponent payment category', () => {
@@ -53,6 +54,134 @@ describe('IcmalDokumuDetailComponent payment category', () => {
       paymentTypeId: 110,
       typeName: 'Kasadan Nakit Cikis'
     }));
+  });
+
+  it('keeps free-amount total intact when updating Birlik Premium Kart quantity', () => {
+    const subject = createSubject();
+    subject.editableGiftCheckMovements = signal([
+      {
+        value: 1,
+        giftCheckTypeID: 11,
+        giftCheckTypeName: 'Birlik Premium Kart',
+        quantity: 1,
+        total: 2800.5
+      }
+    ]);
+
+    subject.updateEditableGiftCheck(0, 'quantity', '3');
+
+    expect(subject.editableGiftCheckMovements()[0]).toEqual(
+      jasmine.objectContaining({
+        giftCheckTypeID: 11,
+        quantity: 3,
+        total: 2800.5
+      })
+    );
+  });
+
+  it('recalculates total for fixed-value gift checks when quantity changes', () => {
+    const subject = createSubject();
+    subject.editableGiftCheckMovements = signal([
+      {
+        value: 1000,
+        giftCheckTypeID: 12,
+        giftCheckTypeName: 'Hediye Ceki 1000 TL',
+        quantity: 1,
+        total: 1000
+      }
+    ]);
+
+    subject.updateEditableGiftCheck(0, 'quantity', '3');
+
+    expect(subject.editableGiftCheckMovements()[0].total).toBe(3000);
+  });
+
+  it('validates that Birlik Premium Kart requires both positive quantity and positive total', () => {
+    const subject = createSubject();
+    subject.editableDetails = signal([]);
+    subject.editableBanknoteMovements = signal([]);
+    subject.editableGiftCheckMovements = signal([
+      {
+        value: 1,
+        giftCheckTypeID: 11,
+        giftCheckTypeName: 'Birlik Premium Kart',
+        quantity: 2,
+        total: 0
+      }
+    ]);
+
+    expect(subject.validateEditableRows()).toContain('Birlik Premium Kart');
+
+    subject.editableGiftCheckMovements.set([
+      {
+        value: 1,
+        giftCheckTypeID: 11,
+        giftCheckTypeName: 'Birlik Premium Kart',
+        quantity: 0,
+        total: 1500
+      }
+    ]);
+
+    expect(subject.validateEditableRows()).toContain('Birlik Premium Kart');
+
+    subject.editableGiftCheckMovements.set([
+      {
+        value: 1,
+        giftCheckTypeID: 11,
+        giftCheckTypeName: 'Birlik Premium Kart',
+        quantity: 2,
+        total: 2049.25
+      }
+    ]);
+
+    expect(subject.validateEditableRows()).toBeNull();
+  });
+
+  it('renders Birlik Premium Kart label instead of 1.00 TL in detail view', () => {
+    const subject = createSubject();
+
+    expect(
+      subject.getGiftCheckMovementDisplayLabel({
+        value: 1,
+        giftCheckTypeID: 11,
+        giftCheckTypeName: 'Birlik Premium Kart',
+        quantity: 2,
+        total: 2049.25
+      })
+    ).toBe('Birlik Premium Kart');
+  });
+
+  it('does not invent a free-amount total when loading a card with a zero total', () => {
+    const subject = createSubject();
+    const line = { value: 1, giftCheckTypeID: 11, quantity: 3, total: 0 };
+    expect(subject.normalizeEditableGiftCheck(line).total).toBe(0);
+    expect(subject.normalizeEditableGiftCheck({ ...line, giftCheckTypeID: 12 }).total).toBe(3);
+  });
+
+  it('rejects fractional quantities instead of submitting a different quantity', () => {
+    const subject = createSubject();
+    subject.editableDetails = signal([]);
+    subject.editableBanknoteMovements = signal([]);
+    for (const typeId of [11, 12]) {
+      subject.editableGiftCheckMovements = signal([
+        { value: 100, giftCheckTypeID: typeId, quantity: 1, total: 150 }
+      ]);
+      subject.updateEditableGiftCheck(0, 'quantity', '1.5');
+      expect(subject.editableGiftCheckMovements()[0].quantity).toBe(1.5);
+      expect(subject.validateEditableRows()).not.toBeNull();
+    }
+  });
+
+  it('submits manual card totals and fixed-value checks together without replacing their amounts', () => {
+    const subject = createSubject();
+    subject.editableGiftCheckMovements = signal([
+      { value: 0, giftCheckTypeID: 11, quantity: 3, total: 2049.25 },
+      { value: 100, giftCheckTypeID: 12, quantity: 2, total: 200 }
+    ]);
+    expect(subject.buildEditableGiftChecksRequest()).toEqual([
+      { value: 1, giftCheckType: 11, quantity: 3, total: 2049.25 },
+      { value: 100, giftCheckType: 12, quantity: 2, total: 200 }
+    ]);
   });
 
   function createDetail(paymentTypeID: number, typeName: string): Record<string, unknown> {

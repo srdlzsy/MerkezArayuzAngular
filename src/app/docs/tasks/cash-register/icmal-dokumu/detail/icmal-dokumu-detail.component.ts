@@ -32,6 +32,14 @@ import {
 } from '../../../core/admin-warehouse.helpers';
 import { InPlacePrintService } from '../../../core/document-print/in-place-print.service';
 import {
+  applyEditableGiftCheckFieldUpdate,
+  applyEditableGiftCheckTypeTemplate,
+  buildGiftCheckMovementRequestLine,
+  formatGiftCheckMovementDisplayLabel,
+  isFreeAmountGiftCheckType,
+  validateEditableGiftCheckMovements
+} from '../icmal-gift-check.helpers';
+import {
   IcmalSummaryPrintModel,
   SummaryPrintComponent
 } from './summary-print/summary-print.component';
@@ -69,6 +77,7 @@ interface EditableGiftCheckRowView {
   item: IGiftCheckMovementsCT;
   typeSelection: string;
   typeOptions: SelectOptionView<IFurpaGiftCheckTypeItemApiDto>[];
+  isFreeAmount: boolean;
 }
 
 type IcmalActionPermission = 'update' | 'delete';
@@ -217,7 +226,8 @@ export class IcmalDokumuDetailComponent
         key: this.getGiftCheckTypeOptionValue(template),
         label: this.getGiftCheckTypeLabel(template),
         template
-      }))
+      })),
+      isFreeAmount: this.isFreeAmountGiftCheck(item)
     }))
   );
   protected readonly canUpdate = computed(() => this.hasPermission('update'));
@@ -892,33 +902,29 @@ export class IcmalDokumuDetailComponent
     return giftCheckType > 0 ? `${giftCheckType}` : '';
   }
 
+  protected isFreeAmountGiftCheck(item: IGiftCheckMovementsCT): boolean {
+    return isFreeAmountGiftCheckType(this.getGiftCheckTypeId(item));
+  }
+
+  protected getGiftCheckMovementDisplayLabel(item: IGiftCheckMovementsCT): string {
+    return formatGiftCheckMovementDisplayLabel(item);
+  }
+
   protected applyEditableGiftCheckTypeSelection(index: number, rawGiftCheckType: string): void {
     const currentItem = this.editableGiftCheckMovements()[index];
-
     if (!currentItem) {
       return;
     }
-
     const giftCheckType = this.toSafeNumber(rawGiftCheckType);
     const template = this.getEditableGiftCheckTypeOptions(currentItem).find(
       (item) => this.getGiftCheckTypeId(item) === giftCheckType
     );
-
     if (!template) {
       return;
     }
-
     this.editableGiftCheckMovements.update((items) =>
       items.map((item, itemIndex) =>
-        itemIndex === index
-          ? {
-              ...item,
-              value: this.toSafeNumber(template.value),
-              giftCheckTypeID: this.getGiftCheckTypeId(template),
-              giftCheckTypeName: this.toSafeString(template.giftCheckTypeName).trim(),
-              total: this.toSafeNumber(template.value) * this.toSafeNumber(item.quantity)
-            }
-          : item
+        itemIndex === index ? applyEditableGiftCheckTypeTemplate(item, template) : item
       )
     );
   }
@@ -929,19 +935,9 @@ export class IcmalDokumuDetailComponent
     value: string
   ): void {
     this.editableGiftCheckMovements.update((items) =>
-      items.map((item, itemIndex) => {
-        if (itemIndex !== index) {
-          return item;
-        }
-
-        const nextItem = { ...item, [field]: this.toSafeNumber(value) };
-
-        if (field === 'value' || field === 'quantity') {
-          nextItem.total = this.toSafeNumber(nextItem.value) * this.toSafeNumber(nextItem.quantity);
-        }
-
-        return nextItem;
-      })
+      items.map((item, itemIndex) =>
+        itemIndex === index ? applyEditableGiftCheckFieldUpdate(item, field, value) : item
+      )
     );
   }
 
@@ -1799,7 +1795,9 @@ export class IcmalDokumuDetailComponent
   private normalizeEditableGiftCheck(item: IGiftCheckMovementsCT): IGiftCheckMovementsCT {
     const value = this.toSafeNumber(item.value);
     const quantity = this.toSafeNumber(item.quantity);
-    const total = this.toSafeNumber(item.total) || value * quantity;
+    const total = this.isFreeAmountGiftCheck(item)
+      ? this.toSafeNumber(item.total)
+      : this.toSafeNumber(item.total) || value * quantity;
 
     return {
       ...item,
@@ -1955,22 +1953,9 @@ export class IcmalDokumuDetailComponent
       return 'Banknot satiri icin deger, tip no ve adet dolu olmalidir. Satiri kullanmayacaksan kaldir.';
     }
 
-    const invalidGiftCheck = this.editableGiftCheckMovements().find((item) => {
-      if (this.isEmptyGiftCheckRow(item)) {
-        return false;
-      }
-
-      return this.toSafeNumber(item.value) <= 0 ||
-        this.getGiftCheckTypeId(item) <= 0 ||
-        this.toSafeNumber(item.quantity) <= 0 ||
-        this.toSafeNumber(item.total) < 0;
-    });
-
-    if (invalidGiftCheck) {
-      return 'Hediye ceki satiri icin deger, tip no ve adet dolu olmalidir. Satiri kullanmayacaksan kaldir.';
-    }
-
-    return null;
+    return validateEditableGiftCheckMovements(this.editableGiftCheckMovements(), (item) =>
+      this.isEmptyGiftCheckRow(item)
+    );
   }
 
   private buildEditableDetailsRequest(): UpdateCashSummaryDetailLineHttpRequest[] {
@@ -2015,12 +2000,14 @@ export class IcmalDokumuDetailComponent
   private buildEditableGiftChecksRequest(): UpdateCashSummaryGiftCheckLineHttpRequest[] {
     return this.editableGiftCheckMovements()
       .filter((item) => !this.isEmptyGiftCheckRow(item))
-      .map((item) => ({
-        value: this.toSafeNumber(item.value),
-        giftCheckType: this.getGiftCheckTypeId(item),
-        quantity: this.toSafeNumber(item.quantity),
-        total: this.toSafeNumber(item.total)
-      }));
+      .map((item) =>
+        buildGiftCheckMovementRequestLine({
+          value: item.value,
+          giftCheckType: this.getGiftCheckTypeId(item),
+          quantity: item.quantity,
+          total: item.total
+        })
+      );
   }
 
   private resolveRequestWarehouseNo(): number | undefined {

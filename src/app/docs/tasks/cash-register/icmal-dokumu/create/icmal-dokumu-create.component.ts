@@ -48,6 +48,13 @@ import {
 import { BrowserCreateDraftBarComponent } from '../../../core/browser-create-draft/browser-create-draft-bar.component';
 import { DocsTaskDialogBase } from '../../../core/task-dialog.base';
 import {
+  buildGiftCheckMovementRequestLine,
+  isFreeAmountGiftCheckType,
+  normalizeGiftCheckFormGroup,
+  syncGiftCheckFormGroupTotal,
+  validateCreateFreeAmountGiftCheckLines
+} from '../icmal-gift-check.helpers';
+import {
   createBanknoteGroup,
   createGiftCheckGroup,
   createIcmalDraftPayload,
@@ -1005,19 +1012,17 @@ export class IcmalDokumuCreateComponent extends DocsTaskDialogBase implements On
     this.refreshComputedFormState();
   }
 
-  protected recalculateGiftCheckTotal(index: number): void {
-    const group = this.giftCheckMovements.at(index);
-    const quantity = this.toNonNegativeNumber(group.controls.quantity.value);
-    const value = this.toNonNegativeNumber(group.controls.value.value);
+  protected isFreeAmountGiftCheckGroup(group: GiftCheckLineFormGroup): boolean {
+    return isFreeAmountGiftCheckType(group.controls.giftCheckType.value);
+  }
 
-    group.controls.total.setValue(this.roundCurrency(quantity * value));
-    group.controls.total.markAsDirty();
+  protected recalculateGiftCheckTotal(index: number): void {
+    syncGiftCheckFormGroupTotal(this.giftCheckMovements.at(index).controls);
     this.refreshComputedFormState();
   }
 
   protected normalizeBanknoteLine(index: number): void {
     const group = this.banknoteMovements.at(index);
-
     this.normalizeIntegerControl(group.controls.banknoteType);
     this.normalizeIntegerControl(group.controls.quantity);
     this.normalizeCurrencyControl(group.controls.value);
@@ -1025,12 +1030,8 @@ export class IcmalDokumuCreateComponent extends DocsTaskDialogBase implements On
   }
 
   protected normalizeGiftCheckLine(index: number): void {
-    const group = this.giftCheckMovements.at(index);
-
-    this.normalizeIntegerControl(group.controls.giftCheckType);
-    this.normalizeIntegerControl(group.controls.quantity);
-    this.normalizeCurrencyControl(group.controls.value);
-    this.recalculateGiftCheckTotal(index);
+    normalizeGiftCheckFormGroup(this.giftCheckMovements.at(index).controls);
+    this.refreshComputedFormState();
   }
 
   protected normalizePaymentLine(index: number): void {
@@ -1170,6 +1171,15 @@ export class IcmalDokumuCreateComponent extends DocsTaskDialogBase implements On
       this.submitError.set(
         'Eski kasada Z toplami elle girilemez. Gecerli Z No icin Z toplaminin okunmasini bekleyin.'
       );
+      return;
+    }
+
+    const freeAmountGiftCheckError = validateCreateFreeAmountGiftCheckLines(
+      this.giftCheckMovements.getRawValue()
+    );
+    if (freeAmountGiftCheckError) {
+      this.submitError.set(freeAmountGiftCheckError);
+      this.openPanel('giftChecks');
       return;
     }
 
@@ -1951,12 +1961,7 @@ export class IcmalDokumuCreateComponent extends DocsTaskDialogBase implements On
       warehouseNo: this.isAdminUser() ? this.resolveCreateWarehouseNo() ?? undefined : undefined,
       giftCheckMovements: rawValue.giftCheckMovements
         .filter((line) => this.isWritableGiftCheckLine(line))
-        .map((line) => ({
-          value: this.toNonNegativeNumber(line.value),
-          giftCheckType: this.toNonNegativeNumber(line.giftCheckType),
-          quantity: this.toNonNegativeNumber(line.quantity),
-          total: this.toNonNegativeNumber(line.total)
-        })),
+        .map((line) => buildGiftCheckMovementRequestLine(line)),
       banknoteMovements: rawValue.banknoteMovements
         .filter((line) => this.isWritableBanknoteLine(line))
         .map((line) => ({

@@ -178,7 +178,7 @@
         </thead>
         <tbody>
           <tr *ngFor="let giftCheck of model().giftCheckMovements">
-            <td>{{ giftCheck.value | number:'1.2-2' }} TL</td>
+            <td>{{ giftCheckDisplayLabel(giftCheck) }}</td>
             <td>{{ giftCheck.quantity }}</td>
             <td>{{ giftCheck.total | number:'1.2-2' }} TL</td>
           </tr>

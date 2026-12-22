@@ -8,6 +8,8 @@ import type {
   ISummariesDetailsCT
 } from '@interfaces';
 
+import { formatGiftCheckMovementDisplayLabel } from '../../icmal-gift-check.helpers';
+
 export interface IcmalSummaryPrintModel {
   summary: ISummariesCT;
   banknoteMovements: readonly IBanknoteMovementsCT[];
@@ -118,4 +120,6 @@ export class SummaryPrintComponent {
   protected paymentDisplayName(item: ISummariesDetailsCT): string {
     return item.typeName?.trim() || item.paymentName?.trim() || '-';
   }
+
+  protected readonly giftCheckDisplayLabel = formatGiftCheckMovementDisplayLabel;
 }

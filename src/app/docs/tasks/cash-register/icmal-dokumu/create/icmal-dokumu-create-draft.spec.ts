@@ -2,6 +2,14 @@ import { FormArray, FormControl, FormGroup } from '@angular/forms';
 import type { IFurpaCashierSearchItemApiDto } from '@interfaces';
 
 import {
+  BIRLIK_PREMIUM_KART_GIFT_CHECK_TYPE,
+  buildGiftCheckMovementRequestLine,
+  isFreeAmountGiftCheckType,
+  normalizeGiftCheckFormGroup,
+  syncGiftCheckFormGroupTotal,
+  validateCreateFreeAmountGiftCheckLines
+} from '../icmal-gift-check.helpers';
+import {
   createBanknoteGroup,
   createGiftCheckGroup,
   createIcmalDraftPayload,
@@ -86,6 +94,77 @@ describe('icmal create browser draft', () => {
     expect(form.controls.summaryDate.value).toBe('2026-10-13');
     expect(form.controls.warehouseNo.value).toBe(120);
     expect(form.controls.giftCheckMovements.length).toBe(0);
+  });
+
+  it('identifies Birlik Premium Kart (type 11) as a free-amount gift check', () => {
+    expect(isFreeAmountGiftCheckType(BIRLIK_PREMIUM_KART_GIFT_CHECK_TYPE)).toBeTrue();
+    expect(isFreeAmountGiftCheckType('11')).toBeTrue();
+    expect(isFreeAmountGiftCheckType(12)).toBeFalse();
+    expect(isFreeAmountGiftCheckType(null)).toBeFalse();
+  });
+
+  it('validates create free-amount Birlik Premium Kart lines require both quantity and total', () => {
+    expect(
+      validateCreateFreeAmountGiftCheckLines([{ giftCheckType: 11, quantity: 0, total: 0 }])
+    ).toBeNull();
+    expect(
+      validateCreateFreeAmountGiftCheckLines([{ giftCheckType: 11, quantity: 0, total: 1250.5 }])
+    ).toContain('adet');
+    expect(
+      validateCreateFreeAmountGiftCheckLines([{ giftCheckType: 11, quantity: 2, total: 0 }])
+    ).toContain('toplam tutar');
+    expect(
+      validateCreateFreeAmountGiftCheckLines([{ giftCheckType: 11, quantity: 2, total: 2049.25 }])
+    ).toBeNull();
+  });
+
+  it('preserves free-amount total and defaults catalog value to 1 when building request line', () => {
+    expect(
+      buildGiftCheckMovementRequestLine({
+        giftCheckType: 11,
+        value: 0,
+        quantity: 2,
+        total: 2049.256
+      })
+    ).toEqual({
+      giftCheckType: 11,
+      value: 1,
+      quantity: 2,
+      total: 2049.26
+    });
+  });
+
+  it('rejects fractional quantities and negative amounts for free-amount lines', () => {
+    expect(validateCreateFreeAmountGiftCheckLines([
+      { giftCheckType: 11, quantity: 1.5, total: 150 }
+    ])).toContain('tam sayi');
+    expect(validateCreateFreeAmountGiftCheckLines([
+      { giftCheckType: 11, quantity: -1, total: 0 }
+    ])).not.toBeNull();
+    expect(validateCreateFreeAmountGiftCheckLines([
+      { giftCheckType: 11, quantity: 0, total: -150 }
+    ])).toContain('tutar');
+  });
+
+  it('preserves manual card totals through quantity changes, normalization and draft restoration', () => {
+    const source = createForm();
+    const group = createGiftCheckGroup({ giftCheckType: 11, value: 1, quantity: 2, total: 2049.256 });
+    source.controls.giftCheckMovements.push(group);
+    group.controls.quantity.setValue(3);
+    syncGiftCheckFormGroupTotal(group.controls);
+    expect(group.controls.total.value).toBe(2049.256);
+    normalizeGiftCheckFormGroup(group.controls);
+    const target = createForm();
+    restoreIcmalDraftForm(target, createIcmalDraftPayload(source, null, null));
+    expect(target.controls.giftCheckMovements.getRawValue()[0]).toEqual(jasmine.objectContaining({
+      giftCheckType: 11, quantity: 3, total: 2049.26
+    }));
+  });
+
+  it('continues calculating fixed-value gift checks from quantity and denomination', () => {
+    const group = createGiftCheckGroup({ giftCheckType: 12, value: 25, quantity: 3, total: 1 });
+    syncGiftCheckFormGroupTotal(group.controls);
+    expect(group.controls.total.value).toBe(75);
   });
 });
 
