@@ -1,6 +1,6 @@
 import { EventEmitter, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Dialog } from '@angular/cdk/dialog';
+import { Dialog, DialogModule } from '@angular/cdk/dialog';
 import { Subject, of } from 'rxjs';
 import type { IEtiketBasimProduct } from '@interfaces';
 
@@ -71,44 +71,52 @@ describe('EtiketBelgeleriListComponent manual product rows', () => {
     expect(component.canPrintLabels()).toBeFalse();
   });
 
-  it('renders an editable count and a working recent-products button without overlap', async () => {
+  it('opens recent products from one button and only fetches after a valid dialog submission', async () => {
     const service = {
       getSonGelenEtiketUrunleri: jasmine.createSpy('getSonGelenEtiketUrunleri').and.returnValue(of([])),
       getEklenenSonOnEtiketBelgesi: jasmine.createSpy('getEklenenSonOnEtiketBelgesi').and.returnValue(of([]))
     };
-    await TestBed.configureTestingModule({ imports: [EtiketBelgeleriListComponent], providers: [
+    await TestBed.configureTestingModule({ imports: [EtiketBelgeleriListComponent, DialogModule], providers: [
       { provide: AuthService, useValue: { currentUser: signal({ depoNo: 116 }) } },
       { provide: KasaIslemleriService, useValue: service },
-      { provide: InPlacePrintService, useValue: {} },
-      { provide: Dialog, useValue: {} }
+      { provide: InPlacePrintService, useValue: {} }
     ] }).compileComponents();
     const fixture = TestBed.createComponent(EtiketBelgeleriListComponent);
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
-    const source = root.querySelector<HTMLElement>('.recent-products-source')!;
-    const input = source.querySelector<HTMLInputElement>('input')!;
-    const button = source.querySelector<HTMLButtonElement>('button')!;
+    const button = Array.from(root.querySelectorAll('button')).find(item =>
+      item.textContent?.trim() === 'Son Gelen Ürünler'
+    )!;
+    expect(root.querySelector('input[formControlName="recentProductCount"]')).toBeNull();
+    button.click();
+    fixture.detectChanges();
+    expect(service.getSonGelenEtiketUrunleri).not.toHaveBeenCalled();
+    let form = document.querySelector<HTMLFormElement>('.recent-products-dialog')!;
+    expect(form.querySelector<HTMLInputElement>('input')!.value).toBe('200');
+    form.querySelector<HTMLButtonElement>('button[type="button"]')!.click();
+    fixture.detectChanges();
+    expect(document.querySelector('.recent-products-dialog')).toBeNull();
+    expect(service.getSonGelenEtiketUrunleri).not.toHaveBeenCalled();
+    button.click();
+    fixture.detectChanges();
+    form = document.querySelector<HTMLFormElement>('.recent-products-dialog')!;
+    const input = form.querySelector<HTMLInputElement>('input')!;
     expect(input.value).toBe('200');
+    input.value = '0';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(form.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBeTrue();
+    form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+    expect(service.getSonGelenEtiketUrunleri).not.toHaveBeenCalled();
     input.value = '350';
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
-    button.click();
+    form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+    fixture.detectChanges();
     expect(service.getSonGelenEtiketUrunleri).toHaveBeenCalledOnceWith(116, 350);
-
-    for (const width of [320, 375, 768, 1440]) {
-      root.style.width = `${width}px`;
-      fixture.detectChanges();
-      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-      const bounds = source.getBoundingClientRect();
-      const field = source.querySelector('label')!.getBoundingClientRect();
-      const action = button.getBoundingClientRect();
-      expect(action.width).toBeGreaterThan(0);
-      expect(action.right).withContext(`button at ${width}px`).toBeLessThanOrEqual(bounds.right + 1);
-      expect(field.right).withContext(`field at ${width}px`).toBeLessThanOrEqual(bounds.right + 1);
-      expect(action.left >= field.right - 1 || action.top >= field.bottom - 1).toBeTrue();
-    }
+    expect(document.querySelector('.recent-products-dialog')).toBeNull();
     fixture.destroy();
   });
 

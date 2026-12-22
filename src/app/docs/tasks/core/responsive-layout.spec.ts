@@ -3,7 +3,12 @@ import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { BehaviorSubject } from 'rxjs';
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { KasaPosTerminalleriListComponent } from '../settings/kasa-pos-terminalleri/list/kasa-pos-terminalleri-list.component';
+import { VerilenFirmaSiparisleriOnayListComponent } from '../orders/verilen-firma-siparisleri-onay/list/verilen-firma-siparisleri-onay-list.component';
+import { AyarIslemleriService } from '../../../core/api/module-services/ayar-islemleri.service';
+import { AramaService } from '../../../core/api/module-services/arama.service';
+import { SiparisIslemleriService } from '../../../core/api/module-services/siparis-islemleri.service';
 import { BelgeAkisTakibiListComponent } from '../operation/belge-akis-takibi/list/belge-akis-takibi-list.component';
 import { OperasyonIslemleriService } from '../../../core/api/module-services/operasyon-islemleri.service';
 import { ManavRaporlariListComponent } from '../green-grocer/manav-raporlari/list/manav-raporlari-list.component';
@@ -211,7 +216,10 @@ class LabelEditorLayout {}
 @Component({ standalone: true,
   styleUrl: '../cash-register/etiket-belgeleri/list/etiket-belgeleri-list.component.scss',
   template: `<section class="label-workspace"><div class="table-container"><table><tbody>
-    <tr><td data-label="Urun">DOMATES SALKIM</td><td class="copy-count-cell" data-label="Adet">
+    <tr><td data-label="Urun">DOMATES SALKIM</td>
+    <td class="status-cell" data-label="Durum"><div class="status-badges">
+      <span class="table-badge">Standart</span><span class="table-badge">Fiyat artti</span>
+    </div></td><td class="copy-count-cell" data-label="Adet">
       <div class="copy-count-stepper"><button class="copy-step-button">-</button>
       <input class="copy-count-input" type="number" value="1" /><button class="copy-step-button">+</button></div>
     </td></tr></tbody></table></div></section>` })
@@ -268,6 +276,82 @@ const ROW: DocumentRow = { date: '2026-12-18', reference: 'F110-12345',
 describe('Responsive operational layouts', () => {
   afterEach(() => document.querySelectorAll('.responsive-test-viewport').forEach((frame) => frame.remove()));
 
+  for (const width of [320, 390, 768, 1024, 1366, 1920]) {
+    it(`keeps terminal rename fields and actions inside their panel at ${width}px`, async () => {
+      const terminalNo = 'PAV' + '1234567890'.repeat(3) + '1234567';
+      TestBed.configureTestingModule({ imports: [KasaPosTerminalleriListComponent], providers: [
+        { provide: AuthService, useValue: {
+          currentUser: signal({depoNo: 145, permissions: ['ayar-islemleri.kasa-pos-terminalleri.update']}),
+          getTaskPermissionCodes: () => []
+        } },
+        { provide: AramaService, useValue: { listAllWarehouses: () => of([]) } },
+        { provide: AppConfirmDialogService, useValue: {} },
+        { provide: AyarIslemleriService, useValue: {
+          getBranchSettings: () => of([{branchNo: 145}]),
+          getBranchCashRegistries: () => of([{detailId: 1, branchNo: 145, cashNo: 130, cashType: 1, cashFinanceNumber: terminalNo}]),
+          getCashRegisterSettingsLookups: () => of({cashTypes: [], terminalBanks: []}),
+          getCashRegisterDefinitionIssues: () => of([]),
+          getCashRegisterTerminalLocations: () => of([]),
+          getCashRegisterTerminals: () => of([terminalNo, 'PAV210010584'].map((number, i) => ({
+            id: i + 1, cashNo: 130, terminalNo: number, bank: 'Turkiye Is Bankasi',
+            terminalId: 'PSB256810000000000000', merchantNo: '67052200000000000'
+          })))
+        } }
+      ] });
+      const fixture = TestBed.createComponent(KasaPosTerminalleriListComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      (fixture.nativeElement.querySelector('button[title="PAV / Finans Numarasını Toplu Düzelt veya Birleştir"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      if (width > 1100) fixture.nativeElement.style.width = `${width - 240}px`;
+      const view = await atViewport(fixture.nativeElement, width, 768);
+      const panel = view.root.querySelector('#rename-terminal-panel') as HTMLElement;
+      const bounds = panel.getBoundingClientRect();
+      expect(panel.scrollWidth).withContext('Rename panel clips its contents').toBeLessThanOrEqual(panel.clientWidth + 1);
+      for (const control of Array.from(panel.querySelectorAll('input, button'))) {
+        const rect = control.getBoundingClientRect();
+        expect(rect.right).withContext(control.textContent ?? '').toBeLessThanOrEqual(bounds.right);
+        expect(rect.left).toBeGreaterThanOrEqual(bounds.left);
+      }
+      if (width <= 640) {
+        const actions = view.root.querySelectorAll('.terminal-table-container .btn-row-action');
+        expect(actions.length).toBe(8);
+        actions.forEach((action) => expect(action.getBoundingClientRect().height).toBeGreaterThanOrEqual(44));
+        const table = view.root.querySelector('.terminal-table-container') as HTMLElement;
+        expect(table.scrollWidth).toBeLessThanOrEqual(table.clientWidth + 1);
+        expect(view.window.getComputedStyle(table).maxHeight).toBe('none');
+      }
+    });
+
+    it(`keeps approval filters compact and rows readable at ${width}px`, async () => {
+      TestBed.configureTestingModule({imports: [VerilenFirmaSiparisleriOnayListComponent], providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: {currentUser: signal({permissions:
+          ['list', 'update'].map(action => 'siparis-islemleri.verilen-firma-siparisleri.' + action)
+        })} },
+        { provide: SiparisIslemleriService, useValue: {getOnayBekleyenVerilenFirmaSiparisleri: () => of([{
+          documentSerie: 'F145', documentOrderNo: 12345, orderDate: '2026-12-22', branchNo: 145,
+          branchName: 'MURADIYE UZUN SUBE ISMI', customerCode: '32000391',
+          customerName: 'UZUN TEDARIKCI GIDA TICARET ANONIM SIRKETI', lineCount: 34,
+          totalAmount: 1234567.89, purchasingPersonName: 'AHMET MEHMET YILMAZ'
+        }])} }
+      ]});
+      const fixture = TestBed.createComponent(VerilenFirmaSiparisleriOnayListComponent);
+      fixture.detectChanges();
+      if (width > 1100) fixture.nativeElement.style.width = `${width - 240}px`;
+      const view = await atViewport(fixture.nativeElement, width, 768);
+      expect(view.document.documentElement.scrollWidth).toBeLessThanOrEqual(width + 1);
+      expect(view.root.querySelector('tbody tr')!.getBoundingClientRect().top).toBeLessThan(650);
+      if (width <= 560) {
+        expect(view.root.querySelector('.btn-approve')!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+        const field = view.root.querySelector('.filter-controls input')!;
+        expect(field.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      }
+    });
+  }
+
   for (const width of [390, 1024, 1366]) {
     it(`keeps document flow filters and status readable at ${width}px`, async () => {
       const params = convertToParamMap({});
@@ -314,6 +398,8 @@ describe('Responsive operational layouts', () => {
       const view = await atViewport(fixture.nativeElement, width, 768);
       const cell = view.root.querySelector('.copy-count-cell') as HTMLElement;
       expect(cell.scrollWidth).toBeLessThanOrEqual(cell.clientWidth + 1);
+      const status = view.root.querySelector('.status-cell') as HTMLElement;
+      expect(status.scrollWidth).toBeLessThanOrEqual(status.clientWidth + 1);
       expect(view.window.getComputedStyle(view.root.querySelector('.table-container')!).maxHeight).toBe('none');
       if (width < 640) expect(view.root.querySelector('.copy-step-button')!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     });

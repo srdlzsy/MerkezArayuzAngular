@@ -1,9 +1,10 @@
-import { Dialog } from '@angular/cdk/dialog';
+import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  TemplateRef,
   computed,
   effect,
   inject,
@@ -99,7 +100,7 @@ export class EtiketBelgeleriListComponent {
   protected readonly page: DocsContentPage = DOCS_PAGES['etiket-belgeleri'];
   protected readonly etiketTipleri = ETIKET_TIPLERI;
   protected readonly filtersForm = createLabelFiltersForm(
-    ETIKET_TIPLERI[0]?.etiketTipi ?? '', this.getDefaultStartDate()
+    ETIKET_TIPLERI[0]?.etiketTipi ?? ''
   );
 
   private readonly destroyRef = inject(DestroyRef);
@@ -700,6 +701,20 @@ export class EtiketBelgeleriListComponent {
       () => this.kasaIslemleriService.getAktifPromosyonluUrunler(this.currentWarehouseNo()),
       'Aktif promosyonlar'
     );
+  }
+
+  protected openRecentProductsDialog(template: TemplateRef<unknown>): void {
+    if (this.isBusy()) return;
+    this.dialog.open(template, {
+      width: '360px', maxWidth: 'calc(100vw - 24px)',
+      ariaLabelledBy: 'recent-products-title', backdropClass: 'docs-task-dialog-backdrop'
+    });
+  }
+
+  protected confirmRecentProducts(dialogRef: DialogRef): void {
+    if (this.isBusy() || this.filtersForm.controls.recentProductCount.invalid) return;
+    dialogRef.close();
+    this.loadRecentProducts();
   }
 
   protected loadRecentProducts(): void {
@@ -2080,18 +2095,5 @@ export class EtiketBelgeleriListComponent {
       dateStyle: 'short',
       timeStyle: 'short'
     }).format(date);
-  }
-
-  private getDefaultStartDate(): string {
-    const date = new Date();
-
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    const hour = String(date.getHours()).padStart(2, '0');
-    const minute = String(date.getMinutes()).padStart(2, '0');
-    const second = String(date.getSeconds()).padStart(2, '0');
-
-    return `${year}-${month}-${day}T${hour}:${minute}:${second}`;
   }
 }

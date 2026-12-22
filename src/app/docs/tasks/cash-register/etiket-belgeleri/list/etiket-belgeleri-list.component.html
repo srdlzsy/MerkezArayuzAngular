@@ -74,6 +74,24 @@
     </div>
   </header>
 
+  <ng-template #recentProductsDialog let-dialogRef="dialogRef">
+    <form class="recent-products-dialog" [formGroup]="filtersForm" (ngSubmit)="confirmRecentProducts(dialogRef)">
+      <h3 id="recent-products-title">Son Gelen Ürünler</h3>
+      <label class="field">
+        <span>Ürün sayısı</span>
+        <input type="number" [formControl]="filtersForm.controls.recentProductCount"
+          min="1" max="1000" step="1" aria-describedby="recent-products-hint"
+          [attr.aria-invalid]="filtersForm.controls.recentProductCount.invalid" />
+      </label>
+      <small id="recent-products-hint">1–1000 ürün</small>
+      <div class="recent-products-dialog-actions">
+        <button type="button" class="button button-secondary" (click)="dialogRef.close()">Vazgeç</button>
+        <button type="submit" class="button button-primary"
+          [disabled]="isBusy() || filtersForm.controls.recentProductCount.invalid">Getir</button>
+      </div>
+    </form>
+  </ng-template>
+
   <section class="setup-section etiket-print-hidden" [formGroup]="filtersForm">
     <div class="filter-group filter-group-source">
       <header class="section-heading">
@@ -128,21 +146,14 @@
           >
             Manuel Ürün Ekle
           </button>
-        </div>
-        <div class="recent-products-source">
-          <label class="field recent-product-count">
-            <span>Son gelen ürün sayısı</span>
-            <input type="number" formControlName="recentProductCount" min="1" max="1000" step="1"
-              [attr.aria-invalid]="filtersForm.controls.recentProductCount.invalid" />
-          </label>
           <button
             type="button"
             class="button button-secondary"
-            [disabled]="isBusy() || filtersForm.controls.recentProductCount.invalid"
-            (click)="loadRecentProducts()"
+            [disabled]="isBusy()"
+            (click)="openRecentProductsDialog(recentProductsDialog)"
           >
             <i class="fa-solid fa-box-open" aria-hidden="true"></i>
-            Son Gelen Ürünleri Getir
+            Son Gelen Ürünler
           </button>
         </div>
       </div>
