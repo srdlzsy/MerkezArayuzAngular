@@ -26,6 +26,7 @@ import { TrendyolGoListComponent } from '../integration/trendyol-go/list/trendyo
 import { AuthService } from '../../../core/auth/services/auth.service';
 import { EntegrasyonIslemleriService } from '../../../core/api/module-services/entegrasyon-islemleri.service';
 import { AppConfirmDialogService } from '../../../core/ui/app-confirm-dialog/app-confirm-dialog.service';
+import { HksComponent } from '../integration/hks/hks.component';
 import { DocumentPrintService } from './document-print/document-print.service';
 
 const QUERY_TEMPLATE = `<section class="lookup-page"><section class="query-panel no-warehouse-filter">
@@ -277,6 +278,27 @@ describe('Responsive operational layouts', () => {
   afterEach(() => document.querySelectorAll('.responsive-test-viewport').forEach((frame) => frame.remove()));
 
   for (const width of [320, 390, 768, 1024, 1366, 1920]) {
+    it(`fits nested HKS responses and disabled operation reasons at ${width}px`, async () => {
+      TestBed.configureTestingModule({ imports: [HksComponent], providers: [
+        { provide: EntegrasyonIslemleriService, useValue: { getHksOperations: () => of([{
+          code: 'GenelServisUlkeler', service: 'genel', name: 'GenelServisUlkeler',
+          isWrite: false, isEnabled: false, disabledReason: 'Uzun sunucu aciklamasi '.repeat(8),
+          requestTemplate: { UlkeId: 0 }
+        }]) } }
+      ] });
+      const fixture = TestBed.createComponent(HksComponent);
+      fixture.componentInstance['result'].set({ Sonuc: [{ UzunAlanAdi: { AltAlan: '1234567890'.repeat(20) } }] });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      if (width > 1100) fixture.nativeElement.style.width = `${width - 240}px`;
+      const view = await atViewport(fixture.nativeElement, width, 768);
+      expect(view.document.documentElement.scrollWidth).toBeLessThanOrEqual(width + 1);
+      for (const element of Array.from(view.root.querySelectorAll<HTMLElement>('.operation-panel, .operation-state, .response-fields > div'))) {
+        expect(element.scrollWidth).withContext(element.className).toBeLessThanOrEqual(element.clientWidth + 1);
+      }
+      if (width <= 768) expect(view.root.querySelector('.execute-button')!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    });
+
     it(`keeps terminal rename fields and actions inside their panel at ${width}px`, async () => {
       const terminalNo = 'PAV' + '1234567890'.repeat(3) + '1234567';
       TestBed.configureTestingModule({ imports: [KasaPosTerminalleriListComponent], providers: [

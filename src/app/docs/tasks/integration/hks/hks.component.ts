@@ -31,7 +31,7 @@ export class HksComponent {
 
   protected readonly groups: readonly { id: HksServiceGroup; label: string }[] = [
     { id: 'genel', label: 'Genel' },
-    { id: 'urun', label: 'Urun' },
+    { id: 'urun', label: 'Ürün' },
     { id: 'bildirim', label: 'Bildirim' }
   ];
   protected readonly operations = signal<HksOperationDto[]>([]);

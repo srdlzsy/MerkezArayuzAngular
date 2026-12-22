@@ -1,77 +1,169 @@
 <section class="hks-workspace">
   <header class="workspace-header">
-    <div>
-      <h1>Hal Kayit Sistemi</h1>
-      <p>Hal Kayit Sistemi islemleri</p>
+    <div class="header-title">
+      <span class="section-kicker">Entegrasyon İşlemleri</span>
+      <h1>Hal Kayıt Sistemi</h1>
     </div>
-    <button type="button" class="icon-button" (click)="refresh()" [disabled]="loading() || running()" title="Islemleri yenile" aria-label="Islemleri yenile">
-      <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
-    </button>
+
+    <div class="header-actions">
+      @if (operations().length) {
+        <span class="scope-chip">
+          {{ visibleOperations().length }} / {{ operations().length }} İşlem
+        </span>
+      }
+      <button
+        type="button"
+        class="refresh-button"
+        (click)="refresh()"
+        [disabled]="loading() || running()"
+        title="İşlemleri yenile"
+        aria-label="İşlemleri yenile"
+      >
+        <i class="fa-solid fa-arrows-rotate" [class.fa-spin]="loading()" aria-hidden="true"></i>
+        <span>Yenile</span>
+      </button>
+    </div>
   </header>
 
-  <div class="service-tabs" role="tablist" aria-label="HKS servisleri">
-    @for (item of groups; track item.id) {
-      <button type="button" role="tab" [attr.aria-selected]="group() === item.id" [class.active]="group() === item.id" [disabled]="loading() || running()" (click)="chooseGroup(item.id)">
-        {{ item.label }}
-      </button>
-    }
-  </div>
-
-  @if (loading()) { <div class="status-line">Islemler yukleniyor...</div> }
-  @if (error()) { <div class="alert error" role="alert">{{ error() }}</div> }
-  @if (!loading() && operations().length === 0) {
-    <div class="status-line">Bu ekran icin yetkili HKS islemi bulunamadi.</div>
-  }
-
-  <div class="workspace-grid">
-    <nav class="operation-list" aria-label="HKS islemleri">
-      @for (operation of visibleOperations(); track operation.code) {
-        <button type="button" [class.active]="selected()?.code === operation.code" [disabled]="loading() || running()" (click)="select(operation)">
-          <span>{{ label(operation.name) }}</span>
-          @if (operation.isWrite) { <small>Kayit</small> }
+  <div class="service-bar">
+    <div class="service-tabs" role="tablist" aria-label="HKS servisleri">
+      @for (item of groups; track item.id) {
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="group() === item.id"
+          [class.active]="group() === item.id"
+          [disabled]="loading() || running()"
+          (click)="chooseGroup(item.id)"
+        >
+          <span>{{ item.label }}</span>
         </button>
       }
-    </nav>
+    </div>
+  </div>
+
+  @if (loading()) {
+    <div class="status-card">
+      <i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i>
+      <span>HKS işlemleri yükleniyor...</span>
+    </div>
+  }
+  @if (error()) {
+    <div class="alert error" role="alert">
+      <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+      <span>{{ error() }}</span>
+    </div>
+  }
+  @if (!loading() && operations().length === 0) {
+    <div class="status-card">
+      <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+      <span>Bu ekran için yetkili HKS işlemi bulunamadı.</span>
+    </div>
+  }
+
+  @if (operations().length > 0) {
+  <div class="workspace-grid">
+    <aside class="operation-list-card">
+      <div class="card-head">
+        <span class="card-eyebrow">Servis İşlemleri</span>
+        <span class="count-pill">{{ visibleOperations().length }}</span>
+      </div>
+
+      <nav class="operation-list" aria-label="HKS işlemleri">
+        @for (operation of visibleOperations(); track operation.code) {
+          <button
+            type="button"
+            [class.active]="selected()?.code === operation.code"
+            [disabled]="loading() || running()"
+            (click)="select(operation)"
+          >
+            <span class="op-name">{{ label(operation.name) }}</span>
+            @if (operation.isWrite) {
+              <small class="badge-write">Kayıt</small>
+            } @else {
+              <i class="fa-solid fa-chevron-right op-arrow" aria-hidden="true"></i>
+            }
+          </button>
+        }
+      </nav>
+    </aside>
 
     @if (selected(); as operation) {
       <div class="operation-panel">
-        <div class="operation-title">
+        <header class="operation-title">
           <div>
+            <span class="card-eyebrow">{{ operation.isWrite ? 'Bildirim İşlemi' : 'Referans Sorgusu' }}</span>
             <h2>{{ label(operation.name) }}</h2>
           </div>
-          <span class="operation-state" [class.disabled]="!operation.isEnabled">
-            {{ operation.isEnabled ? (operation.isWrite ? 'Kayit' : 'Sorgu') : (operation.disabledReason || 'Sunucuda kapali') }}
+          <span
+            class="operation-state"
+            [class.is-write]="operation.isEnabled && operation.isWrite"
+            [class.disabled]="!operation.isEnabled"
+          >
+            {{ operation.isEnabled ? (operation.isWrite ? 'Kayıt' : 'Sorgu') : (operation.disabledReason || 'Sunucuda kapalı') }}
           </span>
-        </div>
+        </header>
 
         @if (operation.isWrite) {
-          <div class="alert warning">KUNYENET HKS'ye bildirim gonderirken bu islemi acmayin. Belirsiz yanitta yeniden gondermeden once HKS kaydini kontrol edin.</div>
+          <div class="alert warning">
+            <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+            <span>KÜNYENET HKS'ye bildirim gönderirken bu işlemi açmayın. Belirsiz yanıtta yeniden göndermeden önce HKS kaydını kontrol edin.</span>
+          </div>
         }
 
         <fieldset class="request-form" [disabled]="loading() || running() || !operation.isEnabled">
           <ng-container [ngTemplateOutlet]="requestFields" [ngTemplateOutletContext]="{ node: request, path: [] }"></ng-container>
         </fieldset>
+
         <div class="panel-actions">
-          <button type="button" class="execute-button" (click)="execute()" [disabled]="loading() || running() || !operation.isEnabled">
-            <i class="fa-solid" [class.fa-magnifying-glass]="!operation.isWrite" [class.fa-paper-plane]="operation.isWrite" aria-hidden="true"></i>
-            {{ running() ? 'Isleniyor...' : operation.isWrite ? 'HKS Kaydi Olustur' : 'Sorgula' }}
+          <button
+            type="button"
+            class="execute-button"
+            [class.is-write]="operation.isWrite"
+            (click)="execute()"
+            [disabled]="loading() || running() || !operation.isEnabled"
+          >
+            <i
+              class="fa-solid"
+              [class.fa-circle-notch]="running()"
+              [class.fa-spin]="running()"
+              [class.fa-magnifying-glass]="!running() && !operation.isWrite"
+              [class.fa-paper-plane]="!running() && operation.isWrite"
+              aria-hidden="true"
+            ></i>
+            <span>{{ running() ? 'İşleniyor...' : operation.isWrite ? 'HKS Kaydı Oluştur' : 'Sorgula' }}</span>
           </button>
         </div>
+
         @if (result() !== null) {
-          <h3>HKS Yaniti</h3>
-          @if (responseCode()) { <div class="response-code">Islem kodu: {{ responseCode() }}</div> }
-          @if (responseMessages().length) {
-            <div class="alert warning" role="status">
-              @for (message of responseMessages(); track $index) { <div>{{ message }}</div> }
+          <section class="response-section">
+            <div class="response-head">
+              <h3>HKS Yanıtı</h3>
+              @if (responseCode()) {
+                <div class="response-code">İşlem kodu: {{ responseCode() }}</div>
+              }
             </div>
-          }
-          <div class="response-body">
-            <ng-container [ngTemplateOutlet]="responseFields" [ngTemplateOutletContext]="{ node: result() }"></ng-container>
-          </div>
+
+            @if (responseMessages().length) {
+              <div class="alert warning" role="status">
+                <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                <div>
+                  @for (message of responseMessages(); track $index) {
+                    <div>{{ message }}</div>
+                  }
+                </div>
+              </div>
+            }
+
+            <div class="response-body">
+              <ng-container [ngTemplateOutlet]="responseFields" [ngTemplateOutletContext]="{ node: result() }"></ng-container>
+            </div>
+          </section>
         }
       </div>
     }
   </div>
+  }
 
   <ng-template #requestFields let-node="node" let-path="path">
     @if (isArray(node)) {
@@ -79,17 +171,29 @@
         @for (item of asArray(node); track $index) {
           <div class="row-item">
             <div class="row-heading">
-              <strong>Kayit {{ $index + 1 }}</strong>
-              <button type="button" class="icon-button" title="Kaydi kaldir" aria-label="Kaydi kaldir"
-                [disabled]="running() || !selected()?.isEnabled || !canRemoveRow(path)" (click)="removeRow(path, $index)">
+              <strong>Kayıt #{{ $index + 1 }}</strong>
+              <button
+                type="button"
+                class="icon-button"
+                title="Kaydı kaldır"
+                aria-label="Kaydı kaldır"
+                [disabled]="running() || !selected()?.isEnabled || !canRemoveRow(path)"
+                (click)="removeRow(path, $index)"
+              >
                 <i class="fa-solid fa-trash" aria-hidden="true"></i>
               </button>
             </div>
             <ng-container [ngTemplateOutlet]="requestFields" [ngTemplateOutletContext]="{ node: item, path: path.concat($index) }"></ng-container>
           </div>
         }
-        <button type="button" class="secondary-button" [disabled]="running() || !selected()?.isEnabled || !canAddRow(path)"
-          (click)="addRow(path)"><i class="fa-solid fa-plus" aria-hidden="true"></i> Kayit ekle</button>
+        <button
+          type="button"
+          class="secondary-button"
+          [disabled]="running() || !selected()?.isEnabled || !canAddRow(path)"
+          (click)="addRow(path)"
+        >
+          <i class="fa-solid fa-plus" aria-hidden="true"></i> Kayıt Ekle
+        </button>
       </div>
     } @else if (isObject(node)) {
       <div class="field-grid">
@@ -97,55 +201,78 @@
           @if (isObject(entry[1]) || isArray(entry[1])) {
             <fieldset class="nested-group">
               <legend>{{ label(entry[0]) }}</legend>
-              <ng-container [ngTemplateOutlet]="requestFields"
-                [ngTemplateOutletContext]="{ node: entry[1], path: path.concat(entry[0]) }"></ng-container>
+              <ng-container
+                [ngTemplateOutlet]="requestFields"
+                [ngTemplateOutletContext]="{ node: entry[1], path: path.concat(entry[0]) }"
+              ></ng-container>
             </fieldset>
           } @else {
             <label class="field" [class.checkbox-field]="inputType(entry[1], path.concat(entry[0])) === 'checkbox'">
               <span>{{ label(entry[0]) }}</span>
               @if (inputType(entry[1], path.concat(entry[0])) === 'checkbox') {
-                <input type="checkbox" [ngModel]="entry[1]" (ngModelChange)="change(path.concat(entry[0]), entry[1], $event)"
-                  [disabled]="running() || !selected()?.isEnabled" />
-              } @else {
-                <input [type]="inputType(entry[1], path.concat(entry[0]))" [ngModel]="inputValue(entry[1])"
+                <input
+                  type="checkbox"
+                  [ngModel]="entry[1]"
                   (ngModelChange)="change(path.concat(entry[0]), entry[1], $event)"
-                  [readonly]="entry[0] === 'UniqueId'" [disabled]="running() || !selected()?.isEnabled"
-                  [attr.step]="inputType(entry[1], path.concat(entry[0])) === 'number' ? 'any' : null" />
+                  [disabled]="running() || !selected()?.isEnabled"
+                />
+              } @else {
+                <input
+                  [type]="inputType(entry[1], path.concat(entry[0]))"
+                  [ngModel]="inputValue(entry[1])"
+                  (ngModelChange)="change(path.concat(entry[0]), entry[1], $event)"
+                  [readonly]="entry[0] === 'UniqueId'"
+                  [disabled]="running() || !selected()?.isEnabled"
+                  [attr.step]="inputType(entry[1], path.concat(entry[0])) === 'number' ? 'any' : null"
+                />
               }
             </label>
           }
         }
       </div>
     } @else {
-      <label class="field"><span>Deger</span>
-        <input [type]="inputType(node, path)" [ngModel]="inputValue(node)"
-          (ngModelChange)="change(path, node, $event)" [disabled]="running() || !selected()?.isEnabled" />
+      <label class="field">
+        <span>Değer</span>
+        <input
+          [type]="inputType(node, path)"
+          [ngModel]="inputValue(node)"
+          (ngModelChange)="change(path, node, $event)"
+          [disabled]="running() || !selected()?.isEnabled"
+        />
       </label>
     }
   </ng-template>
 
   <ng-template #responseFields let-node="node">
     @if (isArray(node)) {
-      @if (asArray(node).length === 0) { <div class="empty-response">Kayit bulunamadi.</div> }
+      @if (asArray(node).length === 0) {
+        <div class="empty-response">Kayıt bulunamadı.</div>
+      }
       @for (item of asArray(node); track $index) {
         <div class="response-item">
-          <strong>{{ $index + 1 }}.</strong>
-          <ng-container [ngTemplateOutlet]="responseFields" [ngTemplateOutletContext]="{ node: item }"></ng-container>
+          <span class="response-index">{{ $index + 1 }}</span>
+          <div class="response-item-body">
+            <ng-container [ngTemplateOutlet]="responseFields" [ngTemplateOutletContext]="{ node: item }"></ng-container>
+          </div>
         </div>
       }
     } @else if (isObject(node)) {
       <dl class="response-fields">
         @for (entry of fields(node); track entry[0]) {
-          <div>
+          <div [class.response-group]="isObject(entry[1]) || isArray(entry[1])">
             <dt>{{ label(entry[0]) }}</dt>
             <dd>
               @if (isObject(entry[1]) || isArray(entry[1])) {
                 <ng-container [ngTemplateOutlet]="responseFields" [ngTemplateOutletContext]="{ node: entry[1] }"></ng-container>
-              } @else { {{ displayValue(entry[1]) }} }
+              } @else {
+                {{ displayValue(entry[1]) }}
+              }
             </dd>
           </div>
         }
       </dl>
-    } @else { <span>{{ displayValue(node) }}</span> }
+    } @else {
+      <span>{{ displayValue(node) }}</span>
+    }
   </ng-template>
 </section>

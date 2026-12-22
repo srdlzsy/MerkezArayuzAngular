@@ -45,7 +45,7 @@ describe('HksComponent', () => {
     fixture.detectChanges();
 
     expect(sent).toEqual({ UlkeId: 90 });
-    expect(fixture.nativeElement.textContent).toContain('Islem kodu: GTBWSRV0000001');
+    expect(fixture.nativeElement.textContent).toContain('İşlem kodu: GTBWSRV0000001');
     expect(fixture.nativeElement.querySelector('.response-body')?.textContent).toContain('90');
   });
 

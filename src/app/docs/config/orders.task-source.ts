@@ -288,7 +288,7 @@ export const ORDERS_TASK_SOURCE = {
   'verilen-firma-siparisleri-onay': singleRouteTask(
     {
       id: 'verilen-firma-siparisleri-onay',
-      title: 'Siparis Onay & Takip',
+      title: 'Sipariş Onay & Takip',
       subtitle:
         'Verilen firma siparislerini istege bagli onaylar; mal kabul icin onay zorunlulugu getirmez.',
       baseRouteOrFile: '/api/siparis-islemleri/verilen-firma-siparisleri/onay-bekleyenler',

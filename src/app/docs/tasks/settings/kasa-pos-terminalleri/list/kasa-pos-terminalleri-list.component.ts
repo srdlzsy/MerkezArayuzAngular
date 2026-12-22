@@ -124,6 +124,8 @@ export class KasaPosTerminalleriListComponent {
   private readonly destroyRef = inject(DestroyRef);
   private definitionIssuesRequestId = 0;
   private globalSearchRequestId = 0;
+  private terminalsRequestId = 0;
+  private cashRegistriesRequestId = 0;
   private terminalLocationRequestId = 0;
   private previousBranchNo: number | null = null;
 
@@ -244,11 +246,22 @@ export class KasaPosTerminalleriListComponent {
           return;
         }
         this.previousBranchNo = selectedBranchNo;
+        this.cashRegistriesRequestId++;
+        this.terminalsRequestId++;
+        this.terminalLocationRequestId++;
         this.scopeForm.controls.cashNo.setValue(null, { emitEvent: false });
         this.cashRegistries.set([]);
         this.terminals.set([]);
+        this.terminalLocations.set([]);
         this.selectedCashRegistry.set(null);
+        this.editingTerminal.set(null);
         this.highlightedTerminalNo.set(null);
+        this.resetTerminalForm();
+        this.cancelMoveTerminalGroup();
+        this.cancelRenameTerminalGroup();
+        if (['cash', 'terminals', 'terminal-location'].includes(this.loadingAction() ?? '')) {
+          this.loadingAction.set(null);
+        }
         if (selectedBranchNo) {
           this.loadCashRegistries();
         }
@@ -377,9 +390,13 @@ export class KasaPosTerminalleriListComponent {
       return;
     }
 
+    const requestId = ++this.cashRegistriesRequestId;
+    this.terminalsRequestId++;
     this.cashRegistries.set([]);
     this.terminals.set([]);
     this.selectedCashRegistry.set(null);
+    this.editingTerminal.set(null);
+    this.resetTerminalForm();
     this.scopeForm.patchValue({ cashNo: null }, { emitEvent: false });
     this.loadingAction.set('cash');
     this.feedback.set(null);
@@ -388,10 +405,15 @@ export class KasaPosTerminalleriListComponent {
       .getBranchCashRegistries(branchNo)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.loadingAction.set(null)),
+        finalize(() => {
+          if (requestId === this.cashRegistriesRequestId && this.loadingAction() === 'cash') {
+            this.loadingAction.set(null);
+          }
+        }),
       )
       .subscribe({
         next: (cashRegistries: CashRegistryDto[]) => {
+          if (requestId !== this.cashRegistriesRequestId) return;
           const sortedCashRegistries = this.sortCashRegistries(cashRegistries ?? []);
           this.cashRegistries.set(sortedCashRegistries);
           this.cashRegisterForm.patchValue({ branchNo }, { emitEvent: false });
@@ -399,7 +421,7 @@ export class KasaPosTerminalleriListComponent {
           const selectedCash = sortedCashRegistries.find((item) => item.cashNo === preferredCashNo)
             ?? sortedCashRegistries[0];
           if (selectedCash) {
-            setTimeout(() => this.selectCashRegistry(selectedCash));
+            this.selectCashRegistry(selectedCash);
           }
 
           if (!cashRegistries?.length) {
@@ -411,6 +433,7 @@ export class KasaPosTerminalleriListComponent {
           }
         },
         error: (error: unknown) => {
+          if (requestId !== this.cashRegistriesRequestId) return;
           this.cashRegistries.set([]);
           this.feedback.set({
             tone: 'error',
@@ -573,6 +596,7 @@ export class KasaPosTerminalleriListComponent {
       return;
     }
 
+    const requestId = ++this.terminalsRequestId;
     this.loadingAction.set('terminals');
     this.feedback.set(null);
 
@@ -580,17 +604,25 @@ export class KasaPosTerminalleriListComponent {
       .getCashRegisterTerminals(cashNo, branchNo)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.loadingAction.set(null)),
+        finalize(() => {
+          if (requestId === this.terminalsRequestId && this.loadingAction() === 'terminals') {
+            this.loadingAction.set(null);
+          }
+        }),
       )
       .subscribe({
         next: (terminals: CashRegisterTerminalDto[]) => {
+          if (requestId !== this.terminalsRequestId) {
+            return;
+          }
+
           const sorted = this.sortTerminals(terminals ?? []);
           this.terminals.set(sorted);
-          if (!this.editingTerminal() && !this.terminalDraftForm.controls.terminalNo.value.trim()) {
+          if (!this.editingTerminal() && !this.terminalDraftForm.controls.terminalNo.dirty) {
             const primaryNo = this.getPrimaryTerminalNoForSelectedCash(sorted);
-            if (primaryNo) {
-              this.terminalDraftForm.controls.terminalNo.setValue(primaryNo, { emitEvent: false });
-            }
+            this.terminalDraftForm.controls.terminalNo.setValue(primaryNo, { emitEvent: false });
+            this.terminalLocationRequestId++;
+            this.terminalLocations.set([]);
           }
 
           if (!terminals?.length) {
@@ -602,6 +634,10 @@ export class KasaPosTerminalleriListComponent {
           }
         },
         error: (error: unknown) => {
+          if (requestId !== this.terminalsRequestId) {
+            return;
+          }
+
           this.terminals.set([]);
           this.feedback.set({
             tone: 'error',
@@ -652,6 +688,9 @@ export class KasaPosTerminalleriListComponent {
 
   protected selectCashRegistry(cashRegistry: CashRegistryDto): void {
     this.activeTab.set('terminals');
+    this.terminals.set([]);
+    this.terminalLocationRequestId++;
+    this.terminalLocations.set([]);
     this.selectedCashRegistry.set(cashRegistry);
     this.previousBranchNo = cashRegistry.branchNo;
     this.scopeForm.patchValue(
@@ -754,14 +793,24 @@ export class KasaPosTerminalleriListComponent {
       (item) => item.branchNo === branchNo && item.cashNo === cashNo,
     );
 
+    this.terminalsRequestId++;
+    if (this.loadingAction() === 'terminals') this.loadingAction.set(null);
     this.terminals.set([]);
     this.selectedCashRegistry.set(null);
     if (cashRegistry) {
       this.selectCashRegistry(cashRegistry);
+    } else {
+      this.editingTerminal.set(null);
+      this.resetTerminalForm();
+      this.cancelMoveTerminalGroup();
+      this.cancelRenameTerminalGroup();
     }
   }
 
   protected newCashRegister(): void {
+    this.cashRegistriesRequestId++;
+    this.terminalsRequestId++;
+    if (['cash', 'terminals'].includes(this.loadingAction() ?? '')) this.loadingAction.set(null);
     const branchNo = toOptionalNumber(this.scopeForm.getRawValue().branchNo);
     this.activeTab.set('terminals');
     this.selectedCashRegistry.set(null);
@@ -1614,12 +1663,17 @@ export class KasaPosTerminalleriListComponent {
   }
 
   private resetTerminalForm(): void {
-    this.terminalDraftForm.reset({
-      terminalNo: this.selectedCashRegistry() ? this.getPrimaryTerminalNoForSelectedCash() : '',
-      bank: this.getDefaultTerminalBankName(),
-      terminalId: '',
-      merchantNo: '',
-    });
+    this.terminalLocationRequestId++;
+    this.terminalLocations.set([]);
+    this.terminalDraftForm.reset(
+      {
+        terminalNo: this.selectedCashRegistry() ? this.getPrimaryTerminalNoForSelectedCash() : '',
+        bank: this.getDefaultTerminalBankName(),
+        terminalId: '',
+        merchantNo: '',
+      },
+      { emitEvent: false },
+    );
   }
 
   private getPrimaryTerminalNoForSelectedCash(
