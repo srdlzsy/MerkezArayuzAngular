@@ -1,5 +1,7 @@
 import { Component, input, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { Dialog } from '@angular/cdk/dialog';
 import { of } from 'rxjs';
 import { BehaviorSubject } from 'rxjs';
 import { BreakpointObserver } from '@angular/cdk/layout';
@@ -20,7 +22,7 @@ import { ApiListTableColumn } from './api-list-table/api-list-table.types';
 import { InPlacePrintService } from './document-print/in-place-print.service';
 import { InvoiceMobileListComponent } from '../edocuments/fatura-islemleri/list/invoice-mobile-list.component';
 import type { InvoiceViewingListItemDto } from '../../../core/api/module-services/fatura-islemleri.service';
-import type { IFurpaWarehouseShippingListItemApiDto } from '@interfaces';
+import type { IEtiketBasimProduct, IFurpaWarehouseShippingListItemApiDto } from '@interfaces';
 import { buildWarehouseMovementListColumns } from './api-list-table/api-list-table-column-presets';
 import { TrendyolGoListComponent } from '../integration/trendyol-go/list/trendyol-go-list.component';
 import { AuthService } from '../../../core/auth/services/auth.service';
@@ -28,6 +30,8 @@ import { EntegrasyonIslemleriService } from '../../../core/api/module-services/e
 import { AppConfirmDialogService } from '../../../core/ui/app-confirm-dialog/app-confirm-dialog.service';
 import { HksComponent } from '../integration/hks/hks.component';
 import { DocumentPrintService } from './document-print/document-print.service';
+import { EtiketBelgeleriListComponent } from '../cash-register/etiket-belgeleri/list/etiket-belgeleri-list.component';
+import { KasaIslemleriService } from '../../../core/api/module-services/kasa-islemleri.service';
 
 const QUERY_TEMPLATE = `<section class="lookup-page"><section class="query-panel no-warehouse-filter">
   <label class="field field-main"><span>Arama</span><input value="Urun veya cari adi" /></label>
@@ -214,6 +218,15 @@ class AdminShellLayout {
   </section></section></section>` })
 class LabelEditorLayout {}
 
+@Component({ standalone: true, imports: [EtiketBelgeleriListComponent],
+  styleUrl: '../../../core/layouts/admin-layout.component.scss',
+  template: `<div class="admin-layout" [class.is-sidebar-collapsed]="collapsed()">
+    <aside class="app-sidebar">Menu</aside><main class="main-content">
+      <header class="topbar"><strong class="page-title">Etiket Belgeleri</strong></header>
+      <section class="content-wrapper operational-shell"><app-etiket-belgeleri-list /></section>
+    </main></div>` })
+class LabelWorkspaceLayout { readonly collapsed = input(false); }
+
 @Component({ standalone: true,
   styleUrl: '../cash-register/etiket-belgeleri/list/etiket-belgeleri-list.component.scss',
   template: `<section class="label-workspace"><div class="table-container"><table><tbody>
@@ -276,6 +289,49 @@ const ROW: DocumentRow = { date: '2026-12-18', reference: 'F110-12345',
 
 describe('Responsive operational layouts', () => {
   afterEach(() => document.querySelectorAll('.responsive-test-viewport').forEach((frame) => frame.remove()));
+
+  for (const collapsed of [false, true]) {
+    for (const width of [2400, 1920, 1745, 1600, 1536, 1440, 1366, 1280, 1101, 1024, 820, 640, 390, 320]) {
+      it(`keeps the complete label workspace reachable at ${width}px with collapsed menu ${collapsed}`, async () => {
+        TestBed.configureTestingModule({ imports: [LabelWorkspaceLayout], providers: [
+          { provide: AuthService, useValue: { currentUser: signal({depoNo: 156, depoIsmi: 'BAGLARBASI 2 KAPLANGAZI'}) } },
+          { provide: KasaIslemleriService, useValue: { getEklenenSonOnEtiketBelgesi: () => of([]) } },
+          { provide: InPlacePrintService, useValue: {} },
+          { provide: Dialog, useValue: {} }
+        ] });
+        const fixture = TestBed.createComponent(LabelWorkspaceLayout);
+        fixture.componentRef.setInput('collapsed', collapsed);
+        const labels = fixture.debugElement.query(By.directive(EtiketBelgeleriListComponent))
+          .componentInstance as EtiketBelgeleriListComponent;
+        labels['products'].set(Array.from({length: 25}, (_, index) => ({
+          productCode: `00${index}`, productName: 'UZUN ISIMLI URUN SUTLU CIKOLATA ANTEP FISTIKLI 250 GR',
+          barcode: '8690123456789', price: 1234567.89, oldPrice: index % 2 ? 1500000 : 1000000,
+          unitName: 'ADET', priceChangeDate: '2026-12-22T10:00:00'
+        } as IEtiketBasimProduct)));
+        fixture.detectChanges();
+        const view = await atViewport(fixture.nativeElement, width, 768);
+        expect(view.root.querySelectorAll('tbody tr').length).toBe(25);
+        for (const element of Array.from(view.root.querySelectorAll<HTMLElement>(
+          '.label-workspace, .page-header, .setup-section, .product-panel, .product-tools, .table-container, .product-footer'
+        ))) {
+          expect(element.scrollWidth).withContext(element.className).toBeLessThanOrEqual(element.clientWidth + 1);
+        }
+        // Root overflow can be hidden even when an action has escaped its panel.
+        for (const element of Array.from(view.root.querySelectorAll<HTMLElement>('button, input, select'))) {
+          if (!element.getClientRects().length) continue;
+          const rect = element.getBoundingClientRect();
+          if (!rect.width) continue;
+          for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+            if (!['hidden', 'clip', 'auto', 'scroll'].includes(view.window.getComputedStyle(parent).overflowX)) continue;
+            const bounds = parent.getBoundingClientRect();
+            const label = element.getAttribute('aria-label') || element.textContent || element.tagName;
+            expect(rect.left).withContext(`${label}: ${parent.className} left`).toBeGreaterThanOrEqual(bounds.left - 1);
+            expect(rect.right).withContext(`${label}: ${parent.className} right`).toBeLessThanOrEqual(bounds.right + 1);
+          }
+        }
+      });
+    }
+  }
 
   for (const width of [320, 390, 768, 1024, 1366, 1920]) {
     it(`fits nested HKS responses and disabled operation reasons at ${width}px`, async () => {
@@ -374,7 +430,7 @@ describe('Responsive operational layouts', () => {
     });
   }
 
-  for (const width of [390, 1024, 1366]) {
+  for (const width of [390, 1024, 1366, 1440, 1536, 1600, 1745, 1920]) {
     it(`keeps document flow filters and status readable at ${width}px`, async () => {
       const params = convertToParamMap({});
       TestBed.configureTestingModule({ imports: [BelgeAkisTakibiListComponent], providers: [
@@ -398,6 +454,12 @@ describe('Responsive operational layouts', () => {
       if (width > 1100) fixture.nativeElement.style.width = `${width - 240}px`;
       const view = await atViewport(fixture.nativeElement, width, 768);
       expect(view.document.documentElement.scrollWidth).toBeLessThanOrEqual(width + 1);
+      const panel = view.root.querySelector('.filter-panel')!.getBoundingClientRect();
+      for (const button of Array.from(view.root.querySelectorAll<HTMLElement>('.filter-actions button'))) {
+        if (!button.getClientRects().length) continue;
+        expect(button.getBoundingClientRect().left).toBeGreaterThanOrEqual(panel.left);
+        expect(button.getBoundingClientRect().right).toBeLessThanOrEqual(panel.right);
+      }
       const status = view.root.querySelector('tbody .status-pill') as HTMLElement;
       expect(status.textContent).toContain('Tamam');
       expect(status.getBoundingClientRect().height).toBeLessThan(30);

@@ -13,8 +13,16 @@
 .label-workspace {
   container: label-workspace / inline-size;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.36rem;
   color: var(--text);
+}
+
+.label-workspace > *,
+.page-header > *,
+.product-panel > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .page-header,
@@ -29,7 +37,7 @@
 
 .page-header {
   display: grid;
-  grid-template-columns: minmax(150px, 1fr) auto auto;
+  grid-template-columns: minmax(140px, 0.6fr) minmax(0, 1.6fr) minmax(0, 1.2fr);
   align-items: center;
   gap: 0.42rem;
   padding: 0.4rem 0.62rem;
@@ -98,7 +106,6 @@
   display: inline-flex;
   align-items: center;
   gap: 0.36rem;
-  max-width: 240px;
   min-height: 28px;
   padding: 0.24rem 0.54rem;
   border: 1px solid var(--line);
@@ -107,13 +114,14 @@
   color: #334155;
   font-size: 0.74rem;
   font-weight: 700;
-  white-space: nowrap;
+  min-width: 0;
+  max-width: min(240px, 100%);
+  white-space: normal;
 }
 
 .status-badge > span:last-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .status-badge.is-success {
@@ -136,8 +144,8 @@
 }
 
 .header-metrics {
-  display: grid;
-  grid-template-columns: repeat(6, max-content);
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.32rem;
   align-items: center;
 }
@@ -152,7 +160,10 @@
   border: 1px solid var(--line);
   border-radius: var(--operation-control-radius);
   background: var(--surface-soft);
-  white-space: nowrap;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .header-metrics span.has-warning {
@@ -219,14 +230,12 @@
 .setup-section {
   display: grid;
   grid-template-columns:
-    minmax(230px, 0.82fr)
-    minmax(175px, 0.68fr)
-    max-content
-    minmax(200px, 0.9fr)
-    minmax(125px, 0.5fr)
-    minmax(max-content, 1fr);
+    minmax(180px, 0.8fr)
+    minmax(190px, 0.85fr)
+    minmax(0, 2.4fr);
   grid-template-areas:
-    "labelType startDate sourceActions recentDocument documentSearch documentActions";
+    'labelType startDate sourceActions'
+    'recentDocument documentSearch documentActions';
   align-items: end;
   column-gap: 0.42rem;
   row-gap: 0.28rem;
@@ -289,7 +298,7 @@
 .form-layout .button-group {
   grid-column: auto;
   align-self: end;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 
 .setup-section .field {
@@ -298,8 +307,9 @@
 
 .setup-section .button-group,
 .sub-actions {
-  flex-wrap: nowrap;
-  white-space: nowrap;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
 }
 
 .filter-field-label-type {
@@ -410,11 +420,15 @@
 }
 
 .button {
+  min-width: 0;
+  max-width: 100%;
   min-height: 30px;
   padding: 0.24rem 0.56rem;
   border-radius: var(--operation-control-radius);
   font-size: 0.74rem;
   box-shadow: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .button-primary {
@@ -721,8 +735,21 @@
 
 table {
   width: 100%;
-  min-width: 920px;
+  min-width: 0;
+  table-layout: fixed;
   border-collapse: collapse;
+}
+
+th:first-child {
+  width: 23%;
+}
+
+th:nth-child(2) {
+  width: 15%;
+}
+
+th:last-child {
+  width: 74px;
 }
 
 thead {
@@ -747,11 +774,14 @@ th {
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .sort-button {
   display: inline-flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
   gap: 0.26rem;
   min-height: 26px;
@@ -764,11 +794,12 @@ th {
   letter-spacing: inherit;
   text-align: left;
   text-transform: inherit;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .sort-label {
-  white-space: nowrap;
+  min-width: 0;
+  white-space: normal;
 }
 
 .sort-button:hover {
@@ -822,6 +853,7 @@ td {
   color: #243146;
   font-size: 0.76rem;
   line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 tbody tr:last-child td {
@@ -868,7 +900,7 @@ tbody tr:hover {
 .price-cell,
 .unit-cell,
 .date-cell {
-  white-space: nowrap;
+  white-space: normal;
   font-variant-numeric: tabular-nums;
 }
 
@@ -886,12 +918,12 @@ tbody tr:hover {
 }
 
 .status-cell {
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .status-badges {
   display: inline-flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.24rem;
 }
@@ -906,7 +938,8 @@ tbody tr:hover {
   font-size: 0.7rem;
   font-weight: 750;
   line-height: 1.15;
-  white-space: nowrap;
+  max-width: 100%;
+  white-space: normal;
 }
 
 .table-badge-success {
@@ -940,7 +973,7 @@ tbody tr:hover {
 
 .copy-count-col,
 .copy-count-cell {
-  width: 1%;
+  width: 100px;
   white-space: nowrap;
 }
 
@@ -1022,6 +1055,7 @@ tbody tr:hover {
 
 .product-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
@@ -1087,34 +1121,6 @@ tbody tr:hover {
 }
 
 @container label-workspace (max-width: 1280px) {
-  .setup-section {
-    grid-template-columns: minmax(140px, 0.72fr) minmax(180px, 0.85fr) minmax(0, 2.4fr);
-    grid-template-areas:
-      'labelType startDate sourceActions'
-      'recentDocument documentSearch documentActions';
-  }
-
-  .source-actions,
-  .document-actions {
-    min-width: 0;
-  }
-
-  .form-layout .source-actions,
-  .setup-section .source-actions {
-    flex-wrap: wrap;
-  }
-
-  .product-tools {
-    grid-template-columns: minmax(200px, 1fr) 74px minmax(180px, 210px) minmax(135px, 155px);
-  }
-
-  .filter-tabs {
-    grid-column: 1 / -1;
-    justify-content: flex-start;
-  }
-}
-
-@container label-workspace (max-width: 1050px) {
   .page-header {
     grid-template-columns: minmax(0, 1fr) auto;
   }
@@ -1123,7 +1129,9 @@ tbody tr:hover {
     grid-column: 1 / -1;
     justify-content: flex-start;
   }
+}
 
+@container label-workspace (max-width: 1050px) {
   .setup-section {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas:
@@ -1138,9 +1146,8 @@ tbody tr:hover {
   }
 }
 
-@media (max-width: 1100px) {
-  .page-header,
-  .product-tools {
+@container label-workspace (max-width: 720px) {
+  .page-header {
     grid-template-columns: 1fr;
   }
 
@@ -1152,38 +1159,16 @@ tbody tr:hover {
   }
 }
 
-@media (max-width: 900px) {
+@container label-workspace (max-width: 560px) {
   .setup-section {
-    grid-template-columns: 1fr;
-    grid-template-areas: none;
-    overflow-x: visible;
-  }
-
-  .filter-group {
-    display: grid;
-    grid-column: 1 / -1;
-    gap: 0.42rem;
-    min-width: 0;
-  }
-
-  .form-layout-source,
-  .form-layout-document {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .form-layout .button-group {
-    grid-column: 1 / -1;
-  }
-
-  .filter-field-label-type,
-  .filter-field-start-date,
-  .filter-field-recent-document,
-  .filter-field-document-search,
-  .source-actions,
-  .document-actions,
-  .utility-actions {
-    grid-area: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'labelType'
+      'startDate'
+      'sourceActions'
+      'recentDocument'
+      'documentSearch'
+      'documentActions';
   }
 }
 
@@ -1223,10 +1208,6 @@ tbody tr:hover {
   }
 
   .summary-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .header-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -1291,6 +1272,10 @@ tbody tr:hover {
     width: 100%;
   }
 
+  .source-actions {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  }
+
   .summary-grid {
     grid-template-columns: 1fr 1fr;
     gap: 0.55rem;
@@ -1298,11 +1283,6 @@ tbody tr:hover {
 
   .summary-card {
     padding: 0.7rem;
-  }
-
-  .form-layout-source,
-  .form-layout-document {
-    grid-template-columns: 1fr;
   }
 
   .filter-tabs {
@@ -1315,6 +1295,9 @@ tbody tr:hover {
     border-radius: 10px;
   }
 
+}
+
+@container label-workspace (max-width: 1050px) {
   .table-container {
     max-height: none;
     overflow: visible;
@@ -1346,8 +1329,7 @@ tbody tr:hover {
 
   tbody tr {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    overflow: hidden;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     border: 1px solid var(--line);
     border-radius: 8px;
     background: #fff;
@@ -1358,7 +1340,7 @@ tbody tr:hover {
     min-width: 0;
     overflow-wrap: anywhere;
     gap: 0.2rem;
-    padding: 0.65rem 0.75rem;
+    padding: 0.45rem 0.55rem;
     border-bottom: 1px solid #edf1f5;
   }
 
@@ -1374,7 +1356,7 @@ tbody tr:hover {
   td:first-child,
   .copy-count-cell,
   .row-actions {
-    grid-column: 1 / -1;
+    grid-column: span 2;
   }
 
   .status-badges {
@@ -1384,6 +1366,7 @@ tbody tr:hover {
 
   .row-actions {
     width: auto;
+    justify-items: end;
   }
 
   .copy-count-cell {
@@ -1403,11 +1386,33 @@ tbody tr:hover {
   }
 
   .remove-button {
-    width: 100%;
+    min-height: 44px;
   }
 
   .pagination {
     width: 100%;
+  }
+}
+
+@container label-workspace (max-width: 560px) {
+  tbody tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  td:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .copy-count-cell,
+  .row-actions {
+    grid-column: span 1;
+  }
+}
+
+@container label-workspace (max-width: 360px) {
+  .copy-count-cell,
+  .row-actions {
+    grid-column: 1 / -1;
   }
 }
 

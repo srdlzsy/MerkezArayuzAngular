@@ -892,13 +892,7 @@
 
 .filters-grid {
   grid-template-columns:
-    minmax(0, 0.58fr)
-    minmax(0, 0.72fr)
-    minmax(0, 0.72fr)
-    minmax(0, 1fr)
-    minmax(0, 0.82fr)
-    minmax(0, 1.8fr)
-    max-content;
+    repeat(auto-fit, minmax(min(100%, 150px), 1fr));
   width: 100%;
   gap: 0.42rem;
   min-width: 0;
@@ -933,7 +927,8 @@
 
 .filter-actions {
   min-width: 0;
-  white-space: nowrap;
+  grid-column: span 2;
+  flex-wrap: wrap;
 }
 
 .search-field {
@@ -1131,10 +1126,6 @@
   border-color: #0f766e;
   background: #0f766e;
   color: #ffffff;
-}
-
-.filters-grid {
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
 }
 
 .warehouse-picker {
