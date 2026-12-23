@@ -519,6 +519,10 @@ td small {
     gap: 0.5rem;
   }
 
+  .green-query {
+    container-type: inline-size;
+  }
+
   .report-command {
     display: flex;
     flex-wrap: wrap;
@@ -556,7 +560,6 @@ td small {
     overflow-wrap: anywhere;
   }
 
-  .mobile-filter-toggle,
   .report-tab-select select {
     width: 100%;
     min-height: 44px;
@@ -570,24 +573,16 @@ td small {
     line-height: 1.4;
   }
 
-  .mobile-filter-toggle {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.25rem;
-    margin-top: 0.4rem;
-    cursor: pointer;
-  }
-
-  .green-query-grid.filters-collapsed {
-    display: none;
-  }
-
   .green-query-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 0.45rem;
+    margin-top: 0.5rem;
+  }
+
+  .green-query-grid.has-warehouse-filter {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) auto;
   }
 
   .green-query-grid,
@@ -607,9 +602,40 @@ td small {
     font-size: 1rem;
   }
 
+  .green-query-grid input {
+    padding-inline: 0.35rem;
+  }
+
+  .green-query-grid > .field,
+  .green-query-grid > .query-submit {
+    grid-column: auto;
+  }
+
+  .green-query-grid .query-submit {
+    padding-inline: 0.55rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
   .green-query-grid .field > span {
     color: #475569;
     font-size: 0.875rem;
+    font-weight: 600;
+    text-transform: none;
+  }
+
+  @container (max-width: 20rem) {
+    .green-query-grid.has-warehouse-filter {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .green-query-grid > .date-field {
+      grid-column: 1 / -1;
+    }
+
+    .green-query-grid:not(.has-warehouse-filter) {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   .panel-actions,
@@ -620,6 +646,17 @@ td small {
 
   .panel-head {
     gap: 0.35rem;
+  }
+
+  .report-panel {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .report-panel > .panel-head {
+    padding: 0.4rem 0;
   }
 
   .panel-head > .panel-actions > .panel-chip {
@@ -705,13 +742,15 @@ td small {
   }
 
   .accordion-card[open] > .accordion-head .panel-chip {
-    min-height: 34px;
-    padding: 0.34rem 0.68rem;
-    color: #fff;
-    border: 2px solid #065f46;
-    background: #047857;
+    min-height: 32px;
+    padding: 0.3rem 0.6rem;
+    color: #14532d;
+    border: 1px solid #a7c5b8;
+    border-radius: 5px;
+    background: #fff;
     font-size: 1rem;
-    font-weight: 700;
+    font-weight: 600;
+    box-shadow: none;
   }
 
   .group-head > span:last-child {
@@ -745,6 +784,12 @@ td small {
     gap: 0;
   }
 
+  .compact-table tbody,
+  .line-table tbody {
+    gap: 0.4rem;
+    background: #e8edf0;
+  }
+
   .compact-table thead,
   .line-table thead {
     display: none;
@@ -753,7 +798,7 @@ td small {
   .compact-table tbody tr,
   .line-table tbody tr {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.7fr) minmax(0, 1.3fr);
     gap: 0.4rem 0.65rem;
     min-width: 0;
     padding: 0.75rem;
@@ -762,11 +807,6 @@ td small {
     border-radius: 0;
     background: #fff;
     box-shadow: none;
-  }
-
-  .compact-table tbody tr:nth-child(even),
-  .line-table tbody tr:nth-child(even) {
-    background: #f8fafc;
   }
 
   .compact-table tbody td,
@@ -804,19 +844,19 @@ td small {
 
   .compact-table tbody td[data-label='Miktar'],
   .line-table tbody td[data-label='Miktar'] {
-    grid-column: 2;
-    grid-row: 2 / span 2;
-    padding: 0.45rem 0.55rem;
-    border-radius: 5px;
-    background: #edf6f2;
+    grid-column: 3;
+    grid-row: 2;
+    padding-left: 0.6rem;
+    border-left: 1px solid #cbd5e1;
+    background: transparent;
     color: #064e3b;
     font-size: 1.125rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
 
-  .product-detail-content .compact-table tbody td[data-label='Miktar'] {
-    grid-row: 2;
+  .product-detail-content .compact-table tbody td[data-label='Evrak'] {
+    grid-column: 1 / span 2;
   }
 
   .compact-table tbody td[data-label='Miktar']::before,
@@ -851,15 +891,14 @@ td small {
 
   .mobile-product-list {
     display: grid;
-    gap: 0;
+    gap: 0.5rem;
   }
 
   .mobile-product-card {
     min-width: 0;
     overflow: hidden;
-    border: 0;
-    border-bottom: 1px solid #cbd5e1;
-    border-radius: 0;
+    border: 1px solid #b8c6d0;
+    border-radius: 6px;
     background: #fff;
     box-shadow: none;
   }
@@ -879,13 +918,13 @@ td small {
     cursor: pointer;
   }
 
-  .mobile-product-card:nth-child(even) > .mobile-product-head {
-    background: #f8fafc;
+  .mobile-product-card.is-expanded {
+    border-color: #0f766e;
   }
 
   .mobile-product-card > .mobile-product-head[aria-expanded='true'] {
     background: #eaf5f1;
-    box-shadow: inset 3px 0 #0f766e;
+    box-shadow: none;
   }
 
   .mobile-product-head:focus-visible {
@@ -901,10 +940,10 @@ td small {
     min-width: 0;
     max-width: 7rem;
     padding: 0.35rem 0.45rem;
-    border-radius: 6px;
-    background: #edf6f2;
+    border-left: 1px solid #cbd5e1;
+    background: transparent;
     overflow-wrap: anywhere;
-    text-align: right;
+    text-align: center;
     color: #14532d;
     font-size: 1.125rem;
     font-weight: 700;

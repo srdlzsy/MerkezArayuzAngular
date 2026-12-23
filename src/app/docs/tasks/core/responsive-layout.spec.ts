@@ -489,7 +489,7 @@ describe('Responsive operational layouts', () => {
     });
   }
 
-  function manavFixture(width: number) {
+  function manavFixture(width: number, allWarehouses = true) {
     const viewportState = (size: number) => ({ matches: size <= 1180, breakpoints: {
       '(max-width: 760px)': size <= 760, '(max-width: 1180px)': size <= 1180
     } });
@@ -510,14 +510,15 @@ describe('Responsive operational layouts', () => {
       request.afterPrint?.();
       return true;
     });
+    const getSummary = jasmine.createSpy('getSummary').and.returnValue(of(items));
     TestBed.configureTestingModule({ imports: [ManavRaporlariListComponent], providers: [
       { provide: BreakpointObserver, useValue: { observe: () => viewport } },
       { provide: AuthService, useValue: {
-        currentUser: signal({ depoNo: '145', depoAdi: 'MURADIYE', permissions: ['green-grocer.reports.all-warehouses'] }),
+        currentUser: signal({ depoNo: '145', depoAdi: 'MURADIYE', permissions: allWarehouses ? ['green-grocer.reports.all-warehouses'] : [] }),
         hasTaskAccess: () => true, getTaskPermissionCodes: () => []
       } },
       { provide: GreenGrocerService, useValue: {
-        getTypeOptions: () => of([]), getSummary: () => of(items),
+        getTypeOptions: () => of([]), getSummary,
         getByBranch: () => of({ items: items.flatMap(item => item.items), lazyBranches: [] }),
         getByProduct: () => of(items), getGreens: () => of(items.flatMap(item => item.items))
       } },
@@ -536,9 +537,47 @@ describe('Responsive operational layouts', () => {
       }
       fixture.detectChanges();
     };
-    return { fixture, selectTab, print, printedText: () => printedText,
+    return { fixture, selectTab, print, getSummary, printedText: () => printedText,
       resize: (size: number) => { viewport.next(viewportState(size)); fixture.detectChanges(); } };
   }
+
+  it('keeps mobile filters directly available and only queries when submitted', () => {
+    const { fixture, getSummary } = manavFixture(390);
+    expect(fixture.nativeElement.querySelector('.mobile-filter-toggle')).toBeNull();
+    const date = fixture.nativeElement.querySelector('input[formControlName="targetDate"]') as HTMLInputElement;
+    const warehouse = fixture.nativeElement.querySelector('input[formControlName="warehouseNo"]') as HTMLInputElement;
+    date.value = '2026-12-22';
+    date.dispatchEvent(new Event('input'));
+    warehouse.value = '56';
+    warehouse.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(getSummary).toHaveBeenCalledTimes(1);
+    (fixture.nativeElement.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit', { cancelable: true }));
+    fixture.detectChanges();
+    expect(getSummary).toHaveBeenCalledTimes(2);
+    expect(getSummary.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ date: '2026-12-22', warehouseNo: 56 }));
+  });
+
+  it('does not expose a warehouse field without all-warehouse permission', async () => {
+    const { fixture } = manavFixture(320, false);
+    expect(fixture.nativeElement.querySelector('input[formControlName="warehouseNo"]')).toBeNull();
+    const view = await atViewport(fixture.nativeElement, 320, 768);
+    const fields = view.root.querySelector('.green-query-grid') as HTMLElement;
+    expect(fields.clientHeight).toBeGreaterThan(0);
+    expect(fields.scrollWidth).toBeLessThanOrEqual(fields.clientWidth + 1);
+  });
+
+  it('reflows the visible mobile filters when text is enlarged', async () => {
+    const { fixture } = manavFixture(320);
+    const view = await atViewport(fixture.nativeElement, 320, 768, 20);
+    const date = view.root.querySelector('.date-field input') as HTMLElement;
+    const warehouse = view.root.querySelector('.warehouse-field input') as HTMLElement;
+    expect(warehouse.getBoundingClientRect().top).toBeGreaterThanOrEqual(date.getBoundingClientRect().bottom);
+    expect(date.clientWidth).toBeGreaterThan(180);
+    for (const label of Array.from(view.root.querySelectorAll<HTMLElement>('.green-query-grid .field > span'))) {
+      expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth + 1);
+    }
+  });
 
   it('prints the expanded mobile product and only renders its breakdown', async () => {
     const { fixture, selectTab, print, printedText, resize } = manavFixture(390);
@@ -576,16 +615,11 @@ describe('Responsive operational layouts', () => {
       fixture.nativeElement.style.display = 'block';
       if (width > 1100) fixture.nativeElement.style.width = `${width - 240}px`;
       if (width <= 760) {
-        const toggle = fixture.nativeElement.querySelector('.mobile-filter-toggle') as HTMLButtonElement;
-        expect(toggle.getAttribute('aria-expanded')).toBe('false');
-        toggle.click();
-        fixture.detectChanges();
-        const expanded = await atViewport(fixture.nativeElement, width, 768);
-        const fields = expanded.root.querySelector('.green-query-grid') as HTMLElement;
+        expect(fixture.nativeElement.querySelector('.mobile-filter-toggle')).toBeNull();
+        const view = await atViewport(fixture.nativeElement, width, 768);
+        const fields = view.root.querySelector('.green-query-grid') as HTMLElement;
         expect(fields.clientHeight).toBeGreaterThan(0);
         expect(fields.scrollWidth).toBeLessThanOrEqual(fields.clientWidth + 1);
-        toggle.click();
-        fixture.detectChanges();
       }
       for (const tab of [0, 1, 2, 3]) {
         selectTab(tab);
@@ -596,7 +630,8 @@ describe('Responsive operational layouts', () => {
         const view = await atViewport(fixture.nativeElement, width, 768);
         expect(view.document.documentElement.scrollWidth).withContext(`tab ${tab}`).toBeLessThanOrEqual(width + 1);
         const first = view.root.querySelector('.mobile-product-head, .report-table tbody tr') as HTMLElement;
-        expect(first.getBoundingClientRect().top).withContext(`first row, tab ${tab}`).toBeLessThan(600);
+        const firstRowLimit = width <= 360 ? 660 : 600;
+        expect(first.getBoundingClientRect().top).withContext(`first row, tab ${tab}`).toBeLessThan(firstRowLimit);
         for (const element of Array.from(view.root.querySelectorAll<HTMLElement>('.report-tabs, .green-query-grid, .mobile-product-head'))) {
           expect(element.scrollWidth).withContext(element.className).toBeLessThanOrEqual(element.clientWidth + 1);
         }
@@ -614,6 +649,13 @@ describe('Responsive operational layouts', () => {
           if (tab === 2) {
             const expandedHead = view.root.querySelector('.mobile-product-head[aria-expanded="true"]')!;
             expect(view.window.getComputedStyle(expandedHead).backgroundColor).toBe('rgb(234, 245, 241)');
+            const cards = view.root.querySelectorAll<HTMLElement>('.mobile-product-card');
+            expect(parseFloat(view.window.getComputedStyle(cards[0]).borderLeftWidth)).toBeGreaterThanOrEqual(1);
+            expect(cards[1].getBoundingClientRect().top - cards[0].getBoundingClientRect().bottom).toBeGreaterThanOrEqual(7);
+            expect(view.window.getComputedStyle(expandedHead).boxShadow).toBe('none');
+          } else {
+            const amount = view.root.querySelector('td[data-label="Miktar"]')!;
+            expect(view.window.getComputedStyle(amount).backgroundColor).toBe('rgba(0, 0, 0, 0)');
           }
           for (const element of Array.from(view.root.querySelectorAll<HTMLElement>('.table-wrap, .report-table, td, .mobile-product-body'))) {
             expect(element.scrollWidth).withContext(element.className || element.dataset['label'] || element.tagName)

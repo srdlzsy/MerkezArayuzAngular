@@ -130,7 +130,6 @@ export class ManavRaporlariListComponent {
     this.viewport()?.breakpoints['(max-width: 1180px)'] ?? false,
   );
   protected readonly expandedProductKey = signal<string | null>(null);
-  protected readonly filtersExpanded = signal(false);
   protected readonly page: DocsContentPage = DOCS_PAGES[TASK_ID];
   protected readonly tabs = REPORT_TABS;
   protected readonly filtersForm = new FormGroup({

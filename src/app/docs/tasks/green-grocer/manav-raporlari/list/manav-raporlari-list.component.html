@@ -13,22 +13,15 @@
         <span class="scope-pill">{{ warehouseScopeLabel() }}</span>
       </div>
 
-      <button type="button" class="mobile-filter-toggle" *ngIf="isMobile()"
-        [attr.aria-expanded]="filtersExpanded()" aria-controls="manav-query-fields"
-        (click)="filtersExpanded.set(!filtersExpanded())">
-        <span><i class="fa-solid fa-sliders" aria-hidden="true"></i> Tarih / Depo</span>
-        <span>{{ lastLoadedDate() | date: 'dd.MM.yyyy' }}</span>
-      </button>
-
-      <div id="manav-query-fields" class="query-grid green-query-grid" [class.filters-collapsed]="isMobile() && !filtersExpanded()">
+      <div class="query-grid green-query-grid" [class.has-warehouse-filter]="canUseAllWarehouses()">
         <label class="field date-field">
-          <span>Rapor Gunu</span>
+          <span>Rapor Günü</span>
           <input type="date" formControlName="targetDate" [max]="maxTargetDate" />
         </label>
 
         <label class="field warehouse-field" *ngIf="canUseAllWarehouses()">
           <span>Depo</span>
-          <input type="number" formControlName="warehouseNo" min="1" placeholder="Tum Depolar" />
+          <input type="number" formControlName="warehouseNo" min="1" placeholder="Tüm Depolar" />
         </label>
 
         <button
@@ -36,7 +29,7 @@
           class="task-action task-action-primary query-submit"
           [disabled]="isLoading()"
         >
-          {{ isLoading() ? 'Yukleniyor...' : 'Listele' }}
+          {{ isLoading() ? 'Yükleniyor...' : 'Listele' }}
         </button>
       </div>
     </form>
@@ -112,7 +105,7 @@
       <section class="task-item report-panel" data-report-print="summary" *ngSwitchCase="'summary'">
         <div class="panel-head">
           <div>
-            <h3>Tip ve Urun Toplamlari</h3>
+            <h3>Tip ve Ürün Toplamları</h3>
           </div>
           <div class="panel-actions">
             <span class="panel-chip">{{ formatQuantity(summaryTotalQuantity()) }}</span>
@@ -362,7 +355,7 @@
       >
         <div class="panel-head">
           <div>
-            <h3>Urun Toplamlari</h3>
+            <h3>Ürün Toplamları</h3>
           </div>
           <div class="panel-actions">
             <span class="panel-chip">{{ productRows().length }} urun</span>
@@ -458,6 +451,7 @@
           <div class="mobile-product-list" *ngIf="isMobile()">
             <article
               class="mobile-product-card"
+              [class.is-expanded]="expandedProductKey() === item.key"
               *ngFor="let item of productRows(); let itemIndex = index; trackBy: trackByProduct"
             >
               <button type="button" class="mobile-product-head" (click)="toggleProduct(item)"
