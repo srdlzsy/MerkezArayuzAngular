@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { BreakpointObserver, type BreakpointState } from '@angular/cdk/layout';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, ElementRef, ViewChild, computed, inject, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, ViewChild, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import type {
@@ -36,6 +36,7 @@ import {
 } from '../../../core/excel-export/excel-export.utils';
 import { InPlacePrintService } from '../../../core/document-print/in-place-print.service';
 import { REPORT_TABS, type ReportTab, type ReportTabOption } from './manav-report-tabs';
+import { preserveProductHeadingPosition } from './manav-product-scroll';
 
 type FeedbackTone = 'error' | 'info' | 'success';
 
@@ -146,6 +147,7 @@ export class ManavRaporlariListComponent {
   @ViewChild('printHost') private printHost?: ElementRef<HTMLElement>;
 
   private readonly destroyRef = inject(DestroyRef);
+  private readonly changeDetectorRef = inject(ChangeDetectorRef);
   private readonly authService = inject(AuthService);
   private readonly greenGrocerService = inject(GreenGrocerService);
   private readonly confirmDialog = inject(AppConfirmDialogService);
@@ -320,9 +322,12 @@ export class ManavRaporlariListComponent {
     this.selectedProductKey.set(row.key);
   }
 
-  protected toggleProduct(row: ProductReportRow): void {
-    this.selectProduct(row);
-    this.expandedProductKey.update((key) => key === row.key ? null : row.key);
+  protected toggleProduct(row: ProductReportRow, trigger: HTMLElement): void {
+    preserveProductHeadingPosition(trigger, () => {
+      this.selectProduct(row);
+      this.expandedProductKey.update((key) => key === row.key ? null : row.key);
+      this.changeDetectorRef.detectChanges();
+    });
   }
 
   protected isExporting(tab: ReportTab): boolean {

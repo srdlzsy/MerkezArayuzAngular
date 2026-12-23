@@ -445,7 +445,7 @@
               [class.is-expanded]="expandedProductKey() === item.key"
               *ngFor="let item of productRows(); let itemIndex = index; trackBy: trackByProduct"
             >
-              <button type="button" class="mobile-product-head" (click)="toggleProduct(item)"
+              <button #productTrigger type="button" class="mobile-product-head" (click)="toggleProduct(item, productTrigger)"
                 [attr.aria-expanded]="expandedProductKey() === item.key"
                 [attr.aria-controls]="'manav-product-' + itemIndex">
                 <span class="mobile-product-title">

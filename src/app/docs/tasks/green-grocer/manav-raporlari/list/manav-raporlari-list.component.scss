@@ -920,6 +920,7 @@ td small {
   .mobile-product-list {
     display: grid;
     gap: 0.5rem;
+    overflow-anchor: none;
   }
 
   .mobile-product-card {

@@ -621,6 +621,42 @@ describe('Responsive operational layouts', () => {
     expect(fixture.nativeElement.querySelectorAll('article.product-detail').length).toBe(1);
   });
 
+  for (const nestedScroll of [false, true]) {
+    it(`keeps the clicked mobile product in place with nested scroll ${nestedScroll}`, () => {
+      const { fixture, selectTab, getSummary } = manavFixture(390);
+      selectTab(2);
+      const buttons = fixture.nativeElement.querySelectorAll('.mobile-product-head') as NodeListOf<HTMLButtonElement>;
+      buttons[0].click();
+      fixture.detectChanges();
+
+      const windowScroll = spyOn(window, 'scrollBy');
+      let targetScroll: jasmine.Spy = windowScroll;
+      if (nestedScroll) {
+        const list = fixture.nativeElement.querySelector('.mobile-product-list') as HTMLElement;
+        const scroller = document.createElement('div');
+        scroller.style.overflowY = 'auto';
+        list.parentElement!.insertBefore(scroller, list);
+        scroller.appendChild(list);
+        Object.defineProperty(scroller, 'scrollHeight', { value: 2000 });
+        Object.defineProperty(scroller, 'clientHeight', { value: 500 });
+        targetScroll = spyOn(scroller, 'scrollBy');
+      }
+
+      spyOn(buttons[1], 'getBoundingClientRect').and.returnValues(
+        DOMRect.fromRect({ y: 200, height: 68 }),
+        DOMRect.fromRect({ y: -800, height: 68 })
+      );
+      buttons[1].click();
+      fixture.detectChanges();
+
+      expect(targetScroll).toHaveBeenCalledOnceWith({ top: -1000, behavior: 'instant' });
+      if (nestedScroll) expect(windowScroll).not.toHaveBeenCalled();
+      expect(buttons[0].getAttribute('aria-expanded')).toBe('false');
+      expect(buttons[1].getAttribute('aria-expanded')).toBe('true');
+      expect(getSummary).toHaveBeenCalledTimes(1);
+    });
+  }
+
   for (const width of [320, 390, 760, 768, 1024, 1366, 1920]) {
     it(`keeps Manav lists readable and compact at ${width}px`, async () => {
       const { fixture, selectTab } = manavFixture(width);
