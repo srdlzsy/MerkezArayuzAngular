@@ -503,7 +503,7 @@ td small {
   }
 }
 
-@media (max-width: 760px) {
+@media screen and (max-width: 760px) {
   .report-command,
   .panel-head,
   .group-head,
@@ -526,7 +526,34 @@ td small {
   }
 
   .report-command h2 {
+    font-size: 1.0625rem;
+    line-height: 1.4;
+  }
+
+  .panel-head h3 {
     font-size: 1rem;
+    line-height: 1.4;
+  }
+
+  .report-metrics .info-card h3 {
+    color: #475569;
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+
+  .report-metrics .info-card p {
+    color: #17212b;
+    font-size: 0.9375rem;
+    font-weight: 700;
+  }
+
+  .scope-pill,
+  .panel-chip {
+    font-size: 0.875rem;
+    font-weight: 600;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .mobile-filter-toggle,
@@ -539,7 +566,8 @@ td small {
     background: #fff;
     color: #0f172a;
     font: inherit;
-    font-size: 0.875rem;
+    font-size: 1rem;
+    line-height: 1.4;
   }
 
   .mobile-filter-toggle {
@@ -576,6 +604,11 @@ td small {
   .print-action,
   .row-action {
     min-height: 44px;
+    font-size: 1rem;
+  }
+
+  .green-query-grid .field > span {
+    color: #475569;
     font-size: 0.875rem;
   }
 
@@ -657,41 +690,49 @@ td small {
 
   .report-group,
   .document-card {
-    border-color: #dbe5f1;
+    border-color: #cbd5e1;
     background: #fff;
   }
 
   .accordion-head {
-    min-height: 48px;
+    min-height: 56px;
     border-bottom: 1px solid transparent;
-    background: #f1f5f9;
+    background: #f0f3f5;
   }
 
   .accordion-card[open] > .accordion-head {
     border-bottom-color: #94a3b8;
   }
 
-  .accordion-card[open] > .accordion-head .panel-chip,
-  .mobile-product-card[open] > .mobile-product-head .panel-chip {
+  .accordion-card[open] > .accordion-head .panel-chip {
     min-height: 34px;
     padding: 0.34rem 0.68rem;
     color: #fff;
     border: 2px solid #065f46;
     background: #047857;
-    font-size: 0.92rem;
-    font-weight: 900;
-    box-shadow: 0 2px 4px rgb(15 23 42 / 20%);
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  .group-head > span:last-child {
+    color: #14532d;
+    font-size: 1.125rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
   }
 
   .group-head strong,
   .document-title {
-    font-size: 0.92rem;
-    line-height: 1.18;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.4;
   }
 
   .document-head small {
-    font-size: 0.75rem;
-    line-height: 1.25;
+    color: #475569;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.45;
   }
 
   .compact-table,
@@ -712,15 +753,20 @@ td small {
   .compact-table tbody tr,
   .line-table tbody tr {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 0.7fr) minmax(0, 1fr);
-    gap: 0.3rem 0.5rem;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+    gap: 0.4rem 0.65rem;
     min-width: 0;
-    padding: 0.65rem;
+    padding: 0.75rem;
     border: 0;
-    border-bottom: 1px solid #dbe5f1;
+    border-bottom: 1px solid #cbd5e1;
     border-radius: 0;
     background: #fff;
     box-shadow: none;
+  }
+
+  .compact-table tbody tr:nth-child(even),
+  .line-table tbody tr:nth-child(even) {
+    background: #f8fafc;
   }
 
   .compact-table tbody td,
@@ -733,11 +779,16 @@ td small {
     text-align: left;
     white-space: normal;
     overflow-wrap: anywhere;
+    color: #17212b;
+    font-size: 1rem;
+    line-height: 1.45;
   }
 
   .compact-table tbody td:first-child,
   .line-table tbody td:first-child {
-    grid-column: 1 / 3;
+    grid-column: 1 / -1;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid #e2e8f0;
   }
 
   .compact-table tbody td:not(:first-child)::before,
@@ -745,34 +796,39 @@ td small {
     content: attr(data-label);
     display: block;
     margin-bottom: 0.16rem;
-    color: #334155;
-    font-size: 0.75rem;
-    font-weight: 800;
-    text-transform: uppercase;
+    color: #475569;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-transform: none;
   }
 
   .compact-table tbody td[data-label='Miktar'],
   .line-table tbody td[data-label='Miktar'] {
-    grid-column: 3;
-    grid-row: 1 / span 2;
-    padding: 0.25rem;
+    grid-column: 2;
+    grid-row: 2 / span 2;
+    padding: 0.45rem 0.55rem;
     border-radius: 5px;
-    background: #ecfdf5;
+    background: #edf6f2;
     color: #064e3b;
-    font-size: 0.9rem;
-    font-weight: 900;
+    font-size: 1.125rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .product-detail-content .compact-table tbody td[data-label='Miktar'] {
+    grid-row: 2;
   }
 
   .compact-table tbody td[data-label='Miktar']::before,
   .line-table tbody td[data-label='Miktar']::before {
     color: #065f46;
-    font-size: 0.7rem;
+    font-size: 0.8125rem;
   }
 
   .compact-table tbody td[data-label='Miktar'] > span:first-child,
   .line-table tbody td[data-label='Miktar'] > span:first-child {
-    font-size: 1rem;
-    font-weight: 900;
+    font-size: 1.125rem;
+    font-weight: 700;
   }
 
   .type-pill {
@@ -784,10 +840,10 @@ td small {
     display: block;
     max-width: 100%;
     overflow: visible;
-    font-size: 0.875rem;
-    color: #0f172a;
-    font-weight: 800;
-    line-height: 1.3;
+    font-size: 1rem;
+    color: #17212b;
+    font-weight: 600;
+    line-height: 1.45;
     overflow-wrap: anywhere;
     text-overflow: clip;
     white-space: normal;
@@ -802,7 +858,7 @@ td small {
     min-width: 0;
     overflow: hidden;
     border: 0;
-    border-bottom: 1px solid #dbe5f1;
+    border-bottom: 1px solid #cbd5e1;
     border-radius: 0;
     background: #fff;
     box-shadow: none;
@@ -814,8 +870,8 @@ td small {
     align-items: center;
     gap: 0.65rem;
     width: 100%;
-    min-height: 56px;
-    padding: 0.5rem;
+    min-height: 68px;
+    padding: 0.65rem;
     border: 0;
     background: #fff;
     font: inherit;
@@ -823,29 +879,51 @@ td small {
     cursor: pointer;
   }
 
+  .mobile-product-card:nth-child(even) > .mobile-product-head {
+    background: #f8fafc;
+  }
+
+  .mobile-product-card > .mobile-product-head[aria-expanded='true'] {
+    background: #eaf5f1;
+    box-shadow: inset 3px 0 #0f766e;
+  }
+
+  .mobile-product-head:focus-visible {
+    outline: 2px solid #0f766e;
+    outline-offset: -2px;
+  }
+
   .mobile-product-title {
     min-width: 0;
   }
 
   .mobile-product-quantity {
+    min-width: 0;
     max-width: 7rem;
+    padding: 0.35rem 0.45rem;
+    border-radius: 6px;
+    background: #edf6f2;
     overflow-wrap: anywhere;
     text-align: right;
-    color: #0f766e;
-    font-weight: 800;
+    color: #14532d;
+    font-size: 1.125rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.3;
   }
 
   .mobile-product-head .product-name {
     margin-top: 0;
-    font-size: 0.875rem;
+    font-size: 1rem;
   }
 
   .mobile-product-head small {
     display: block;
     margin-top: 0.24rem;
-    color: #334155;
-    font-weight: 700;
-    font-size: 0.75rem;
+    color: #475569;
+    font-weight: 500;
+    font-size: 0.8125rem;
+    line-height: 1.45;
   }
 
   .mobile-product-body {
@@ -864,33 +942,50 @@ td small {
 
   td small {
     margin-top: 0.12rem;
-    font-size: 0.75rem;
-    line-height: 1.2;
+    color: #475569;
+    font-size: 0.8125rem;
+    line-height: 1.45;
     white-space: normal;
     overflow-wrap: anywhere;
   }
 
   .case-info {
-    margin-top: 0.02rem;
-    font-size: 0.75rem;
+    margin-top: 0.2rem;
+    color: #166534;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.45;
+  }
+
+  .case-info-muted {
+    color: #475569;
+    font-weight: 500;
   }
 
   .type-pill {
     min-height: 22px;
     padding: 0.18rem 0.42rem;
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
   }
 
   [data-report-print='greens'] .line-table td {
     padding: 0;
-    font-size: 0.875rem;
+    font-size: 1rem;
   }
 
   [data-report-print='greens'] .line-table .product-name {
-    font-size: 0.875rem;
+    font-size: 1rem;
+    line-height: 1.45;
+  }
+
+  [data-report-print='greens'] .line-table .number-cell > span {
+    font-size: 1.125rem;
+    font-weight: 700;
   }
 
   [data-report-print='greens'] .line-table .case-info {
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
+    line-height: 1.45;
   }
 }

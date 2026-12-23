@@ -494,12 +494,14 @@ describe('Responsive operational layouts', () => {
       '(max-width: 760px)': size <= 760, '(max-width: 1180px)': size <= 1180
     } });
     const viewport = new BehaviorSubject(viewportState(width));
+    const caseInfo = { inputQuantity: 3, inputMode: 'Case', estimatedQuantity: 37.5,
+      microUnit: 'KG', averageKgPerCase: 12.5, averageSource: 'History', confidence: 'High' };
     const items = ['ARMUT DEVECI UZUN URUN ADI', 'DOMATES SALKIM UZUN URUN ADI'].map((name, index) => ({
       typeCode: '11', productCode: `00${index + 1}`, productName: name, stockName: name,
-      unitName: 'KG', totalQuantity: 1234.5, quantity: 1234.5,
+      unitName: 'KG', totalQuantity: 1234.5, quantity: 1234.5, caseInfo,
       items: [{ typeCode: '11', productCode: `00${index + 1}`, productName: name,
         unitName: 'KG', branchNo: 145, branchName: 'MURADIYE UZUN SUBE ADI',
-        documentSerie: 'F145', documentOrderNo: 12345, quantity: 1234.5 }]
+        documentSerie: 'F145', documentOrderNo: 12345, quantity: 1234.5, caseInfo }]
     }));
     let printedText = '';
     const print = jasmine.createSpy('print').and.callFake(async (request: InPlacePrintRequest) => {
@@ -515,7 +517,8 @@ describe('Responsive operational layouts', () => {
         hasTaskAccess: () => true, getTaskPermissionCodes: () => []
       } },
       { provide: GreenGrocerService, useValue: {
-        getTypeOptions: () => of([]), getSummary: () => of(items), getByBranch: () => of({ items: [], lazyBranches: [] }),
+        getTypeOptions: () => of([]), getSummary: () => of(items),
+        getByBranch: () => of({ items: items.flatMap(item => item.items), lazyBranches: [] }),
         getByProduct: () => of(items), getGreens: () => of(items.flatMap(item => item.items))
       } },
       { provide: AppConfirmDialogService, useValue: {} },
@@ -584,10 +587,10 @@ describe('Responsive operational layouts', () => {
         toggle.click();
         fixture.detectChanges();
       }
-      for (const tab of [0, 2, 3]) {
+      for (const tab of [0, 1, 2, 3]) {
         selectTab(tab);
         if (tab === 2 && width <= 760) {
-          (fixture.nativeElement.querySelector('.mobile-product-head') as HTMLButtonElement).click();
+          (fixture.nativeElement.querySelectorAll('.mobile-product-head')[1] as HTMLButtonElement).click();
           fixture.detectChanges();
         }
         const view = await atViewport(fixture.nativeElement, width, 768);
@@ -599,7 +602,23 @@ describe('Responsive operational layouts', () => {
         }
         if (width <= 760) {
           const product = view.root.querySelector('.product-name')!;
-          expect(parseFloat(view.window.getComputedStyle(product).fontSize)).toBeGreaterThanOrEqual(14);
+          const productStyle = view.window.getComputedStyle(product);
+          expect(parseFloat(productStyle.fontSize)).toBeGreaterThanOrEqual(16);
+          expect(parseFloat(productStyle.lineHeight)).toBeGreaterThanOrEqual(22);
+          expect(Number(productStyle.fontWeight)).toBeLessThanOrEqual(700);
+          const quantity = view.root.querySelector('.mobile-product-quantity, td[data-label="Miktar"] > span')!;
+          expect(parseFloat(view.window.getComputedStyle(quantity).fontSize)).toBeGreaterThanOrEqual(18);
+          for (const detail of Array.from(view.root.querySelectorAll<HTMLElement>('.case-info, .mobile-product-head small, .document-head small'))) {
+            expect(parseFloat(view.window.getComputedStyle(detail).fontSize)).toBeGreaterThanOrEqual(13);
+          }
+          if (tab === 2) {
+            const expandedHead = view.root.querySelector('.mobile-product-head[aria-expanded="true"]')!;
+            expect(view.window.getComputedStyle(expandedHead).backgroundColor).toBe('rgb(234, 245, 241)');
+          }
+          for (const element of Array.from(view.root.querySelectorAll<HTMLElement>('.table-wrap, .report-table, td, .mobile-product-body'))) {
+            expect(element.scrollWidth).withContext(element.className || element.dataset['label'] || element.tagName)
+              .toBeLessThanOrEqual(element.clientWidth + 1);
+          }
           expect(view.root.querySelector('.report-metrics')!.getBoundingClientRect().height).toBeLessThan(90);
           expect(view.root.querySelector('.report-tab-select')!.getBoundingClientRect().height).toBeLessThan(60);
         }
