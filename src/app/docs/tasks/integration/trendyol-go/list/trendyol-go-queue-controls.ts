@@ -10,6 +10,7 @@ export class TrendyolGoQueueControls {
   private readonly sessionBatches = signal<ITrendyolGoBatchWorkflowApiDto[]>([]);
   private readonly sessionPosTasks = signal<ITrendyolGoBranchPosSyncTaskApiDto[]>([]);
   private storesRequest: Promise<TrendyolGoStoreMappingDto[] | null> | null = null;
+  private dispatchInFlight = false;
 
   constructor(
     private readonly service: Pick<EntegrasyonIslemleriService, 'getTrendyolGoBulkDispatchStores'>,
@@ -40,6 +41,18 @@ export class TrendyolGoQueueControls {
   async selectAll(selection: WritableSignal<ReadonlySet<number>>): Promise<void> {
     const stores = await this.loadBulkStores();
     if (stores) selection.set(new Set(stores.map(store => store.storeId)));
+  }
+
+  async runDispatch(busy: WritableSignal<string | null>, dispatch: () => Promise<void>): Promise<void> {
+    if (this.dispatchInFlight || busy()) return;
+    this.dispatchInFlight = true;
+    busy.set('direct-price-stock-preparing');
+    try {
+      await dispatch();
+    } finally {
+      this.dispatchInFlight = false;
+      busy.set(null);
+    }
   }
 
   changeHistoryPage(delta: number, loading: boolean, reload: () => void): void {

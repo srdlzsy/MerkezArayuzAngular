@@ -9,6 +9,34 @@ describe('TrendyolGoQueueControls history', () => {
     return new TrendyolGoQueueControls({ getTrendyolGoBulkDispatchStores: () => of([]) }, () => [], () => true, () => {});
   }
 
+  it('keeps a single dispatch active and releases its lock after an unexpected rejection', async () => {
+    const state = create();
+    const busy = signal<string | null>(null);
+    let reject!: (error: Error) => void;
+    const dispatch = jasmine.createSpy('dispatch').and.returnValue(new Promise<void>((_, fail) => { reject = fail; }));
+    const first = state.runDispatch(busy, dispatch);
+    expect(busy()).toBe('direct-price-stock-preparing');
+    busy.set(null);
+    await state.runDispatch(busy, dispatch);
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    reject(new Error('unexpected'));
+    await expectAsync(first).toBeRejectedWithError('unexpected');
+    expect(busy()).toBeNull();
+    dispatch.and.resolveTo(undefined);
+    await state.runDispatch(busy, dispatch);
+    expect(dispatch).toHaveBeenCalledTimes(2);
+    expect(busy()).toBeNull();
+  });
+
+  it('does not overwrite the busy state of a different action', async () => {
+    const state = create();
+    const busy = signal<string | null>('another-action');
+    const dispatch = jasmine.createSpy('dispatch').and.resolveTo(undefined);
+    await state.runDispatch(busy, dispatch);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(busy()).toBe('another-action');
+  });
+
   it('shares an in-flight store lookup but fetches fresh eligibility for the next action', async () => {
     const stores = [{ storeId: 1, warehouseNo: 110, storeName: 'Birinci Magaza' }];
     const pending = new Subject<TrendyolGoStoreMappingDto[]>();

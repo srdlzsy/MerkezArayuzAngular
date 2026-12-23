@@ -23,6 +23,31 @@ describe('DocumentPrintService', () => {
     service = TestBed.inject(DocumentPrintService);
   });
 
+  it('prints an existing frame window without replacing its content or opening a popup', () => {
+    const target = { focus: jasmine.createSpy('focus'), print: jasmine.createSpy('print') };
+    const open = spyOn(window, 'open');
+    expect(service.printExistingWindow(target as unknown as Window)).toBeTrue();
+    expect(target.focus).toHaveBeenCalledTimes(1);
+    expect(target.print).toHaveBeenCalledTimes(1);
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('reports an unavailable frame window instead of silently succeeding', () => {
+    expect(service.printExistingWindow(null)).toBeFalse();
+    expect(service.printExistingWindow(undefined)).toBeFalse();
+  });
+
+  it('reports blocked frame printing without throwing to the caller', () => {
+    const target = { focus: jasmine.createSpy('focus'), print: jasmine.createSpy('print').and.throwError('blocked') };
+    expect(service.printExistingWindow(target as unknown as Window)).toBeFalse();
+  });
+
+  it('does not print when the frame cannot receive focus', () => {
+    const target = { focus: jasmine.createSpy('focus').and.throwError('unavailable'), print: jasmine.createSpy('print') };
+    expect(service.printExistingWindow(target as unknown as Window)).toBeFalse();
+    expect(target.print).not.toHaveBeenCalled();
+  });
+
   it('returns false when the browser blocks the print window', () => {
     spyOn(window, 'open').and.returnValue(null);
 

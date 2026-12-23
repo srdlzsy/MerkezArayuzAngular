@@ -1,5 +1,5 @@
 import { signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { TestBed, fakeAsync, flushMicrotasks } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subject, of, throwError } from 'rxjs';
 import { AuthService } from '../../../../../core/auth/services/auth.service';
@@ -10,6 +10,7 @@ import { TrendyolGoListComponent } from './trendyol-go-list.component';
 
 describe('TrendyolGoListComponent scope and navigation', () => {
   let service: jasmine.SpyObj<EntegrasyonIslemleriService>;
+  let confirmDialog: jasmine.SpyObj<AppConfirmDialogService>;
   const stores = [
     { storeId: 1, storeName: 'Birinci Magaza', warehouseNo: 110 },
     { storeId: 2, storeName: 'Ikinci Magaza', warehouseNo: 120 }
@@ -18,7 +19,8 @@ describe('TrendyolGoListComponent scope and navigation', () => {
   beforeEach(() => {
     service = jasmine.createSpyObj<EntegrasyonIslemleriService>('service', [
       'getTrendyolGoStatus', 'getTrendyolGoStores', 'getTrendyolGoOrders', 'getTrendyolGoBulkDispatchStores',
-      'getTrendyolGoProducts', 'getTrendyolGoClaims', 'getTrendyolGoOrderByNumber', 'getTrendyolGoInvoiceAmount'
+      'getTrendyolGoProducts', 'getTrendyolGoClaims', 'getTrendyolGoOrderByNumber', 'getTrendyolGoInvoiceAmount',
+      'dispatchTrendyolGoDirectPriceStock'
     ]);
     service.getTrendyolGoStatus.and.returnValue(of({ isConnected: true }));
     service.getTrendyolGoStores.and.returnValue(of(stores));
@@ -27,6 +29,13 @@ describe('TrendyolGoListComponent scope and navigation', () => {
     service.getTrendyolGoProducts.and.returnValue(of({ content: [] }));
     service.getTrendyolGoClaims.and.returnValue(of({ content: [] }));
     service.getTrendyolGoOrderByNumber.and.returnValue(of({ orderNumber: 'ORDER-1', id: 'pkg-1' }));
+    service.dispatchTrendyolGoDirectPriceStock.and.callFake(request => of({
+      targetStoresCount: 1, totalItemsDispatched: 1,
+      storeResults: [{ ...stores.find(store => store.storeId === request.storeIds?.[0])!,
+        itemCount: 1, batchCount: 1, success: true, batchRequestIds: ['test-batch'] }]
+    }));
+    confirmDialog = jasmine.createSpyObj<AppConfirmDialogService>('confirmDialog', ['confirm']);
+    confirmDialog.confirm.and.resolveTo(true);
     TestBed.configureTestingModule({
       imports: [TrendyolGoListComponent],
       providers: [
@@ -36,7 +45,7 @@ describe('TrendyolGoListComponent scope and navigation', () => {
             .map(action => `entegrasyon-islemleri.trendyol-go.${action}`) }),
           getTaskPermissionCodes: () => [], getTaskPermissionKeys: () => []
         } },
-        { provide: AppConfirmDialogService, useValue: { confirm: () => Promise.resolve(true) } },
+        { provide: AppConfirmDialogService, useValue: confirmDialog },
         { provide: DocumentPrintService, useValue: {} }
       ]
     });
@@ -47,6 +56,88 @@ describe('TrendyolGoListComponent scope and navigation', () => {
     fixture.detectChanges();
     return { fixture, component: fixture.componentInstance as any };
   }
+
+  it('locks before a slow store lookup and confirmation so double clicks dispatch once per store', fakeAsync(() => {
+    const { component, fixture } = create();
+    component.canUpdate = () => true;
+    component.canAccessAllStores = () => true;
+    const pendingStores = new Subject<typeof stores>();
+    service.getTrendyolGoBulkDispatchStores.and.returnValue(pendingStores);
+    let confirm!: (value: boolean) => void;
+    confirmDialog.confirm.and.returnValue(new Promise(resolve => { confirm = resolve; }));
+    component.directPriceStockForm.controls.targetScope.setValue('all');
+    component.dispatchDirectPriceStock();
+    component.dispatchDirectPriceStock();
+    expect(component.busyAction()).toBe('direct-price-stock-preparing');
+    expect(confirmDialog.confirm).not.toHaveBeenCalled();
+    pendingStores.next(stores);
+    pendingStores.complete();
+    flushMicrotasks();
+    expect(confirmDialog.confirm).toHaveBeenCalledTimes(1);
+    component.dispatchDirectPriceStock();
+    flushMicrotasks();
+    expect(confirmDialog.confirm).toHaveBeenCalledTimes(1);
+    confirm(true);
+    flushMicrotasks();
+    expect(service.dispatchTrendyolGoDirectPriceStock).toHaveBeenCalledTimes(2);
+    expect(service.dispatchTrendyolGoDirectPriceStock.calls.allArgs().map(([request]) => request.storeIds))
+      .toEqual([[1], [2]]);
+    expect(component.busyAction()).toBeNull();
+    fixture.destroy();
+  }));
+
+  it('releases the dispatch lock when confirmation is cancelled', async () => {
+    const { component } = create();
+    component.canUpdate = () => true;
+    confirmDialog.confirm.and.resolveTo(false);
+    await component.dispatchDirectPriceStock();
+    expect(component.busyAction()).toBeNull();
+    expect(service.dispatchTrendyolGoDirectPriceStock).not.toHaveBeenCalled();
+    await component.dispatchDirectPriceStock();
+    expect(confirmDialog.confirm).toHaveBeenCalledTimes(2);
+  });
+
+  it('releases the dispatch lock when bulk stores cannot be fetched', async () => {
+    const { component } = create();
+    component.canUpdate = () => true;
+    component.canAccessAllStores = () => true;
+    service.getTrendyolGoBulkDispatchStores.and.returnValue(throwError(() => new Error('offline')));
+    component.directPriceStockForm.controls.targetScope.setValue('all');
+    await component.dispatchDirectPriceStock();
+    expect(component.busyAction()).toBeNull();
+    expect(confirmDialog.confirm).not.toHaveBeenCalled();
+    expect(service.dispatchTrendyolGoDirectPriceStock).not.toHaveBeenCalled();
+  });
+
+  it('does not dispatch after leaving the page while confirmation is open', async () => {
+    const { component, fixture } = create();
+    component.canUpdate = () => true;
+    let confirm!: (value: boolean) => void;
+    confirmDialog.confirm.and.returnValue(new Promise(resolve => { confirm = resolve; }));
+    const operation = component.dispatchDirectPriceStock();
+    fixture.destroy();
+    confirm(true);
+    await operation;
+    expect(service.dispatchTrendyolGoDirectPriceStock).not.toHaveBeenCalled();
+    expect(component.busyAction()).toBeNull();
+  });
+
+  it('does not open confirmation after leaving during a pending store lookup', fakeAsync(() => {
+    const { component, fixture } = create();
+    component.canUpdate = () => true;
+    component.canAccessAllStores = () => true;
+    const pendingStores = new Subject<typeof stores>();
+    service.getTrendyolGoBulkDispatchStores.and.returnValue(pendingStores);
+    component.directPriceStockForm.controls.targetScope.setValue('all');
+    component.dispatchDirectPriceStock();
+    fixture.destroy();
+    pendingStores.next(stores);
+    pendingStores.complete();
+    flushMicrotasks();
+    expect(confirmDialog.confirm).not.toHaveBeenCalled();
+    expect(service.dispatchTrendyolGoDirectPriceStock).not.toHaveBeenCalled();
+    expect(component.busyAction()).toBeNull();
+  }));
 
   it('uses only bulk-eligible stores in every store selector', async () => {
     service.getTrendyolGoBulkDispatchStores.and.returnValue(of([stores[0]]));

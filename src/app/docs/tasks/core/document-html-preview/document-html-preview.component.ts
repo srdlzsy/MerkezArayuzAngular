@@ -5,6 +5,7 @@ import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
 import { Observable, finalize } from 'rxjs';
 import type { DocumentHtmlResponse } from '../../../../core/api/document-html-response';
 import { buildIsolatedDocumentHtml } from './document-html-security';
+import { DocumentPrintService } from '../document-print/document-print.service';
 
 export interface DocumentHtmlPreviewData {
   title: string;
@@ -23,6 +24,7 @@ export class DocumentHtmlPreviewComponent implements OnInit {
   private readonly dialogRef = inject(DialogRef);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly documentPrintService = inject(DocumentPrintService);
   @ViewChild('documentFrame') private frame?: ElementRef<HTMLIFrameElement>;
   protected readonly loading = signal(false);
   protected readonly ready = signal(false);
@@ -78,10 +80,8 @@ export class DocumentHtmlPreviewComponent implements OnInit {
 
   protected print(): void {
     if (!this.ready()) return;
-    try {
-      this.frame?.nativeElement.contentWindow?.focus();
-      this.frame?.nativeElement.contentWindow?.print();
-    } catch {
+    this.error.set('');
+    if (!this.documentPrintService.printExistingWindow(this.frame?.nativeElement.contentWindow)) {
       this.error.set('Yazdırma penceresi açılamadı. Tarayıcı izinlerini kontrol edin.');
     }
   }

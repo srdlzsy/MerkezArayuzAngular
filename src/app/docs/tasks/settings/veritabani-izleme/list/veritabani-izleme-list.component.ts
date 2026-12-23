@@ -500,7 +500,11 @@ export class VeritabaniIzlemeListComponent implements OnInit {
       tone: 'danger',
     });
 
-    if (!confirmed) {
+    if (
+      !confirmed || !this.canTerminateSelected() || this.isTerminating() ||
+      this.selectedSession()?.sessionId !== session.sessionId ||
+      this.selectedSession()?.loginTime !== session.loginTime
+    ) {
       return;
     }
 
@@ -850,7 +854,8 @@ export class VeritabaniIzlemeListComponent implements OnInit {
     }
 
     const activeRequest = (snapshot.requests ?? []).find(
-      (item: DatabaseActiveRequestDto) => item.sessionId === selected.sessionId,
+      (item: DatabaseActiveRequestDto) =>
+        item.sessionId === selected.sessionId && item.loginTime === selected.loginTime,
     );
     if (activeRequest) {
       this.selectedSession.update((current) =>
@@ -869,7 +874,8 @@ export class VeritabaniIzlemeListComponent implements OnInit {
     }
 
     const transaction = (snapshot.openTransactions ?? []).find(
-      (item: DatabaseOpenTransactionDto) => item.sessionId === selected.sessionId,
+      (item: DatabaseOpenTransactionDto) =>
+        item.sessionId === selected.sessionId && item.loginTime === selected.loginTime,
     );
     if (transaction) {
       this.selectedSession.update((current) =>
@@ -884,7 +890,12 @@ export class VeritabaniIzlemeListComponent implements OnInit {
             }
           : null,
       );
+      return;
     }
+
+    // Rollback tracking outlives the selected live session.
+    this.selectedSession.set(null);
+    this.terminateForm.reset();
   }
 
   private loadWorkerSnapshot(showFeedback: boolean): void {

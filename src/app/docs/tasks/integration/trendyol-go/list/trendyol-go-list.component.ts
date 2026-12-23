@@ -3678,17 +3678,17 @@ export class TrendyolGoListComponent {
     this.loadDirectPreview(storeId);
   }
 
-  protected async dispatchDirectPriceStock(): Promise<void> {
-    if (!this.canUpdate() || this.busyAction()) {
-      return;
-    }
+  protected readonly dispatchDirectPriceStock = () =>
+    this.queueControls.runDispatch(this.busyAction, () => this.executeDirectPriceStock());
 
+  private async executeDirectPriceStock(): Promise<void> {
+    if (!this.canUpdate() || this.componentDestroyed) return;
     const { targetScope, mode, sinceDate, search, autoCreateMissingCatalog, syncWebProductStocks } = this.directPriceStockForm.getRawValue();
     const isAllStores = targetScope === 'all';
     const isMultipleStores = targetScope === 'multiple';
     const selectedSingleStore = this.selectedStore();
     const bulkStores = isAllStores ? await this.queueControls.loadBulkStores() : null;
-    if (isAllStores && bulkStores === null) return;
+    if (this.componentDestroyed || (isAllStores && bulkStores === null)) return;
     const targetStores: TrendyolGoStoreMappingDto[] = isAllStores
       ? [...(bulkStores ?? [])]
       : isMultipleStores
@@ -3726,7 +3726,7 @@ export class TrendyolGoListComponent {
       tone: 'warning'
     });
 
-    if (!confirmed) {
+    if (!confirmed || this.componentDestroyed) {
       return;
     }
 

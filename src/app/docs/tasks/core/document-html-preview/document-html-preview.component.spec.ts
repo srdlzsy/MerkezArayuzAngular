@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { DocumentHtmlPreviewComponent } from './document-html-preview.component';
 import { DocumentHtmlPreviewService, canOfferDocumentHtml } from './document-html-preview.service';
+import { DocumentPrintService } from '../document-print/document-print.service';
 
 describe('document HTML fallback', () => {
   it('offers an alternative only for transport/server failures, not authorization or missing documents', () => {
@@ -76,5 +77,65 @@ describe('document HTML fallback', () => {
     expect(fixture.nativeElement.querySelector('iframe')).toBeNull();
     retryButton.click();
     expect(load).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('document HTML preview printing', () => {
+  function createPreview() {
+    const printer = jasmine.createSpyObj<DocumentPrintService>('printer', ['printExistingWindow']);
+    printer.printExistingWindow.and.returnValue(true);
+    TestBed.configureTestingModule({
+      imports: [DocumentHtmlPreviewComponent],
+      providers: [
+        { provide: DIALOG_DATA, useValue: { title: 'F116/42', load: () => of({ htmlContent: '<p>Belge</p>' }) } },
+        { provide: DialogRef, useValue: jasmine.createSpyObj('DialogRef', ['close']) },
+        { provide: DocumentPrintService, useValue: printer }
+      ]
+    });
+    const fixture = TestBed.createComponent(DocumentHtmlPreviewComponent);
+    fixture.detectChanges();
+    const frame = fixture.nativeElement.querySelector('iframe') as HTMLIFrameElement;
+    const button = fixture.nativeElement.querySelector('.btn-primary') as HTMLButtonElement;
+    return { fixture, frame, button, printer };
+  }
+
+  async function waitUntilReady(preview: ReturnType<typeof createPreview>): Promise<void> {
+    await new Promise<void>(resolve => preview.frame.addEventListener('load', () => resolve(), { once: true }));
+    preview.fixture.detectChanges();
+  }
+
+  it('keeps printing disabled before the isolated document is ready', () => {
+    const { fixture, button, printer } = createPreview();
+    expect(button.disabled).toBeTrue();
+    button.click();
+    expect(printer.printExistingWindow).not.toHaveBeenCalled();
+    fixture.destroy();
+  });
+
+  it('delegates the loaded frame to the print service while preserving its isolation', async () => {
+    const preview = createPreview();
+    await waitUntilReady(preview);
+    const originalUrl = preview.frame.getAttribute('src');
+    preview.button.click();
+    expect(preview.printer.printExistingWindow).toHaveBeenCalledOnceWith(preview.frame.contentWindow);
+    expect(preview.frame.getAttribute('src')).toBe(originalUrl);
+    expect(preview.frame.getAttribute('sandbox')).toBe('allow-same-origin allow-modals');
+    expect(preview.frame.contentDocument?.body.textContent).toContain('Belge');
+    preview.fixture.destroy();
+  });
+
+  it('shows a blocked-print error and clears it after a successful retry', async () => {
+    const preview = createPreview();
+    await waitUntilReady(preview);
+    preview.printer.printExistingWindow.and.returnValue(false);
+    preview.button.click();
+    preview.fixture.detectChanges();
+    expect(preview.fixture.nativeElement.querySelector('[role=alert]')).not.toBeNull();
+    preview.printer.printExistingWindow.and.returnValue(true);
+    preview.button.click();
+    preview.fixture.detectChanges();
+    expect(preview.fixture.nativeElement.querySelector('[role=alert]')).toBeNull();
+    expect(preview.printer.printExistingWindow).toHaveBeenCalledTimes(2);
+    preview.fixture.destroy();
   });
 });

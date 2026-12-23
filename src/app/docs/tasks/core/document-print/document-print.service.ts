@@ -58,6 +58,17 @@ export class DocumentPrintService {
     return this.printHtml({ markup: this.buildPrintMarkup(request) });
   }
 
+  printExistingWindow(targetWindow: Window | null | undefined): boolean {
+    if (!targetWindow) return false;
+    try {
+      targetWindow.focus();
+      targetWindow.print();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   printHtml(request: RawDocumentPrintRequest): boolean {
     const printWindow = request.targetWindow ?? window.open(
       '',

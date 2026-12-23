@@ -586,28 +586,6 @@
                 <p>Bu oturumu sonlandirma yetkiniz bulunmuyor.</p>
               </article>
             </ng-template>
-
-            <button
-              type="button"
-              class="task-action task-action-secondary"
-              *ngIf="canViewHistory()"
-              (click)="loadRollbackStatus()"
-              [disabled]="isRollbackLoading()"
-            >
-              <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
-              {{ isRollbackLoading() ? 'Sorgulaniyor' : 'Rollback Durumunu Sorgula' }}
-            </button>
-
-            <article
-              class="state-card compact-state"
-              *ngIf="rollback() as status"
-              [class.state-card-info]="status.isRollingBack"
-              [class.state-card-success]="!status.isRollingBack"
-            >
-              <h3>{{ status.isRollingBack ? 'Rollback devam ediyor' : 'Aktif rollback yok' }}</h3>
-              <p>{{ status.message || 'SQL Server aktif rollback bildirmedi.' }}</p>
-              <p>Kontrol: {{ formatDate(status.checkedAtUtc) }}</p>
-            </article>
           </ng-container>
 
           <ng-template #selectHint>
@@ -616,6 +594,29 @@
               <p>Detay ve kontrollu islemler icin aktif istek veya transaction satirini secin.</p>
             </article>
           </ng-template>
+
+          <button
+            type="button"
+            class="task-action task-action-secondary"
+            *ngIf="canViewHistory() && rollbackSessionId() !== null"
+            (click)="loadRollbackStatus()"
+            [disabled]="isRollbackLoading()"
+            [title]="'SPID ' + rollbackSessionId() + ' rollback durumunu sorgula'"
+          >
+            <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
+            {{ isRollbackLoading() ? 'Sorgulaniyor' : 'Rollback Durumunu Sorgula' }}
+          </button>
+
+          <article
+            class="state-card compact-state"
+            *ngIf="rollback() as status"
+            [class.state-card-info]="status.isRollingBack"
+            [class.state-card-success]="!status.isRollingBack"
+          >
+            <h3>{{ status.isRollingBack ? 'Rollback devam ediyor' : 'Aktif rollback yok' }}</h3>
+            <p>{{ status.message || 'SQL Server aktif rollback bildirmedi.' }}</p>
+            <p>Kontrol: {{ formatDate(status.checkedAtUtc) }}</p>
+          </article>
         </aside>
       </section>
 
