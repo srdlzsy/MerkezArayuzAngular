@@ -528,18 +528,26 @@ describe('Responsive operational layouts', () => {
     const fixture = TestBed.createComponent(ManavRaporlariListComponent);
     fixture.detectChanges();
     const selectTab = (index: number) => {
-      const select = fixture.nativeElement.querySelector('.report-tab-select select') as HTMLSelectElement | null;
-      if (select) {
-        select.selectedIndex = index;
-        select.dispatchEvent(new Event('change'));
-      } else {
-        (fixture.nativeElement.querySelectorAll('.report-tab')[index] as HTMLButtonElement).click();
-      }
+      (fixture.nativeElement.querySelectorAll('.report-tab')[index] as HTMLButtonElement).click();
       fixture.detectChanges();
     };
     return { fixture, selectTab, print, getSummary, printedText: () => printedText,
       resize: (size: number) => { viewport.next(viewportState(size)); fixture.detectChanges(); } };
   }
+
+  it('shows all report choices as mobile buttons without a summary strip or dropdown', () => {
+    const { fixture, selectTab, getSummary } = manavFixture(390);
+    expect(fixture.nativeElement.querySelector('.report-metrics')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.report-tab-select')).toBeNull();
+    const buttons = fixture.nativeElement.querySelectorAll('.report-tab') as NodeListOf<HTMLButtonElement>;
+    expect(buttons.length).toBe(4);
+    for (const index of [0, 1, 2, 3]) {
+      selectTab(index);
+      expect(buttons[index].getAttribute('aria-pressed')).toBe('true');
+      expect(fixture.nativeElement.querySelectorAll('.report-tab[aria-pressed="true"]').length).toBe(1);
+    }
+    expect(getSummary).toHaveBeenCalledTimes(1);
+  });
 
   it('keeps mobile filters directly available and only queries when submitted', () => {
     const { fixture, getSummary } = manavFixture(390);
@@ -648,7 +656,11 @@ describe('Responsive operational layouts', () => {
           }
           if (tab === 2) {
             const expandedHead = view.root.querySelector('.mobile-product-head[aria-expanded="true"]')!;
-            expect(view.window.getComputedStyle(expandedHead).backgroundColor).toBe('rgb(234, 245, 241)');
+            const closedHead = view.root.querySelector('.mobile-product-head[aria-expanded="false"]')!;
+            const expandedBody = view.root.querySelector('.mobile-product-body')!;
+            expect(view.window.getComputedStyle(expandedHead).backgroundColor).toBe('rgb(215, 238, 228)');
+            expect(view.window.getComputedStyle(expandedBody).backgroundColor).toBe('rgb(237, 247, 242)');
+            expect(view.window.getComputedStyle(closedHead).backgroundColor).toBe('rgb(255, 255, 255)');
             const cards = view.root.querySelectorAll<HTMLElement>('.mobile-product-card');
             expect(parseFloat(view.window.getComputedStyle(cards[0]).borderLeftWidth)).toBeGreaterThanOrEqual(1);
             expect(cards[1].getBoundingClientRect().top - cards[0].getBoundingClientRect().bottom).toBeGreaterThanOrEqual(7);
@@ -661,8 +673,13 @@ describe('Responsive operational layouts', () => {
             expect(element.scrollWidth).withContext(element.className || element.dataset['label'] || element.tagName)
               .toBeLessThanOrEqual(element.clientWidth + 1);
           }
-          expect(view.root.querySelector('.report-metrics')!.getBoundingClientRect().height).toBeLessThan(90);
-          expect(view.root.querySelector('.report-tab-select')!.getBoundingClientRect().height).toBeLessThan(60);
+          const reportButtons = view.root.querySelectorAll<HTMLElement>('.report-tab');
+          expect(reportButtons.length).toBe(4);
+          for (const button of Array.from(reportButtons)) {
+            expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+            expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth + 1);
+          }
+          expect(view.root.querySelector('.report-tabs')!.getBoundingClientRect().height).toBeLessThan(110);
         }
       }
     });

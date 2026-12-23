@@ -58,35 +58,7 @@
       <p>{{ exportError }}</p>
     </article>
 
-    <section class="report-metrics">
-      <article class="info-card">
-        <h3>Toplam</h3>
-        <p>{{ formatQuantity(summaryTotalQuantity()) }}</p>
-      </article>
-      <article class="info-card">
-        <h3>Evrak</h3>
-        <p>{{ branchDocumentCount() }}</p>
-      </article>
-      <article class="info-card">
-        <h3>Şube</h3>
-        <p>{{ branchCount() }}</p>
-      </article>
-      <article class="info-card">
-        <h3>Ürün</h3>
-        <p>{{ productRows().length }}</p>
-      </article>
-      <article class="info-card">
-        <h3>Eksik Şube</h3>
-        <p>{{ lazyBranches().length }}</p>
-      </article>
-    </section>
-
-    <label class="report-tab-select" *ngIf="isMobile()">
-      <select aria-label="Rapor türü" [value]="activeTab()" (change)="selectTab($any($event.target).value)">
-        <option *ngFor="let tab of tabs; trackBy: trackByTab" [value]="tab.id">{{ tab.label }} ({{ getTabCount(tab.id) }})</option>
-      </select>
-    </label>
-    <nav class="report-tabs" *ngIf="!isMobile()" aria-label="GreenGrocer rapor sekmeleri">
+    <nav class="report-tabs" aria-label="Manav raporları">
       <button
         type="button"
         class="report-tab"
