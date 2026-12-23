@@ -663,7 +663,7 @@ describe('Responsive operational layouts', () => {
             const closedHead = view.root.querySelector('.mobile-product-head[aria-expanded="false"]')!;
             const expandedBody = view.root.querySelector('.mobile-product-body')!;
             expect(view.window.getComputedStyle(expandedHead).backgroundColor).toBe('rgb(215, 238, 228)');
-            expect(view.window.getComputedStyle(expandedBody).backgroundColor).toBe('rgb(237, 247, 242)');
+            expect(view.window.getComputedStyle(expandedBody).backgroundColor).toBe('rgb(216, 233, 223)');
             expect(view.window.getComputedStyle(closedHead).backgroundColor).toBe('rgb(255, 255, 255)');
             const cards = view.root.querySelectorAll<HTMLElement>('.mobile-product-card');
             expect(parseFloat(view.window.getComputedStyle(cards[0]).borderLeftWidth)).toBeGreaterThanOrEqual(1);
