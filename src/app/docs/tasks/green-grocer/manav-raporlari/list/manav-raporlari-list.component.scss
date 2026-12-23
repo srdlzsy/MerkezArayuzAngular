@@ -1,11 +1,14 @@
 @use '../../../core/api-list-page/api-list-page.shared';
 
 :host {
-  --manav-open-heading: #58636b;
-  --manav-open-surface: #c4cdd3;
-  --manav-open-border: #7e8c94;
+  --manav-open-heading: #166454;
+  --manav-open-surface: #d8ebe2;
+  --manav-open-border: #78a897;
   --manav-open-text: #f8fafc;
-  --manav-open-muted: #e7ecef;
+  --manav-open-muted: #e0f2e9;
+  --manav-quantity: #92400e;
+  --manav-quantity-surface: #fffbeb;
+  --manav-open-quantity: #fde68a;
 }
 
 .green-grocer-page .info-grid .info-card {
@@ -1138,5 +1141,28 @@ td small {
   .accordion-card > .type-row {
     margin: 0.72rem 0.72rem 0;
     padding: 0;
+  }
+
+  .report-table td.number-cell > span:first-child {
+    color: var(--manav-quantity);
+    font-weight: 800;
+  }
+
+  .accordion-card > .accordion-head .panel-chip,
+  .accordion-card[open] > .accordion-head .panel-chip,
+  .mobile-product-head .mobile-product-quantity {
+    color: var(--manav-quantity);
+    background: var(--manav-quantity-surface);
+    border-radius: 4px;
+    font-weight: 800;
+  }
+
+  .accordion-card[open] > .group-head > span:last-child,
+  .mobile-product-head[aria-expanded='true'] .mobile-product-quantity {
+    color: var(--manav-open-quantity);
+  }
+
+  .mobile-product-head[aria-expanded='true'] .mobile-product-quantity {
+    background: transparent;
   }
 }

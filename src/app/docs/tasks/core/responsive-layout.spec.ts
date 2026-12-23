@@ -542,7 +542,7 @@ describe('Responsive operational layouts', () => {
     });
   }
 
-  function manavFixture(width: number, allWarehouses = true) {
+  function manavFixture(width: number, allWarehouses = true, separateGroups = false) {
     const viewportState = (size: number) => ({ matches: size <= 1180, breakpoints: {
       '(max-width: 760px)': size <= 760, '(max-width: 1180px)': size <= 1180
     } });
@@ -550,11 +550,11 @@ describe('Responsive operational layouts', () => {
     const caseInfo = { inputQuantity: 3, inputMode: 'Case', estimatedQuantity: 37.5,
       microUnit: 'KG', averageKgPerCase: 12.5, averageSource: 'History', confidence: 'High' };
     const items = ['ARMUT DEVECI UZUN URUN ADI', 'DOMATES SALKIM UZUN URUN ADI'].map((name, index) => ({
-      typeCode: '11', productCode: `00${index + 1}`, productName: name, stockName: name,
+      typeCode: separateGroups && index === 1 ? '12' : '11', productCode: `00${index + 1}`, productName: name, stockName: name,
       unitName: 'KG', totalQuantity: 1234.5, quantity: 1234.5, caseInfo,
-      items: [{ typeCode: '11', productCode: `00${index + 1}`, productName: name,
-        unitName: 'KG', branchNo: 145, branchName: 'MURADIYE UZUN SUBE ADI',
-        documentSerie: 'F145', documentOrderNo: 12345, quantity: 1234.5, caseInfo }]
+      items: [{ typeCode: separateGroups && index === 1 ? '12' : '11', productCode: `00${index + 1}`, productName: name,
+        unitName: 'KG', branchNo: separateGroups ? 145 + index : 145, branchName: 'MURADIYE UZUN SUBE ADI',
+        documentSerie: separateGroups ? `F${145 + index}` : 'F145', documentOrderNo: 12345, quantity: 1234.5, caseInfo }]
     }));
     let printedText = '';
     const print = jasmine.createSpy('print').and.callFake(async (request: InPlacePrintRequest) => {
@@ -711,6 +711,31 @@ describe('Responsive operational layouts', () => {
   }
 
   for (const tab of [0, 1, 3]) {
+    it(`keeps only the clicked card open in report ${tab} without moving its heading`, () => {
+      const { fixture, selectTab } = manavFixture(390, true, true);
+      selectTab(tab);
+      const cards = fixture.nativeElement.querySelectorAll('.accordion-card') as NodeListOf<HTMLDetailsElement>;
+      expect(cards.length).toBe(2);
+      expect(cards[0].open).toBeTrue();
+      const second = cards[1].querySelector('summary')!;
+      const scroll: jasmine.Spy = spyOn(window, 'scrollBy');
+      spyOn(second, 'getBoundingClientRect').and.returnValues(
+        DOMRect.fromRect({ y: 200, height: 68 }), DOMRect.fromRect({ y: -800, height: 68 })
+      );
+      second.click();
+      fixture.detectChanges();
+      expect(cards[0].open).toBeFalse();
+      expect(cards[1].open).toBeTrue();
+      expect(scroll).toHaveBeenCalledOnceWith({ top: -1000, behavior: 'instant' });
+      cards[0].querySelector('summary')!.click();
+      fixture.detectChanges();
+      expect(cards[0].open).toBeTrue();
+      expect(cards[1].open).toBeFalse();
+      cards[0].querySelector('summary')!.click();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.accordion-card[open]')).toBeNull();
+    });
+
     it(`toggles report ${tab} in place without changing data or folding when printing`, async () => {
       const { fixture, selectTab, getSummary, print } = manavFixture(390);
       selectTab(tab);
@@ -766,14 +791,22 @@ describe('Responsive operational layouts', () => {
         if (tab !== 2) {
           const card = view.root.querySelector('.accordion-card[open]')!;
           const heading = card.querySelector('.accordion-head')!;
-          expect(view.window.getComputedStyle(card).backgroundColor).toBe('rgb(196, 205, 211)');
-          expect(view.window.getComputedStyle(heading).backgroundColor).toBe('rgb(88, 99, 107)');
+          expect(view.window.getComputedStyle(card).backgroundColor).toBe('rgb(216, 235, 226)');
+          expect(view.window.getComputedStyle(heading).backgroundColor).toBe('rgb(22, 100, 84)');
           const title = heading.querySelector('.document-title, strong')!;
           expect(view.window.getComputedStyle(title).color).toBe('rgb(248, 250, 252)');
+          const total = heading.querySelector('.panel-chip');
+          if (total) {
+            expect(view.window.getComputedStyle(total).color).toBe('rgb(146, 64, 14)');
+            expect(view.window.getComputedStyle(total).backgroundColor).toBe('rgb(255, 251, 235)');
+          }
           const table = card.querySelector('.table-wrap') as HTMLElement;
           expect(table.getBoundingClientRect().left).toBeGreaterThan(card.getBoundingClientRect().left);
           expect(table.getBoundingClientRect().right).toBeLessThan(card.getBoundingClientRect().right);
         }
+        const amountText = view.root.querySelector('td.number-cell > span:first-child')!;
+        expect(view.window.getComputedStyle(amountText).color).toBe('rgb(146, 64, 14)');
+        expect(Number(view.window.getComputedStyle(amountText).fontWeight)).toBeGreaterThanOrEqual(700);
         for (const element of Array.from(view.root.querySelectorAll<HTMLElement>('.report-metrics, .report-tabs, .green-query-grid, .mobile-product-head'))) {
           expect(element.scrollWidth).withContext(element.className).toBeLessThanOrEqual(element.clientWidth + 1);
         }
@@ -792,12 +825,11 @@ describe('Responsive operational layouts', () => {
             const expandedHead = view.root.querySelector('.mobile-product-head[aria-expanded="true"]')!;
             const closedHead = view.root.querySelector('.mobile-product-head[aria-expanded="false"]')!;
             const expandedBody = view.root.querySelector('.mobile-product-body')!;
-            expect(view.window.getComputedStyle(expandedHead).backgroundColor).toBe('rgb(88, 99, 107)');
-            expect(view.window.getComputedStyle(expandedBody).backgroundColor).toBe('rgb(196, 205, 211)');
-            for (const text of Array.from(expandedHead.querySelectorAll('.product-name, .mobile-product-quantity'))) {
-              expect(view.window.getComputedStyle(text).color).toBe('rgb(248, 250, 252)');
-            }
-            expect(view.window.getComputedStyle(expandedHead.querySelector('small')!).color).toBe('rgb(231, 236, 239)');
+            expect(view.window.getComputedStyle(expandedHead).backgroundColor).toBe('rgb(22, 100, 84)');
+            expect(view.window.getComputedStyle(expandedBody).backgroundColor).toBe('rgb(216, 235, 226)');
+            expect(view.window.getComputedStyle(expandedHead.querySelector('.product-name')!).color).toBe('rgb(248, 250, 252)');
+            expect(view.window.getComputedStyle(expandedHead.querySelector('.mobile-product-quantity')!).color).toBe('rgb(253, 230, 138)');
+            expect(view.window.getComputedStyle(expandedHead.querySelector('small')!).color).toBe('rgb(224, 242, 233)');
             expect(view.window.getComputedStyle(expandedBody.querySelector('tbody tr')!).backgroundColor).toBe('rgb(255, 255, 255)');
             expect(view.window.getComputedStyle(closedHead).backgroundColor).toBe('rgb(255, 255, 255)');
             const cards = view.root.querySelectorAll<HTMLElement>('.mobile-product-card');

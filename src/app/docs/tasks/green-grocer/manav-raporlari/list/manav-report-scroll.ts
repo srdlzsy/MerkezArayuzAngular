@@ -3,7 +3,15 @@ export function toggleReportAccordion(event: MouseEvent, trigger: HTMLElement): 
   const card = trigger.closest('details');
   if (!card) return;
   event.preventDefault();
-  preserveReportHeadingPosition(trigger, () => { card.open = !card.open; });
+  preserveReportHeadingPosition(trigger, () => {
+    const opening = !card.open;
+    if (opening) {
+      for (const sibling of card.parentElement?.querySelectorAll<HTMLDetailsElement>(':scope > details[open]') ?? []) {
+        if (sibling !== card) sibling.open = false;
+      }
+    }
+    card.open = opening;
+  });
 }
 
 export function preserveReportHeadingPosition(trigger: HTMLElement, updateReport: () => void): void {
