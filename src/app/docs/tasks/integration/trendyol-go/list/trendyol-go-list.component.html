@@ -8,8 +8,8 @@
           <i class="fa-solid fa-store"></i>
           <span>Mağaza</span>
         </label>
-        <select id="tgo-global-store" formControlName="storeId" aria-label="Aktif Mağaza">
-          <option [ngValue]="null" disabled>Mağaza seçin ({{ stores().length }})</option>
+        <select id="tgo-global-store" formControlName="storeId" aria-label="Aktif Mağaza" [attr.aria-busy]="loadingStores()">
+          <option [ngValue]="null" disabled>{{ loadingStores() ? 'Depolar yükleniyor...' : stores().length ? 'Mağaza seçin (' + stores().length + ')' : 'Uygun depo bulunamadı' }}</option>
           <option *ngFor="let store of stores(); trackBy: trackByStore" [ngValue]="store.storeId">
             {{ store.storeName }} — Depo {{ store.warehouseNo }} (#{{ store.storeId }})
           </option>

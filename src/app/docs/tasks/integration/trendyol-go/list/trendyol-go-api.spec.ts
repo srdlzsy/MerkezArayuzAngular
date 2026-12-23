@@ -23,6 +23,16 @@ describe('Trendyol Go price/stock API', () => {
 
   afterEach(() => http.verify());
 
+  it('loads selectable stores from bulk-dispatch-stores using the configured API base', () => {
+    const stores = [{ storeId: 1, warehouseNo: 110, storeName: 'Birinci Magaza' }];
+    let received: unknown;
+    service.getTrendyolGoBulkDispatchStores().subscribe((value: unknown) => { received = value; });
+    const request = http.expectOne('http://localhost/api/entegrasyon-islemleri/trendyol-go/bulk-dispatch-stores');
+    expect(request.request.method).toBe('GET');
+    request.flush(stores);
+    expect(received).toEqual(stores);
+  });
+
   it('previews the full actionable catalog for the selected store by default', () => {
     service.getTrendyolGoPriceStockPreview(402535).subscribe();
     const request = http.expectOne((candidate) =>

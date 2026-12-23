@@ -865,7 +865,7 @@ describe('Responsive operational layouts', () => {
       } },
       { provide: EntegrasyonIslemleriService, useValue: {
         getTrendyolGoStatus: () => of({ isConnected: true }),
-        getTrendyolGoStores: () => of([{ storeId: 1, warehouseNo: 110, storeName: 'KESTEL PREMIUM UZUN MAGAZA ADI' }]),
+        getTrendyolGoBulkDispatchStores: () => of([{ storeId: 1, warehouseNo: 110, storeName: 'KESTEL PREMIUM UZUN MAGAZA ADI' }]),
         getTrendyolGoOrders: () => of({ content: Array.from({length: 25}, (_, i) => ({
           id: `PACKAGE-123456789-${i}`, orderNumber: `ORDER-123456789-${i}`, storeId: 1,
           status: 'Created', customerFirstName: 'Uzun Musteri', customerLastName: 'Soyadi', totalPrice: 1234.5,

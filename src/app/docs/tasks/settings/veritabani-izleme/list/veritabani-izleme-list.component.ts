@@ -84,6 +84,18 @@ export class VeritabaniIzlemeListComponent implements OnInit {
   protected readonly rollback = signal<DatabaseRollbackStatusDto | null>(null);
   protected readonly rollbackSessionId = signal<number | null>(null);
   protected readonly feedback = signal<ActionFeedback | null>(null);
+  protected readonly refreshError = signal<string | null>(null);
+  protected readonly lastSuccessfulRefreshAt = signal<number | null>(null);
+  private readonly currentTime = signal(Date.now());
+  protected readonly monitoringIsStale = computed(() => {
+    const last = this.lastSuccessfulRefreshAt();
+    return (
+      !!this.refreshError() ||
+      (last !== null && this.currentTime() - last > Math.max(30, this.refreshSeconds() * 3) * 1000)
+    );
+  });
+  protected readonly workerSearch = new FormControl('', { nonNullable: true });
+  protected readonly workerFilter = signal('');
   protected readonly isLoading = signal(false);
   protected readonly isOverviewLoading = signal(false);
   protected readonly isWorkerLoading = signal(false);
@@ -102,6 +114,16 @@ export class VeritabaniIzlemeListComponent implements OnInit {
   protected readonly openTransactions = computed(() => this.snapshot()?.openTransactions ?? []);
   protected readonly recommendations = computed(() => this.snapshot()?.recommendations ?? []);
   protected readonly workers = computed(() => this.workerSnapshot()?.workers ?? []);
+  protected readonly filteredWorkers = computed(() => {
+    const filter = this.workerFilter().trim().toLocaleLowerCase('tr-TR');
+    return this.workers().filter(
+      (worker) =>
+        !filter ||
+        `${worker.name} ${worker.code} ${worker.description ?? ''} ${worker.activity}`
+          .toLocaleLowerCase('tr-TR')
+          .includes(filter),
+    );
+  });
   protected readonly queuedWorkerJobCount = computed(() =>
     this.workers().reduce((total, worker) => total + worker.queuedCount, 0),
   );
@@ -169,6 +191,7 @@ export class VeritabaniIzlemeListComponent implements OnInit {
   private historyRequestRevision = 0;
   private safeWriteRequestRevision = 0;
   private safeWriteHistoryRequestRevision = 0;
+  private nextRefreshAt = 0;
 
   protected readonly canList = computed(() => this.hasPermission(`${PERMISSION_PREFIX}.list`));
   protected readonly canViewHistory = computed(() =>
@@ -182,16 +205,23 @@ export class VeritabaniIzlemeListComponent implements OnInit {
   );
   protected readonly canReviewSelectedSafeWrite = computed(() => {
     const selected = this.selectedSafeWrite();
-    return this.canResolveSafeWrites() &&
+    return (
+      !this.monitoringIsStale() &&
+      this.canResolveSafeWrites() &&
       selected?.status !== 'Completed' &&
       selected?.status !== 'Cancelled' &&
-      selected?.errorCode !== 'SAFE_WRITE_VALIDATION_REJECTED';
+      selected?.errorCode !== 'SAFE_WRITE_VALIDATION_REJECTED'
+    );
   });
   protected readonly canTerminateSelected = computed(
-    () => this.canTerminate() && !!this.selectedSession()?.canTerminate,
+    () =>
+      !this.monitoringIsStale() && this.canTerminate() && !!this.selectedSession()?.canTerminate,
   );
 
   ngOnInit(): void {
+    this.workerSearch.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((value: string) => this.workerFilter.set(value));
     if (!this.canList()) {
       this.showError(
         'Yetki gerekli',
@@ -256,6 +286,7 @@ export class VeritabaniIzlemeListComponent implements OnInit {
   }
 
   protected applySafeWriteFilters(): void {
+    this.safeWriteFilterForm.markAsPristine();
     this.loadSafeWrites(true);
   }
 
@@ -337,7 +368,9 @@ export class VeritabaniIzlemeListComponent implements OnInit {
         next: (result: SafeWriteReviewResultDto) => {
           this.selectedSafeWrite.set(result.safeWrite);
           this.safeWrites.update((items) =>
-            items.map((current) => current.id === result.safeWrite.id ? result.safeWrite : current),
+            items.map((current) =>
+              current.id === result.safeWrite.id ? result.safeWrite : current,
+            ),
           );
           this.safeWriteReviewForm.reset({ reason: '' });
           this.loadSafeWriteReviewHistory(result.safeWrite.id);
@@ -606,14 +639,22 @@ export class VeritabaniIzlemeListComponent implements OnInit {
 
   protected safeWriteTimelineActionLabel(action: string | null | undefined): string {
     switch (action) {
-      case 'Created': return 'Kayit Olusturuldu';
-      case 'CurrentState': return 'Son Durum';
-      case 'Recheck': return 'Yeniden Dogrulandi';
-      case 'AllowRetry': return 'Tekrar Acildi';
-      case 'Cancel': return 'Iptal Edildi';
-      case 'OwnerRecheck': return 'Kullanici Dogrulamasi';
-      case 'OwnerRetryExhausted': return 'Otomatik Tekrar Kapandi';
-      default: return action?.trim() || '-';
+      case 'Created':
+        return 'Kayit Olusturuldu';
+      case 'CurrentState':
+        return 'Son Durum';
+      case 'Recheck':
+        return 'Yeniden Dogrulandi';
+      case 'AllowRetry':
+        return 'Tekrar Acildi';
+      case 'Cancel':
+        return 'Iptal Edildi';
+      case 'OwnerRecheck':
+        return 'Kullanici Dogrulamasi';
+      case 'OwnerRetryExhausted':
+        return 'Otomatik Tekrar Kapandi';
+      default:
+        return action?.trim() || '-';
     }
   }
 
@@ -623,12 +664,18 @@ export class VeritabaniIzlemeListComponent implements OnInit {
 
   protected safeWriteTimelineStatusLabel(status: string | null | undefined): string {
     switch (status) {
-      case 'Processing': return 'Isleniyor';
-      case 'Completed': return 'Tamamlandi';
-      case 'Failed': return 'Basarisiz';
-      case 'Cancelled': return 'Iptal Edildi';
-      case '-': return '-';
-      default: return status?.trim() || '-';
+      case 'Processing':
+        return 'Isleniyor';
+      case 'Completed':
+        return 'Tamamlandi';
+      case 'Failed':
+        return 'Basarisiz';
+      case 'Cancelled':
+        return 'Iptal Edildi';
+      case '-':
+        return '-';
+      default:
+        return status?.trim() || '-';
     }
   }
 
@@ -699,13 +746,15 @@ export class VeritabaniIzlemeListComponent implements OnInit {
   }
 
   private startPolling(): void {
-    timer(0, 10000)
+    timer(0, 1000)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
-        if (document.visibilityState === 'hidden') {
+        const now = Date.now();
+        this.currentTime.set(now);
+        if (document.visibilityState === 'hidden' || now < this.nextRefreshAt) {
           return;
         }
-
+        this.nextRefreshAt = now + this.refreshSeconds() * 1000;
         this.loadMonitoringOverview(false);
       });
   }
@@ -724,10 +773,24 @@ export class VeritabaniIzlemeListComponent implements OnInit {
       )
       .subscribe({
         next: (overview: MonitoringOverviewDto) => {
+          this.refreshError.set(null);
+          this.lastSuccessfulRefreshAt.set(Date.now());
           this.monitoringOverview.set(overview);
           this.workerSnapshot.set(overview.workers);
           if (overview.liveDatabase) {
             this.applySnapshot(overview.liveDatabase);
+          }
+          this.nextRefreshAt = Date.now() + this.refreshSeconds() * 1000;
+          if (
+            this.canViewHistory() &&
+            !this.isHistoryLoading() &&
+            !this.isSafeWriteLoading() &&
+            !this.isSafeWriteActionRunning()
+          ) {
+            if (this.tab() === 'safeWrites' && !this.safeWriteFilterForm.dirty)
+              this.loadSafeWrites(false);
+            else if (this.tab() === 'incidents') this.loadIncidents(false);
+            else if (this.tab() === 'audits') this.loadTerminations(false);
           }
           if (showFeedback) {
             this.showSuccess(
@@ -737,6 +800,7 @@ export class VeritabaniIzlemeListComponent implements OnInit {
           }
         },
         error: (error: unknown) => {
+          this.refreshError.set(getErrorMessage(error, 'Izleme verisi yenilenemedi.'));
           if (showFeedback) {
             this.showError(
               'Operasyon ozeti alinamadi',

@@ -9,6 +9,7 @@ export class TrendyolGoQueueControls {
   readonly historyPageSize = 100;
   private readonly sessionBatches = signal<ITrendyolGoBatchWorkflowApiDto[]>([]);
   private readonly sessionPosTasks = signal<ITrendyolGoBranchPosSyncTaskApiDto[]>([]);
+  private storesRequest: Promise<TrendyolGoStoreMappingDto[] | null> | null = null;
 
   constructor(
     private readonly service: Pick<EntegrasyonIslemleriService, 'getTrendyolGoBulkDispatchStores'>,
@@ -17,8 +18,12 @@ export class TrendyolGoQueueControls {
     private readonly onError: (error: unknown) => void
   ) {}
 
-  async loadBulkStores(): Promise<TrendyolGoStoreMappingDto[] | null> {
-    if (!this.canLoad()) return null;
+  loadBulkStores(): Promise<TrendyolGoStoreMappingDto[] | null> {
+    if (!this.canLoad()) return Promise.resolve(null);
+    return this.storesRequest ??= this.fetchBulkStores().finally(() => { this.storesRequest = null; });
+  }
+
+  private async fetchBulkStores(): Promise<TrendyolGoStoreMappingDto[] | null> {
     try {
       const stores: TrendyolGoStoreMappingDto[] = await firstValueFrom(this.service.getTrendyolGoBulkDispatchStores());
       const accessible = new Set(this.accessibleStores().map(store => store.storeId));

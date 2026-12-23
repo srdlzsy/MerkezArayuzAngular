@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Subject, of, throwError } from 'rxjs';
 import { AuthService } from '../../../../../core/auth/services/auth.service';
 import { EntegrasyonIslemleriService, type TrendyolGoJsonDto } from '../../../../../core/api/module-services/entegrasyon-islemleri.service';
@@ -21,7 +22,7 @@ describe('TrendyolGoListComponent scope and navigation', () => {
     ]);
     service.getTrendyolGoStatus.and.returnValue(of({ isConnected: true }));
     service.getTrendyolGoStores.and.returnValue(of(stores));
-    service.getTrendyolGoBulkDispatchStores.and.returnValue(of([stores[0]]));
+    service.getTrendyolGoBulkDispatchStores.and.returnValue(of(stores));
     service.getTrendyolGoOrders.and.returnValue(of({ content: [] }));
     service.getTrendyolGoProducts.and.returnValue(of({ content: [] }));
     service.getTrendyolGoClaims.and.returnValue(of({ content: [] }));
@@ -47,13 +48,94 @@ describe('TrendyolGoListComponent scope and navigation', () => {
     return { fixture, component: fixture.componentInstance as any };
   }
 
-  it('selects only bulk-eligible stores without filtering the order store list', async () => {
-    const { component } = create();
+  it('uses only bulk-eligible stores in every store selector', async () => {
+    service.getTrendyolGoBulkDispatchStores.and.returnValue(of([stores[0]]));
+    const { component, fixture } = create();
     component.canUpdate = () => true;
     component.canAccessAllStores = () => true;
     await component.selectAllDirectStores();
     expect([...component.selectedDirectStoreIds()]).toEqual([1]);
-    expect(component.stores().length).toBe(2);
+    expect(component.stores()).toEqual([stores[0]]);
+    expect(component.bulkDispatchStores()).toEqual([stores[0]]);
+    expect(fixture.nativeElement.querySelectorAll('#tgo-global-store option').length).toBe(2);
+    component.activeView.set('advanced');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('select[formControlName="storeId"] option').length).toBe(2);
+    expect(service.getTrendyolGoStores).not.toHaveBeenCalled();
+  });
+
+  it('keeps permission failures visible without falling back to the unrestricted store list', () => {
+    service.getTrendyolGoBulkDispatchStores.and.returnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+    const { component } = create();
+    expect(component.stores()).toEqual([]);
+    expect(component.selectedStore()).toBeNull();
+    expect(component.loadingStores()).toBeFalse();
+    expect(component.feedback()?.tone).toBe('error');
+    expect(service.getTrendyolGoStores).not.toHaveBeenCalled();
+    expect(service.getTrendyolGoOrders).not.toHaveBeenCalled();
+    service.getTrendyolGoBulkDispatchStores.and.returnValue(of(stores));
+    component.refreshPage();
+    expect(component.selectedStore()).toEqual(stores[0]);
+    expect(service.getTrendyolGoOrders).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancels an old warehouse read before it can replace the newer store selection', () => {
+    const slow = new Subject<typeof stores>();
+    service.getTrendyolGoBulkDispatchStores.and.returnValues(slow, of([stores[1]]));
+    const { component } = create();
+    expect(slow.observed).toBeTrue();
+    expect(component.loadingStores()).toBeTrue();
+    component.loadStores();
+    expect(slow.observed).toBeFalse();
+    slow.next([stores[0]]);
+    expect(component.stores()).toEqual([stores[1]]);
+    expect(component.bulkDispatchStores()).toEqual([stores[1]]);
+    expect(component.selectedStore()).toEqual(stores[1]);
+    expect(component.loadingStores()).toBeFalse();
+  });
+
+  it('can refresh claims even if the selectable warehouse endpoint is unavailable', () => {
+    service.getTrendyolGoBulkDispatchStores.and.returnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+    const { component } = create();
+    component.openView('claims');
+    service.getTrendyolGoClaims.calls.reset();
+    service.getTrendyolGoBulkDispatchStores.calls.reset();
+    component.refreshPage();
+    expect(service.getTrendyolGoClaims).toHaveBeenCalledTimes(1);
+    expect(service.getTrendyolGoBulkDispatchStores).not.toHaveBeenCalled();
+  });
+
+  it('clears unavailable stores and selections after refreshing the warehouse list', () => {
+    const { component } = create();
+    component.selectedDirectStoreIds.set(new Set([1, 2]));
+    service.getTrendyolGoBulkDispatchStores.and.returnValue(of([stores[1]]));
+    component.loadStores();
+    expect([...component.selectedDirectStoreIds()]).toEqual([2]);
+    expect(component.selectedStore()).toEqual(stores[1]);
+    service.getTrendyolGoBulkDispatchStores.and.returnValue(of([]));
+    component.loadStores();
+    expect(component.stores()).toEqual([]);
+    expect(component.bulkDispatchStores()).toEqual([]);
+    expect(component.selectedDirectStoreIds().size).toBe(0);
+    expect(component.selectedStore()).toBeNull();
+  });
+
+  it('does not insert a hardcoded store into product templates without a selected store', () => {
+    service.getTrendyolGoBulkDispatchStores.and.returnValue(of([]));
+    const { component } = create();
+    component.productBatchForm.controls.body.setValue('unchanged');
+    component.applyProductBatchTemplate();
+    expect(component.productBatchForm.controls.body.value).toBe('unchanged');
+    expect(component.feedback()?.tone).toBe('error');
+  });
+
+  it('cancels the outstanding warehouse read when leaving the page', () => {
+    const pending = new Subject<typeof stores>();
+    service.getTrendyolGoBulkDispatchStores.and.returnValue(pending);
+    const { fixture } = create();
+    expect(pending.observed).toBeTrue();
+    fixture.destroy();
+    expect(pending.observed).toBeFalse();
   });
 
   it('does not fall back to all stores when bulk eligibility cannot be loaded', async () => {

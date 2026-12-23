@@ -1,11 +1,52 @@
 import type { ITrendyolGoBatchWorkflowApiDto } from '@interfaces';
-import { of } from 'rxjs';
+import { signal } from '@angular/core';
+import { of, Subject, throwError } from 'rxjs';
+import type { TrendyolGoStoreMappingDto } from '../../../../../core/api/module-services/entegrasyon-islemleri.service';
 import { TrendyolGoQueueControls } from './trendyol-go-queue-controls';
 
 describe('TrendyolGoQueueControls history', () => {
   function create() {
     return new TrendyolGoQueueControls({ getTrendyolGoBulkDispatchStores: () => of([]) }, () => [], () => true, () => {});
   }
+
+  it('shares an in-flight store lookup but fetches fresh eligibility for the next action', async () => {
+    const stores = [{ storeId: 1, warehouseNo: 110, storeName: 'Birinci Magaza' }];
+    const pending = new Subject<TrendyolGoStoreMappingDto[]>();
+    const getStores = jasmine.createSpy('getStores').and.returnValues(pending, of(stores));
+    const state = new TrendyolGoQueueControls({ getTrendyolGoBulkDispatchStores: getStores }, () => stores, () => true, () => {});
+    const first = state.loadBulkStores();
+    const second = state.loadBulkStores();
+    expect(first).toBe(second);
+    expect(getStores).toHaveBeenCalledTimes(1);
+    pending.next(stores);
+    expect(await first).toEqual(stores);
+    expect(await second).toEqual(stores);
+    expect(pending.observed).toBeFalse();
+    expect(await state.loadBulkStores()).toEqual(stores);
+    expect(getStores).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not query bulk stores without permission', async () => {
+    const getStores = jasmine.createSpy('getStores').and.returnValue(of([]));
+    const state = new TrendyolGoQueueControls({ getTrendyolGoBulkDispatchStores: getStores }, () => [], () => false, () => {});
+    expect(await state.loadBulkStores()).toBeNull();
+    expect(getStores).not.toHaveBeenCalled();
+  });
+
+  it('reports a failed lookup once and permits a subsequent retry without selecting stale stores', async () => {
+    const stores = [{ storeId: 1, warehouseNo: 110, storeName: 'Birinci Magaza' }];
+    const getStores = jasmine.createSpy('getStores').and.returnValues(throwError(() => new Error('offline')), of(stores));
+    const onError = jasmine.createSpy('onError');
+    const state = new TrendyolGoQueueControls({ getTrendyolGoBulkDispatchStores: getStores }, () => stores, () => true, onError);
+    state.bulkStores.set(stores);
+    const selection = signal<ReadonlySet<number>>(new Set());
+    await Promise.all([state.selectAll(selection), state.selectAll(selection)]);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(state.bulkStores()).toEqual([]);
+    expect(selection().size).toBe(0);
+    await state.selectAll(selection);
+    expect([...selection()]).toEqual([1]);
+  });
 
   it('keeps the history offset nonnegative and does not change pages during a read', () => {
     const state = create();

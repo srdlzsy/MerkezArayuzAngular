@@ -530,6 +530,15 @@ export interface WorkerJobMonitoringDto {
 }
 
 export interface WorkerMonitoringItemDto {
+  description?: string | null;
+  queueMetricsAvailable?: boolean;
+  lastStartedAtUtc?: string | null;
+  lastCompletedAtUtc?: string | null;
+  lastDurationMilliseconds?: number | null;
+  completedCycleCount?: number;
+  failedCycleCount?: number;
+  lastAffectedRecordCount?: number | null;
+  pollIntervalSeconds?: number | null;
   code: string | null;
   name: string | null;
   isCritical: boolean;

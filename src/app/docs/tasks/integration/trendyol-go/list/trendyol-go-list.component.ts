@@ -199,6 +199,7 @@ export class TrendyolGoListComponent {
   private managementMutationSeq = 0;
   private managementReloadQueued = false;
   private readonly ordersRead = new TrendyolGoReadRequest();
+  private readonly storesRead = new TrendyolGoReadRequest();
   private readonly productsRead = new TrendyolGoReadRequest();
   private readonly claimsRead = new TrendyolGoReadRequest();
   private readonly orderNumberRead = new TrendyolGoReadRequest();
@@ -471,7 +472,7 @@ export class TrendyolGoListComponent {
   );
   protected readonly selectedStore = computed(() => {
     const storeId = this.selectedStoreId();
-    return this.stores().find((store) => store.storeId === storeId) ?? null;
+    return storeId === null ? null : this.storesById().get(storeId) ?? null;
   });
   protected readonly activeWorkflowCount = computed(() =>
     this.batchWorkflows().filter((item) =>
@@ -1515,6 +1516,7 @@ export class TrendyolGoListComponent {
     this.destroyRef.onDestroy(() => {
       this.componentDestroyed = true;
       this.ordersRead.cancel();
+      this.storesRead.cancel();
       this.productsRead.cancel();
       this.claimsRead.cancel();
       this.orderNumberRead.cancel();
@@ -1623,6 +1625,7 @@ export class TrendyolGoListComponent {
 
   protected refreshPage(): void {
     this.loadConnectionStatus();
+    if (!this.stores().length && ['orders', 'store-products', 'price-stock', 'catalog-sync', 'advanced'].includes(this.activeView())) { this.loadStores(); return; }
     switch (this.activeView()) {
       case 'orders': this.loadOrders(false); break;
       case 'claims': this.loadClaims(this.claimsPage()); break;
@@ -1649,30 +1652,28 @@ export class TrendyolGoListComponent {
   }
 
   protected loadStores(): void {
-    this.loadingStores.set(true);
-    this.service
-      .getTrendyolGoStores()
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.loadingStores.set(false))
-      )
-      .subscribe({
-        next: (stores: TrendyolGoStoreMappingDto[]) => {
-          const items = stores ?? [];
-          this.stores.set(items);
-          const validStoreIds = new Set(items.map((store) => store.storeId));
-          this.selectedDirectStoreIds.update((current) =>
-            new Set([...current].filter((storeId) => validStoreIds.has(storeId)))
-          );
-          const currentStoreId = this.filterForm.controls.storeId.value;
-
-          if (!items.some((store: TrendyolGoStoreMappingDto) => store.storeId === currentStoreId)) {
-            this.filterForm.controls.storeId.setValue(items[0]?.storeId ?? null);
-          }
-        },
-        error: (error: unknown) =>
-          this.setFeedback('error', getErrorMessage(error, 'Magaza eslemeleri alinamadi.'))
-      });
+    this.storesRead.run(this.service.getTrendyolGoBulkDispatchStores(), this.loadingStores, {
+      next: (stores: TrendyolGoStoreMappingDto[]) => {
+        const items = stores ?? [];
+        this.stores.set(items);
+        this.bulkDispatchStores.set(items);
+        const validStoreIds = new Set(items.map((store) => store.storeId));
+        this.selectedDirectStoreIds.update((current) =>
+          new Set([...current].filter((storeId) => validStoreIds.has(storeId)))
+        );
+        const currentStoreId = this.filterForm.controls.storeId.value;
+        if (currentStoreId === null || !validStoreIds.has(currentStoreId)) {
+          this.filterForm.controls.storeId.setValue(items[0]?.storeId ?? null);
+        }
+      },
+      error: (error: unknown) => {
+        this.stores.set([]);
+        this.bulkDispatchStores.set([]);
+        this.selectedDirectStoreIds.set(new Set());
+        this.filterForm.controls.storeId.setValue(null);
+        this.setFeedback('error', getErrorMessage(error, 'Online satışa açık depolar alınamadı.'));
+      }
+    });
   }
 
   protected openManagement(tab?: 'stores' | 'brands' | 'categories' | 'overrides' | 'brand-catalog' | 'tree' | 'pos-queue'): void {
@@ -3304,9 +3305,9 @@ export class TrendyolGoListComponent {
   }
 
   protected applyProductBatchTemplate(): void {
-    const action = this.productBatchForm.controls.action.value;
-    const storeId = this.selectedStoreId() ?? 402535;
-    this.productBatchForm.controls.body.setValue(buildTrendyolGoProductBatchTemplate(action, storeId));
+    const storeId = this.selectedStore()?.storeId;
+    if (!storeId) { this.setFeedback('error', 'Ürün şablonu için mağaza seçin.'); return; }
+    this.productBatchForm.controls.body.setValue(buildTrendyolGoProductBatchTemplate(this.productBatchForm.controls.action.value, storeId));
   }
 
   protected applyPackageTemplate(): void {

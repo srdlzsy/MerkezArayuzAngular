@@ -11,6 +11,7 @@
           <span class="server-divider">/</span>
           <i class="fa-solid fa-database" aria-hidden="true"></i>
           <span>{{ currentSnapshot.databaseName || 'Veritabanı' }}</span>
+          <span class="table-meta">SQL sunucusu geneli</span>
         </p>
       </div>
 
@@ -18,12 +19,18 @@
         <article
           class="health-metric"
           [ngClass]="
-            overviewStatusClass(monitoringOverview()?.overallStatus || snapshot()?.overallStatus)
+            overviewStatusClass(
+              monitoringIsStale()
+                ? 'warning'
+                : monitoringOverview()?.overallStatus || snapshot()?.overallStatus
+            )
           "
         >
           <span>Genel Durum</span>
           <strong>{{
-            monitoringOverview()?.overallStatusName || statusLabel(snapshot()?.overallStatus)
+            monitoringIsStale()
+              ? 'Veri Guncel Degil'
+              : monitoringOverview()?.overallStatusName || statusLabel(snapshot()?.overallStatus)
           }}</strong>
         </article>
         <article>
@@ -31,28 +38,40 @@
           <strong>{{
             monitoringOverview()?.database?.activeRequestCount ??
               snapshot()?.activeRequestCount ??
-              0
+              '-'
           }}</strong>
         </article>
         <article [class.metric-critical]="(snapshot()?.rootBlockerCount ?? 0) > 0">
           <span>Root Blocker</span>
-          <strong>{{ snapshot()?.rootBlockerCount ?? 0 }}</strong>
+          <strong>{{ snapshot()?.rootBlockerCount ?? '-' }}</strong>
         </article>
         <article [class.metric-warning]="(snapshot()?.openTransactionCount ?? 0) > 0">
           <span>Açık Transaction</span>
           <strong>{{
             monitoringOverview()?.database?.openTransactionCount ??
               snapshot()?.openTransactionCount ??
-              0
+              '-'
           }}</strong>
         </article>
       </div>
     </header>
 
+    <div class="monitor-stale-warning" role="status" *ngIf="monitoringIsStale()">
+      <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+      <span
+        >{{ refreshError() || 'Izleme verisi gecikti.' }} Son basarili okuma:
+        {{ formatDate(lastUpdated()) }}. Onceki degerler gosteriliyor.</span
+      >
+    </div>
+
     <section class="operations-overview" *ngIf="monitoringOverview() as overview">
       <div class="operations-overview-copy">
         <span class="panel-kicker">Operasyon Özeti</span>
-        <strong>{{ overview.headline || 'İzlenen servisler çalışıyor.' }}</strong>
+        <strong>{{
+          monitoringIsStale()
+            ? 'Guncel durum dogrulanamiyor.'
+            : overview.headline || 'İzlenen servisler çalışıyor.'
+        }}</strong>
       </div>
       <div class="operations-overview-facts">
         <span [class.fact-alert]="overview.incidents.criticalCount > 0">
@@ -127,7 +146,10 @@
         >
           <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
           <span>Olaylar</span>
-          <span class="tab-badge" [class.badge-alert]="(monitoringOverview()?.incidents?.openCount ?? 0) > 0">
+          <span
+            class="tab-badge"
+            [class.badge-alert]="(monitoringOverview()?.incidents?.openCount ?? 0) > 0"
+          >
             {{ monitoringOverview()?.incidents?.openCount ?? 0 }}
           </span>
         </button>
@@ -162,7 +184,11 @@
           (click)="refresh()"
           [disabled]="isOverviewLoading() || !canList()"
         >
-          <i class="fa-solid fa-rotate" [class.fa-spin]="isOverviewLoading()" aria-hidden="true"></i>
+          <i
+            class="fa-solid fa-rotate"
+            [class.fa-spin]="isOverviewLoading()"
+            aria-hidden="true"
+          ></i>
           <span>{{ isOverviewLoading() ? 'Yenileniyor...' : 'Yenile' }}</span>
         </button>
         <ng-template #historyRefresh>
@@ -172,7 +198,11 @@
             (click)="refreshHistory()"
             [disabled]="isCurrentHistoryLoading()"
           >
-            <i class="fa-solid fa-rotate" [class.fa-spin]="isCurrentHistoryLoading()" aria-hidden="true"></i>
+            <i
+              class="fa-solid fa-rotate"
+              [class.fa-spin]="isCurrentHistoryLoading()"
+              aria-hidden="true"
+            ></i>
             <span>{{
               isCurrentHistoryLoading()
                 ? 'Yenileniyor...'
@@ -195,20 +225,40 @@
       <p>{{ currentFeedback.message }}</p>
     </article>
 
-    <section class="monitor-overview-grid" *ngIf="tab() === 'overview' && monitoringOverview() as overview">
-      <article class="monitor-overview-item" [ngClass]="overviewStatusClass(overview.database.status)">
+    <section
+      class="monitor-overview-grid"
+      *ngIf="tab() === 'overview' && monitoringOverview() as overview"
+    >
+      <article
+        class="monitor-overview-item"
+        [ngClass]="overviewStatusClass(overview.database.status)"
+      >
         <div class="monitor-overview-head">
-          <span class="monitor-overview-icon"><i class="fa-solid fa-database" aria-hidden="true"></i></span>
+          <span class="monitor-overview-icon"
+            ><i class="fa-solid fa-database" aria-hidden="true"></i
+          ></span>
           <div>
             <span>Canli SQL</span>
             <strong>{{ statusLabel(overview.database.status) }}</strong>
           </div>
         </div>
         <dl class="monitor-overview-values">
-          <div><dt>Aktif</dt><dd>{{ overview.database.activeRequestCount }}</dd></div>
-          <div><dt>Bloklanan</dt><dd>{{ overview.database.blockedRequestCount }}</dd></div>
-          <div><dt>Uzun Sorgu</dt><dd>{{ overview.database.longRunningRequestCount }}</dd></div>
-          <div><dt>Acik Islem</dt><dd>{{ overview.database.openTransactionCount }}</dd></div>
+          <div>
+            <dt>Aktif</dt>
+            <dd>{{ overview.database.activeRequestCount }}</dd>
+          </div>
+          <div>
+            <dt>Bloklanan</dt>
+            <dd>{{ overview.database.blockedRequestCount }}</dd>
+          </div>
+          <div>
+            <dt>Uzun Sorgu</dt>
+            <dd>{{ overview.database.longRunningRequestCount }}</dd>
+          </div>
+          <div>
+            <dt>Acik Islem</dt>
+            <dd>{{ overview.database.openTransactionCount }}</dd>
+          </div>
         </dl>
         <button type="button" class="task-action task-action-secondary" (click)="setTab('live')">
           <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
@@ -216,19 +266,36 @@
         </button>
       </article>
 
-      <article class="monitor-overview-item" [ngClass]="overviewStatusClass(overview.workers.overallStatus)">
+      <article
+        class="monitor-overview-item"
+        [ngClass]="overviewStatusClass(overview.workers.overallStatus)"
+      >
         <div class="monitor-overview-head">
-          <span class="monitor-overview-icon"><i class="fa-solid fa-gears" aria-hidden="true"></i></span>
+          <span class="monitor-overview-icon"
+            ><i class="fa-solid fa-gears" aria-hidden="true"></i
+          ></span>
           <div>
             <span>Arka Plan Surecleri</span>
             <strong>{{ statusLabel(overview.workers.overallStatus) }}</strong>
           </div>
         </div>
         <dl class="monitor-overview-values">
-          <div><dt>Izlenen</dt><dd>{{ workers().length }}</dd></div>
-          <div><dt>Dikkat</dt><dd>{{ unhealthyWorkerCount() }}</dd></div>
-          <div><dt>Kuyruk</dt><dd>{{ queuedWorkerJobCount() }}</dd></div>
-          <div><dt>Acik Hata</dt><dd>{{ unresolvedWorkerFailureCount() }}</dd></div>
+          <div>
+            <dt>Izlenen</dt>
+            <dd>{{ workers().length }}</dd>
+          </div>
+          <div>
+            <dt>Dikkat</dt>
+            <dd>{{ unhealthyWorkerCount() }}</dd>
+          </div>
+          <div>
+            <dt>Kuyruk</dt>
+            <dd>{{ queuedWorkerJobCount() }}</dd>
+          </div>
+          <div>
+            <dt>Acik Hata</dt>
+            <dd>{{ unresolvedWorkerFailureCount() }}</dd>
+          </div>
         </dl>
         <button type="button" class="task-action task-action-secondary" (click)="setTab('workers')">
           <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
@@ -238,17 +305,35 @@
 
       <article class="monitor-overview-item" [class.metric-warning]="safeWriteAttentionCount() > 0">
         <div class="monitor-overview-head">
-          <span class="monitor-overview-icon"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></span>
+          <span class="monitor-overview-icon"
+            ><i class="fa-solid fa-shield-halved" aria-hidden="true"></i
+          ></span>
           <div>
             <span>Guvenli Yazmalar</span>
             <strong>{{ safeWriteAttentionCount() > 0 ? 'Inceleme Gerekli' : 'Normal' }}</strong>
           </div>
         </div>
         <dl class="monitor-overview-values">
-          <div><dt>Isleniyor</dt><dd>{{ overview.safeWrites.processingCount }}</dd></div>
-          <div><dt>Takilan</dt><dd>{{ overview.safeWrites.staleProcessingCount }}</dd></div>
-          <div><dt>Manuel</dt><dd>{{ overview.safeWrites.manualReviewCount + overview.safeWrites.unclassifiedFailureCount }}</dd></div>
-          <div><dt>24s Tamam</dt><dd>{{ overview.safeWrites.completedCount }}</dd></div>
+          <div>
+            <dt>Isleniyor</dt>
+            <dd>{{ overview.safeWrites.processingCount }}</dd>
+          </div>
+          <div>
+            <dt>Takilan</dt>
+            <dd>{{ overview.safeWrites.staleProcessingCount }}</dd>
+          </div>
+          <div>
+            <dt>Manuel</dt>
+            <dd>
+              {{
+                overview.safeWrites.manualReviewCount + overview.safeWrites.unclassifiedFailureCount
+              }}
+            </dd>
+          </div>
+          <div>
+            <dt>24s Tamam</dt>
+            <dd>{{ overview.safeWrites.completedCount }}</dd>
+          </div>
         </dl>
         <button
           type="button"
@@ -261,19 +346,41 @@
         </button>
       </article>
 
-      <article class="monitor-overview-item" [class.metric-critical]="overview.incidents.criticalCount > 0" [class.metric-warning]="overview.incidents.openCount > 0 && overview.incidents.criticalCount === 0">
+      <article
+        class="monitor-overview-item"
+        [class.metric-critical]="overview.incidents.criticalCount > 0"
+        [class.metric-warning]="
+          overview.incidents.openCount > 0 && overview.incidents.criticalCount === 0
+        "
+      >
         <div class="monitor-overview-head">
-          <span class="monitor-overview-icon"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></span>
+          <span class="monitor-overview-icon"
+            ><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i
+          ></span>
           <div>
             <span>Veritabani Olaylari</span>
-            <strong>{{ overview.incidents.openCount > 0 ? 'Acik Olay Var' : 'Acik Olay Yok' }}</strong>
+            <strong>{{
+              overview.incidents.openCount > 0 ? 'Acik Olay Var' : 'Acik Olay Yok'
+            }}</strong>
           </div>
         </div>
         <dl class="monitor-overview-values">
-          <div><dt>Acik</dt><dd>{{ overview.incidents.openCount }}</dd></div>
-          <div><dt>Kritik</dt><dd>{{ overview.incidents.criticalCount }}</dd></div>
-          <div><dt>Uyari</dt><dd>{{ overview.incidents.warningCount }}</dd></div>
-          <div><dt>Son Gorulme</dt><dd class="date-value">{{ formatDate(overview.incidents.lastSeenAtUtc) }}</dd></div>
+          <div>
+            <dt>Acik</dt>
+            <dd>{{ overview.incidents.openCount }}</dd>
+          </div>
+          <div>
+            <dt>Kritik</dt>
+            <dd>{{ overview.incidents.criticalCount }}</dd>
+          </div>
+          <div>
+            <dt>Uyari</dt>
+            <dd>{{ overview.incidents.warningCount }}</dd>
+          </div>
+          <div>
+            <dt>Son Gorulme</dt>
+            <dd class="date-value">{{ formatDate(overview.incidents.lastSeenAtUtc) }}</dd>
+          </div>
         </dl>
         <button
           type="button"
@@ -615,7 +722,9 @@
           "
         >
           <span>Genel Durum</span>
-          <strong>{{ statusLabel(currentWorkers.overallStatus) }}</strong>
+          <strong>{{
+            monitoringIsStale() ? 'Veri Guncel Degil' : statusLabel(currentWorkers.overallStatus)
+          }}</strong>
         </article>
         <article>
           <span>Izlenen Surec</span>
@@ -626,7 +735,7 @@
           <strong>{{ queuedWorkerJobCount() }}</strong>
         </article>
         <article [class.worker-summary-critical]="unhealthyWorkerCount() > 0">
-          <span>Kritik Surec</span>
+          <span>Dikkat Isteyen Surec</span>
           <strong>{{ unhealthyWorkerCount() }}</strong>
         </article>
         <article [class.worker-summary-critical]="unresolvedWorkerFailureCount() > 0">
@@ -641,8 +750,19 @@
             <span class="panel-kicker">Heartbeat ve Backlog</span>
             <h3>Arka Plan Surecleri</h3>
           </div>
-          <span class="table-meta">10 saniyede bir yenilenir</span>
+          <span class="table-meta">{{ refreshSeconds() }} saniyede bir yenilenir</span>
         </div>
+
+        <label class="worker-search">
+          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <input
+            type="search"
+            [formControl]="workerSearch"
+            placeholder="Surec veya aktivite ara"
+            aria-label="Worker ara"
+          />
+          <span class="table-meta">{{ filteredWorkers().length }} / {{ workers().length }}</span>
+        </label>
 
         <div class="table-wrap worker-table-wrap" *ngIf="workers().length > 0; else noWorkers">
           <table class="data-table worker-table">
@@ -659,12 +779,15 @@
             </thead>
             <tbody>
               <tr
-                *ngFor="let worker of workers(); trackBy: trackByWorker"
+                *ngFor="let worker of filteredWorkers(); trackBy: trackByWorker"
                 [class.worker-needs-attention]="worker.requiresAttention"
               >
                 <td>
                   <strong>{{ worker.name || worker.code || 'Worker' }}</strong>
                   <span class="table-meta">{{ worker.code || '-' }}</span>
+                  <span class="table-meta wrap-cell" *ngIf="worker.description">{{
+                    worker.description
+                  }}</span>
                   <span class="table-meta">{{
                     worker.isCritical ? 'Kritik surec' : 'Destek sureci'
                   }}</span>
@@ -677,6 +800,39 @@
                 </td>
                 <td class="wrap-cell">
                   <span>{{ worker.activity || '-' }}</span>
+                  <details class="worker-runtime-details">
+                    <summary>Calisma ayrintilari</summary>
+                    <dl>
+                      <dt>Izleme baslangici</dt>
+                      <dd>{{ formatDate(worker.registeredAtUtc) }}</dd>
+                      <dt>Son baslangic</dt>
+                      <dd>{{ formatDate(worker.lastStartedAtUtc) }}</dd>
+                      <dt>Son bitis</dt>
+                      <dd>{{ formatDate(worker.lastCompletedAtUtc) }}</dd>
+                      <dt>Son sure</dt>
+                      <dd>
+                        {{
+                          worker.lastDurationMilliseconds == null
+                            ? '-'
+                            : worker.lastDurationMilliseconds + ' ms'
+                        }}
+                      </dd>
+                      <dt>Basarili / hatali dongu</dt>
+                      <dd>
+                        {{ worker.completedCycleCount ?? 0 }} / {{ worker.failedCycleCount ?? 0 }}
+                      </dd>
+                      <dt>Son dongude islenen</dt>
+                      <dd>{{ worker.lastAffectedRecordCount ?? '-' }}</dd>
+                      <dt>Bekleme araligi</dt>
+                      <dd>
+                        {{
+                          worker.pollIntervalSeconds == null
+                            ? '-'
+                            : formatSeconds(worker.pollIntervalSeconds)
+                        }}
+                      </dd>
+                    </dl>
+                  </details>
                   <div class="worker-job" *ngIf="worker.currentJob as job">
                     <strong>{{ job.taskName || job.taskCode || 'Calisan is' }}</strong>
                     <span>
@@ -696,8 +852,14 @@
                   >
                 </td>
                 <td>
-                  <strong>{{ worker.queuedCount }} / {{ worker.runningCount }}</strong>
-                  <span class="table-meta">bekleyen / calisan</span>
+                  <ng-container *ngIf="worker.queueMetricsAvailable; else noQueueMetrics">
+                    <strong>{{ worker.queuedCount }} / {{ worker.runningCount }}</strong>
+                    <span class="table-meta">bekleyen / calisan</span>
+                  </ng-container>
+                  <ng-template #noQueueMetrics>
+                    <span class="table-meta">Kuyruk olculmuyor</span>
+                    <span *ngIf="worker.runningCount > 0">Dongu calisiyor</span>
+                  </ng-template>
                 </td>
                 <td>
                   {{ formatDate(worker.oldestQueuedAtUtc) }}
@@ -733,9 +895,19 @@
                   <span class="worker-failure-count" *ngIf="worker.unresolvedFailureCount > 0">
                     {{ worker.unresolvedFailureCount }} cozulmemis is hatasi
                   </span>
-                  <span class="worker-error" *ngIf="worker.lastFailedJob?.errorMessage">
-                    {{ worker.lastFailedJob?.errorMessage }}
-                  </span>
+                  <div class="worker-job" *ngIf="worker.lastFailedJob as failedJob">
+                    <strong>{{ failedJob.taskName }}</strong>
+                    <span>{{
+                      failedJob.warehouseNo ? 'Depo ' + failedJob.warehouseNo : 'Genel'
+                    }}</span>
+                    <span class="table-meta">{{ failedJob.jobId }}</span>
+                    <span
+                      class="worker-error"
+                      *ngIf="failedJob.errorMessage && failedJob.errorMessage !== worker.lastError"
+                    >
+                      {{ failedJob.errorMessage }}
+                    </span>
+                  </div>
                   <span class="worker-recommendation" *ngIf="worker.recommendation">{{
                     worker.recommendation
                   }}</span>
@@ -913,17 +1085,53 @@
         </div>
 
         <dl class="detail-grid safe-write-detail-grid">
-          <div><dt>Durum</dt><dd>{{ safeWriteStatusLabel(selected) }}</dd></div>
-          <div><dt>Operasyon</dt><dd>{{ safeWriteOperationLabel(selected.operationCode) }}<span class="table-meta">{{ selected.operationCode || '-' }}</span></dd></div>
-          <div><dt>Depo</dt><dd>{{ selected.warehouseNo }}</dd></div>
-          <div><dt>Hata Kodu</dt><dd>{{ selected.errorCode || '-' }}</dd></div>
-          <div><dt>Takip Kimligi</dt><dd>{{ selected.clientRequestId }}</dd></div>
-          <div><dt>Kayit Kimligi</dt><dd>{{ selected.id }}</dd></div>
-          <div><dt>Isteyen Kullanici</dt><dd>{{ selected.requestedByUserId }}</dd></div>
-          <div><dt>Olusturulma</dt><dd>{{ formatDate(selected.createdAtUtc) }}</dd></div>
-          <div><dt>Son Guncelleme</dt><dd>{{ formatDate(selected.updatedAtUtc || selected.createdAtUtc) }}</dd></div>
-          <div><dt>Tamamlanma</dt><dd>{{ formatDate(selected.completedAtUtc) }}</dd></div>
-          <div class="safe-write-error-detail"><dt>Sonuc / Hata</dt><dd>{{ selected.errorMessage || 'Kayitli hata mesaji yok.' }}</dd></div>
+          <div>
+            <dt>Durum</dt>
+            <dd>{{ safeWriteStatusLabel(selected) }}</dd>
+          </div>
+          <div>
+            <dt>Operasyon</dt>
+            <dd>
+              {{ safeWriteOperationLabel(selected.operationCode)
+              }}<span class="table-meta">{{ selected.operationCode || '-' }}</span>
+            </dd>
+          </div>
+          <div>
+            <dt>Depo</dt>
+            <dd>{{ selected.warehouseNo }}</dd>
+          </div>
+          <div>
+            <dt>Hata Kodu</dt>
+            <dd>{{ selected.errorCode || '-' }}</dd>
+          </div>
+          <div>
+            <dt>Takip Kimligi</dt>
+            <dd>{{ selected.clientRequestId }}</dd>
+          </div>
+          <div>
+            <dt>Kayit Kimligi</dt>
+            <dd>{{ selected.id }}</dd>
+          </div>
+          <div>
+            <dt>Isteyen Kullanici</dt>
+            <dd>{{ selected.requestedByUserId }}</dd>
+          </div>
+          <div>
+            <dt>Olusturulma</dt>
+            <dd>{{ formatDate(selected.createdAtUtc) }}</dd>
+          </div>
+          <div>
+            <dt>Son Guncelleme</dt>
+            <dd>{{ formatDate(selected.updatedAtUtc || selected.createdAtUtc) }}</dd>
+          </div>
+          <div>
+            <dt>Tamamlanma</dt>
+            <dd>{{ formatDate(selected.completedAtUtc) }}</dd>
+          </div>
+          <div class="safe-write-error-detail">
+            <dt>Sonuc / Hata</dt>
+            <dd>{{ selected.errorMessage || 'Kayitli hata mesaji yok.' }}</dd>
+          </div>
         </dl>
 
         <form
@@ -942,7 +1150,10 @@
           </label>
           <p
             class="validation-message"
-            *ngIf="safeWriteReviewForm.controls.reason.touched && safeWriteReviewForm.controls.reason.invalid"
+            *ngIf="
+              safeWriteReviewForm.controls.reason.touched &&
+              safeWriteReviewForm.controls.reason.invalid
+            "
           >
             Gerekce 10-500 karakter olmalidir.
           </p>
@@ -977,22 +1188,31 @@
           </div>
         </form>
 
-        <div class="safe-write-readonly-note" *ngIf="selected.errorCode === 'SAFE_WRITE_VALIDATION_REJECTED'">
-          Mikro yazimi baslamadan once veri dogrulamasinda reddedildi. Bu kayit icin uzlastirma gerekmez;
-          hata mesajindaki urun veya miktarlari duzeltip yeni bir islem baslatin.
+        <div
+          class="safe-write-readonly-note"
+          *ngIf="selected.errorCode === 'SAFE_WRITE_VALIDATION_REJECTED'"
+        >
+          Mikro yazimi baslamadan once veri dogrulamasinda reddedildi. Bu kayit icin uzlastirma
+          gerekmez; hata mesajindaki urun veya miktarlari duzeltip yeni bir islem baslatin.
         </div>
 
         <div class="safe-write-readonly-note" *ngIf="!canResolveSafeWrites()">
-          Bu kaydin inceleme gecmisini gorebilirsiniz. Sonuclandirma aksiyonlari icin ek yetki gerekir.
+          Bu kaydin inceleme gecmisini gorebilirsiniz. Sonuclandirma aksiyonlari icin ek yetki
+          gerekir.
         </div>
 
         <div class="safe-write-history-head">
           <strong>Islem Zaman Cizelgesi</strong>
           <span class="table-meta">
-            {{ isSafeWriteReviewLoading() ? 'Yukleniyor' : safeWriteReviewHistory().length + ' kayit' }}
+            {{
+              isSafeWriteReviewLoading() ? 'Yukleniyor' : safeWriteReviewHistory().length + ' kayit'
+            }}
           </span>
         </div>
-        <div class="table-wrap safe-write-review-history" *ngIf="safeWriteReviewHistory().length > 0; else noSafeWriteReviewHistory">
+        <div
+          class="table-wrap safe-write-review-history"
+          *ngIf="safeWriteReviewHistory().length > 0; else noSafeWriteReviewHistory"
+        >
           <table class="data-table compact-table">
             <thead>
               <tr>
@@ -1008,10 +1228,25 @@
             <tbody>
               <tr *ngFor="let review of safeWriteReviewHistory(); trackBy: trackBySafeWriteReview">
                 <td>{{ formatDate(review.reviewedAtUtc) }}</td>
-                <td><span class="timeline-source" [class.timeline-source-review]="review.source === 'Review'">{{ safeWriteTimelineSourceLabel(review.source) }}</span></td>
-                <td>{{ safeWriteTimelineActionLabel(review.action) }}<span class="table-meta">{{ review.outcome || '-' }}</span></td>
-                <td>{{ safeWriteTimelineStatusLabel(review.previousStatus) }}<span class="table-meta">{{ review.previousErrorCode || '-' }}</span></td>
-                <td>{{ safeWriteTimelineStatusLabel(review.resultStatus) }}<span class="table-meta">{{ review.resultErrorCode || '-' }}</span></td>
+                <td>
+                  <span
+                    class="timeline-source"
+                    [class.timeline-source-review]="review.source === 'Review'"
+                    >{{ safeWriteTimelineSourceLabel(review.source) }}</span
+                  >
+                </td>
+                <td>
+                  {{ safeWriteTimelineActionLabel(review.action)
+                  }}<span class="table-meta">{{ review.outcome || '-' }}</span>
+                </td>
+                <td>
+                  {{ safeWriteTimelineStatusLabel(review.previousStatus)
+                  }}<span class="table-meta">{{ review.previousErrorCode || '-' }}</span>
+                </td>
+                <td>
+                  {{ safeWriteTimelineStatusLabel(review.resultStatus)
+                  }}<span class="table-meta">{{ review.resultErrorCode || '-' }}</span>
+                </td>
                 <td class="wrap-cell">{{ review.reason || '-' }}</td>
                 <td class="wrap-cell">{{ review.message || '-' }}</td>
               </tr>
@@ -1020,7 +1255,11 @@
         </div>
         <ng-template #noSafeWriteReviewHistory>
           <div class="panel-empty">
-            {{ isSafeWriteReviewLoading() ? 'Islem zaman cizelgesi yukleniyor.' : 'Bu kayit icin zaman cizelgesi bulunamadi.' }}
+            {{
+              isSafeWriteReviewLoading()
+                ? 'Islem zaman cizelgesi yukleniyor.'
+                : 'Bu kayit icin zaman cizelgesi bulunamadi.'
+            }}
           </div>
         </ng-template>
       </div>
