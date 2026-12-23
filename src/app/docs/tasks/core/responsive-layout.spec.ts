@@ -489,6 +489,59 @@ describe('Responsive operational layouts', () => {
     });
   }
 
+  for (const width of [320, 390, 760, 1366, 1600, 1745, 1920]) {
+    it(`does not clip the document flow warehouse dropdown at ${width}px`, async () => {
+      const params = convertToParamMap({});
+      TestBed.configureTestingModule({ imports: [BelgeAkisTakibiListComponent], providers: [
+        { provide: ActivatedRoute, useValue: { queryParamMap: of(params), snapshot: { queryParamMap: params } } },
+        { provide: AuthService, useValue: {
+          currentUser: signal({ depoNo: 145, depoIsmi: 'MURADIYE', permissions: [
+            'operasyon-islemleri.belge-akis-takibi.list',
+            'operasyon-islemleri.belge-akis-takibi.all-warehouses'
+          ] }),
+          hasTaskAccess: () => true, getTaskPermissionCodes: () => [], getTaskPermissionKeys: () => []
+        } },
+        { provide: OperasyonIslemleriService, useValue: {
+          getDocumentFlowWarehouses: () => of(Array.from({ length: 78 }, (_, index) => ({
+            warehouseNo: index + 101, warehouseName: `SUBE ${index + 101}`
+          }))),
+          getDocumentFlows: () => of({ trackingEnabled: true, totalCount: 0, items: [] })
+        } },
+        { provide: InPlacePrintService, useValue: {} }
+      ] });
+      const fixture = TestBed.createComponent(BelgeAkisTakibiListComponent);
+      fixture.detectChanges();
+      (fixture.nativeElement.querySelector('.mobile-filter-toggle') as HTMLButtonElement).click();
+      const input = fixture.nativeElement.querySelector('.warehouse-input-wrap input') as HTMLInputElement;
+      input.dispatchEvent(new Event('focus'));
+      fixture.detectChanges();
+      if (width > 1100) fixture.nativeElement.style.width = `${width - 240}px`;
+
+      const view = await atViewport(fixture.nativeElement, width, 900);
+      const panel = view.root.querySelector('.filter-panel') as HTMLElement;
+      const dropdown = view.root.querySelector('.warehouse-dropdown') as HTMLElement;
+      const bounds = dropdown.getBoundingClientRect();
+      expect(view.window.getComputedStyle(panel).overflowY).toBe('visible');
+      expect(dropdown.querySelectorAll('.warehouse-option').length).toBe(79);
+      expect(dropdown.clientHeight).toBeGreaterThanOrEqual(250);
+      expect(dropdown.scrollHeight).toBeGreaterThan(dropdown.clientHeight);
+      expect(bounds.left).toBeGreaterThanOrEqual(0);
+      expect(bounds.right).toBeLessThanOrEqual(width);
+      expect(view.document.documentElement.scrollWidth).toBeLessThanOrEqual(width + 1);
+      if (width >= 1366) {
+        expect(bounds.bottom).toBeGreaterThan(panel.getBoundingClientRect().bottom);
+        // The real admin shell keeps the page at least one viewport tall, even for empty lists.
+        view.document.body.style.minHeight = '100vh';
+        const frame = view.window.frameElement as HTMLElement;
+        frame.style.left = '0';
+        frame.style.zIndex = '10000';
+        await new Promise<void>(resolve => view.window.requestAnimationFrame(() => resolve()));
+        const hit = view.document.elementFromPoint(bounds.left + bounds.width / 2, bounds.bottom - 8);
+        expect(hit && dropdown.contains(hit)).withContext('Dropdown bottom must remain visible outside the filter panel').toBeTrue();
+      }
+    });
+  }
+
   function manavFixture(width: number, allWarehouses = true) {
     const viewportState = (size: number) => ({ matches: size <= 1180, breakpoints: {
       '(max-width: 760px)': size <= 760, '(max-width: 1180px)': size <= 1180
