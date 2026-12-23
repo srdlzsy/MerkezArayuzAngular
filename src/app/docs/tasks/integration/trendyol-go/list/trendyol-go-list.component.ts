@@ -3170,7 +3170,7 @@ export class TrendyolGoListComponent {
     this.invoiceForm.controls.invoiceAmount.setValue(null);
     this.busyAction.set(`limits:${orderId}`);
     this.service
-      .getTrendyolGoInvoiceAmount(orderId)
+      .getTrendyolGoInvoiceAmount(orderId, this.getPackageId(order))
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {

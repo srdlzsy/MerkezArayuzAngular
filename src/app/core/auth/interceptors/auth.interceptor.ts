@@ -8,6 +8,10 @@ import { AuthService } from '../services/auth.service';
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
   const router = inject(Router);
+  const endSession = () => {
+    authService.logout();
+    void router.navigateByUrl('/login');
+  };
   const token = authService.getAccessToken();
   const tokenType = authService.getTokenType();
   const isLoginRequest = req.url.includes('/auth/login');
@@ -31,11 +35,18 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       }
 
       return authService.refreshAccessToken().pipe(
+        catchError((refreshError: HttpErrorResponse) => {
+          if (!(refreshError instanceof HttpErrorResponse) || refreshError.status === 401 || refreshError.status === 403) {
+            endSession();
+          }
+          return throwError(() => refreshError);
+        }),
         switchMap(() => {
           const refreshedToken = authService.getAccessToken();
           const refreshedTokenType = authService.getTokenType();
 
           if (!refreshedToken || !refreshedTokenType) {
+            endSession();
             return throwError(() => error);
           }
 
@@ -45,12 +56,12 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
                 Authorization: `${refreshedTokenType} ${refreshedToken}`
               }
             })
+          ).pipe(
+            catchError((retryError: HttpErrorResponse) => {
+              if (retryError.status === 401) endSession();
+              return throwError(() => retryError);
+            })
           );
-        }),
-        catchError((refreshError: HttpErrorResponse) => {
-          authService.logout();
-          void router.navigateByUrl('/login');
-          return throwError(() => refreshError);
         })
       );
     })

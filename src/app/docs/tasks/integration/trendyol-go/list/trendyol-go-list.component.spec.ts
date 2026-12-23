@@ -332,8 +332,10 @@ describe('TrendyolGoListComponent scope and navigation', () => {
     const { component } = create();
     const oldLimits = new Subject<TrendyolGoJsonDto>();
     service.getTrendyolGoInvoiceAmount.and.returnValues(oldLimits, of({ invoiceAmount: 200 }));
-    component.prepareInvoice({ id: 'order-1', orderId: 'order-1', orderNumber: 'FIRST' });
-    component.prepareInvoice({ id: 'order-2', orderId: 'order-2', orderNumber: 'SECOND' });
+    component.prepareInvoice({ id: 'package-1', orderId: 'order-1', orderNumber: 'FIRST' });
+    expect(service.getTrendyolGoInvoiceAmount).toHaveBeenCalledWith('order-1', 'package-1');
+    component.prepareInvoice({ id: 'package-2', orderId: 'order-2', orderNumber: 'SECOND' });
+    expect(service.getTrendyolGoInvoiceAmount).toHaveBeenCalledWith('order-2', 'package-2');
     oldLimits.next({ invoiceAmount: 999 });
     oldLimits.complete();
     expect(component.invoiceForm.controls.invoiceAmount.value).toBe(200);

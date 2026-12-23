@@ -1156,9 +1156,10 @@ export class EntegrasyonIslemleriService extends BaseApiService {
     );
   }
 
-  getTrendyolGoInvoiceAmount(orderId: string) {
-    return this.get<TrendyolGoJsonDto>(
-      `entegrasyon-islemleri/trendyol-go/orders/${encodeURIComponent(orderId)}/invoice-amount`
+  getTrendyolGoInvoiceAmount(orderId: string, packageId?: string) {
+    return this.getWithQuery<TrendyolGoJsonDto>(
+      `entegrasyon-islemleri/trendyol-go/orders/${encodeURIComponent(orderId)}/invoice-amount`,
+      { packageId }
     );
   }
 
