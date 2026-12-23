@@ -1,5 +1,13 @@
 @use '../../../core/api-list-page/api-list-page.shared';
 
+:host {
+  --manav-open-heading: #58636b;
+  --manav-open-surface: #c4cdd3;
+  --manav-open-border: #7e8c94;
+  --manav-open-text: #f8fafc;
+  --manav-open-muted: #e7ecef;
+}
+
 .green-grocer-page .info-grid .info-card {
   display: block;
 }
@@ -250,19 +258,6 @@
   transform: rotate(225deg);
 }
 
-.accordion-body {
-  animation: accordion-in 0.14s ease;
-}
-
-@keyframes accordion-in {
-  from {
-    opacity: 0.72;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
 .document-head small {
   display: block;
   margin-top: 0.16rem;
@@ -733,8 +728,7 @@ td small {
     width: auto;
   }
 
-  .type-row,
-  .accordion-body {
+  .type-row {
     padding: 0 0.72rem 0.72rem;
   }
 
@@ -948,27 +942,27 @@ td small {
   }
 
   .mobile-product-card.is-expanded {
-    border-color: #25282b;
-    background: #25282b;
+    border-color: var(--manav-open-border);
+    background: var(--manav-open-surface);
   }
 
   .mobile-product-card > .mobile-product-head[aria-expanded='true'] {
-    color: #f8fafc;
-    background: #25282b;
+    color: var(--manav-open-text);
+    background: var(--manav-open-heading);
     box-shadow: none;
   }
 
   .mobile-product-head[aria-expanded='true'] .product-name,
   .mobile-product-head[aria-expanded='true'] .mobile-product-quantity {
-    color: #f8fafc;
+    color: var(--manav-open-text);
   }
 
   .mobile-product-head[aria-expanded='true'] small {
-    color: #d6dbe0;
+    color: var(--manav-open-muted);
   }
 
   .mobile-product-head[aria-expanded='true'] .mobile-product-quantity {
-    border-left-color: #646b72;
+    border-left-color: var(--manav-open-border);
   }
 
   .mobile-product-head:focus-visible {
@@ -1015,8 +1009,8 @@ td small {
 
   .mobile-product-body {
     padding: 0.72rem;
-    border-top: 1px solid #646b72;
-    background: #25282b;
+    border-top: 1px solid var(--manav-open-border);
+    background: var(--manav-open-surface);
   }
 
   .mobile-product-body .panel-head {
@@ -1075,5 +1069,74 @@ td small {
   [data-report-print='greens'] .line-table .case-info {
     font-size: 0.8125rem;
     line-height: 1.45;
+  }
+}
+
+@media screen {
+  .summary-groups,
+  .document-groups {
+    overflow-anchor: none;
+  }
+
+  .accordion-card {
+    gap: 0;
+    padding: 0;
+  }
+
+  .accordion-head {
+    position: relative;
+    padding: 0.72rem 2.25rem 0.72rem 0.72rem;
+  }
+
+  .accordion-head::after {
+    position: absolute;
+    top: 50%;
+    right: 0.85rem;
+    margin-top: -5px;
+  }
+
+  .accordion-head:focus-visible {
+    outline: 2px solid #0f766e;
+    outline-offset: -3px;
+  }
+
+  .accordion-card[open] {
+    border-color: var(--manav-open-border);
+    background: var(--manav-open-surface);
+  }
+
+  .accordion-card[open] > .accordion-head {
+    color: var(--manav-open-text);
+    border-bottom: 1px solid var(--manav-open-border);
+    background: var(--manav-open-heading);
+  }
+
+  .accordion-card[open] > .accordion-head strong,
+  .accordion-card[open] > .accordion-head .document-title,
+  .accordion-card[open] > .group-head > span:last-child {
+    color: var(--manav-open-text);
+  }
+
+  .accordion-card[open] > .accordion-head small {
+    color: var(--manav-open-muted);
+  }
+
+  .accordion-card[open] > .accordion-head::after {
+    border-color: var(--manav-open-text);
+  }
+
+  .accordion-card[open] > .accordion-head:focus-visible {
+    outline-color: #fff;
+  }
+
+  .accordion-card > .table-wrap {
+    width: calc(100% - 1.44rem);
+    margin: 0.72rem;
+    background: #fff;
+  }
+
+  .accordion-card > .type-row {
+    margin: 0.72rem 0.72rem 0;
+    padding: 0;
   }
 }

@@ -36,7 +36,7 @@ import {
 } from '../../../core/excel-export/excel-export.utils';
 import { InPlacePrintService } from '../../../core/document-print/in-place-print.service';
 import { REPORT_TABS, type ReportTab, type ReportTabOption } from './manav-report-tabs';
-import { preserveProductHeadingPosition } from './manav-product-scroll';
+import { preserveReportHeadingPosition, toggleReportAccordion } from './manav-report-scroll';
 
 type FeedbackTone = 'error' | 'info' | 'success';
 
@@ -322,8 +322,9 @@ export class ManavRaporlariListComponent {
     this.selectedProductKey.set(row.key);
   }
 
+  protected readonly toggleAccordion = toggleReportAccordion;
   protected toggleProduct(row: ProductReportRow, trigger: HTMLElement): void {
-    preserveProductHeadingPosition(trigger, () => {
+    preserveReportHeadingPosition(trigger, () => {
       this.selectProduct(row);
       this.expandedProductKey.update((key) => key === row.key ? null : row.key);
       this.changeDetectorRef.detectChanges();

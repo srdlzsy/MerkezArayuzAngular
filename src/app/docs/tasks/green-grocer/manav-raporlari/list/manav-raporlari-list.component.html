@@ -129,7 +129,7 @@
             "
             [open]="groupIndex === 0"
           >
-            <summary class="group-head accordion-head">
+            <summary #summaryTrigger class="group-head accordion-head" (click)="toggleAccordion($event, summaryTrigger)">
               <div>
                 <span class="type-pill">{{ group.typeLabel }}</span>
                 <strong>{{ group.items.length }} urun</strong>
@@ -232,7 +232,7 @@
             "
             [open]="groupIndex === 0"
           >
-            <summary class="document-head accordion-head">
+            <summary #branchTrigger class="document-head accordion-head" (click)="toggleAccordion($event, branchTrigger)">
               <div>
                 <span class="document-title">{{ group.branchLabel }}</span>
                 <small>{{ formatDateTime(group.orderDate) }} · {{ group.documentLabel }}</small>
@@ -583,7 +583,7 @@
             "
             [open]="groupIndex === 0"
           >
-            <summary class="document-head accordion-head">
+            <summary #greensTrigger class="document-head accordion-head" (click)="toggleAccordion($event, greensTrigger)">
               <div>
                 <span class="document-title">{{ group.branchLabel }}</span>
                 <small>{{ formatDateTime(group.orderDate) }} · {{ group.documentLabel }}</small>

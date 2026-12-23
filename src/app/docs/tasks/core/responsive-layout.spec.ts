@@ -710,6 +710,36 @@ describe('Responsive operational layouts', () => {
     });
   }
 
+  for (const tab of [0, 1, 3]) {
+    it(`toggles report ${tab} in place without changing data or folding when printing`, async () => {
+      const { fixture, selectTab, getSummary, print } = manavFixture(390);
+      selectTab(tab);
+      const card = fixture.nativeElement.querySelector('.accordion-card') as HTMLDetailsElement;
+      const heading = card.querySelector('summary')!;
+      expect(card.open).toBeTrue();
+      heading.click();
+      fixture.detectChanges();
+      expect(card.open).toBeFalse();
+      const scroll: jasmine.Spy = spyOn(window, 'scrollBy');
+      spyOn(heading, 'getBoundingClientRect').and.returnValues(
+        DOMRect.fromRect({ y: 200, height: 68 }),
+        DOMRect.fromRect({ y: 160, height: 68 })
+      );
+      heading.click();
+      fixture.detectChanges();
+      expect(card.open).toBeTrue();
+      expect(scroll).toHaveBeenCalledOnceWith({ top: -40, behavior: 'instant' });
+      const button = heading.querySelector('button.print-action') as HTMLButtonElement | null;
+      if (button) {
+        button.click();
+        await fixture.whenStable();
+        expect(print).toHaveBeenCalledTimes(1);
+        expect(card.open).toBeTrue();
+      }
+      expect(getSummary).toHaveBeenCalledTimes(1);
+    });
+  }
+
   for (const width of [320, 390, 760, 768, 1024, 1366, 1920]) {
     it(`keeps Manav lists readable and compact at ${width}px`, async () => {
       const { fixture, selectTab } = manavFixture(width);
@@ -733,6 +763,17 @@ describe('Responsive operational layouts', () => {
         const first = view.root.querySelector('.mobile-product-head, .report-table tbody tr') as HTMLElement;
         const firstRowLimit = width <= 360 ? 660 : 600;
         expect(first.getBoundingClientRect().top).withContext(`first row, tab ${tab}`).toBeLessThan(firstRowLimit);
+        if (tab !== 2) {
+          const card = view.root.querySelector('.accordion-card[open]')!;
+          const heading = card.querySelector('.accordion-head')!;
+          expect(view.window.getComputedStyle(card).backgroundColor).toBe('rgb(196, 205, 211)');
+          expect(view.window.getComputedStyle(heading).backgroundColor).toBe('rgb(88, 99, 107)');
+          const title = heading.querySelector('.document-title, strong')!;
+          expect(view.window.getComputedStyle(title).color).toBe('rgb(248, 250, 252)');
+          const table = card.querySelector('.table-wrap') as HTMLElement;
+          expect(table.getBoundingClientRect().left).toBeGreaterThan(card.getBoundingClientRect().left);
+          expect(table.getBoundingClientRect().right).toBeLessThan(card.getBoundingClientRect().right);
+        }
         for (const element of Array.from(view.root.querySelectorAll<HTMLElement>('.report-metrics, .report-tabs, .green-query-grid, .mobile-product-head'))) {
           expect(element.scrollWidth).withContext(element.className).toBeLessThanOrEqual(element.clientWidth + 1);
         }
@@ -751,12 +792,12 @@ describe('Responsive operational layouts', () => {
             const expandedHead = view.root.querySelector('.mobile-product-head[aria-expanded="true"]')!;
             const closedHead = view.root.querySelector('.mobile-product-head[aria-expanded="false"]')!;
             const expandedBody = view.root.querySelector('.mobile-product-body')!;
-            expect(view.window.getComputedStyle(expandedHead).backgroundColor).toBe('rgb(37, 40, 43)');
-            expect(view.window.getComputedStyle(expandedBody).backgroundColor).toBe('rgb(37, 40, 43)');
+            expect(view.window.getComputedStyle(expandedHead).backgroundColor).toBe('rgb(88, 99, 107)');
+            expect(view.window.getComputedStyle(expandedBody).backgroundColor).toBe('rgb(196, 205, 211)');
             for (const text of Array.from(expandedHead.querySelectorAll('.product-name, .mobile-product-quantity'))) {
               expect(view.window.getComputedStyle(text).color).toBe('rgb(248, 250, 252)');
             }
-            expect(view.window.getComputedStyle(expandedHead.querySelector('small')!).color).toBe('rgb(214, 219, 224)');
+            expect(view.window.getComputedStyle(expandedHead.querySelector('small')!).color).toBe('rgb(231, 236, 239)');
             expect(view.window.getComputedStyle(expandedBody.querySelector('tbody tr')!).backgroundColor).toBe('rgb(255, 255, 255)');
             expect(view.window.getComputedStyle(closedHead).backgroundColor).toBe('rgb(255, 255, 255)');
             const cards = view.root.querySelectorAll<HTMLElement>('.mobile-product-card');
