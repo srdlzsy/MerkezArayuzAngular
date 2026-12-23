@@ -58,6 +58,25 @@
       <p>{{ exportError }}</p>
     </article>
 
+    <section class="report-metrics" aria-label="Rapor özeti">
+      <article class="info-card">
+        <h3>Evrak</h3>
+        <p>{{ branchDocumentCount() }}</p>
+      </article>
+      <article class="info-card">
+        <h3>Şube</h3>
+        <p>{{ branchCount() }}</p>
+      </article>
+      <article class="info-card">
+        <h3>Ürün</h3>
+        <p>{{ productRows().length }}</p>
+      </article>
+      <article class="info-card">
+        <h3>Eksik Şube</h3>
+        <p>{{ lazyBranches().length }}</p>
+      </article>
+    </section>
+
     <nav class="report-tabs" aria-label="Manav raporları">
       <button
         type="button"

@@ -59,6 +59,43 @@
   background: #f0fdf4;
 }
 
+.report-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.75rem;
+  padding: 0.2rem 0;
+}
+
+.report-metrics .info-card {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.report-metrics .info-card h3,
+.report-metrics .info-card p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.report-metrics .info-card h3 {
+  color: #475569;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.report-metrics .info-card p {
+  color: #17212b;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 .report-tabs {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

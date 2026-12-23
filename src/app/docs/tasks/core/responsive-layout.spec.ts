@@ -535,9 +535,13 @@ describe('Responsive operational layouts', () => {
       resize: (size: number) => { viewport.next(viewportState(size)); fixture.detectChanges(); } };
   }
 
-  it('shows all report choices as mobile buttons without a summary strip or dropdown', () => {
+  it('keeps document counters without a quantity total and shows all report choices as buttons', () => {
     const { fixture, selectTab, getSummary } = manavFixture(390);
-    expect(fixture.nativeElement.querySelector('.report-metrics')).toBeNull();
+    const counters = fixture.nativeElement.querySelectorAll('.report-metrics .info-card') as NodeListOf<HTMLElement>;
+    expect(Array.from(counters, counter => counter.querySelector('h3')!.textContent!.trim()))
+      .toEqual(['Evrak', 'Şube', 'Ürün', 'Eksik Şube']);
+    expect(Array.from(counters, counter => counter.querySelector('p')!.textContent!.trim()))
+      .toEqual(['1', '1', '2', '0']);
     expect(fixture.nativeElement.querySelector('.report-tab-select')).toBeNull();
     const buttons = fixture.nativeElement.querySelectorAll('.report-tab') as NodeListOf<HTMLButtonElement>;
     expect(buttons.length).toBe(4);
@@ -640,7 +644,7 @@ describe('Responsive operational layouts', () => {
         const first = view.root.querySelector('.mobile-product-head, .report-table tbody tr') as HTMLElement;
         const firstRowLimit = width <= 360 ? 660 : 600;
         expect(first.getBoundingClientRect().top).withContext(`first row, tab ${tab}`).toBeLessThan(firstRowLimit);
-        for (const element of Array.from(view.root.querySelectorAll<HTMLElement>('.report-tabs, .green-query-grid, .mobile-product-head'))) {
+        for (const element of Array.from(view.root.querySelectorAll<HTMLElement>('.report-metrics, .report-tabs, .green-query-grid, .mobile-product-head'))) {
           expect(element.scrollWidth).withContext(element.className).toBeLessThanOrEqual(element.clientWidth + 1);
         }
         if (width <= 760) {
