@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Subject, of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { AuthService } from '../../../../../core/auth/services/auth.service';
 import { EntegrasyonIslemleriService, type TrendyolGoJsonDto } from '../../../../../core/api/module-services/entegrasyon-islemleri.service';
 import { AppConfirmDialogService } from '../../../../../core/ui/app-confirm-dialog/app-confirm-dialog.service';
@@ -16,11 +16,12 @@ describe('TrendyolGoListComponent scope and navigation', () => {
 
   beforeEach(() => {
     service = jasmine.createSpyObj<EntegrasyonIslemleriService>('service', [
-      'getTrendyolGoStatus', 'getTrendyolGoStores', 'getTrendyolGoOrders',
+      'getTrendyolGoStatus', 'getTrendyolGoStores', 'getTrendyolGoOrders', 'getTrendyolGoBulkDispatchStores',
       'getTrendyolGoProducts', 'getTrendyolGoClaims', 'getTrendyolGoOrderByNumber', 'getTrendyolGoInvoiceAmount'
     ]);
     service.getTrendyolGoStatus.and.returnValue(of({ isConnected: true }));
     service.getTrendyolGoStores.and.returnValue(of(stores));
+    service.getTrendyolGoBulkDispatchStores.and.returnValue(of([stores[0]]));
     service.getTrendyolGoOrders.and.returnValue(of({ content: [] }));
     service.getTrendyolGoProducts.and.returnValue(of({ content: [] }));
     service.getTrendyolGoClaims.and.returnValue(of({ content: [] }));
@@ -46,12 +47,43 @@ describe('TrendyolGoListComponent scope and navigation', () => {
     return { fixture, component: fixture.componentInstance as any };
   }
 
+  it('selects only bulk-eligible stores without filtering the order store list', async () => {
+    const { component } = create();
+    component.canUpdate = () => true;
+    component.canAccessAllStores = () => true;
+    await component.selectAllDirectStores();
+    expect([...component.selectedDirectStoreIds()]).toEqual([1]);
+    expect(component.stores().length).toBe(2);
+  });
+
+  it('does not fall back to all stores when bulk eligibility cannot be loaded', async () => {
+    const { component } = create();
+    component.canUpdate = () => true;
+    component.canAccessAllStores = () => true;
+    service.getTrendyolGoBulkDispatchStores.and.returnValue(throwError(() => new Error('offline')));
+    await component.selectAllDirectStores();
+    expect(component.bulkDispatchStores()).toEqual([]);
+    expect(component.selectedDirectStoreIds().size).toBe(0);
+  });
+
   it('loads orders after selecting the first store, without a spurious startup error', () => {
     const { component } = create();
     expect(service.getTrendyolGoOrders).toHaveBeenCalledTimes(1);
     expect(service.getTrendyolGoOrders.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ storeId: 1, size: 25 }));
     expect(component.feedback()?.tone).not.toBe('error');
     expect(component.lastOrdersLoad().scope).toBe('Birinci Magaza');
+  });
+
+  it('keeps POS retry controls available when only database management settings are disabled', () => {
+    service.getTrendyolGoStatus.and.returnValue(of({ isConnected: true, managementStorageEnabled: false }));
+    const { component, fixture } = create();
+    expect(component.storageEnabled()).toBeFalse();
+    expect(fixture.nativeElement.textContent).toContain('kasa kuyruğu çalışmaya devam eder');
+    component.hasPermission = () => true;
+    component.activeView.set('management');
+    expect(component.canUpdate()).toBeFalse();
+    component.activeManagementTab.set('pos-queue');
+    expect(component.canUpdate()).toBeTrue();
   });
 
   it('cancels old store products and starts the newly selected store even while loading', () => {

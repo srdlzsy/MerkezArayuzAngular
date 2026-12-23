@@ -1342,6 +1342,8 @@ export type IPosAccountingModuleActionScaffoldResponseApiDto =
   IModuleActionScaffoldResponseApiDto;
 
 export interface ITrendyolGoConnectionStatusApiDto {
+  managementStorageEnabled?: boolean;
+  storageModeWarning?: string | null;
   enabled?: boolean;
   configured?: boolean;
   isConnected?: boolean;
@@ -1511,6 +1513,7 @@ export interface ITrendyolGoBranchPosSyncTaskApiDto {
 }
 
 export interface ITrendyolGoAdministrationOverviewApiDto {
+  managementStorageEnabled?: boolean;
   runtimeSettings: ITrendyolGoRuntimeSettingsApiDto;
   stores: ITrendyolGoStoreSettingApiDto[];
   categories: ITrendyolGoCategoryApiDto[];
@@ -1673,6 +1676,7 @@ export interface ITrendyolGoDirectPriceStockDispatchHttpRequestApiDto {
   barcodes?: string[];
   autoCreateMissingCatalog?: boolean;
   syncWebProductStocks?: boolean;
+  enforceBulkStoreEligibility?: boolean;
 }
 
 export interface ITrendyolGoDirectStoreDispatchResultApiDto {

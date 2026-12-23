@@ -953,7 +953,7 @@ export interface ApiRuntimeSettingOptionDto {
 export interface ApiRuntimeSettingFieldDto {
   path: string;
   label: string;
-  type: 'boolean' | 'number' | 'text' | 'select' | 'number-list' | 'string-list';
+  type: 'boolean' | 'number' | 'text' | 'select' | 'number-list' | 'string-list' | 'string-map';
   description: string | null;
   minimum: number | null;
   maximum: number | null;

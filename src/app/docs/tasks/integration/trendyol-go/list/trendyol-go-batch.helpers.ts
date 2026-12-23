@@ -1206,7 +1206,7 @@ export function buildTrendyolGoClaimTemplate(action: ClaimAction): string | null
 }
 
 export function formatTrendyolGoBatchWorkflowLabel(item: ITrendyolGoBatchWorkflowApiDto): string {
-  if (item.status === 'Succeeded') return 'Tamamlandı';
+  if (item.status === 'Succeeded') return 'Trendyol tamamlandı';
   if (item.status === 'PartiallySucceeded') return 'Kısmi Hata';
   if (item.status === 'Failed') return 'Hata';
   if (item.kind === 'CatalogThenPriceStock' || item.kind === 'CatalogThenStockOnly') {
@@ -1470,6 +1470,13 @@ export function classifyTrendyolGoBranchConnectionError(error: string | null | u
     return { isConnectionIssue: false, shortMessage: '' };
   }
 
+  if (lower.includes('pg_hba.conf') || lower.includes('28000')) {
+    return { isConnectionIssue: true, shortMessage: 'PostgreSQL erişimi reddetti; merkez sunucuya bağlantı izni gerekli' };
+  }
+  if (lower.includes('28p01') || lower.includes('password authentication')) {
+    return { isConnectionIssue: true, shortMessage: 'PostgreSQL kullanıcı adı veya şifreyi kabul etmedi' };
+  }
+
   if (lower.includes('no configured postgresql host') || lower.includes('host is empty')) {
     return {
       isConnectionIssue: true,
@@ -1485,11 +1492,9 @@ export function classifyTrendyolGoBranchConnectionError(error: string | null | u
     lower.includes('no route') ||
     lower.includes('unreachable') ||
     lower.includes('socket') ||
-    lower.includes('host') ||
     lower.includes('network') ||
     lower.includes('baglanti') ||
-    lower.includes('bağlantı') ||
-    lower.includes('npgsql')
+    lower.includes('bağlantı')
   ) {
     return {
       isConnectionIssue: true,
@@ -1514,8 +1519,19 @@ export function formatTrendyolGoBranchErrorSummary(error: string | null | undefi
     return classified.shortMessage;
   }
 
+  const targetMatch = raw.match(/POS hedefi\s+([^;\s]+)/i);
+  if (targetMatch) return `${classified.shortMessage} (${targetMatch[1]})`;
+  // pg_hba names the calling API server, not the target branch.
+  if (/pg_hba\.conf|28000|28P01|password authentication/i.test(raw)) return classified.shortMessage;
   const endpointMatch = raw.match(/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d{1,5})?\b/);
   return endpointMatch ? `${classified.shortMessage} (${endpointMatch[0]})` : classified.shortMessage;
+}
+
+export function formatTrendyolGoBranchPosStatus(task: Pick<ITrendyolGoBranchPosSyncTaskApiDto, 'status' | 'lastError'>): string {
+  if (task.status === 'Succeeded') return 'Şubeye yazıldı';
+  if (task.status === 'Processing') return 'Şubeye yazılıyor';
+  if (task.status === 'Failed') return 'Aktarım durduruldu';
+  return task.lastError ? 'Tekrar denenecek' : 'Sıra bekliyor';
 }
 
 export function classifyTrendyolGoUpstreamConnectionError(error: string | null | undefined): {

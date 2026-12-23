@@ -109,6 +109,11 @@
     </ng-container>
   </div>
 
+  <div class="feedback" role="status" *ngIf="!storageEnabled()">
+    <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+    <span><strong>Dosya ayarları etkin:</strong> Mağaza ve eşleştirmeler sunucu yapılandırmasından alınır. Aktarım takibi ve kasa kuyruğu çalışmaya devam eder.</span>
+  </div>
+
   <!-- FEEDBACK BANNER -->
   <div
     class="feedback"
@@ -1566,7 +1571,7 @@
           <span>
             <strong>Örnek Önizleme: {{ preview.storeName }} (Depo {{ preview.warehouseNo }})</strong> &mdash;
             <ng-container *ngIf="directTargetScope() === 'all'; else multiSampleCopy">
-              Gönderim tüm {{ stores().length }} şubenin kendi Mikro verisiyle ayrı hesaplanır.
+              Online satışa açık {{ bulkDispatchStores().length }} şube
             </ng-container>
             <ng-template #multiSampleCopy>
               {{ selectedDirectStores().length > 0
@@ -2340,6 +2345,9 @@
     <div class="section-head is-compact-head">
       <div class="inline-head-meta">
         <h3>İşlem Takibi</h3>
+        <button type="button" class="icon-button" (click)="changeWorkflowHistoryPage(-1)" [disabled]="workflowHistoryPage() === 0 || loadingBatchWorkflows() || directDispatchModalSummary()?.isActive" title="Önceki geçmiş sayfası" aria-label="Önceki geçmiş sayfası"><i class="fa-solid fa-chevron-left"></i></button>
+        <span>Geçmiş {{ workflowHistoryPage() + 1 }}</span>
+        <button type="button" class="icon-button" (click)="changeWorkflowHistoryPage(1)" [disabled]="!hasMoreWorkflowHistory() || loadingBatchWorkflows() || directDispatchModalSummary()?.isActive" title="Sonraki geçmiş sayfası" aria-label="Sonraki geçmiş sayfası"><i class="fa-solid fa-chevron-right"></i></button>
         <span>
           {{ filteredBatchWorkflows().length }} / {{ batchWorkflows().length }} paket
           <ng-container *ngIf="visibleWorkflowPosTasks().length">
@@ -2446,17 +2454,18 @@
               <td>
                 <span
                   class="state-pill"
-                  [class.is-off]="task.status !== 'Succeeded' && !!task.lastError"
-                  [class.is-waiting]="task.status !== 'Succeeded' && !task.lastError"
+                  [class.is-off]="task.status === 'Failed' || (task.status === 'Pending' && !!task.lastError)"
+                  [class.is-waiting]="task.status === 'Processing' || (task.status === 'Pending' && !task.lastError)"
                 >
-                  {{ task.status === 'Failed' ? 'Bağlantı Yok — Durduruldu' : (task.lastError ? 'Tekrar Denenecek' : 'Kuyrukta Bekliyor') }}
+                  {{ branchPosStatusLabel(task) }}
                 </span>
               </td>
               <td>{{ task.attemptCount }}</td>
               <td class="error-cell" [title]="task.lastError || ''">
-                <strong *ngIf="task.lastError">{{ formatBranchPosErrorSummary(task.lastError) }}</strong>
-                <small *ngIf="task.status !== 'Failed'">Sonraki deneme: {{ task.nextAttemptAtUtc | date:'dd.MM.yyyy HH:mm:ss' }}</small>
-                <small *ngIf="task.status === 'Failed'">Otomatik deneme limiti doldu.</small>
+                <strong *ngIf="task.lastError">{{ task.status === 'Processing' ? 'Önceki deneme: ' : '' }}{{ formatBranchPosErrorSummary(task.lastError) }}</strong>
+                <small *ngIf="task.status === 'Pending'">En erken deneme: {{ task.nextAttemptAtUtc | date:'dd.MM.yyyy HH:mm:ss' }}</small>
+                <small *ngIf="task.status === 'Processing'">Aktarım devam ediyor.</small>
+                <small *ngIf="task.status === 'Failed'">Otomatik deneme durduruldu.</small>
               </td>
               <td>{{ task.createdAtUtc | date:'dd.MM.yyyy HH:mm' }}</td>
               <td>
@@ -3778,20 +3787,21 @@
             <table class="management-table">
               <thead><tr><th>Depo / Mağaza</th><th>Ürün</th><th>Kapalı</th><th>Durum</th><th>Tekrar</th><th>Son Hata / Sonraki Deneme</th><th>Tarih</th><th>İşlem</th></tr></thead>
               <tbody>
-                <tr *ngFor="let task of filteredManagementPosTasks() | slice:0:80; trackBy: trackBranchPosTask" [class.sync-row-error]="task.status !== 'Succeeded' && !!task.lastError">
+                <tr *ngFor="let task of filteredManagementPosTasks(); trackBy: trackBranchPosTask" [class.sync-row-error]="task.status === 'Failed' || (task.status === 'Pending' && !!task.lastError)">
                   <td><strong>{{ task.warehouseNo }} - {{ task.storeName }}</strong><small>Mağaza #{{ task.storeId }}</small></td>
                   <td>{{ task.itemCount }}</td>
                   <td>{{ task.blockedItemCount }}</td>
                   <td>
-                    <span class="state-pill" [class.is-off]="task.status !== 'Succeeded' && !!task.lastError" [class.is-waiting]="task.status !== 'Succeeded' && !task.lastError">
-                      {{ task.status === 'Succeeded' ? 'Şubeye Yazıldı' : (task.status === 'Failed' ? 'Bağlantı Yok — Kontrol Gerekli' : (task.lastError ? 'Bağlantı Yok — Tekrar Denenecek' : 'Kuyrukta Bekliyor')) }}
+                    <span class="state-pill" [class.is-off]="task.status === 'Failed' || (task.status === 'Pending' && !!task.lastError)" [class.is-waiting]="task.status === 'Processing' || (task.status === 'Pending' && !task.lastError)">
+                      {{ branchPosStatusLabel(task) }}
                     </span>
                   </td>
                   <td>{{ task.attemptCount }}</td>
                   <td class="error-cell">
-                    <strong *ngIf="task.lastError">{{ task.lastError }}</strong>
-                    <small *ngIf="task.status !== 'Succeeded' && task.status !== 'Failed'">Sonraki deneme: {{ task.nextAttemptAtUtc | date:'dd.MM.yyyy HH:mm:ss' }}</small>
-                    <small *ngIf="task.status === 'Failed'">Otomatik deneme limiti doldu.</small>
+                    <strong *ngIf="task.lastError">{{ task.status === 'Processing' ? 'Önceki deneme: ' : '' }}{{ formatBranchPosErrorSummary(task.lastError) }}</strong>
+                    <small *ngIf="task.status === 'Pending'">En erken deneme: {{ task.nextAttemptAtUtc | date:'dd.MM.yyyy HH:mm:ss' }}</small>
+                    <small *ngIf="task.status === 'Processing'">Aktarım devam ediyor.</small>
+                    <small *ngIf="task.status === 'Failed'">Otomatik deneme durduruldu.</small>
                     <span *ngIf="task.status === 'Succeeded'">-</span>
                   </td>
                   <td>{{ task.createdAtUtc | date:'dd.MM.yyyy HH:mm' }}</td>

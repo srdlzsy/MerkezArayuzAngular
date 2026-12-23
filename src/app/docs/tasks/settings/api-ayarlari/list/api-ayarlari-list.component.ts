@@ -108,6 +108,33 @@ export class ApiAyarlariListComponent implements OnInit {
     return this.getValue(path) === true;
   }
 
+  protected mapEntries(path: string): { key: string; value: string }[] {
+    const value = this.getValue(path);
+    return this.isRecord(value) ? Object.entries(value).map(([key, item]) => ({ key, value: String(item ?? '') })) : [];
+  }
+
+  protected addMapEntry(path: string): void {
+    const entries = this.mapEntries(path);
+    if (!entries.some(entry => entry.key === '')) this.setValue(path, Object.fromEntries([...entries.map(entry => [entry.key, entry.value]), ['', '']]));
+  }
+
+  protected removeMapEntry(path: string, key: string): void {
+    this.setValue(path, Object.fromEntries(this.mapEntries(path).filter(entry => entry.key !== key).map(entry => [entry.key, entry.value])));
+  }
+
+  protected updateMapEntry(path: string, key: string, part: 'key' | 'value', event: Event): void {
+    if (!(event.target instanceof HTMLInputElement)) return;
+    const raw = event.target.value.trim();
+    const entries = this.mapEntries(path);
+    if (part === 'key' && (entries.some(entry => entry.key !== key && entry.key === raw) || !/^[1-9]\d{0,3}$/.test(raw))) {
+      event.target.value = key;
+      this.setFeedback('error', 'Depo numarasi gecersiz', '1-9999 arasinda, listede bulunmayan bir depo numarasi girin.');
+      return;
+    }
+    this.setValue(path, Object.fromEntries(entries.map(entry => entry.key !== key ? [entry.key, entry.value]
+      : [part === 'key' ? raw : key, part === 'value' ? raw : entry.value])));
+  }
+
   protected isOptionSelected(field: ApiRuntimeSettingFieldDto, optionValue: string): boolean {
     return this.getInputValue(field) === optionValue;
   }

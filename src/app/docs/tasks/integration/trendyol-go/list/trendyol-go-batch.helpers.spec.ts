@@ -20,6 +20,7 @@ import {
   formatTrendyolGoBatchWorkflowKindLabel,
   formatTrendyolGoBatchWorkflowLabel,
   formatTrendyolGoBranchErrorSummary,
+  formatTrendyolGoBranchPosStatus,
   getTrendyolGoOrderStatus,
   getTrendyolGoPackageId,
   type ITrendyolGoDirectDispatchSession,
@@ -36,6 +37,27 @@ import {
 } from './trendyol-go-batch.helpers';
 
 describe('trendyol-go-batch.helpers', () => {
+  it('distinguishes access denial from network failure and never labels the source IP as the branch', () => {
+    const error = '28000: no pg_hba.conf entry for host "10.0.0.100", user "market"';
+    expect(formatTrendyolGoBranchErrorSummary(error)).toContain('erişimi reddetti');
+    expect(formatTrendyolGoBranchErrorSummary(error)).not.toContain('10.0.0.100');
+    const targeted = formatTrendyolGoBranchErrorSummary(`POS hedefi 192.168.3.2:5432; ${error}`);
+    expect(targeted).toContain('192.168.3.2:5432');
+    expect(targeted).not.toContain('10.0.0.100');
+    expect(classifyTrendyolGoBranchConnectionError('28P01: password authentication failed').shortMessage)
+      .toContain('şifre');
+    expect(classifyTrendyolGoBranchConnectionError('Npgsql.PostgresException: 42P01 relation host_prices does not exist').isConnectionIssue)
+      .toBeFalse();
+  });
+
+  it('shows processing separately from waiting and keeps Trendyol and POS completion distinct', () => {
+    expect(formatTrendyolGoBranchPosStatus({ status: 'Processing', lastError: 'previous timeout' })).toBe('Şubeye yazılıyor');
+    expect(formatTrendyolGoBranchPosStatus({ status: 'Pending', lastError: null })).toBe('Sıra bekliyor');
+    expect(formatTrendyolGoBranchPosStatus({ status: 'Pending', lastError: 'timeout' })).toBe('Tekrar denenecek');
+    expect(formatTrendyolGoBranchPosStatus({ status: 'Failed', lastError: '42P01' })).toBe('Aktarım durduruldu');
+    expect(formatTrendyolGoBranchPosStatus({ status: 'Succeeded', lastError: null })).toBe('Şubeye yazıldı');
+    expect(formatTrendyolGoBatchWorkflowLabel({ status: 'Succeeded' } as ITrendyolGoBatchWorkflowApiDto)).toBe('Trendyol tamamlandı');
+  });
   it('bekleyen batch durumlarini insan onayi gibi gostermemeli', () => {
     const base: ITrendyolGoBatchWorkflowApiDto = {
       id: 'task-1',
@@ -91,6 +113,7 @@ describe('trendyol-go-batch.helpers', () => {
     expect(shortTrendyolGoBatchId('3b6b4a60-7f98-4317-a3fa-695a9deca7c9-1794497665')).toBe('3b6b4a60...497665');
     expect(shortTrendyolGoBatchId('batch-1')).toBe('batch-1');
   });
+
 
   it('keeps store pending while workflows are Pending/Processing and transitions to success once all Succeeded', () => {
     const wfMap = new Map<string, ITrendyolGoBatchWorkflowApiDto>([

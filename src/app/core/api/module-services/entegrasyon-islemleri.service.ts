@@ -959,6 +959,12 @@ export class EntegrasyonIslemleriService extends BaseApiService {
     );
   }
 
+  getTrendyolGoBulkDispatchStores() {
+    return this.get<TrendyolGoStoreMappingDto[]>(
+      'entegrasyon-islemleri/trendyol-go/bulk-dispatch-stores'
+    );
+  }
+
   getTrendyolGoManagement(categorySearch?: string | null) {
     return this.getWithQuery<ITrendyolGoAdministrationOverviewApiDto>(
       'entegrasyon-islemleri/trendyol-go/management',
@@ -1110,10 +1116,10 @@ export class EntegrasyonIslemleriService extends BaseApiService {
     );
   }
 
-  getTrendyolGoWorkflowStatus(take = 100) {
+  getTrendyolGoWorkflowStatus(take = 100, historySkip = 0) {
     return this.getWithQuery<ITrendyolGoWorkflowStatusApiDto>(
       'entegrasyon-islemleri/trendyol-go/workflow-status',
-      { take }
+      { take, historySkip }
     );
   }
 

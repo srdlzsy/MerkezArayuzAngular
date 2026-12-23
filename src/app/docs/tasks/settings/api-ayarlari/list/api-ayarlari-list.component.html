@@ -88,6 +88,25 @@
                     </option>
                   }
                 </select>
+              } @else if (field.type === 'string-map') {
+                <div class="map-editor">
+                  @for (entry of mapEntries(field.path); track entry.key) {
+                    <div class="map-row">
+                      <input type="number" min="1" max="9999" aria-label="Depo numarasi" placeholder="Depo"
+                        [value]="entry.key" [disabled]="!canUpdate() || (section.isCritical && !canUpdateCritical())"
+                        (change)="updateMapEntry(field.path, entry.key, 'key', $event)" />
+                      <input type="text" aria-label="PostgreSQL sunucu adresi" placeholder="IP / sunucu"
+                        [value]="entry.value" [disabled]="!canUpdate() || (section.isCritical && !canUpdateCritical())"
+                        (change)="updateMapEntry(field.path, entry.key, 'value', $event)" />
+                      <button type="button" class="icon-button" title="Eslesmeyi sil" aria-label="Eslesmeyi sil"
+                        [disabled]="!canUpdate() || (section.isCritical && !canUpdateCritical())"
+                        (click)="removeMapEntry(field.path, entry.key)"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                    </div>
+                  }
+                  <button type="button" class="icon-button" title="Depo adresi ekle" aria-label="Depo adresi ekle"
+                    [disabled]="!canUpdate() || (section.isCritical && !canUpdateCritical())"
+                    (click)="addMapEntry(field.path)"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
+                </div>
               } @else {
                 <input
                   [type]="field.type === 'number' ? 'number' : 'text'"

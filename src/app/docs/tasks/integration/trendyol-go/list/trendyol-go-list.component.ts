@@ -53,6 +53,7 @@ import {
 import { exportRowsToExcel } from '../../../core/excel-export/excel-export.utils';
 import { DocumentPrintService } from '../../../core/document-print/document-print.service';
 import { TrendyolGoReadRequest } from './trendyol-go-read-request';
+import { TrendyolGoQueueControls } from './trendyol-go-queue-controls';
 import { indexStores, trendGoTrackBy } from './trendyol-go-list-identity';
 import { buildTrendyolGoOrderExport } from './trendyol-go-order-export';
 import { TrendyolGoNavigationComponent } from './trendyol-go-navigation.component';
@@ -112,6 +113,7 @@ import {
   type ITrendyolGoWorkflowSummaryView,
   parseTrendyolGoWorkflowSummary,
   formatTrendyolGoBranchErrorSummary,
+  formatTrendyolGoBranchPosStatus,
   resolveTrendyolGoConnectionLabel,
   resolveTrendyolGoDirectPreviewStoreId,
   type TrendyolGoWorkflowFilter,
@@ -232,6 +234,13 @@ export class TrendyolGoListComponent {
   protected readonly directTargetScope = signal<DirectTargetScope>('single');
   protected readonly directSyncWebProductStocks = signal<boolean>(true);
   protected readonly selectedDirectStoreIds = signal<ReadonlySet<number>>(new Set());
+  private readonly queueControls = new TrendyolGoQueueControls(
+    this.service, () => this.stores(), () => this.canUpdate() && this.canAccessAllStores(),
+    error => this.setFeedback('error', getErrorMessage(error, 'Online satışa açık şubeler alınamadı.'))
+  );
+  protected readonly bulkDispatchStores = this.queueControls.bulkStores;
+  protected readonly workflowHistoryPage = this.queueControls.historyPage;
+  protected readonly workflowHistoryPageSize = this.queueControls.historyPageSize;
   protected readonly multiStorePickerOpen = signal(false);
   protected readonly multiStoreSearch = signal('');
   protected readonly activeView = signal<TrendyolGoView>('orders');
@@ -441,6 +450,7 @@ export class TrendyolGoListComponent {
     this.loadingPriceStock() || this.loadingCatalogSync());
   protected readonly busyAction = signal<string | null>(null);
 
+  protected readonly storageEnabled = computed(() => this.connectionStatus()?.managementStorageEnabled !== false && this.managementOverview()?.managementStorageEnabled !== false);
   protected readonly canViewOrders = computed(() => this.hasPermission('orders-view'));
   protected readonly canViewClaims = computed(() => this.hasPermission('claims-view'));
   protected readonly canViewPriceStock = computed(() => this.hasPermission('price-stock-view'));
@@ -454,7 +464,7 @@ export class TrendyolGoListComponent {
   protected readonly canList = computed(() => this.canView(this.activeView()));
   protected readonly canDetail = computed(() => this.canList());
   protected readonly canUpdate = computed(() =>
-    this.hasPermission(VIEW_PERMISSION_ACTIONS[this.activeView()].manage)
+    this.hasPermission(VIEW_PERMISSION_ACTIONS[this.activeView()].manage) && (this.activeView() !== 'management' || this.storageEnabled() || this.activeManagementTab() === 'pos-queue')
   );
   protected readonly connectionLabel = computed(() =>
     resolveTrendyolGoConnectionLabel(this.connectionStatus())
@@ -536,7 +546,7 @@ export class TrendyolGoListComponent {
   );
   protected readonly workflowByBatchId = computed(() => {
     const map = new Map<string, ITrendyolGoBatchWorkflowApiDto>();
-    for (const item of this.batchWorkflows()) {
+    for (const item of this.queueControls.trackedWorkflows(this.batchWorkflows())) {
       if (item.batchRequestId) {
         map.set(item.batchRequestId, item);
       }
@@ -563,8 +573,8 @@ export class TrendyolGoListComponent {
 
     return buildTrendyolGoModalStoreRows(
       session,
-      this.batchWorkflows(),
-      this.branchPosSyncTasks(),
+      this.queueControls.trackedWorkflows(this.batchWorkflows()),
+      this.queueControls.trackedPosTasks(this.branchPosSyncTasks()),
       this.workflowBranchPosSyncEnabled() ??
         this.managementOverview()?.runtimeSettings?.branchPosPriceSyncEnabled ??
         null,
@@ -722,11 +732,11 @@ export class TrendyolGoListComponent {
     return overflow > 0 ? `${names} +${overflow} şube` : names;
   });
   protected readonly directPreviewTargetStoreId = computed(() =>
-    resolveTrendyolGoDirectPreviewStoreId(
+    this.directTargetScope() === 'all' && this.bulkDispatchStores().length === 0 ? null : resolveTrendyolGoDirectPreviewStoreId(
       this.directTargetScope(),
       this.selectedStoreId(),
       this.selectedDirectStoreIds(),
-      this.stores()
+      this.directTargetScope() === 'all' ? this.bulkDispatchStores() : this.stores()
     )
   );
   protected readonly isSampleDirectPreview = computed(
@@ -735,7 +745,7 @@ export class TrendyolGoListComponent {
   protected readonly directDispatchButtonLabel = computed(() =>
     buildTrendyolGoDirectDispatchButtonLabel({
       scope: this.directTargetScope(),
-      totalStoreCount: this.stores().length,
+      totalStoreCount: this.directTargetScope() === 'all' ? this.bulkDispatchStores().length : this.stores().length,
       selectedMultiStoreCount: this.selectedDirectStoreIds().size,
       selectedBarcodeCount: this.selectedDirectBarcodes().size,
       previewCount: this.directPreview()?.totalCount ?? null
@@ -749,7 +759,7 @@ export class TrendyolGoListComponent {
       previewCount: this.directPreview()?.totalCount ?? 0,
       selectedStoreId: this.selectedStore()?.storeId ?? null,
       selectedMultiStoreCount: this.selectedDirectStoreIds().size,
-      totalStoreCount: this.stores().length,
+      totalStoreCount: this.directTargetScope() === 'all' ? this.bulkDispatchStores().length : this.stores().length,
       syncWebProductStocks: this.directSyncWebProductStocks()
     })
   );
@@ -1567,6 +1577,7 @@ export class TrendyolGoListComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((scope: DirectTargetScope) => {
         this.directTargetScope.set(scope);
+        if (scope === 'all') void this.queueControls.loadBulkStores();
         this.selectedDirectBarcodes.set(new Set());
         if (scope === 'multiple') {
           const currentPreviewStoreId = this.directPreview()?.storeId ?? null;
@@ -3453,9 +3464,7 @@ export class TrendyolGoListComponent {
       });
   }
 
-  protected getBatchFailedItems(batchResult: unknown): ITrendyolGoBatchFailedItemView[] {
-    return parseTrendyolGoBatchFailedItems(batchResult);
-  }
+  protected readonly getBatchFailedItems = parseTrendyolGoBatchFailedItems;
 
   protected getMissingCatalogInfo(batchResult: unknown): { storeId: number | null; barcodes: string[] } {
     return parseTrendyolGoMissingCatalogInfo(batchResult, this.selectedStoreId());
@@ -3526,9 +3535,7 @@ export class TrendyolGoListComponent {
       });
   }
 
-  protected getBatchSummary(result: unknown): ITrendyolGoBatchSummary | null {
-    return parseTrendyolGoBatchSummary(result);
-  }
+  protected readonly getBatchSummary = parseTrendyolGoBatchSummary;
 
   protected loadDirectPreview(explicitStoreId?: number): void {
     const scope = this.directTargetScope();
@@ -3654,9 +3661,7 @@ export class TrendyolGoListComponent {
     }
   }
 
-  protected selectAllDirectStores(): void {
-    this.selectedDirectStoreIds.set(new Set(this.stores().map((store) => store.storeId)));
-  }
+  protected readonly selectAllDirectStores = () => this.queueControls.selectAll(this.selectedDirectStoreIds);
 
   protected clearDirectStores(): void {
     this.selectedDirectStoreIds.set(new Set());
@@ -3681,8 +3686,10 @@ export class TrendyolGoListComponent {
     const isAllStores = targetScope === 'all';
     const isMultipleStores = targetScope === 'multiple';
     const selectedSingleStore = this.selectedStore();
+    const bulkStores = isAllStores ? await this.queueControls.loadBulkStores() : null;
+    if (isAllStores && bulkStores === null) return;
     const targetStores: TrendyolGoStoreMappingDto[] = isAllStores
-      ? [...this.stores()]
+      ? [...(bulkStores ?? [])]
       : isMultipleStores
         ? [...this.selectedDirectStores()]
         : selectedSingleStore ? [selectedSingleStore] : [];
@@ -3723,6 +3730,7 @@ export class TrendyolGoListComponent {
     }
 
     const sessionId = ++this.directDispatchSessionSeq;
+    this.queueControls.beginSession();
     this.directDispatchAbortFlag = false;
     this.workflowPollAttempt = 0;
     this.directDispatchCompletionNotified = false;
@@ -3791,6 +3799,7 @@ export class TrendyolGoListComponent {
 
         const request: ITrendyolGoDirectPriceStockDispatchHttpRequestApiDto = {
           allStores: false,
+          enforceBulkStoreEligibility: isAllStores,
           storeIds: [store.storeId],
           mode,
           sinceDate: normalizedSinceDate,
@@ -4421,9 +4430,7 @@ export class TrendyolGoListComponent {
     return manual ? this.getBatchSummary(manual) : null;
   }
 
-  protected shortBatchId(batchId: string): string {
-    return shortTrendyolGoBatchId(batchId);
-  }
+  protected readonly shortBatchId = shortTrendyolGoBatchId;
 
   protected getBatchChipTone(batchId: string): TrendyolGoLiveTone {
     return this.batchChipToneById().get(batchId) ?? 'info';
@@ -4439,25 +4446,21 @@ export class TrendyolGoListComponent {
 
   protected trackBatchId = (_index: number, batchId: string): string => batchId;
 
-  protected isCatalogPending(result: ITrendyolGoDirectStoreDispatchResultApiDto): boolean {
-    return isTrendyolGoCatalogPending(result);
-  }
-
-  protected directStoreStatusLabel(result: ITrendyolGoDirectStoreDispatchResultApiDto): string {
-    return formatTrendyolGoDirectStoreStatusLabel(result);
-  }
+  protected readonly isCatalogPending = isTrendyolGoCatalogPending;
+  protected readonly directStoreStatusLabel = formatTrendyolGoDirectStoreStatusLabel;
 
   protected loadBatchWorkflows(): void {
     if (!this.canDetail() || this.loadingBatchWorkflows()) return;
 
     this.loadingBatchWorkflows.set(true);
-    this.service.getTrendyolGoWorkflowStatus(250)
+    this.service.getTrendyolGoWorkflowStatus(this.workflowHistoryPageSize, this.workflowHistoryPage() * this.workflowHistoryPageSize)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.loadingBatchWorkflows.set(false))
       )
       .subscribe({
         next: (status: ITrendyolGoWorkflowStatusApiDto) => {
+          this.queueControls.rememberSession(this.directDispatchSession(), status.batchWorkflows ?? [], status.branchPosSyncTasks ?? [], this.directDispatchCompletionNotified);
           this.batchWorkflows.set(status.batchWorkflows ?? []);
           this.branchPosSyncTasks.set(status.branchPosSyncTasks ?? []);
           if (typeof status.branchPosPriceSyncEnabled === 'boolean') {
@@ -4516,22 +4519,25 @@ export class TrendyolGoListComponent {
       false;
   }
 
-  protected batchWorkflowLabel(item: ITrendyolGoBatchWorkflowApiDto): string {
-    return formatTrendyolGoBatchWorkflowLabel(item);
-  }
+  protected readonly batchWorkflowLabel = formatTrendyolGoBatchWorkflowLabel;
 
-  protected batchWorkflowKindLabel(item: ITrendyolGoBatchWorkflowApiDto): string {
-    return formatTrendyolGoBatchWorkflowKindLabel(item);
-  }
+  protected readonly batchWorkflowKindLabel = formatTrendyolGoBatchWorkflowKindLabel;
 
   protected openWorkflowsWithFilter(filter: TrendyolGoWorkflowFilter): void {
     this.workflowFilter.set(filter);
     this.activeView.set('workflows');
   }
 
-  protected formatBranchPosErrorSummary(error: string | null | undefined): string {
-    return formatTrendyolGoBranchErrorSummary(error);
-  }
+  protected readonly formatBranchPosErrorSummary = formatTrendyolGoBranchErrorSummary;
+
+  protected readonly branchPosStatusLabel = formatTrendyolGoBranchPosStatus;
+
+  protected readonly changeWorkflowHistoryPage = (delta: number) =>
+    this.queueControls.changeHistoryPage(delta, this.loadingBatchWorkflows() || this.directDispatchModalSummary()?.isActive === true, () => this.loadBatchWorkflows());
+
+  protected readonly hasMoreWorkflowHistory = computed(() =>
+    this.queueControls.hasMoreHistory(this.batchWorkflows(), this.branchPosSyncTasks())
+  );
 
   protected onWorkflowSearch(event: Event): void {
     this.workflowSearch.set((event.target as HTMLInputElement | null)?.value ?? '');
@@ -5649,9 +5655,7 @@ export class TrendyolGoListComponent {
     return getTrendyolGoOrderStatusLabel(rawStatus);
   }
 
-  protected getEnvironmentLabel(env: string | null | undefined): string {
-    return formatTrendyolGoEnvironmentLabel(env);
-  }
+  protected readonly getEnvironmentLabel = formatTrendyolGoEnvironmentLabel;
 
   protected getPreviewItemStatusLabel(status: string | null | undefined): string {
     return formatTrendyolGoPreviewItemStatusLabel(status);
@@ -5661,13 +5665,9 @@ export class TrendyolGoListComponent {
     return formatTrendyolGoSnapshotStatusLabel(status);
   }
 
-  protected getSettingSourceLabel(source: string | null | undefined): string {
-    return formatTrendyolGoSettingSourceLabel(source);
-  }
+  protected readonly getSettingSourceLabel = formatTrendyolGoSettingSourceLabel;
 
-  protected getBatchRequestTypeLabel(type: string | null | undefined): string {
-    return formatTrendyolGoBatchRequestTypeLabel(type);
-  }
+  protected readonly getBatchRequestTypeLabel = formatTrendyolGoBatchRequestTypeLabel;
 
   protected getOrderStatusTone(rawStatus: string): 'info' | 'warning' | 'success' | 'danger' | 'neutral' {
     return getTrendyolGoOrderStatusTone(rawStatus);
