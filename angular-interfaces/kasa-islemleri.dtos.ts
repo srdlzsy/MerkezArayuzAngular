@@ -14,6 +14,7 @@ export interface CashSummaryListItemDto {
   documentOrderNo: number;
   cashNo: number;
   zReportNo: number;
+  reportNo?: string | null;
   cashierNo: number;
   managerNo: number;
   summaryDate: string;
@@ -1056,6 +1057,7 @@ export interface KasaHareketMagazaGideriRowDto {
   documentSerie: string;
   documentOrderNo: number;
   zReportNo: number;
+  reportNo?: string | null;
   cashierNo: number;
   cashierName: string;
   managerNo: number;
@@ -1190,6 +1192,7 @@ export interface KasaHareketCashSummaryDocumentDto {
   documentNo: string;
   cashNo: number;
   zReportNo: number;
+  reportNo?: string | null;
   cashierNo: number;
   cashierName: string;
   managerNo: number;
@@ -1793,6 +1796,7 @@ export interface CreateCashSummaryHttpRequest {
   cashNo: number;
   cashRegisterNo?: string;
   zReportNo: number;
+  reportNo?: string | null;
   cashierNo: number;
   managerNo: number;
   zTotalValue: number;
@@ -1855,6 +1859,7 @@ export interface UpdateCashSummaryDetailsHttpRequest {
 export interface UpdateCashSummaryHeaderHttpRequest {
   warehouseNo?: number;
   zReportNo: number;
+  reportNo?: string | null;
   zTotalValue: number;
   summaryDate: string;
 }
@@ -1863,6 +1868,7 @@ export interface UpdateCashSummaryHeaderResponse {
   documentSerie: string;
   documentOrderNo: number;
   zReportNo: number;
+  reportNo?: string | null;
   zTotalValue: number;
   summaryDate: string;
   updatedSummaryLineCount: number;
@@ -2006,6 +2012,7 @@ export interface IFurpaCashSummaryListItemApiDto {
   documentOrderNo: number;
   cashNo: number;
   zReportNo: number;
+  reportNo?: string | null;
   cashierNo: number;
   managerNo: number;
   summaryDate: string;
@@ -2204,6 +2211,7 @@ export interface IFurpaCreateCashSummaryRequestApiDto {
   cashNo: number;
   cashRegisterNo?: string;
   zReportNo: number;
+  reportNo?: string | null;
   cashierNo: number;
   managerNo: number;
   zTotalValue: number;

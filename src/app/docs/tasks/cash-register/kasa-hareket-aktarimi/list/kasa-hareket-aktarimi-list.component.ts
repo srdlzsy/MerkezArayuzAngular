@@ -2022,7 +2022,7 @@ export class KasaHareketAktarimiListComponent {
       { label: 'Seri', value: 'documentSerie' },
       { label: 'Sira', value: 'documentOrderNo', type: 'number' },
       { label: 'Kasa', value: 'cashNo', type: 'number' },
-      { label: 'Z No', value: 'zReportNo', type: 'number' },
+      { label: 'Z / Rapor No', value: (row) => row.reportNo ?? row.zReportNo, type: 'text' },
       { label: 'Kasiyer', value: 'cashierName' },
       { label: 'Yonetici', value: 'managerName' },
       { label: 'Tarih', value: 'summaryDate', type: 'date' },

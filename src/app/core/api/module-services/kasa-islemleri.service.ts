@@ -1187,6 +1187,7 @@ export class KasaIslemleriService extends BaseApiService {
       documentOrderNo: toNumberValue(item.documentOrderNo),
       cashNo: toNumberValue(item.cashNo),
       zReportNo: toNumberValue(item.zReportNo),
+      reportNo: item.reportNo,
       cashierNo: toNumberValue(item.cashierNo),
       managerNo: toNumberValue(item.managerNo),
       summaryDate: new Date(toStringValue(item.summaryDate)),

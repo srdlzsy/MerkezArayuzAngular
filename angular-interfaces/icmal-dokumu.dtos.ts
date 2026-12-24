@@ -8,6 +8,7 @@ export interface ISummariesCT {
   documentOrderNo: number;
   cashNo: number;
   zReportNo: number;
+  reportNo?: string | null;
   cashierNo: number;
   managerNo: number;
   summaryDate: Date;
@@ -24,7 +25,8 @@ export class SummariesCT implements ISummariesCT {
     public cashierNo: number,
     public managerNo: number,
     public summaryDate: Date,
-    public total: number
+    public total: number,
+    public reportNo?: string | null
   ) {}
 }
 

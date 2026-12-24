@@ -1370,7 +1370,7 @@
                           <strong>{{ row.documentNo || '-' }}</strong>
                           <div class="table-meta">{{ row.documentSerie || '-' }} / {{ row.documentOrderNo }}</div>
                         </td>
-                        <td>{{ row.cashNo }} / {{ row.zReportNo }}</td>
+                        <td class="report-number">{{ row.cashNo }} / {{ row.reportNo ?? row.zReportNo }}</td>
                         <td>{{ row.cashierName || row.cashierNo }}</td>
                         <td>{{ row.managerName || row.managerNo }}</td>
                         <td>{{ formatDate(row.summaryDate) }}</td>
@@ -2467,7 +2467,7 @@
                         <span class="badge-kasa">Kasa {{ row.cashNo }}</span>
                         <div class="table-meta">{{ row.documentSerie }} / {{ row.documentOrderNo }}</div>
                       </td>
-                      <td><code>{{ row.zReportNo }}</code></td>
+                      <td class="report-number"><code>{{ row.reportNo ?? row.zReportNo }}</code></td>
                       <td>
                         <strong>{{ row.cashierNo }}{{ row.cashierName ? (' - ' + row.cashierName) : '' }}</strong>
                         <div class="table-meta" *ngIf="row.managerNo > 0">

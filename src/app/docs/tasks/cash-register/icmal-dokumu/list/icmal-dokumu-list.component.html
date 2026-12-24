@@ -98,7 +98,7 @@
               <th><button type="button" class="sort-button" (click)="setSort('warehouse')">Sube <span>{{ sortIndicator('warehouse') }}</span></button></th>
               <th><button type="button" class="sort-button" (click)="setSort('documentSerie')">Belge <span>{{ sortIndicator('documentSerie') }}</span></button></th>
               <th><button type="button" class="sort-button" (click)="setSort('cashNo')">Kasa <span>{{ sortIndicator('cashNo') }}</span></button></th>
-              <th><button type="button" class="sort-button" (click)="setSort('zReportNo')">Z No <span>{{ sortIndicator('zReportNo') }}</span></button></th>
+              <th><button type="button" class="sort-button" (click)="setSort('zReportNo')">Z / Rapor No <span>{{ sortIndicator('zReportNo') }}</span></button></th>
               <th><button type="button" class="sort-button" (click)="setSort('cashierNo')">Personel <span>{{ sortIndicator('cashierNo') }}</span></button></th>
               <th><button type="button" class="sort-button" (click)="setSort('summaryDate')">Icmal Tarihi <span>{{ sortIndicator('summaryDate') }}</span></button></th>
               <th><button type="button" class="sort-button" (click)="setSort('total')">Legacy Toplam <span>{{ sortIndicator('total') }}</span></button></th>
@@ -118,7 +118,7 @@
                 </span>
               </td>
               <td>Kasa {{ summary.cashNo }}</td>
-              <td>{{ summary.zReportNo }}</td>
+              <td class="report-number">{{ summary.reportNo ?? summary.zReportNo }}</td>
               <td>
                 <span class="stacked-cell">
                   <strong>Kasiyer {{ summary.cashierNo }}</strong>

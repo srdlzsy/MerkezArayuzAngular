@@ -1528,3 +1528,9 @@
   .comparison-summary,
   .detail-summary { grid-template-columns: 1fr; }
 }
+
+:host .report-number {
+  max-width: 16rem;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}

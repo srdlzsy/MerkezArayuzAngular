@@ -172,7 +172,7 @@ function sumBy<Row>(rows: readonly Row[], selector: (row: Row) => unknown): numb
 const BANK_MOVEMENT_COLUMNS: readonly ApiListTableColumn<BankMovementAnalysisItemDto>[] = [
   { key: 'date', label: 'Tarih', type: 'date' },
   { key: 'branchName', label: 'Şube', resolveValue: (row) => formatBranch(row) },
-  { key: 'zNo', label: 'Z No', tableAlign: 'right', printAlign: 'right' },
+  { key: 'zNo', label: 'Z / Rapor No', type: 'text', resolveValue: (row) => row.reportNo ?? row.zNo, allowWrap: true },
   { key: 'cashRegisterNo', label: 'Kasa', tableAlign: 'right', printAlign: 'right' },
   { key: 'bank', label: 'Banka' },
   { key: 'bankAmount', label: 'Tutar', resolveValue: (row) => formatMoney(row.bankAmount), tableAlign: 'right', printAlign: 'right' },

@@ -47,7 +47,7 @@ export type StoreExpenseLineFormGroup = FormGroup<{
 export interface IcmalCreateControls {
   cashNo: FormControl<number | null>;
   cashRegisterFiscalNo: FormControl<string>;
-  zReportNo: FormControl<number | null>;
+  zReportNo: FormControl<string | number | null>;
   cashierNo: FormControl<number | null>;
   managerNo: FormControl<number | null>;
   zTotalValue: FormControl<number | null>;
@@ -183,7 +183,7 @@ export function isIcmalDraftMeaningful(payload: IcmalCreateDraftPayload): boolea
   const value = payload.form;
   return (
     positive(value.cashNo)
-    || positive(value.zReportNo)
+    || !!String(value.zReportNo ?? '').trim()
     || positive(value.cashierNo)
     || positive(value.managerNo)
     || positive(value.zTotalValue)

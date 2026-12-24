@@ -1352,3 +1352,8 @@ th {
     grid-template-columns: 78px minmax(0, 1fr);
   }
 }
+
+:host .report-number {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}

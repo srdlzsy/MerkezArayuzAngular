@@ -47,6 +47,7 @@ import {
 } from '../../../core/admin-warehouse.helpers';
 import { BrowserCreateDraftBarComponent } from '../../../core/browser-create-draft/browser-create-draft-bar.component';
 import { DocsTaskDialogBase } from '../../../core/task-dialog.base';
+import { isPavCashRegister, resolveCashSummaryReportNo } from '../icmal-report-no.helpers';
 import {
   buildGiftCheckMovementRequestLine,
   isFreeAmountGiftCheckType,
@@ -186,7 +187,7 @@ export class IcmalDokumuCreateComponent extends DocsTaskDialogBase implements On
   protected readonly onlineCashRegisterDetails = signal<IFurpaOnlineCashRegisterDetailApiDto[]>([]);
   protected readonly cashRegisterDetail = signal<ICashRegisterDetails | null>(null);
   protected readonly isNewCashRegister = computed(() =>
-    this.cashRegisterDetail()?.cashRegisterNo?.trim().toUpperCase().startsWith('PAV') === true
+    isPavCashRegister(this.cashRegisterDetail()?.cashRegisterNo)
   );
   protected readonly isLegacyCashRegister = computed(
     () => this.cashRegisterDetail() !== null && !this.isNewCashRegister()
@@ -203,8 +204,9 @@ export class IcmalDokumuCreateComponent extends DocsTaskDialogBase implements On
       { value: '', disabled: true },
       { nonNullable: true }
     ),
-    zReportNo: new FormControl<number | null>(null, {
-      validators: [Validators.required, Validators.min(1)]
+    zReportNo: new FormControl<string | number | null>(null, {
+      validators: [(control) => resolveCashSummaryReportNo(control.value, this.isNewCashRegister())
+        ? null : { reportNo: true }]
     }),
     cashierNo: new FormControl<number | null>(null, {
       validators: [Validators.required, Validators.min(1)]
@@ -247,9 +249,10 @@ export class IcmalDokumuCreateComponent extends DocsTaskDialogBase implements On
     this.formRevision();
     return (
       !this.zReportLoading() &&
+      this.isLegacyCashRegister() &&
       !!this.resolveCreateWarehouseNo() &&
       this.toSafeNumber(this.controls.cashNo.value) > 0 &&
-      this.toSafeNumber(this.controls.zReportNo.value) > 0
+      resolveCashSummaryReportNo(this.controls.zReportNo.value, false) !== null
     );
   });
 
@@ -749,6 +752,7 @@ export class IcmalDokumuCreateComponent extends DocsTaskDialogBase implements On
           }
 
           this.cashRegisterDetail.set(detail);
+          this.controls.zReportNo.updateValueAndValidity({ emitEvent: false });
           const fiscalMemoryNo = detail?.cashRegisterNo?.trim() ?? '';
           this.controls.cashRegisterFiscalNo.setValue(fiscalMemoryNo, { emitEvent: false });
 
@@ -756,7 +760,7 @@ export class IcmalDokumuCreateComponent extends DocsTaskDialogBase implements On
             this.controls.zTotalValue.setValue(null);
             this.loadedZReportKey.set(null);
 
-            if (this.toSafeNumber(this.controls.zReportNo.value) > 0) {
+            if (this.canReadZReport()) {
               this.loadZReportTotal();
             } else {
               this.zReportMessage.set(
@@ -1074,12 +1078,12 @@ export class IcmalDokumuCreateComponent extends DocsTaskDialogBase implements On
   }
 
   protected loadZReportTotal(): void {
-    if (this.zReportLoading()) {
+    if (this.zReportLoading() || !this.isLegacyCashRegister()) {
       return;
     }
 
     const warehouseNo = this.resolveCreateWarehouseNo();
-    const zReportNo = this.controls.zReportNo.value;
+    const zReportNo = resolveCashSummaryReportNo(this.controls.zReportNo.value, false)?.zReportNo;
     const cashNo = this.controls.cashNo.value;
     const requestKey = this.buildZReportKey(warehouseNo, cashNo, zReportNo);
 
@@ -1194,7 +1198,7 @@ export class IcmalDokumuCreateComponent extends DocsTaskDialogBase implements On
     this.confirmingSubmit.set(true);
     const confirmed = await this.confirmDialog.confirm({
       title: 'Icmal kaydi gonderilsin mi?',
-      message: `Kasa ${request.cashNo}, Z No ${request.zReportNo} icmali gonderilecek.`,
+      message: `Kasa ${request.cashNo}, Z / Rapor No ${request.reportNo ?? request.zReportNo} icmali gonderilecek.`,
       details: [
         this.targetWarehouseLabel(),
         `Tahsilat: ${this.formatCurrency(this.collectionTotal())}`,
@@ -1909,6 +1913,7 @@ export class IcmalDokumuCreateComponent extends DocsTaskDialogBase implements On
   }
 
   private refreshComputedFormState(): void {
+    this.controls.zReportNo.updateValueAndValidity({ emitEvent: false });
     this.formRevision.update((value) => value + 1);
   }
 
@@ -1948,11 +1953,15 @@ export class IcmalDokumuCreateComponent extends DocsTaskDialogBase implements On
 
   private buildRequest(): CreateCashSummaryHttpRequest {
     const rawValue = this.form.getRawValue();
+    const reportNumbers = resolveCashSummaryReportNo(rawValue.zReportNo, this.isNewCashRegister());
+    if (!reportNumbers) {
+      throw new Error('Gecerli bir Z / Rapor No gerekli.');
+    }
 
     return {
       cashNo: this.toSafeNumber(rawValue.cashNo),
       cashRegisterNo: this.cashRegisterDetail()?.cashRegisterNo?.trim() || undefined,
-      zReportNo: this.toSafeNumber(rawValue.zReportNo),
+      ...reportNumbers,
       cashierNo: this.toSafeNumber(rawValue.cashierNo),
       managerNo: this.toSafeNumber(rawValue.managerNo),
       zTotalValue: this.toNonNegativeNumber(rawValue.zTotalValue),
@@ -1992,6 +2001,8 @@ export class IcmalDokumuCreateComponent extends DocsTaskDialogBase implements On
 
   private restoreBrowserDraft(payload: IcmalCreateDraftPayload): void {
     const previousWarehouseNo = this.resolveCreateWarehouseNo();
+    this.cashRegisterRequestId += 1;
+    this.cashRegisterDetail.set(null);
     const people = restoreIcmalDraftForm(this.form, payload);
 
     this.selectedCashier.set(people.cashier);
@@ -2060,11 +2071,11 @@ export class IcmalDokumuCreateComponent extends DocsTaskDialogBase implements On
   private buildZReportKey(
     warehouseNo: number | null | undefined,
     cashNo: number | null | undefined,
-    zReportNo: number | null | undefined
+    zReportNo: string | number | null | undefined
   ): string | null {
     const resolvedWarehouseNo = this.toSafeNumber(warehouseNo);
     const resolvedCashNo = this.toSafeNumber(cashNo);
-    const resolvedZReportNo = this.toSafeNumber(zReportNo);
+    const resolvedZReportNo = resolveCashSummaryReportNo(zReportNo, false)?.zReportNo ?? 0;
 
     return resolvedWarehouseNo > 0 && resolvedCashNo > 0 && resolvedZReportNo > 0
       ? `${resolvedWarehouseNo}:${resolvedCashNo}:${resolvedZReportNo}`
@@ -2147,7 +2158,7 @@ export class IcmalDokumuCreateComponent extends DocsTaskDialogBase implements On
     const requiredControls: Array<[FormControl<unknown>, string]> = [
       [this.controls.summaryDate, 'Tarih'],
       [this.controls.cashNo, 'Kasa No'],
-      [this.controls.zReportNo, 'Z No'],
+      [this.controls.zReportNo, 'Z / Rapor No'],
       [this.controls.cashierNo, 'Kasiyer'],
       [this.controls.managerNo, 'Duzenleyen'],
       [this.controls.zTotalValue, 'Z Toplami']

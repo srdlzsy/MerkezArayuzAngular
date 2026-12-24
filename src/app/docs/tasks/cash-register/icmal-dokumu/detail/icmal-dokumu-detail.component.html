@@ -4,9 +4,9 @@
       <p class="eyebrow">{{ current.title }}</p>
       <ng-container *ngIf="summary as currentSummary; else genericTitle">
         <h2>{{ warehouseNo() }} / {{ warehouseName() }}</h2>
-        <p class="subtitle">
+        <p class="subtitle report-number">
           {{ formatSummaryDate(currentSummary.summaryDate) }} | Kasa {{ currentSummary.cashNo }} |
-          Z Rapor {{ currentSummary.zReportNo }}
+          Z / Rapor No {{ currentSummary.reportNo ?? currentSummary.zReportNo }}
         </p>
       </ng-container>
       <ng-template #genericTitle>
@@ -110,15 +110,24 @@
             />
           </label>
           <label>
-            <span>Z Rapor No</span>
+            <span>{{ isNewCashRegister() ? 'Z / Rapor No' : 'Z No' }}</span>
             <input
-              type="number"
-              min="0"
-              step="1"
-              inputmode="numeric"
+              *ngIf="isNewCashRegister(); else legacyEditableZReportInput"
+              type="text"
+              maxlength="40"
               [value]="editableZReportNo()"
               (input)="updateEditableZReportNo($any($event.target).value)"
             />
+            <ng-template #legacyEditableZReportInput>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                inputmode="numeric"
+                [value]="editableZReportNo()"
+                (input)="updateEditableZReportNo($any($event.target).value)"
+              />
+            </ng-template>
           </label>
           <label>
             <span>Z Rapor Toplami</span>
@@ -385,8 +394,8 @@
             <dd>{{ currentSummary.cashNo }}</dd>
           </div>
           <div>
-            <dt>Z Rapor No</dt>
-            <dd>{{ currentSummary.zReportNo }}</dd>
+            <dt>Z / Rapor No</dt>
+            <dd class="report-number">{{ currentSummary.reportNo ?? currentSummary.zReportNo }}</dd>
           </div>
           <div>
             <dt>Kasa Cihazi</dt>

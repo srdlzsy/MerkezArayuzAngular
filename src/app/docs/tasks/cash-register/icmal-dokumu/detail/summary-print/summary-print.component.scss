@@ -7,6 +7,10 @@
   font-family: Arial, Helvetica, sans-serif;
 }
 
+.report-number {
+  overflow-wrap: anywhere;
+}
+
 .print-header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(280px, 1.2fr);

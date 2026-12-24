@@ -16,6 +16,7 @@ import type {
   ISummariesDetailsCT,
   UpdateCashSummaryBanknoteLineHttpRequest,
   UpdateCashSummaryDetailLineHttpRequest,
+  UpdateCashSummaryHeaderResponse,
   UpdateCashSummaryGiftCheckLineHttpRequest
 } from '@interfaces';
 
@@ -25,6 +26,7 @@ import { AppConfirmDialogService } from '../../../../../core/ui/app-confirm-dial
 import { DOCS_PAGES } from '../../../../config/docs-pages.config';
 import { DocsContentPage } from '../../../../models/docs.models';
 import { DocsTaskDialogBase } from '../../../core/task-dialog.base';
+import { isPavCashRegister, resolveCashSummaryReportNo } from '../icmal-report-no.helpers';
 import { resolveHttpErrorMessage } from '../../../core/api-error.helpers';
 import {
   currentUserHasPermission,
@@ -142,12 +144,15 @@ export class IcmalDokumuDetailComponent
   protected readonly cashierAndManagerList = signal<ICashier[]>([]);
   protected readonly zTotalValue = signal<number | null>(null);
   protected readonly cashRegisterDetail = signal<ICashRegisterDetails | null>(null);
+  protected readonly isNewCashRegister = computed(() =>
+    isPavCashRegister(this.cashRegisterDetail()?.cashRegisterNo)
+  );
   protected readonly isEditing = signal(false);
   protected readonly isSaving = signal(false);
   protected readonly isDeleting = signal(false);
   protected readonly activeDetailView = signal<DetailView>('card');
   protected readonly activeEditableSection = signal<EditableSection>('header');
-  protected readonly editableZReportNo = signal(0);
+  protected readonly editableZReportNo = signal('');
   protected readonly editableZTotalValue = signal(0);
   protected readonly editableSummaryDate = signal('');
   protected readonly selectedEditablePaymentCategory = signal<EditablePaymentCategory | ''>('');
@@ -471,7 +476,7 @@ export class IcmalDokumuDetailComponent
 
     this.feedback.set(null);
     this.loadEditLookups();
-    this.editableZReportNo.set(this.toSafeNumber(this.summary?.zReportNo));
+    this.editableZReportNo.set(String(this.summary?.reportNo ?? this.summary?.zReportNo ?? ''));
     this.editableZTotalValue.set(this.toSafeNumber(this.zTotalValue()));
     this.editableSummaryDate.set(this.toDateInputValue(this.summary?.summaryDate));
     this.editableDetails.set(this.summariesDetails().map((item) => ({ ...item })));
@@ -493,7 +498,7 @@ export class IcmalDokumuDetailComponent
   }
 
   protected updateEditableZReportNo(value: unknown): void {
-    this.editableZReportNo.set(this.toSafeNumber(value));
+    this.editableZReportNo.set(this.toSafeString(value));
   }
 
   protected updateEditableZTotalValue(value: unknown): void {
@@ -988,15 +993,28 @@ export class IcmalDokumuDetailComponent
       return;
     }
 
+    if (!this.cashRegisterDetail()) {
+      this.feedback.set({
+        tone: 'error',
+        title: 'Kasa bilgisi eksik',
+        message: 'Kasa detayi okunmadan icmal guncellenemez. Detayi yeniden acin.'
+      });
+      return;
+    }
+
     const warehouseNo = this.resolveRequestWarehouseNo();
-    const zReportNo = this.editableZReportNo();
+    const reportNumbers = resolveCashSummaryReportNo(this.editableZReportNo(), this.isNewCashRegister(), {
+      allowLegacyZero: true
+    });
     const zTotalValue = this.editableZTotalValue();
     const summaryDate = this.editableSummaryDate();
-    if (!Number.isInteger(zReportNo) || zReportNo < 0 || zTotalValue < 0 || !summaryDate) {
+    if (!reportNumbers || zTotalValue < 0 || !summaryDate) {
       this.feedback.set({
         tone: 'error',
         title: 'Baslik bilgileri eksik',
-        message: 'Icmal tarihi, Z numarasi ve sifir veya pozitif Z toplami girilmelidir.'
+        message: this.isNewCashRegister()
+          ? 'Icmal tarihi, gecerli Z / Rapor No (en fazla 40 karakter: A-Z, a-z, 0-9, . _ / -) ve sifir veya pozitif Z toplami girilmelidir.'
+          : 'Icmal tarihi, sifir veya pozitif tam sayi Z numarasi ve sifir veya pozitif Z toplami girilmelidir.'
       });
       this.activeEditableSection.set('header');
       return;
@@ -1022,22 +1040,26 @@ export class IcmalDokumuDetailComponent
         summary.documentOrderNo,
         {
           warehouseNo,
-          zReportNo,
+          ...reportNumbers,
           zTotalValue,
           summaryDate
         }
       )
       .pipe(
-        switchMap(() =>
-          this.kasaIslemleriService.updateCashSummaryDetails(
+        switchMap((response: UpdateCashSummaryHeaderResponse) => {
+          summary.zReportNo = response.zReportNo;
+          summary.reportNo = response.reportNo === undefined ? reportNumbers.reportNo : response.reportNo;
+          summary.summaryDate = new Date(`${summaryDate}T00:00:00`);
+          this.zTotalValue.set(response.zTotalValue);
+          return this.kasaIslemleriService.updateCashSummaryDetails(
             summary.documentSerie,
             summary.documentOrderNo,
             {
               warehouseNo,
               details: this.buildEditableDetailsRequest()
             }
-          )
-        ),
+          );
+        }),
         switchMap(() =>
           this.kasaIslemleriService.updateCashSummaryBanknotes(
             summary.documentSerie,
@@ -1063,9 +1085,6 @@ export class IcmalDokumuDetailComponent
       )
       .subscribe({
         next: () => {
-          summary.zReportNo = zReportNo;
-          summary.summaryDate = new Date(`${summaryDate}T00:00:00`);
-          this.zTotalValue.set(zTotalValue);
           this.isEditing.set(false);
           this.scrollDialogToTop();
           this.feedback.set({

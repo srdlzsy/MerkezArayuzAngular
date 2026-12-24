@@ -12,6 +12,7 @@ export interface BankMovementAnalysisItemDto {
   branchNo: number;
   branchName: string;
   zNo: number;
+  reportNo?: string | null;
   date: string;
   cashRegisterNo: string;
   bank: string;

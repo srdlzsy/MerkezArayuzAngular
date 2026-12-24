@@ -100,7 +100,8 @@ export class IcmalDokumuListComponent {
     this.filteredSummaries().reduce((total, item) => total + this.toSafeNumber(item.total), 0)
   );
   protected readonly filteredSummaries = computed(() => {
-    const query = this.searchTerm();
+    const query = this.searchTerm().toLocaleLowerCase('tr-TR');
+    const reportQuery = this.searchTerm().toLowerCase();
 
     if (!query) {
       return this.sortSummaries(this.summaries());
@@ -108,12 +109,12 @@ export class IcmalDokumuListComponent {
 
     return this.sortSummaries(
       this.summaries().filter((summary) =>
+        String(summary.reportNo ?? summary.zReportNo).toLowerCase().includes(reportQuery) ||
         [
           summary.warehouse,
           summary.documentSerie,
           summary.documentOrderNo,
           summary.cashNo,
-          summary.zReportNo,
           summary.cashierNo,
           summary.managerNo,
           summary.total
@@ -158,7 +159,7 @@ export class IcmalDokumuListComponent {
     this.filtersForm.controls.search.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((query: string | null) => {
-        this.searchTerm.set(query?.trim().toLocaleLowerCase('tr-TR') ?? '');
+        this.searchTerm.set(query?.trim() ?? '');
         this.currentPage.set(1);
       });
 
@@ -312,10 +313,11 @@ export class IcmalDokumuListComponent {
     const direction = this.sortDirection() === 'asc' ? 1 : -1;
 
     return [...items].sort((left, right) => {
-      const comparison = this.compareSummaryValues(
-        this.getSummarySortValue(left, key),
-        this.getSummarySortValue(right, key)
-      );
+      const leftValue = this.getSummarySortValue(left, key);
+      const rightValue = this.getSummarySortValue(right, key);
+      const comparison = key === 'zReportNo'
+        ? String(leftValue).localeCompare(String(rightValue), 'en', { numeric: true, sensitivity: 'base' })
+        : this.compareSummaryValues(leftValue, rightValue);
 
       if (comparison !== 0) {
         return comparison * direction;
@@ -334,7 +336,7 @@ export class IcmalDokumuListComponent {
       case 'cashNo':
         return summary.cashNo;
       case 'zReportNo':
-        return summary.zReportNo;
+        return summary.reportNo ?? summary.zReportNo;
       case 'cashierNo':
         return summary.cashierNo;
       case 'total':

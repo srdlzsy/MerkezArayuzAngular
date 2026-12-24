@@ -81,6 +81,18 @@ describe('icmal create browser draft', () => {
     expect(restoredPeople.cashier?.cashierPassword).toBe('');
   });
 
+  it('restores case-preserved PAV identifiers and existing numeric drafts', () => {
+    for (const reportNo of ['Abc-2026/12_24.9', '00042', 1643]) {
+      const source = createForm();
+      source.controls.zReportNo.setValue(reportNo);
+      const payload = JSON.parse(JSON.stringify(createIcmalDraftPayload(source, null, null)));
+      expect(isIcmalDraftMeaningful(payload)).toBeTrue();
+      const target = createForm();
+      restoreIcmalDraftForm(target, payload);
+      expect(target.controls.zReportNo.value).toBe(reportNo);
+    }
+  });
+
   it('resets the draft to a clean form without leaving old rows', () => {
     const form = createForm();
     form.controls.cashNo.setValue(8);
@@ -172,7 +184,7 @@ function createForm(): FormGroup<IcmalCreateControls> {
   return new FormGroup<IcmalCreateControls>({
     cashNo: new FormControl<number | null>(null),
     cashRegisterFiscalNo: new FormControl('', { nonNullable: true }),
-    zReportNo: new FormControl<number | null>(null),
+    zReportNo: new FormControl<string | number | null>(null),
     cashierNo: new FormControl<number | null>(null),
     managerNo: new FormControl<number | null>(null),
     zTotalValue: new FormControl<number | null>(null),

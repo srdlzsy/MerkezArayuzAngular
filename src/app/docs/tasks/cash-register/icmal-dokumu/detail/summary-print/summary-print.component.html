@@ -20,8 +20,8 @@
         <strong>{{ model().summary.documentSerie }} / {{ model().summary.documentOrderNo }}</strong>
       </div>
       <div>
-        <span>Kasa / Z No</span>
-        <strong>{{ model().summary.cashNo }} / {{ model().summary.zReportNo }}</strong>
+        <span>Kasa / Z / Rapor No</span>
+        <strong class="report-number">{{ model().summary.cashNo }} / {{ model().summary.reportNo ?? model().summary.zReportNo }}</strong>
       </div>
       <div>
         <span>Kasiyer</span>

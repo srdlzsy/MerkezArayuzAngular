@@ -201,10 +201,13 @@
             class="field field-z"
             [class.field-invalid]="controls.zReportNo.touched && controls.zReportNo.invalid"
           >
-            <span>Z No</span>
-            <input type="number" formControlName="zReportNo" placeholder="1643" min="1" step="1" inputmode="numeric" (change)="onZReportNoChanged()" />
+            <span>{{ isNewCashRegister() ? 'Z / Rapor No' : 'Z No' }}</span>
+            <input *ngIf="isNewCashRegister(); else legacyZReportInput" type="text" formControlName="zReportNo" placeholder="1643" maxlength="40" (change)="onZReportNoChanged()" />
+            <ng-template #legacyZReportInput>
+              <input type="number" formControlName="zReportNo" placeholder="1643" min="1" step="1" inputmode="numeric" (change)="onZReportNoChanged()" />
+            </ng-template>
             <small class="field-hint" *ngIf="controls.zReportNo.touched && controls.zReportNo.invalid">
-              Gecerli bir Z numarasi gerekli
+              {{ isNewCashRegister() ? 'En fazla 40 karakter: A-Z, a-z, 0-9, . _ / -' : 'Sifirdan buyuk bir tam sayi gerekli' }}
             </small>
           </label>
 
