@@ -402,6 +402,7 @@ export interface WarehouseReturnableProductsResponseDto {
 export interface AcceptWarehouseReceivingHttpRequest {
   warehouseNo?: number;
   allowDiscrepancy: boolean;
+  createDifferenceReturn?: boolean;
   lines: AcceptWarehouseReceivingLineHttpRequest[];
 }
 
@@ -425,6 +426,12 @@ export interface AcceptWarehouseReceivingResponse {
   totalExcessQuantity: number;
   hasDiscrepancy: boolean;
   differenceResolutionStatus: string;
+  differenceReturn?: {
+    status: 'completed' | 'pending';
+    documentSerie?: string;
+    documentOrderNo?: number;
+    message?: string;
+  } | null;
   writeConnectionName: string;
   lines: AcceptWarehouseReceivingLineResultDto[];
 }
@@ -469,6 +476,9 @@ export interface GoodsAcceptanceDifferenceDto {
   receivedQuantity: number;
   differenceQuantity: number;
   differenceType: string;
+  differenceResolutionStatus?: 'open' | 'return-created' | 'return-pending';
+  returnDocumentSerie?: string | null;
+  returnDocumentOrderNo?: number | null;
   description: string;
 }
 

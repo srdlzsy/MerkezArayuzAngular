@@ -166,6 +166,17 @@ export class MalKabulIslemleriService extends BaseApiService {
     );
   }
 
+  retryWarehouseReceivingDifferenceReturn(
+    documentSerie: string,
+    documentOrderNo: number,
+    warehouseNo: number
+  ): Observable<IFurpaAcceptWarehouseReceivingResponseApiDto> {
+    return this.postWithQuery<IFurpaAcceptWarehouseReceivingResponseApiDto>(
+      `mal-kabul-islemleri/depo-mal-kabulleri/${encodeURIComponent(documentSerie)}/${documentOrderNo}/fark-iadesi/yeniden-dene`,
+      { warehouseNo }
+    );
+  }
+
   listGoodsAcceptanceDifferences(
     request: IFurpaGoodsAcceptanceDifferenceListQueryApiDto
   ): Observable<IFurpaGoodsAcceptanceDifferenceApiDto[]> {

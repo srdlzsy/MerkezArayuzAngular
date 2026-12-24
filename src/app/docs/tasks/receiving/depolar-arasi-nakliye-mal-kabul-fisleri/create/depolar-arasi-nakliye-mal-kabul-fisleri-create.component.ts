@@ -16,6 +16,7 @@ import type {
   IFurpaWarehouseReceiptItemApiDto
 } from '@interfaces';
 import { Observable, finalize } from 'rxjs';
+import { pendingWarehouseAcceptanceMatches, sameWarehouseAcceptanceSource, warehouseAcceptanceNeedsRetry, warehouseAcceptanceQuantityValidators, warehouseAcceptanceReferenceMatches } from './warehouse-acceptance-return.helpers';
 
 import { MalKabulIslemleriService } from '../../../../../core/api/module-services/mal-kabul-islemleri.service';
 import { AuthService } from '../../../../../core/auth/services/auth.service';
@@ -27,6 +28,7 @@ import { resolveHttpErrorMessage } from '../../../core/api-error.helpers';
 import {
   buildAllWarehousesPermissionCode,
   currentUserCanUseAllWarehouses,
+  currentUserHasPermission,
   formatCurrentWarehouseLabel,
   getCurrentWarehouseNo,
   toPositiveWarehouseNo
@@ -70,6 +72,8 @@ interface DepoMalKabulDraftPayload {
     lines: KabulLineDraftValue[];
   };
   activeReceipt: IFurpaWarehouseReceiptDetailApiDto | null;
+  pendingRequest?: IFurpaWarehouseReceiptAcceptanceRequestApiDto | null;
+  pendingMessage?: string;
 }
 
 @Component({
@@ -98,11 +102,18 @@ export class DepolarArasiNakliyeMalKabulFisleriCreateComponent extends DocsTaskD
   protected readonly submitting = signal(false);
   protected readonly loadError = signal('');
   protected readonly submitError = signal('');
+  protected readonly pendingRequest = signal<IFurpaWarehouseReceiptAcceptanceRequestApiDto | null>(null);
+  protected readonly pendingMessage = signal('');
+  protected readonly canAccept = computed(() => currentUserHasPermission(this.authService.currentUser(), 'mal-kabul-islemleri.depo-mal-kabulleri.update'));
+  private readonly formRevision = signal(0);
+  private restoreSnapshot: DepoMalKabulDraftPayload | null = null;
   protected readonly activeReceipt = signal<IFurpaWarehouseReceiptDetailApiDto | null>(null);
   protected readonly canSubmitReceipt = computed(() => {
+    this.formRevision();
     const receipt = this.activeReceipt();
 
-    return !!receipt && this.kalemCount() > 0 && !this.receiptAcceptanceBlockedReason();
+    return this.canAccept() && !!receipt && this.kalemCount() > 0 && this.isLoadedReferenceCurrent(receipt) &&
+      !this.receiptAcceptanceBlockedReason() && (!!this.pendingRequest() || this.form.valid);
   });
 
   protected readonly controls = {
@@ -124,6 +135,7 @@ export class DepolarArasiNakliyeMalKabulFisleriCreateComponent extends DocsTaskD
 
   constructor() {
     super();
+    this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.formRevision.update(value => value + 1));
 
     const seri = this.data?.seri;
     const sira = this.data?.sira;
@@ -150,9 +162,11 @@ export class DepolarArasiNakliyeMalKabulFisleriCreateComponent extends DocsTaskD
       moduleCode: 'receiving',
       operationCode: 'depolar-arasi-nakliye-mal-kabul.create',
       changes$: this.form.valueChanges,
-      capture: () => ({
+      capture: () => this.restoreSnapshot ?? ({
         form: this.form.getRawValue(),
-        activeReceipt: this.activeReceipt()
+        activeReceipt: this.activeReceipt(),
+        pendingRequest: this.pendingRequest(),
+        pendingMessage: this.pendingMessage()
       }),
       restore: (payload) => this.restoreBrowserDraft(payload),
       reset: () => this.resetBrowserDraftForm(),
@@ -172,11 +186,16 @@ export class DepolarArasiNakliyeMalKabulFisleriCreateComponent extends DocsTaskD
   protected get lines(): FormArray<KabulKalemFormGroup> {
     return this.controls.lines;
   }
+  protected override openBrowserDraft(id: string): void { if (!this.submitting()) super.openBrowserDraft(id); }
+  protected override deleteBrowserDraft(id: string): void { if (!this.submitting()) super.deleteBrowserDraft(id); }
+  protected override startNewBrowserDraft(): void { if (!this.submitting()) super.startNewBrowserDraft(); }
+  protected override close(result?: unknown): void { if (!this.submitting() || result) super.close(result); }
 
   protected loadReceiptDetail(): void {
-    if (this.loadingDetail()) {
+    if (this.loadingDetail() || this.submitting() || this.pendingRequest()) {
       return;
     }
+    if (this.restoreSnapshot) { this.restoreBrowserDraft(this.restoreSnapshot); return; }
 
     this.loadError.set('');
     this.submitError.set('');
@@ -212,6 +231,10 @@ export class DepolarArasiNakliyeMalKabulFisleriCreateComponent extends DocsTaskD
             return;
           }
 
+          if (!this.isLoadedReferenceCurrent(receipt)) {
+            this.loadError.set('Evrak veya kabul deposu değişti. Evrakı yeniden getirin.');
+            return;
+          }
           this.activeReceipt.set(receipt);
           this.controls.allowDiscrepancy.setValue(false, { emitEvent: false });
           this.populateLines(receipt.items ?? []);
@@ -236,6 +259,10 @@ export class DepolarArasiNakliyeMalKabulFisleriCreateComponent extends DocsTaskD
     this.submitError.set('');
 
     const receipt = this.activeReceipt();
+    if (!this.canAccept()) {
+      this.submitError.set('Mal kabul için update yetkisi gerekiyor.');
+      return;
+    }
 
     if (!receipt) {
       this.submitError.set('Once kabul edecegin evraki getir.');
@@ -253,7 +280,7 @@ export class DepolarArasiNakliyeMalKabulFisleriCreateComponent extends DocsTaskD
       return;
     }
 
-    if (this.form.invalid) {
+    if (!this.pendingRequest() && this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
@@ -263,20 +290,27 @@ export class DepolarArasiNakliyeMalKabulFisleriCreateComponent extends DocsTaskD
       return;
     }
 
-    if (this.hasDiscrepancy() && !this.controls.allowDiscrepancy.value) {
+    if (!this.pendingRequest() && this.hasDiscrepancy() && !this.controls.allowDiscrepancy.value) {
       this.submitError.set(
-        'Eksik veya fazla kabul edilen satirlar var. Devam etmek icin farki kaydetmeye izin ver secenegini ac.'
+        receipt.header.isReturn ? 'Farklı miktarla kabul için onay gerekiyor.' : 'Eksik miktarlar için otomatik fark iadesini onaylayın.'
       );
       return;
     }
 
     const requestId = ++this.submitRequestId;
+    const isPendingRetry = !!this.pendingRequest();
+    const request = this.pendingRequest() ? structuredClone(this.pendingRequest()!) : this.buildRequest();
+    const hadMissing = request.lines.some(line => line.receivedQuantity < (receipt.items.find(item => item.movementGuid === line.movementGuid)?.quantity ?? 0));
+    this.pendingRequest.set(structuredClone(request));
+    this.pendingMessage.set('İşlemin sonucu bekleniyor. Miktarlar aynı istek için korunuyor.');
+    this.form.disable({ emitEvent: false });
+    if (!this.saveBrowserDraftNow()) return;
     this.submitting.set(true);
 
     this.acceptReceiptRequest(
       receipt.header.documentSerie,
       receipt.header.documentOrderNo,
-      this.buildRequest()
+      request
     )
       .pipe(
         takeUntilDestroyed(this.destroyRef),
@@ -288,6 +322,13 @@ export class DepolarArasiNakliyeMalKabulFisleriCreateComponent extends DocsTaskD
             return;
           }
 
+          if (result.documentSerie !== receipt.header.documentSerie || result.documentOrderNo !== receipt.header.documentOrderNo || result.warehouseNo !== request.warehouseNo || warehouseAcceptanceNeedsRetry(result, request, hadMissing)) {
+            this.pendingRequest.set(structuredClone(request));
+            this.pendingMessage.set(`${result.differenceReturn?.message || 'Fark iadesi sonucu henüz doğrulanmadı.'} Aynı isteği yeniden deneyin.`);
+            this.form.disable({ emitEvent: false });
+            this.saveBrowserDraftNow();
+            return;
+          }
           this.completeBrowserDraft();
           this.close({ created: true, accepted: true, result });
         },
@@ -299,6 +340,14 @@ export class DepolarArasiNakliyeMalKabulFisleriCreateComponent extends DocsTaskD
           this.submitError.set(
             this.resolveErrorMessage(error, 'Mal kabul islemi tamamlanirken bir hata olustu.')
           );
+          if (!isPendingRetry && (error.status === 400 || error.status === 422)) {
+            this.pendingRequest.set(null);
+            this.pendingMessage.set('');
+            this.form.enable({ emitEvent: false });
+          } else {
+            this.pendingMessage.set('İşlemin sonucu doğrulanamadı. Miktarlar korunuyor; aynı isteği yeniden deneyin.');
+          }
+          this.saveBrowserDraftNow();
         }
       });
   }
@@ -334,6 +383,9 @@ export class DepolarArasiNakliyeMalKabulFisleriCreateComponent extends DocsTaskD
 
     if (!this.isSourceEDespatchSent(receipt.header)) {
       return 'Kabul icin gonderen taraf e-irsaliyesi zorunludur. Once giden sevk veya iade e-irsaliyeye donusturulmeli.';
+    }
+    if (!receipt.header.isReturn && receipt.items.some(item => item.unitPointer > 1)) {
+      return 'Bu evrak ikincil birimli satır içeriyor. Otomatik fark iadesi için temel birimli evrak gerekir; kabul yapılmadı.';
     }
 
     return '';
@@ -429,7 +481,7 @@ export class DepolarArasiNakliyeMalKabulFisleriCreateComponent extends DocsTaskD
       unitName: new FormControl(kalem.unitName?.trim() ?? '', { nonNullable: true }),
       shippedQuantity: new FormControl(shippedQuantity),
       receivedQuantity: new FormControl(shippedQuantity, {
-        validators: [Validators.required, Validators.min(0)]
+        validators: warehouseAcceptanceQuantityValidators(shippedQuantity, !this.activeReceipt()!.header.isReturn)
       }),
       description: new FormControl(kalem.description?.trim() ?? '', { nonNullable: true }),
       warehouseOrderNo: new FormControl(kalem.warehouseOrderNo?.trim() ?? '', { nonNullable: true })
@@ -437,21 +489,10 @@ export class DepolarArasiNakliyeMalKabulFisleriCreateComponent extends DocsTaskD
   }
 
   private createLineFormGroupFromValue(value: KabulLineDraftValue): KabulKalemFormGroup {
-    return new FormGroup({
-      movementGuid: new FormControl(value.movementGuid ?? '', {
-        nonNullable: true,
-        validators: [Validators.required]
-      }),
-      stockCode: new FormControl(value.stockCode ?? '', { nonNullable: true }),
-      stockName: new FormControl(value.stockName ?? '', { nonNullable: true }),
-      unitName: new FormControl(value.unitName ?? '', { nonNullable: true }),
-      shippedQuantity: new FormControl<number | null>(value.shippedQuantity ?? 0),
-      receivedQuantity: new FormControl<number | null>(value.receivedQuantity ?? 0, {
-        validators: [Validators.required, Validators.min(0)]
-      }),
-      description: new FormControl(value.description ?? '', { nonNullable: true }),
-      warehouseOrderNo: new FormControl(value.warehouseOrderNo ?? '', { nonNullable: true })
-    });
+    const source = this.activeReceipt()!.items.find(item => item.movementGuid === value.movementGuid)!;
+    const line = this.createLineFormGroup(source);
+    line.controls.receivedQuantity.setValue(value.receivedQuantity ?? null, { emitEvent: false });
+    return line;
   }
 
   private restoreBrowserDraft(payload: DepoMalKabulDraftPayload): void {
@@ -460,17 +501,61 @@ export class DepolarArasiNakliyeMalKabulFisleriCreateComponent extends DocsTaskD
     }
 
     const { lines, ...header } = payload.form;
+    const warehouseNo = this.isAdminUser() ? toPositiveWarehouseNo(header.adminWarehouseNo) ?? getCurrentWarehouseNo(this.authService.currentUser()) : getCurrentWarehouseNo(this.authService.currentUser());
+    if (payload.activeReceipt && !warehouseAcceptanceReferenceMatches(payload.activeReceipt, header.seri, header.sira, warehouseNo ?? undefined)) throw new Error('Taslak evrak veya depo referansı uyuşmuyor.');
+    if (!payload.activeReceipt && (lines.length || payload.pendingRequest)) throw new Error('Taslağın kaynak evrakı eksik.');
+    this.restoreSnapshot = structuredClone(payload);
+    const requestId = ++this.detailRequestId;
+    this.loadingDetail.set(false);
+    this.pendingRequest.set(null); this.pendingMessage.set('');
+    this.form.enable({ emitEvent: false });
     this.lines.clear({ emitEvent: false });
     this.form.patchValue(header, { emitEvent: false });
-    lines.forEach((line) =>
-      this.lines.push(this.createLineFormGroupFromValue(line), { emitEvent: false })
-    );
-    this.activeReceipt.set(payload.activeReceipt ?? null);
+    this.activeReceipt.set(null);
+    this.formRevision.update(value => value + 1);
     this.loadError.set('');
     this.submitError.set('');
+    if (!payload.activeReceipt) { this.restoreSnapshot = null; return; }
+    const original = payload.activeReceipt;
+    const applyReceipt = (receipt: IFurpaWarehouseReceiptDetailApiDto): void => {
+        if (requestId !== this.detailRequestId) return;
+        const source = new Map(receipt.items.map(item => [item.movementGuid, item]));
+        const savedRowsMatch = lines.length === source.size && new Set(lines.map(line => line.movementGuid)).size === source.size && lines.every(line => {
+          const item = source.get(line.movementGuid);
+          return item && item.stockCode === line.stockCode && item.quantity === line.shippedQuantity && item.unitName === line.unitName;
+        });
+        if (!this.isLoadedReferenceCurrent(receipt) || !sameWarehouseAcceptanceSource(original, receipt) || !savedRowsMatch ||
+          payload.pendingRequest && !pendingWarehouseAcceptanceMatches(payload.pendingRequest, receipt, lines)) {
+          this.loadError.set('Taslak evrakı veya satırları doğrulanamadı. Taslak korunuyor; evrakı ve fark raporunu kontrol edin.'); return;
+        }
+        this.form.enable({ emitEvent: false });
+        this.activeReceipt.set(receipt);
+        lines.forEach(line => this.lines.push(this.createLineFormGroupFromValue(line), { emitEvent: false }));
+        if (payload.pendingRequest) {
+          this.pendingRequest.set(structuredClone(payload.pendingRequest));
+          this.pendingMessage.set(payload.pendingMessage || 'Fark iadesi bekliyor. Aynı isteği yeniden deneyin.');
+          this.form.disable({ emitEvent: false });
+        }
+        this.restoreSnapshot = null;
+        this.formRevision.update(value => value + 1);
+    };
+    if (payload.pendingRequest) { applyReceipt(original); return; }
+    this.form.disable({ emitEvent: false });
+    this.loadingDetail.set(true);
+    this.loadReceiptDetailRequest(header.seri, header.sira!).pipe(
+      takeUntilDestroyed(this.destroyRef), finalize(() => { if (requestId === this.detailRequestId) this.loadingDetail.set(false); })
+    ).subscribe({
+      next: applyReceipt,
+      error: (error: HttpErrorResponse) => { if (requestId === this.detailRequestId) this.loadError.set(this.resolveErrorMessage(error, 'Taslak evrakı doğrulanamadı.')); }
+    });
   }
 
   private resetBrowserDraftForm(): void {
+    this.restoreSnapshot = null;
+    this.detailRequestId++;
+    this.loadingDetail.set(false);
+    this.pendingRequest.set(null); this.pendingMessage.set('');
+    this.form.enable({ emitEvent: false });
     this.lines.clear({ emitEvent: false });
     this.form.reset(
       {
@@ -484,6 +569,7 @@ export class DepolarArasiNakliyeMalKabulFisleriCreateComponent extends DocsTaskD
     this.activeReceipt.set(null);
     this.loadError.set('');
     this.submitError.set('');
+    this.formRevision.update(value => value + 1);
   }
 
   private buildRequest(): IFurpaWarehouseReceiptAcceptanceRequestApiDto {
@@ -492,6 +578,7 @@ export class DepolarArasiNakliyeMalKabulFisleriCreateComponent extends DocsTaskD
     return {
       warehouseNo: this.resolveRequestWarehouseNo(),
       allowDiscrepancy: rawValue.allowDiscrepancy,
+      createDifferenceReturn: !this.activeReceipt()!.header.isReturn,
       lines: rawValue.lines.map((line) => ({
         movementGuid: line.movementGuid.trim(),
         receivedQuantity: this.normalizeNumber(line.receivedQuantity)
@@ -500,10 +587,7 @@ export class DepolarArasiNakliyeMalKabulFisleriCreateComponent extends DocsTaskD
   }
 
   private isLoadedReferenceCurrent(receipt: IFurpaWarehouseReceiptDetailApiDto): boolean {
-    return (
-      this.normalizeSerie(this.controls.seri.value) === this.normalizeSerie(receipt.header.documentSerie) &&
-      Number(this.controls.sira.value ?? Number.NaN) === receipt.header.documentOrderNo
-    );
+    return warehouseAcceptanceReferenceMatches(receipt, this.controls.seri.value, this.controls.sira.value, this.resolveRequestWarehouseNo());
   }
 
   private normalizeSerie(value: string): string {

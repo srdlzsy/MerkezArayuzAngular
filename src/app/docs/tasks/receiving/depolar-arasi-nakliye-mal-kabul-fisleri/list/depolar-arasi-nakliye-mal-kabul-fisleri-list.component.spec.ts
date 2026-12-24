@@ -28,9 +28,11 @@ describe('warehouse receipts without acceptance permission', () => {
   let print: { print: jasmine.Spy };
   let html: { offer: jasmine.Spy };
   let component: any;
+  const user = signal({ depoNo: 120, depoIsmi: 'YUNUSELI', sorumluluklar: [], permissions: ['mal-kabul-islemleri.depo-mal-kabulleri.list'] });
 
   beforeEach(() => {
     sessionStorage.clear();
+    user.update(value => ({ ...value, permissions: ['mal-kabul-islemleri.depo-mal-kabulleri.list'] }));
     api = jasmine.createSpyObj('receiving', [
       'getDepolarArasiNakliyeMalKabulFisleri', 'getWarehouseReceiptEDespatchPdf',
       'getWarehouseReceiptEDespatchHtml', 'acceptWarehouseReceipt'
@@ -48,10 +50,7 @@ describe('warehouse receipts without acceptance permission', () => {
         { provide: Dialog, useValue: dialog },
         { provide: PdfPrintService, useValue: print },
         { provide: DocumentHtmlPreviewService, useValue: html },
-        { provide: AuthService, useValue: { currentUser: signal({
-          depoNo: 120, depoIsmi: 'YUNUSELI', sorumluluklar: [],
-          permissions: ['mal-kabul-islemleri.depo-mal-kabulleri.list']
-        }) } },
+        { provide: AuthService, useValue: { currentUser: user } },
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({}) } } },
         { provide: SafeCreateRecoveryService, useValue: { getOperationCode: () => null, recover: () => null } }
       ]
@@ -62,6 +61,23 @@ describe('warehouse receipts without acceptance permission', () => {
   it('offers PDF and print, but not acceptance, with only list permission', () => {
     expect(component.getAdditionalRowActions().map((action: { key: string }) => action.key))
       .toEqual(['show-pdf', 'print-pdf']);
+  });
+
+  it('allows acceptance toolbar and row action with update permission only', () => {
+    user.update(value => ({ ...value, permissions: ['mal-kabul-islemleri.depo-mal-kabulleri.update'] }));
+    expect(component.canOpenCreate()).toBeTrue();
+    expect(component.getAdditionalRowActions().map((action: { key: string }) => action.key)).toContain('accept-receipt');
+    component.handleAdditionalRowAction({ actionKey: 'accept-receipt', row });
+    expect(dialog.open).toHaveBeenCalled();
+  });
+
+  it('does not treat create permission as acceptance permission', () => {
+    user.update(value => ({ ...value, permissions: ['mal-kabul-islemleri.depo-mal-kabulleri.create'] }));
+    expect(component.canOpenCreate()).toBeFalse();
+    expect(component.getAdditionalRowActions().map((action: { key: string }) => action.key)).not.toContain('accept-receipt');
+    component.handleAdditionalRowAction({ actionKey: 'accept-receipt', row });
+    expect(dialog.open).not.toHaveBeenCalled();
+    expect(component.getCreateButtonTitle()).toContain('.update');
   });
 
   it('opens the source PDF through target warehouse 120, not source warehouse 50', () => {

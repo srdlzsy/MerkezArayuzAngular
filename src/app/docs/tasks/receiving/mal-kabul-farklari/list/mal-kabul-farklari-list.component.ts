@@ -1,17 +1,25 @@
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize } from 'rxjs';
 import type {
   IFurpaGoodsAcceptanceDifferenceApiDto,
-  IFurpaGoodsAcceptanceDifferenceScopeApiDto
+  IFurpaGoodsAcceptanceDifferenceScopeApiDto,
+  IFurpaWarehouseReceiptAcceptanceResponseApiDto
 } from '@interfaces';
 
 import { MalKabulIslemleriService } from '../../../../../core/api/module-services/mal-kabul-islemleri.service';
+import { AuthService } from '../../../../../core/auth/services/auth.service';
 import { DOCS_PAGES } from '../../../../config/docs-pages.config';
 import { DocsContentPage } from '../../../../models/docs.models';
 import { ApiListTableComponent } from '../../../core/api-list-table/api-list-table.component';
 import { MAL_KABUL_FARKLARI_LIST_COLUMNS } from '../../../core/api-list-table/api-list-table-column-presets';
 import { ApiTaskListPageBase } from '../../../core/api-list-page/api-task-list-page.base';
 import { MalKabulFarklariDetailComponent } from '../detail/mal-kabul-farklari-detail.component';
+import type { ApiListTableActionEvent, ApiListTableColumn, ApiListTableRowAction } from '../../../core/api-list-table/api-list-table.types';
+import { resolveHttpErrorMessage } from '../../../core/api-error.helpers';
+import { canRetryWarehouseDifference, warehouseDifferenceReturnDocument, warehouseDifferenceStatus } from './warehouse-difference-return.helpers';
 
 interface ScopeOption {
   value: IFurpaGoodsAcceptanceDifferenceScopeApiDto;
@@ -31,7 +39,11 @@ export class MalKabulFarklariListComponent extends ApiTaskListPageBase<
   IFurpaGoodsAcceptanceDifferenceApiDto
 > {
   protected readonly page: DocsContentPage = DOCS_PAGES['mal-kabul-farklari'];
-  protected readonly tableColumns = MAL_KABUL_FARKLARI_LIST_COLUMNS;
+  protected readonly tableColumns: readonly ApiListTableColumn<IFurpaGoodsAcceptanceDifferenceApiDto>[] = [
+    { key: 'differenceResolutionStatus', label: 'Çözüm Durumu', type: 'status', mobilePriority: 'primary', allowWrap: true, tableWidth: '130px', resolveValue: warehouseDifferenceStatus },
+    ...MAL_KABUL_FARKLARI_LIST_COLUMNS,
+    { key: 'returnDocument', label: 'Fark İadesi', allowWrap: true, tableWidth: '120px', resolveValue: warehouseDifferenceReturnDocument }
+  ];
   protected readonly detailComponent = MalKabulFarklariDetailComponent;
   protected readonly createComponent = MalKabulFarklariDetailComponent;
   protected override readonly canCreate = false;
@@ -66,6 +78,36 @@ export class MalKabulFarklariListComponent extends ApiTaskListPageBase<
   });
 
   private readonly malKabulIslemleriService = inject(MalKabulIslemleriService);
+  private readonly differenceAuth = inject(AuthService);
+  protected readonly returnFeedback = signal('');
+
+  protected override getAdditionalRowActions(): readonly ApiListTableRowAction<IFurpaGoodsAcceptanceDifferenceApiDto>[] {
+    return [{ key: 'retry-difference-return', label: 'İadeyi Yeniden Dene', tone: 'primary',
+      isVisible: row => canRetryWarehouseDifference(this.differenceAuth.currentUser(), row),
+      isDisabled: () => !!this.activityMessage() || this.isLoading() }];
+  }
+
+  protected override handleAdditionalRowAction(event: ApiListTableActionEvent<IFurpaGoodsAcceptanceDifferenceApiDto>): void {
+    const row = event.row;
+    if (event.actionKey !== 'retry-difference-return' || this.activityMessage() || this.isLoading() || !canRetryWarehouseDifference(this.differenceAuth.currentUser(), row)) return;
+    this.returnFeedback.set('');
+    this.errorMessage.set(null);
+    this.activityMessage.set('Fark iadesi yeniden deneniyor.');
+    this.malKabulIslemleriService.retryWarehouseReceivingDifferenceReturn(row.documentSerie, row.documentOrderNo, row.targetWarehouseNo)
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.activityMessage.set(null)))
+      .subscribe({
+        next: (result: IFurpaWarehouseReceiptAcceptanceResponseApiDto) => {
+          const sameDocument = result.documentSerie === row.documentSerie && result.documentOrderNo === row.documentOrderNo && result.warehouseNo === row.targetWarehouseNo;
+          const completed = result.differenceReturn?.status !== 'pending' && result.differenceResolutionStatus !== 'return-pending' &&
+            (result.differenceReturn?.status === 'completed' || result.differenceResolutionStatus === 'return-created');
+          if (sameDocument && completed) {
+            this.returnFeedback.set(result.differenceReturn?.message || 'Fark iadesi oluşturuldu.');
+            this.loadRows();
+          } else this.returnFeedback.set(result.differenceReturn?.message || 'Fark iadesi henüz tamamlanmadı. Yeniden denenebilir.');
+        },
+        error: (error: HttpErrorResponse) => this.errorMessage.set(resolveHttpErrorMessage(error, 'Fark iadesi yeniden denenemedi.'))
+      });
+  }
 
   protected override fetchRows(zamanlama: string, warehouseNo?: number) {
     return this.malKabulIslemleriService.getMalKabulFarklari(zamanlama, this.scope(), warehouseNo);

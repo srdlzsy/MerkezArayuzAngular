@@ -64,10 +64,18 @@ export class DepolarArasiNakliyeMalKabulFisleriListComponent extends ApiTaskList
     return 'Kabul Et';
   }
 
+  protected override hasTaskActionPermission(action: string): boolean {
+    return super.hasTaskActionPermission(action === 'create' ? 'update' : action);
+  }
+
+  protected override getCreateButtonTitle(): string {
+    return this.canOpenCreate() ? 'Kabul Et' : 'Mal kabul için mal-kabul-islemleri.depo-mal-kabulleri.update yetkisi gerekiyor.';
+  }
+
   protected override getAdditionalRowActions(): readonly ApiListTableRowAction<IFurpaWarehouseReceiptListItemApiDto>[] {
     return this.getPdfLoadingRowActions([
       ...DOCUMENT_ACTIONS,
-      ...(this.hasTaskActionPermission('create') ? ROW_ACTIONS : [])
+      ...(this.hasTaskActionPermission('update') ? ROW_ACTIONS : [])
     ]);
   }
 
@@ -83,8 +91,8 @@ export class DepolarArasiNakliyeMalKabulFisleriListComponent extends ApiTaskList
       return;
     }
 
-    if (!this.hasTaskActionPermission('create')) {
-      this.errorMessage.set('Bu mal kabul fisini kabul etmek icin create yetkisi gerekiyor.');
+    if (!this.hasTaskActionPermission('update')) {
+      this.errorMessage.set('Bu mal kabul fisini kabul etmek icin update yetkisi gerekiyor.');
       return;
     }
 

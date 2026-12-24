@@ -9,14 +9,14 @@
     </div>
 
     <div class="header-actions">
-      <button type="button" class="ghost-button" (click)="close()">Kapat</button>
+      <button type="button" class="ghost-button" [disabled]="submitting()" (click)="close()">Kapat</button>
       <button
         type="submit"
         class="primary-button"
         form="depolar-arasi-nakliye-mal-kabul-form"
         [disabled]="submitting() || loadingDetail() || !canSubmitReceipt()"
       >
-        {{ submitting() ? 'Kabul Ediliyor...' : 'Kabul Et' }}
+        {{ submitting() ? 'Kabul Ediliyor...' : pendingRequest() ? 'Aynı İsteği Yeniden Dene' : 'Kabul Et' }}
       </button>
     </div>
   </header>
@@ -30,6 +30,7 @@
     >
       <div class="feedback feedback-error" *ngIf="loadError()">{{ loadError() }}</div>
       <div class="feedback feedback-error" *ngIf="submitError()">{{ submitError() }}</div>
+      <div class="warning-card" role="status" *ngIf="pendingMessage()">{{ pendingMessage() }}</div>
       <app-browser-create-draft-bar
         [records]="browserDrafts()"
         [moduleDraftCount]="browserDraftModuleCount()"
@@ -58,7 +59,7 @@
         <div class="reference-grid">
           <label class="field">
             <span>Seri *</span>
-            <input type="text" formControlName="seri" placeholder="Orn. F110" />
+            <input type="text" formControlName="seri" [readOnly]="submitting()" placeholder="Orn. F110" />
             <small class="field-error" *ngIf="controls.seri.invalid && controls.seri.touched">
               Seri zorunlu
             </small>
@@ -66,7 +67,7 @@
 
           <label class="field">
             <span>Sira *</span>
-            <input type="number" min="0" step="1" formControlName="sira" placeholder="Orn. 3694" />
+            <input type="number" min="0" step="1" formControlName="sira" [readOnly]="submitting()" placeholder="Orn. 3694" />
             <small class="field-error" *ngIf="controls.sira.invalid && controls.sira.touched">
               Gecerli bir sira gir
             </small>
@@ -74,11 +75,11 @@
 
           <label class="field" *ngIf="isAdminUser()">
             <span>Depo No</span>
-            <input type="number" min="1" formControlName="adminWarehouseNo" placeholder="Aktif depo" />
+            <input type="number" min="1" formControlName="adminWarehouseNo" [readOnly]="submitting()" placeholder="Aktif depo" />
             <small class="helper-inline">Bos kalirsa {{ currentWarehouseLabel() }} kullanilir.</small>
           </label>
 
-          <button type="button" class="secondary-button fetch-button" [disabled]="loadingDetail()" (click)="loadReceiptDetail()">
+          <button type="button" class="secondary-button fetch-button" [disabled]="loadingDetail() || submitting() || !!pendingRequest()" (click)="loadReceiptDetail()">
             {{ loadingDetail() ? 'Evrak Yukleniyor...' : 'Evraki Getir' }}
           </button>
         </div>
@@ -122,17 +123,17 @@
 
           <article class="summary-card">
             <span class="summary-label">Durum</span>
-            <strong>{{ receipt.header.shippingState === 1 ? 'Tamamlandi' : 'Bekliyor' }}</strong>
+            <strong>{{ pendingRequest() ? 'İşlem Sonucu Bekliyor' : receipt.header.shippingState === 1 ? 'Tamamlandi' : 'Bekliyor' }}</strong>
           </article>
         </div>
 
         <label class="checkbox-row">
           <input type="checkbox" formControlName="allowDiscrepancy" />
-          <span>Eksik veya fazla kabul varsa farki sth_FormulMiktar uzerinde kaydetmeye izin ver</span>
+          <span>{{ receipt.header.isReturn ? 'Farklı miktarla kabul et' : 'Eksik miktarlar için otomatik iade oluştur' }}</span>
         </label>
 
         <article class="warning-card" *ngIf="hasDiscrepancy() && !controls.allowDiscrepancy.value">
-          Sevk miktari ile kabul miktari farkli satirlar var. Devam etmek icin ustteki secenegi acman gerekir.
+          {{ receipt.header.isReturn ? 'Farklı miktarla kabul için onay gerekiyor.' : 'Eksik miktarlar için otomatik iadeyi onaylayın.' }}
         </article>
 
         <article class="warning-card" *ngIf="receiptAcceptanceBlockedReason() as blockedReason">
@@ -191,10 +192,12 @@
                 [attr.step]="getQuantityStep(line)"
                 [attr.inputmode]="getQuantityInputMode(line)"
                 formControlName="receivedQuantity"
+                [readOnly]="submitting() || !!pendingRequest()"
+                [attr.max]="activeReceipt()?.header?.isReturn ? null : line.controls.shippedQuantity.value"
                 [class.error]="line.controls.receivedQuantity.invalid && line.controls.receivedQuantity.touched"
               />
               <small class="field-error" *ngIf="line.controls.receivedQuantity.invalid && line.controls.receivedQuantity.touched">
-                Gecerli miktar gir
+                {{ activeReceipt()?.header?.isReturn ? 'Geçerli miktar girin' : '0 ile sevk miktarı arasında girin' }}
               </small>
             </div>
 

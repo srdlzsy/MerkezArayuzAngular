@@ -481,6 +481,7 @@ export class ApiListTableComponent<Row extends object = object> {
   }
 
   protected getActionIcon(label: string, key = ''): string {
+    if (key === 'retry-difference-return') return 'fa-rotate-right';
     const value = `${key} ${label}`.toLocaleLowerCase('tr-TR');
 
     if (value.includes('delete') || value.includes('sil')) {

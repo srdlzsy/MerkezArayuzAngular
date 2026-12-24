@@ -88,9 +88,12 @@
       [columns]="tableColumns"
       [fitToWidth]="true"
       [actionLabel]="actionLabel"
+      [additionalActions]="getAdditionalRowActions()"
       [filterPlaceholder]="getTableFilterPlaceholder()"
       (rowAction)="openDetail($event)"
+      (additionalRowAction)="handleAdditionalRowAction($event)"
     ></app-api-list-table>
+    <p role="status" *ngIf="activityMessage() || returnFeedback()">{{ activityMessage() || returnFeedback() }}</p>
 
     <article class="state-card" *ngIf="!isLoading() && !errorMessage() && !rows().length">
       <h3>{{ getEmptyTitle() }}</h3>

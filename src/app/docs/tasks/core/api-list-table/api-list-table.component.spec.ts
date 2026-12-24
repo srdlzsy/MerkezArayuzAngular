@@ -31,6 +31,12 @@ interface TableTestAccess {
 }
 
 describe('ApiListTableComponent', () => {
+  it('distinguishes difference-return retries from read-only preview actions', () => {
+    const component = createComponent() as unknown as { getActionIcon(label: string, key: string): string };
+    expect(component.getActionIcon('Iadeyi Yeniden Dene', 'retry-difference-return')).toBe('fa-rotate-right');
+    expect(component.getActionIcon('Detay', '')).toBe('fa-eye');
+  });
+
   const rows: TestRow[] = [
     { id: 1, name: 'Zeytin', amount: 3 },
     { id: 2, name: 'Armut', amount: 1 },
