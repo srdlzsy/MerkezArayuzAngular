@@ -287,21 +287,23 @@ describe('trendyol-go-batch.helpers', () => {
     const rows = buildTrendyolGoModalStoreRows(session, workflows, posTasks, true);
     expect(rows.length).toBe(2);
 
-    // Ozluce: alternate-barcode recovery succeeded + POS succeeded => green!
-    expect(rows[0].trendyol.tone).toBe('success');
+    // Aggregate recovery counts cannot prove which original operation rows recovered.
+    expect(rows[0].trendyol.tone).toBe('warning');
     expect(rows[0].branchPos.tone).toBe('success');
-    expect(rows[0].overallCategory).toBe('succeeded');
+    expect(rows[0].overallCategory).toBe('issues');
 
     // Zumrutevler: TGO succeeded, but branch POS has no connection => flagged as issue!
-    expect(rows[1].trendyol.tone).toBe('success');
+    expect(rows[1].trendyol.tone).toBe('warning');
     expect(rows[1].branchPos.tone).toBe('danger');
     expect(rows[1].branchPos.isConnectionIssue).toBeTrue();
     expect(rows[1].hasConnectionIssue).toBeTrue();
-    expect(rows[1].overallCategory).toBe('issues');
+    expect(rows[1].overallCategory).toBe('active');
 
     const summary = buildTrendyolGoModalSessionSummary(session, rows);
-    expect(summary.succeededCount).toBe(1);
+    expect(summary.succeededCount).toBe(0);
+    expect(summary.warningCount).toBe(1);
     expect(summary.issueCount).toBe(1);
+    expect(summary.activeCount).toBe(1);
     expect(summary.connectionIssueCount).toBe(1);
   });
 
@@ -530,8 +532,9 @@ describe('trendyol-go-batch.helpers', () => {
 
     const rows = buildTrendyolGoModalStoreRows(session, workflows, [], false);
     expect(rows.length).toBe(1);
-    expect(rows[0].metrics.succeededItemCount).toBe(1972); // 977 + 985 + 10 recovered
-    expect(rows[0].metrics.failedItemCount).toBe(28); // (23 + 15) - 10 recovered
+    expect(rows[0].metrics.succeededItemCount).toBe(1972); // Successful operation rows, including a separate recovery stage.
+    expect(rows[0].metrics.failedItemCount).toBe(38); // Historical failures remain uncorrelated.
+    expect(rows[0].metrics.countsUncertain).toBeTrue();
     expect(rows[0].metrics.alternateBarcodeRecoveredCount).toBe(10);
     expect(rows[0].metrics.batches.length).toBe(3);
     expect(rows[0].metrics.errorGroups[0]).toEqual({ reason: 'Barkodlu Ürün bulunamadı', count: 35 });
@@ -539,7 +542,7 @@ describe('trendyol-go-batch.helpers', () => {
 
     const summary = buildTrendyolGoModalSessionSummary(session, rows);
     expect(summary.totalSucceededItems).toBe(1972);
-    expect(summary.totalFailedItems).toBe(28);
+    expect(summary.totalFailedItems).toBe(38);
     expect(summary.totalAlternateRecoveredItems).toBe(10);
   });
 

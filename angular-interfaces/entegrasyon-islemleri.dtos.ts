@@ -1791,6 +1791,7 @@ export interface ITrendyolGoBatchWorkflowApiDto {
   failedItemCount?: number | null;
   alternateBarcodeRecoveredCount?: number | null;
   catalogCreatedCount?: number | null;
+  reporting?: ITrendyolGoBatchReportingApiDto | null;
   issues?: ITrendyolGoWorkflowIssueApiDto[] | null;
 }
 
@@ -1801,6 +1802,19 @@ export interface ITrendyolGoWorkflowIssueApiDto {
   impact: string;
   recommendedAction: string;
   affectedItemCount: number;
+  action?: string | null;
+  rawMessage?: string | null;
+  rawMessages?: string[] | null;
+  countIsExact?: boolean;
+}
+
+export interface ITrendyolGoBatchReportingApiDto {
+  itemCount: number;
+  succeededItemCount: number | null;
+  failedItemCount: number | null;
+  pendingItemCount: number | null;
+  source: string;
+  groups: ITrendyolGoWorkflowIssueApiDto[];
 }
 
 export interface ITrendyolGoWorkflowStatusApiDto {

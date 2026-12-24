@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Component, inject } from '@angular/core';
 import type { IFurpaWarehouseReceiptListItemApiDto } from '@interfaces';
+import { finalize } from 'rxjs';
 
 import { MalKabulIslemleriService } from '../../../../../core/api/module-services/mal-kabul-islemleri.service';
 import { DOCS_PAGES } from '../../../../config/docs-pages.config';
@@ -24,6 +25,11 @@ const ROW_ACTIONS: readonly ApiListTableRowAction<IFurpaWarehouseReceiptListItem
     tone: 'success',
     isVisible: (row) => hasSourceEDespatch(row)
   }
+];
+
+const DOCUMENT_ACTIONS: readonly ApiListTableRowAction<IFurpaWarehouseReceiptListItemApiDto>[] = [
+  { key: 'show-pdf', label: 'PDF Goster', tone: 'neutral', isVisible: hasSourceEDespatch },
+  { key: 'print-pdf', label: 'Yazdir', tone: 'primary', isVisible: hasSourceEDespatch }
 ];
 
 @Component({
@@ -59,12 +65,20 @@ export class DepolarArasiNakliyeMalKabulFisleriListComponent extends ApiTaskList
   }
 
   protected override getAdditionalRowActions(): readonly ApiListTableRowAction<IFurpaWarehouseReceiptListItemApiDto>[] {
-    return this.hasTaskActionPermission('create') ? ROW_ACTIONS : [];
+    return this.getPdfLoadingRowActions([
+      ...DOCUMENT_ACTIONS,
+      ...(this.hasTaskActionPermission('create') ? ROW_ACTIONS : [])
+    ]);
   }
 
   protected override handleAdditionalRowAction(
     event: ApiListTableActionEvent<IFurpaWarehouseReceiptListItemApiDto>
   ): void {
+    if (event.actionKey === 'show-pdf' || event.actionKey === 'print-pdf') {
+      this.openSourceDocument(event.row, event.actionKey === 'print-pdf');
+      return;
+    }
+
     if (event.actionKey !== 'accept-receipt') {
       return;
     }
@@ -88,6 +102,26 @@ export class DepolarArasiNakliyeMalKabulFisleriListComponent extends ApiTaskList
       .subscribe((result: unknown) => {
         if (result) {
           this.loadRows();
+        }
+      });
+  }
+
+  private openSourceDocument(row: IFurpaWarehouseReceiptListItemApiDto, print: boolean): void {
+    if (this.activityMessage() || !hasSourceEDespatch(row)) return;
+    const warehouseNo = this.resolveDetailWarehouseNo(row);
+    const title = row.documentNo?.trim() || `${row.documentSerie}/${row.documentOrderNo}`;
+    this.errorMessage.set(null);
+    this.activityMessage.set(`${title} PDF yukleniyor.`);
+    this.malKabulIslemleriService
+      .getWarehouseReceiptEDespatchPdf(row.documentSerie, row.documentOrderNo, warehouseNo)
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.activityMessage.set(null)))
+      .subscribe({
+        next: (blob: Blob) => print ? this.printPdfBlob(blob, title) : this.openBlobInDialog(blob, title),
+        error: (error: unknown) => {
+          this.documentHtmlPreview.offer(error, title, () =>
+            this.malKabulIslemleriService.getWarehouseReceiptEDespatchHtml(
+              row.documentSerie, row.documentOrderNo, warehouseNo));
+          this.errorMessage.set(this.resolveHttpErrorMessage(error, 'E-irsaliye PDF dosyasi alinamadi.'));
         }
       });
   }

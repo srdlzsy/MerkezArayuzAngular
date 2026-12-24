@@ -54,6 +54,8 @@ import { exportRowsToExcel } from '../../../core/excel-export/excel-export.utils
 import { DocumentPrintService } from '../../../core/document-print/document-print.service';
 import { TrendyolGoReadRequest } from './trendyol-go-read-request';
 import { TrendyolGoQueueControls } from './trendyol-go-queue-controls';
+import { TrendyolGoReportProducts, exportTrendyolGoFailures, fetchTrendyolGoReportBatches } from './trendyol-go-report-data';
+import { isTrendyolGoTerminalStatus, trendyolGoReportingGroups, type TrendyolGoErrorCategory } from './trendyol-go-reporting';
 import { indexStores, trendGoTrackBy } from './trendyol-go-list-identity';
 import { buildTrendyolGoOrderExport } from './trendyol-go-order-export';
 import { TrendyolGoNavigationComponent } from './trendyol-go-navigation.component';
@@ -65,6 +67,8 @@ import {
   buildTrendyolGoDirectDispatchButtonLabel,
   buildTrendyolGoDirectDispatchSummary,
   buildTrendyolGoFailedExcelRows,
+  buildTrendyolGoRecoveryLookup,
+  trendyolGoRecoveryBatchIds,
   buildTrendyolGoModalSessionSummary,
   buildTrendyolGoModalStoreRows,
   buildTrendyolGoOrderCardView,
@@ -271,7 +275,11 @@ export class TrendyolGoListComponent {
   protected readonly batchDetailWorkflow = signal<ITrendyolGoBatchWorkflowApiDto | null>(null);
   protected readonly batchDetailLoading = signal(false);
   protected readonly batchDetailError = signal('');
-  protected readonly batchDetailFilter = signal<'all' | 'failed' | 'succeeded'>('all');
+  protected readonly batchDetailFilter = signal<'all' | 'failed' | 'succeeded' | 'pending'>('all');
+  protected readonly batchDetailErrorCategory = signal<TrendyolGoErrorCategory | 'all'>('all');
+  protected readonly batchDetailPage = signal(0);
+  protected readonly batchDetailPageSize = 50;
+  protected readonly reportProducts = new TrendyolGoReportProducts(this.service);
   protected readonly batchDetailSearch = signal('');
   private readonly lastWorkflowRefreshAtMs = signal(Date.now());
   protected readonly managementOverview = signal<ITrendyolGoAdministrationOverviewApiDto | null>(null);
@@ -599,13 +607,19 @@ export class TrendyolGoListComponent {
     return res ? this.getBatchSummary(res) : null;
   });
   protected readonly batchDetailAllItems = computed<ITrendyolGoBatchItemRowView[]>(() =>
-    parseTrendyolGoBatchItems(this.batchDetailResult())
+    parseTrendyolGoBatchItems(this.batchDetailResult()).map(item => {
+      const found = this.reportProducts.values().get(item.barcode);
+      return { ...item, productName: item.productName || found?.productName || '',
+        stockCode: item.stockCode !== '-' ? item.stockCode : found?.stockCode || '-' };
+    })
   );
+  protected readonly batchDetailShowsPrice = computed(() => !/StockOnly/i.test(this.batchDetailWorkflow()?.kind || ''));
+  protected readonly batchDetailGroups = computed(() => trendyolGoReportingGroups(this.batchDetailResult()));
   protected readonly batchDetailFailedCount = computed(() =>
     this.batchDetailAllItems().filter((item) => item.isFailed).length
   );
   protected readonly batchDetailSucceededCount = computed(() =>
-    this.batchDetailAllItems().filter((item) => !item.isFailed).length
+    this.batchDetailAllItems().filter((item) => item.isSucceeded).length
   );
   protected readonly filteredBatchDetailItems = computed<ITrendyolGoBatchItemRowView[]>(() => {
     const items = this.batchDetailAllItems();
@@ -614,20 +628,25 @@ export class TrendyolGoListComponent {
 
     return items.filter((item) => {
       if (filter === 'failed' && !item.isFailed) return false;
-      if (filter === 'succeeded' && item.isFailed) return false;
+      if (filter === 'succeeded' && !item.isSucceeded) return false;
+      if (filter === 'pending' && !item.isPending) return false;
+      if (this.batchDetailErrorCategory() !== 'all' && !item.errors.some(error => error.category === this.batchDetailErrorCategory())) return false;
       if (!search) return true;
-      const haystack = `${item.barcode} ${item.stockCode} ${item.productName} ${item.statusLabel} ${item.reasons.join(' ')}`
+      const haystack = `${item.barcode} ${item.stockCode} ${item.productName} ${item.statusLabel} ${item.reasons.join(' ')} ${item.errors.map(error => `${error.title} ${error.action}`).join(' ')}`
         .toLocaleLowerCase('tr-TR');
       return haystack.includes(search);
     });
   });
+  protected readonly batchDetailPageCount = computed(() => Math.max(1, Math.ceil(this.filteredBatchDetailItems().length / this.batchDetailPageSize)));
+  protected readonly batchDetailCurrentPage = computed(() => Math.min(this.batchDetailPage(), this.batchDetailPageCount() - 1));
+  protected readonly pagedBatchDetailItems = computed(() => this.filteredBatchDetailItems().slice(this.batchDetailCurrentPage() * this.batchDetailPageSize, (this.batchDetailCurrentPage() + 1) * this.batchDetailPageSize));
   protected readonly filteredDirectDispatchModalRows = computed<ITrendyolGoModalStoreRowView[]>(() => {
     const rows = this.directDispatchModalRows();
     const filter = this.directDispatchModalFilter();
     const search = this.directDispatchModalSearch().trim().toLocaleLowerCase('tr-TR');
 
     return rows.filter((row) => {
-      if (filter !== 'all' && row.overallCategory !== filter) {
+      if (filter === 'connection' ? !row.hasConnectionIssue : filter === 'warning' ? row.outcome !== 'warning' && row.outcome !== 'cancelled' : filter === 'failed' ? row.outcome !== 'failed' : filter !== 'all' && row.overallCategory !== filter) {
         return false;
       }
       if (!search) {
@@ -4051,18 +4070,21 @@ export class TrendyolGoListComponent {
   ): void {
     if (!batchId || !this.canDetail()) return;
 
-    const matchedWorkflow = workflow ?? this.workflowByBatchId().get(batchId) ?? null;
+    const matchedWorkflow = this.workflowByBatchId().get(batchId) ?? workflow ?? null;
     this.batchDetailBatchId.set(batchId);
     this.batchDetailWorkflow.set(matchedWorkflow);
     this.batchDetailError.set('');
     this.batchDetailSearch.set('');
+    this.batchDetailPage.set(0);
+    this.batchDetailErrorCategory.set('all');
     this.batchDetailModalOpen.set(true);
 
     const cached = this.priceStockBatchResults()[batchId];
-    if (cached && !forceRefresh) {
+    if (cached && !forceRefresh && isTrendyolGoTerminalStatus(this.getBatchSummary(cached)?.rawStatus || '')) {
       const failedCount = parseTrendyolGoBatchItems(cached).filter((item) => item.isFailed).length;
       this.batchDetailFilter.set(failedCount > 0 ? 'failed' : 'all');
       this.batchDetailLoading.set(false);
+      void this.loadBatchDetailProducts(forceRefresh);
       return;
     }
 
@@ -4071,7 +4093,7 @@ export class TrendyolGoListComponent {
     this.service.getTrendyolGoProductBatchRequest(batchId)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.batchDetailLoading.set(false))
+        finalize(() => { if (this.batchDetailBatchId() === batchId) this.batchDetailLoading.set(false); })
       )
       .subscribe({
         next: (result: TrendyolGoJsonDto) => {
@@ -4080,10 +4102,12 @@ export class TrendyolGoListComponent {
             [batchId]: result
           }));
           const failedCount = parseTrendyolGoBatchItems(result).filter((item) => item.isFailed).length;
+          if (this.batchDetailBatchId() !== batchId) return;
           this.batchDetailFilter.set(failedCount > 0 ? 'failed' : 'all');
+          void this.loadBatchDetailProducts(forceRefresh);
         },
         error: (error: unknown) => {
-          this.batchDetailError.set(getErrorMessage(error, 'Paket sonucu Trendyol Go üzerinden alınamadı.'));
+          if (this.batchDetailBatchId() === batchId) this.batchDetailError.set(getErrorMessage(error, 'Paket sonucu Trendyol Go üzerinden alınamadı.'));
         }
       });
   }
@@ -4094,6 +4118,17 @@ export class TrendyolGoListComponent {
 
   protected onBatchDetailSearch(event: Event): void {
     this.batchDetailSearch.set((event.target as HTMLInputElement | null)?.value ?? '');
+    this.batchDetailPage.set(0);
+  }
+
+  private seedReportProducts(): void {
+    this.reportProducts.seed([...(this.directPreview()?.items ?? []), ...(this.priceStockPreview()?.items ?? []),
+      ...(this.catalogSyncPreview()?.items ?? []), ...this.storeProducts().map(item => ({ ...item, productName: item.title }))]);
+  }
+
+  private async loadBatchDetailProducts(retry = false): Promise<void> {
+    this.seedReportProducts();
+    await this.reportProducts.load(this.batchDetailAllItems().map(item => item.barcode), retry);
   }
 
   protected async exportBatchDetailFailedToExcel(): Promise<void> {
@@ -4111,58 +4146,28 @@ export class TrendyolGoListComponent {
       : (this.selectedStore()?.storeName ?? '-');
     const batchId = this.batchDetailBatchId();
 
-    const productLookup = new Map<string, { stockCode: string; productName: string }>();
-    for (const item of this.directPreview()?.items ?? []) {
-      if (item.barcode) {
-        productLookup.set(item.barcode, {
-          stockCode: item.stockCode || '',
-          productName: item.productName || ''
-        });
-      }
-    }
-    for (const item of this.priceStockPreview()?.items ?? []) {
-      if (item.barcode && !productLookup.has(item.barcode)) {
-        productLookup.set(item.barcode, {
-          stockCode: item.stockCode || '',
-          productName: item.productName || ''
-        });
-      }
-    }
-
-    const rows = failedItems.map((item) => {
-      const lookup = productLookup.get(item.barcode);
-      return {
-        warehouseNo,
-        storeName,
-        source: 'Trendyol Go',
-        barcode: item.barcode,
-        stockCode: item.stockCode !== '-' ? item.stockCode : (lookup?.stockCode || ''),
-        productName: item.productName || lookup?.productName || '',
-        reason: item.reasons.join(' | ') || 'Bilinmeyen hata',
-        batchRequestId: batchId
-      };
-    });
-
     this.exportingFailedExcel.set(true);
     try {
+      this.seedReportProducts();
+      await this.reportProducts.load(failedItems.map(item => item.barcode));
+      const recoveryIds = trendyolGoRecoveryBatchIds(this.directDispatchModalRows()).filter(id => !this.priceStockBatchResults()[id]);
+      const fetched = await fetchTrendyolGoReportBatches(this.service, recoveryIds, this.priceStockBatchResults());
+      this.priceStockBatchResults.update(current => ({ ...current, ...fetched.results }));
+      const currentStatus = buildTrendyolGoRecoveryLookup(fetched.results, this.queueControls.trackedWorkflows(this.batchWorkflows()));
+      const packetSummary = this.getBatchSummary(fetched.results[batchId]);
+      const rows = failedItems.map(item => ({ warehouseNo, storeName, source: 'Trendyol Go', barcode: item.barcode,
+        stockCode: (item.stockCode !== '-' ? item.stockCode : '') || this.reportProducts.values().get(item.barcode)?.stockCode || '',
+        productName: item.productName || this.reportProducts.values().get(item.barcode)?.productName || '',
+        reason: item.reasons.join(' | '), batchRequestId: batchId,
+        operation: wf ? this.batchWorkflowKindLabel(wf) : 'Bilinmiyor',
+        currentStatus: currentStatus(batchId, wf?.storeId ?? this.selectedStoreId() ?? 0, item.barcode),
+        code: item.errors.map(error => error.code).join(' | '), title: item.errors.map(error => error.title).join(' | '),
+        action: item.errors.map(error => error.action).join(' | '), rawMessage: item.reasons.join(' | '),
+        completeness: this.reportProducts.error() || (Object.keys(fetched.errors).length || packetSummary?.countsUncertain || packetSummary?.pendingItemCount ? 'Eksik rapor: bekleyen veya alınamayan sonuçlar var' : 'Alınan işlem satırları') }));
       const now = new Date();
       const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
-      await exportRowsToExcel({
-        fileName: `trendyol-go-paket-hatalari-${batchId.slice(0, 8)}-${stamp}`,
-        sheetName: 'Hatali Satirlar',
-        rows,
-        columns: [
-          { label: 'Depo No', value: 'warehouseNo', type: 'number' },
-          { label: 'Şube', value: 'storeName', type: 'text' },
-          { label: 'Hata Kaynağı', value: 'source', type: 'text' },
-          { label: 'Barkod', value: 'barcode', type: 'text' },
-          { label: 'Stok Kodu', value: 'stockCode', type: 'text' },
-          { label: 'Ürün Adı', value: 'productName', type: 'text' },
-          { label: 'Hata Nedeni', value: 'reason', type: 'text' },
-          { label: 'Paket (Batch ID)', value: 'batchRequestId', type: 'text' }
-        ]
-      });
-      this.setFeedback('success', `${rows.length} hatalı satır Excel'e aktarıldı.`);
+      await exportTrendyolGoFailures(`trendyol-go-paket-hatalari-${batchId.slice(0, 8)}-${stamp}`, rows);
+      this.setFeedback(rows.some(row => row.completeness !== 'Alınan işlem satırları') ? 'info' : 'success', `${rows.length} hatalı işlem satırı Excel'e aktarıldı. ${rows[0]?.completeness || ''}`);
     } catch (error: unknown) {
       this.setFeedback('error', getErrorMessage(error, 'Excel dosyası oluşturulamadı.'));
     } finally {
@@ -4172,7 +4177,7 @@ export class TrendyolGoListComponent {
 
   protected isBatchInProgress(rawStatus: string | null | undefined): boolean {
     const normalized = (rawStatus || '').toUpperCase();
-    return normalized !== 'COMPLETED' && normalized !== 'SUCCESS' && normalized !== 'FAILED';
+    return !isTrendyolGoTerminalStatus(normalized);
   }
 
   protected cancelDirectDispatchSession(): void {
@@ -4226,72 +4231,26 @@ export class TrendyolGoListComponent {
         })
       )
     ).filter(Boolean);
+    failedBatchIds.push(...trendyolGoRecoveryBatchIds(targetRows));
 
     this.exportingFailedExcel.set(true);
     try {
       const batchResults: Record<string, TrendyolGoJsonDto> = {
         ...this.priceStockBatchResults()
       };
+      const fetchErrors: Record<string, string> = {};
 
-      const missingBatchIds = failedBatchIds.filter((id) => !batchResults[id]);
+      const missingBatchIds = failedBatchIds.filter((id) => !batchResults[id] || this.isBatchInProgress(this.getBatchSummary(batchResults[id])?.rawStatus));
+      if (!this.canDetail()) missingBatchIds.forEach(id => fetchErrors[id] = 'Paket ayrıntısını okuma yetkisi yok.');
       if (this.canDetail() && missingBatchIds.length > 0) {
-        const chunkSize = 4;
-        for (let idx = 0; idx < missingBatchIds.length; idx += chunkSize) {
-          const chunk = missingBatchIds.slice(idx, idx + chunkSize);
-          const fetched = await Promise.all(
-            chunk.map(async (batchId) => {
-              try {
-                const res = await firstValueFrom(this.service.getTrendyolGoProductBatchRequest(batchId));
-                return { batchId, res };
-              } catch {
-                return null;
-              }
-            })
-          );
-          for (const item of fetched) {
-            if (item?.res) {
-              batchResults[item.batchId] = item.res;
-            }
-          }
-        }
-        this.priceStockBatchResults.set(batchResults);
+        const fetched = await fetchTrendyolGoReportBatches(this.service, missingBatchIds, batchResults);
+        Object.assign(batchResults, fetched.results);
+        Object.assign(fetchErrors, fetched.errors);
+        this.priceStockBatchResults.update(current => ({ ...current, ...batchResults }));
       }
 
-      const productLookup = new Map<string, { stockCode: string; productName: string }>();
-      for (const item of this.directPreview()?.items ?? []) {
-        if (item.barcode) {
-          productLookup.set(item.barcode, {
-            stockCode: item.stockCode || '',
-            productName: item.productName || ''
-          });
-        }
-      }
-      for (const item of this.priceStockPreview()?.items ?? []) {
-        if (item.barcode && !productLookup.has(item.barcode)) {
-          productLookup.set(item.barcode, {
-            stockCode: item.stockCode || '',
-            productName: item.productName || ''
-          });
-        }
-      }
-      for (const item of this.catalogSyncPreview()?.items ?? []) {
-        if (item.barcode && !productLookup.has(item.barcode)) {
-          productLookup.set(item.barcode, {
-            stockCode: item.stockCode || '',
-            productName: item.productName || ''
-          });
-        }
-      }
-      for (const item of this.storeProducts()) {
-        if (item.barcode && !productLookup.has(item.barcode)) {
-          productLookup.set(item.barcode, {
-            stockCode: item.stockCode === '-' ? '' : item.stockCode,
-            productName: item.title || ''
-          });
-        }
-      }
-
-      let excelRows = buildTrendyolGoFailedExcelRows(targetRows, batchResults, productLookup);
+      this.seedReportProducts();
+      let excelRows = buildTrendyolGoFailedExcelRows(targetRows, batchResults, this.reportProducts.values(), fetchErrors);
       if (excelRows.length === 0) {
         this.setFeedback('info', 'Excel aktarımı için hatalı satır bulunamadı.');
         return;
@@ -4305,45 +4264,18 @@ export class TrendyolGoListComponent {
         )
       );
       if (missingInfoBarcodes.length > 0 && this.canDetail()) {
-        try {
-          const lookedUp = await firstValueFrom(
-            this.service.lookupTrendyolGoProductsByBarcodes(missingInfoBarcodes)
-          );
-          for (const found of lookedUp ?? []) {
-            if (found.barcode) {
-              productLookup.set(found.barcode, {
-                stockCode: found.stockCode || '',
-                productName: found.productName || ''
-              });
-            }
-          }
-          excelRows = buildTrendyolGoFailedExcelRows(targetRows, batchResults, productLookup);
-        } catch {
-          // Lookup hatasi Excel ihracini engellememeli; mevcut verilerle devam et.
-        }
+        await this.reportProducts.load(missingInfoBarcodes);
+        excelRows = buildTrendyolGoFailedExcelRows(targetRows, batchResults, this.reportProducts.values(), fetchErrors);
       }
+      const incomplete = Object.keys(fetchErrors).length > 0 || excelRows.some(row => row.completeness?.startsWith('Eksik')) || !!this.reportProducts.error();
+      if (this.reportProducts.error()) excelRows.forEach(row => row.completeness = `${row.completeness}; ${this.reportProducts.error()}`);
 
       const now = new Date();
       const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
       const storeSuffix = targetRows.length === 1 ? `-depo-${targetRows[0].warehouseNo}` : '';
 
-      await exportRowsToExcel({
-        fileName: `trendyol-go-hatali-satirlar${storeSuffix}-${stamp}`,
-        sheetName: 'Hatali Satirlar',
-        rows: excelRows,
-        columns: [
-          { label: 'Depo No', value: 'warehouseNo', type: 'number' },
-          { label: 'Şube', value: 'storeName', type: 'text' },
-          { label: 'Hata Kaynağı', value: 'source', type: 'text' },
-          { label: 'Barkod', value: 'barcode', type: 'text' },
-          { label: 'Stok Kodu', value: 'stockCode', type: 'text' },
-          { label: 'Ürün Adı', value: 'productName', type: 'text' },
-          { label: 'Hata Nedeni', value: 'reason', type: 'text' },
-          { label: 'Paket (Batch ID)', value: 'batchRequestId', type: 'text' }
-        ]
-      });
-
-      this.setFeedback('success', `${excelRows.length} hatalı satır Excel'e aktarıldı.`);
+      await exportTrendyolGoFailures(`trendyol-go-hatali-satirlar${storeSuffix}-${stamp}`, excelRows);
+      this.setFeedback(incomplete ? 'info' : 'success', `${excelRows.length} rapor satırı Excel'e aktarıldı.${incomplete ? ' Eksik rapor: alınamayan veya kesinleşmeyen sonuçlar dosyada işaretlendi.' : ''}`);
     } catch (error: unknown) {
       this.setFeedback('error', getErrorMessage(error, 'Hatalı satırlar Excel dosyasına aktarılamadı.'));
     } finally {
@@ -4590,8 +4522,8 @@ export class TrendyolGoListComponent {
     }
 
     const visibleDelay = this.directDispatchModalOpen() && modalActive
-      ? Math.min(8_000, 4_000 + this.workflowPollAttempt * 1_000)
-      : Math.min(15_000, 5_000 + this.workflowPollAttempt * 2_500);
+      ? Math.min(15_000, 6_000 + this.workflowPollAttempt * 1_500)
+      : Math.min(30_000, 8_000 + this.workflowPollAttempt * 3_000);
     const delay = document.hidden ? 30_000 : visibleDelay;
     this.workflowPollAttempt++;
     this.workflowPollTimer = window.setTimeout(() => {

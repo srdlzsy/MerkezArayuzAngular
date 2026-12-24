@@ -20,7 +20,7 @@ describe('TrendyolGoListComponent scope and navigation', () => {
     service = jasmine.createSpyObj<EntegrasyonIslemleriService>('service', [
       'getTrendyolGoStatus', 'getTrendyolGoStores', 'getTrendyolGoOrders', 'getTrendyolGoBulkDispatchStores',
       'getTrendyolGoProducts', 'getTrendyolGoClaims', 'getTrendyolGoOrderByNumber', 'getTrendyolGoInvoiceAmount',
-      'dispatchTrendyolGoDirectPriceStock'
+      'dispatchTrendyolGoDirectPriceStock', 'getTrendyolGoProductBatchRequest', 'lookupTrendyolGoProductsByBarcodes', 'getTrendyolGoWorkflowStatus'
     ]);
     service.getTrendyolGoStatus.and.returnValue(of({ isConnected: true }));
     service.getTrendyolGoStores.and.returnValue(of(stores));
@@ -28,6 +28,8 @@ describe('TrendyolGoListComponent scope and navigation', () => {
     service.getTrendyolGoOrders.and.returnValue(of({ content: [] }));
     service.getTrendyolGoProducts.and.returnValue(of({ content: [] }));
     service.getTrendyolGoClaims.and.returnValue(of({ content: [] }));
+    service.lookupTrendyolGoProductsByBarcodes.and.returnValue(of([]));
+    service.getTrendyolGoWorkflowStatus.and.returnValue(of({ batchWorkflows: [], branchPosSyncTasks: [] }));
     service.getTrendyolGoOrderByNumber.and.returnValue(of({ orderNumber: 'ORDER-1', id: 'pkg-1' }));
     service.dispatchTrendyolGoDirectPriceStock.and.callFake(request => of({
       targetStoresCount: 1, totalItemsDispatched: 1,
@@ -56,6 +58,54 @@ describe('TrendyolGoListComponent scope and navigation', () => {
     fixture.detectChanges();
     return { fixture, component: fixture.componentInstance as any };
   }
+
+  it('keeps pending rows out of successful filters and paginates deterministically', () => {
+    const { component, fixture } = create();
+    component.batchDetailBatchId.set('batch');
+    component.priceStockBatchResults.set({ batch: { status: 'PROCESSING', items: Array.from({ length: 123 }, (_, index) => ({ barcode: String(index), status: index === 0 ? 'SUCCESS' : 'PENDING' })) } });
+    expect(component.pagedBatchDetailItems().length).toBe(50);
+    component.batchDetailPage.set(2);
+    expect(component.pagedBatchDetailItems()[0].barcode).toBe('100');
+    component.batchDetailFilter.set('succeeded');
+    expect(component.batchDetailSucceededCount()).toBe(1);
+    expect(component.filteredBatchDetailItems().length).toBe(1);
+    expect(component.batchDetailCurrentPage()).toBe(0);
+    fixture.destroy();
+  });
+
+  it('bulk enriches detail on demand, caches identities and hides stock-only prices', async () => {
+    const { component, fixture } = create();
+    component.canDetail = () => true;
+    service.getTrendyolGoProductBatchRequest.and.returnValue(of({ status: 'COMPLETED', itemCount: 2, failedItemCount: 0, batchRequestType: 'price-and-inventory', items: [{ barcode: '1', status: 'SUCCESS' }, { barcode: '2', status: 'SUCCESS' }] }));
+    service.lookupTrendyolGoProductsByBarcodes.and.returnValue(of([{ barcode: '1', stockCode: 'ST1', productName: 'Product 1' }, { barcode: '2', stockCode: 'ST2', productName: 'Product 2' }]));
+    expect(service.lookupTrendyolGoProductsByBarcodes).not.toHaveBeenCalled();
+    component.openBatchDetailModal('batch', { kind: 'StockOnly' });
+    await Promise.resolve();
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(component.batchDetailAllItems()[0].productName).toBe('Product 1');
+    expect(component.batchDetailShowsPrice()).toBeFalse();
+    const modal = fixture.nativeElement.querySelector('.batch-detail-modal') as HTMLElement;
+    expect(Array.from(modal.querySelectorAll('th')).some(th => th.textContent?.trim() === 'Fiyat')).toBeFalse();
+    expect(modal.textContent).not.toContain('Fiyat ve Stok');
+    component.openBatchDetailModal('batch', { kind: 'StockOnly' });
+    await Promise.resolve();
+    expect(service.getTrendyolGoProductBatchRequest).toHaveBeenCalledTimes(1);
+    expect(service.lookupTrendyolGoProductsByBarcodes).toHaveBeenCalledTimes(1);
+    component.openBatchDetailModal('batch', { kind: 'StockOnly' }, true);
+    expect(service.getTrendyolGoProductBatchRequest).toHaveBeenCalledTimes(2);
+    fixture.destroy();
+  });
+
+  it('keeps explicit refresh available after polling has settled', () => {
+    const { component, fixture } = create();
+    component.canDetail = () => true;
+    component.loadBatchWorkflows();
+    expect(component.workflowPollTimer).toBeUndefined();
+    component.loadBatchWorkflows();
+    expect(service.getTrendyolGoWorkflowStatus).toHaveBeenCalledTimes(2);
+    fixture.destroy();
+  });
 
   it('locks before a slow store lookup and confirmation so double clicks dispatch once per store', fakeAsync(() => {
     const { component, fixture } = create();

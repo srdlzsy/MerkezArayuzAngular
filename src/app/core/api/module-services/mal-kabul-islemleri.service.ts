@@ -25,6 +25,7 @@ import {
   parseDateRangeToken
 } from '../furpa-merkez-api.utils';
 import { BaseApiService } from '../base-api.service';
+import type { DocumentHtmlResponse } from '../document-html-response';
 
 @Injectable({
   providedIn: 'root'
@@ -129,6 +130,28 @@ export class MalKabulIslemleriService extends BaseApiService {
       {
         warehouseNo
       }
+    );
+  }
+
+  getWarehouseReceiptEDespatchPdf(
+    documentSerie: string,
+    documentOrderNo: number,
+    warehouseNo?: number
+  ): Observable<Blob> {
+    return this.getBlobWithQuery(
+      `mal-kabul-islemleri/depo-mal-kabulleri/${encodeURIComponent(documentSerie)}/${documentOrderNo}/e-irsaliye/pdf`,
+      { warehouseNo }
+    );
+  }
+
+  getWarehouseReceiptEDespatchHtml(
+    documentSerie: string,
+    documentOrderNo: number,
+    warehouseNo?: number
+  ): Observable<DocumentHtmlResponse> {
+    return this.getWithQuery<DocumentHtmlResponse>(
+      `mal-kabul-islemleri/depo-mal-kabulleri/${encodeURIComponent(documentSerie)}/${documentOrderNo}/e-irsaliye/html`,
+      { warehouseNo }
     );
   }
 

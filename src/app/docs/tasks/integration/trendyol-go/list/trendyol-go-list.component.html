@@ -1941,7 +1941,7 @@
 
             <div class="batch-stat-chip success" *ngIf="summary.itemCount > 0">
               <span class="stat-name">Başarılı:</span>
-              <strong class="stat-number">{{ summary.successItemCount }}</strong>
+              <strong class="stat-number">{{ summary.successCountKnown ? summary.successItemCount : '-' }}</strong>
             </div>
 
             <div class="batch-stat-chip danger" *ngIf="summary.failedItemCount > 0">
@@ -2310,7 +2310,7 @@
 
             <div class="batch-stat-chip success" *ngIf="summary.itemCount > 0">
               <span class="stat-name">Başarılı:</span>
-              <strong class="stat-number">{{ summary.successItemCount }}</strong>
+              <strong class="stat-number">{{ summary.successCountKnown ? summary.successItemCount : '-' }}</strong>
             </div>
 
             <div class="batch-stat-chip danger" *ngIf="summary.failedItemCount > 0">
@@ -4029,7 +4029,7 @@
 
         <div class="batch-stat-chip success" *ngIf="summary.itemCount > 0">
           <span class="stat-name">Başarılı:</span>
-          <strong class="stat-number">{{ summary.successItemCount }}</strong>
+          <strong class="stat-number">{{ summary.successCountKnown ? summary.successItemCount : '-' }}</strong>
         </div>
 
         <div class="batch-stat-chip danger" *ngIf="summary.failedItemCount > 0">
@@ -4182,7 +4182,7 @@
               İletilen şube: <strong>{{ modalSum.sentCount }} / {{ modalSum.totalCount }}</strong>
             </ng-template>
           </span>
-          <strong>%{{ modalSum.progressPercent }}</strong>
+          <strong>{{ modalSum.completedBatchCount }} / {{ modalSum.totalBatchCount }} paket sonuçlandı (%{{ modalSum.progressPercent }})</strong>
         </div>
         <div class="progress-track">
           <div
@@ -4197,19 +4197,19 @@
           </span>
           <span class="modal-total-pill is-success">
             <i class="fa-solid fa-check"></i>
-            <strong>{{ modalSum.totalSucceededItems | number:'1.0-0' }}</strong> başarılı
+            <strong>{{ modalSum.totalSucceededItems | number:'1.0-0' }}</strong> başarılı işlem satırı
           </span>
           <span class="modal-total-pill is-danger" *ngIf="modalSum.totalFailedItems > 0">
             <i class="fa-solid fa-triangle-exclamation"></i>
-            <strong>{{ modalSum.totalFailedItems | number:'1.0-0' }}</strong> hatalı
+            <strong>{{ modalSum.totalFailedItems | number:'1.0-0' }}</strong> hatalı işlem satırı
           </span>
           <span class="modal-total-pill is-info" *ngIf="modalSum.totalAlternateRecoveredItems > 0">
             <i class="fa-solid fa-arrows-rotate"></i>
-            <strong>{{ modalSum.totalAlternateRecoveredItems | number:'1.0-0' }}</strong> alternatif barkodla düzeltildi
+            <strong>{{ modalSum.totalAlternateRecoveredItems | number:'1.0-0' }}</strong> alternatif barkod işlemi bildirildi
           </span>
           <span class="modal-total-pill is-info" *ngIf="modalSum.totalCatalogCreatedItems > 0">
             <i class="fa-solid fa-boxes-stacked"></i>
-            <strong>{{ modalSum.totalCatalogCreatedItems | number:'1.0-0' }}</strong> yeni katalog açıldı
+            <strong>{{ modalSum.totalCatalogCreatedItems | number:'1.0-0' }}</strong> katalog gönderimi bildirildi
           </span>
         </div>
       </div>
@@ -4239,24 +4239,21 @@
           [class.is-active]="directDispatchModalFilter() === 'succeeded'"
           (click)="setDirectDispatchModalFilter('succeeded')"
         >
-          <span>Tamamlandı</span>
+          <span>Başarılı</span>
           <strong>{{ modalSum.succeededCount }}</strong>
         </button>
-        <button
-          type="button"
-          class="modal-kpi-card is-danger"
-          [class.is-active]="directDispatchModalFilter() === 'issues'"
-          (click)="setDirectDispatchModalFilter('issues')"
-        >
-          <span>Bağlantı Yok / Sorunlu</span>
-          <strong>{{ modalSum.issueCount }}</strong>
-          <small *ngIf="modalSum.connectionIssueCount > 0">
-            {{ modalSum.connectionIssueCount }} bağlantı sorunu
-          </small>
+        <button type="button" class="modal-kpi-card" [class.is-active]="directDispatchModalFilter() === 'warning'" (click)="setDirectDispatchModalFilter('warning')">
+          <span>Uyarıyla Tamamlandı</span><strong>{{ modalSum.warningCount }}</strong>
+        </button>
+        <button type="button" class="modal-kpi-card is-danger" [class.is-active]="directDispatchModalFilter() === 'failed'" (click)="setDirectDispatchModalFilter('failed')">
+          <span>Başarısız</span><strong>{{ modalSum.failedCount }}</strong>
         </button>
       </div>
 
       <div class="dispatch-modal-toolbar">
+        <button type="button" class="secondary-button compact-btn" [attr.aria-pressed]="directDispatchModalFilter() === 'connection'" (click)="setDirectDispatchModalFilter(directDispatchModalFilter() === 'connection' ? 'all' : 'connection')">
+          <i class="fa-solid fa-plug-circle-xmark"></i><span>Bağlantı sorunu olanlar ({{ modalSum.connectionIssueCount }})</span>
+        </button>
         <div class="modal-search-box">
           <i class="fa-solid fa-magnifying-glass"></i>
           <input
@@ -4401,11 +4398,14 @@
                       <span class="modal-total-pill is-danger" *ngIf="row.metrics.failedItemCount > 0">
                         Hatalı: <strong>{{ row.metrics.failedItemCount | number:'1.0-0' }}</strong>
                       </span>
+                      <span class="modal-total-pill">İşlem satırları; tekil ürün sayısı değildir.</span>
+                      <span class="modal-total-pill" *ngIf="row.metrics.countsUncertain">Geçmiş / eksik veriler: adetler doğrulanmadı</span>
+                      <span class="modal-total-pill" *ngIf="row.metrics.pendingItemCount > 0">Doğrulanmayan: {{ row.metrics.pendingItemCount }}</span>
                       <span class="modal-total-pill is-info" *ngIf="row.metrics.alternateBarcodeRecoveredCount > 0">
-                        Alt. Barkodla Düzeltilen: <strong>{{ row.metrics.alternateBarcodeRecoveredCount | number:'1.0-0' }}</strong>
+                        Alternatif barkod işlemi: <strong>{{ row.metrics.alternateBarcodeRecoveredCount | number:'1.0-0' }}</strong>
                       </span>
                       <span class="modal-total-pill is-info" *ngIf="row.metrics.catalogCreatedCount > 0">
-                        Katalog Açılan: <strong>{{ row.metrics.catalogCreatedCount | number:'1.0-0' }}</strong>
+                        Katalog gönderimi: <strong>{{ row.metrics.catalogCreatedCount | number:'1.0-0' }}</strong>
                       </span>
                       <span class="modal-total-pill">
                         Paket: <strong>{{ row.metrics.completedBatchCount }} / {{ row.metrics.totalBatchCount }}</strong>
@@ -4429,7 +4429,7 @@
                       <button
                         type="button"
                         class="secondary-button compact-btn"
-                        *ngIf="(row.metrics.failedItemCount > 0 || row.overallCategory === 'issues') && canUpdate()"
+                        *ngIf="row.metrics.hasMappingIssues && canUpdate()"
                         (click)="openCatalogIssuesForStore(row.storeId)"
                       >
                         <i class="fa-solid fa-link"></i>
@@ -4442,7 +4442,8 @@
                       <ul>
                         <li *ngFor="let grp of row.metrics.errorGroups">
                           <span class="error-group-reason">{{ grp.reason }}</span>
-                          <strong class="error-group-count" *ngIf="grp.count > 1">{{ grp.count }} kayıt</strong>
+                          <strong class="error-group-count">{{ grp.countIsExact === true ? grp.count + ' satır' : 'Adet doğrulanmadı' }}</strong>
+                          <small *ngIf="grp.action">{{ grp.action }}</small>
                         </li>
                       </ul>
                     </div>
@@ -4529,7 +4530,7 @@
             </h3>
             <p *ngIf="batchDetailSummary() as summary">
               {{ summary.statusLabel }}
-              <ng-container *ngIf="summary.batchRequestType"> · {{ getBatchRequestTypeLabel(summary.batchRequestType) }}</ng-container>
+              <ng-container *ngIf="summary.batchRequestType"> · {{ batchDetailShowsPrice() ? getBatchRequestTypeLabel(summary.batchRequestType) : 'Yalnızca Stok' }}</ng-container>
               <ng-container *ngIf="summary.formattedDate"> · {{ summary.formattedDate }}</ng-container>
             </p>
           </div>
@@ -4590,7 +4591,7 @@
               type="button"
               class="modal-kpi-card"
               [class.is-active]="batchDetailFilter() === 'all'"
-              (click)="batchDetailFilter.set('all')"
+              (click)="batchDetailFilter.set('all'); batchDetailPage.set(0)"
             >
               <span>Toplam Satır</span>
               <strong>{{ summary.itemCount }}</strong>
@@ -4599,24 +4600,37 @@
               type="button"
               class="modal-kpi-card is-success"
               [class.is-active]="batchDetailFilter() === 'succeeded'"
-              (click)="batchDetailFilter.set('succeeded')"
+              (click)="batchDetailFilter.set('succeeded'); batchDetailPage.set(0)"
             >
               <span>Başarılı</span>
-              <strong>{{ summary.successItemCount }}</strong>
+              <strong>{{ summary.successCountKnown ? summary.successItemCount : '-' }}</strong>
             </button>
             <button
               type="button"
               class="modal-kpi-card is-danger"
               [class.is-active]="batchDetailFilter() === 'failed'"
-              (click)="batchDetailFilter.set('failed')"
+              (click)="batchDetailFilter.set('failed'); batchDetailPage.set(0)"
             >
               <span>Hatalı</span>
-              <strong>{{ summary.failedItemCount }}</strong>
+              <strong>{{ summary.failedCountKnown ? summary.failedItemCount : '-' }}</strong>
+            </button>
+            <button type="button" class="modal-kpi-card is-info" [class.is-active]="batchDetailFilter() === 'pending'" (click)="batchDetailFilter.set('pending'); batchDetailPage.set(0)">
+              <span>Bekleyen / Doğrulanmayan</span><strong>{{ summary.pendingCountKnown ? summary.pendingItemCount : '-' }}</strong>
             </button>
             <div class="modal-kpi-card is-static">
               <span>Paket Durumu</span>
               <strong>{{ summary.statusLabel || summary.rawStatus || '-' }}</strong>
             </div>
+          </div>
+
+          <div class="batch-detail-state-banner" *ngIf="reportProducts.loading() || reportProducts.error()">
+            {{ reportProducts.loading() ? 'Ürün bilgileri alınıyor...' : reportProducts.error() }}
+          </div>
+          <div class="batch-detail-wf-note" *ngFor="let group of batchDetailGroups()">
+            <strong>{{ group.title }}</strong>
+            <span> · {{ group.countIsExact === true ? group.affectedItemCount + ' satır' : 'Adet doğrulanmadı' }}</span>
+            <p>{{ group.recommendedAction || group.action }}</p>
+            <details><summary>Ham hata</summary><pre>{{ (group.rawMessages || [group.rawMessage]) | json }}</pre></details>
           </div>
 
           <ng-container *ngIf="batchDetailWorkflow() as wf">
@@ -4647,8 +4661,13 @@
               />
             </div>
             <span class="modal-toolbar-note">
-              {{ filteredBatchDetailItems().length }} / {{ batchDetailAllItems().length }} satır gösteriliyor
+              {{ filteredBatchDetailItems().length }} / {{ batchDetailAllItems().length }} satır
             </span>
+            <select aria-label="Hata türü" [value]="batchDetailErrorCategory()" (change)="batchDetailErrorCategory.set($any($event.target).value); batchDetailPage.set(0)">
+              <option value="all">Tüm hata türleri</option><option value="daily_stock_lock">Günlük stok kilidi</option>
+              <option value="missing_catalog">Eksik katalog</option><option value="stock_closed">Stok kapalı</option>
+              <option value="connection">Bağlantı</option><option value="unknown">Diğer hatalar</option>
+            </select>
           </div>
 
           <div class="batch-detail-table-wrap" *ngIf="filteredBatchDetailItems().length; else noBatchDetailItems">
@@ -4657,7 +4676,7 @@
                 <tr>
                   <th>Barkod</th>
                   <th>Stok / Ürün</th>
-                  <th class="numeric">Fiyat</th>
+                  <th class="numeric" *ngIf="batchDetailShowsPrice()">Fiyat</th>
                   <th class="numeric">Stok</th>
                   <th>Durum</th>
                   <th>Hata Nedeni / Açıklama</th>
@@ -4665,7 +4684,7 @@
               </thead>
               <tbody>
                 <tr
-                  *ngFor="let row of filteredBatchDetailItems(); trackBy: trackBatchDetailItem"
+                  *ngFor="let row of pagedBatchDetailItems(); trackBy: trackBatchDetailItem"
                   [class.is-issue-row]="row.isFailed"
                 >
                   <td>
@@ -4683,14 +4702,16 @@
                     <strong>{{ row.productName || row.stockCode }}</strong>
                     <small *ngIf="row.productName && row.stockCode !== '-'">{{ row.stockCode }}</small>
                   </td>
-                  <td class="numeric">{{ row.priceText }}</td>
+                  <td class="numeric" *ngIf="batchDetailShowsPrice()">{{ row.priceText }}</td>
                   <td class="numeric">{{ row.quantityText }}</td>
                   <td>
                     <span class="modal-stage-pill" [attr.data-tone]="row.tone">{{ row.statusLabel }}</span>
                   </td>
                   <td class="batch-reason-cell">
-                    <ng-container *ngIf="row.reasons.length; else okReasonText">
-                      {{ row.reasons.join(' | ') }}
+                    <ng-container *ngIf="row.errors.length; else okReasonText">
+                      <div *ngFor="let error of row.errors"><strong>{{ error.title }}</strong><p>{{ error.action }}</p>
+                        <details><summary>Ham hata</summary>{{ error.rawMessage }}</details>
+                      </div>
                     </ng-container>
                     <ng-template #okReasonText>
                       <span class="muted-text">-</span>
@@ -4699,6 +4720,11 @@
                 </tr>
               </tbody>
             </table>
+          </div>
+          <div class="dispatch-modal-toolbar" *ngIf="batchDetailPageCount() > 1">
+            <button type="button" class="secondary-button compact-btn" title="Önceki sayfa" [disabled]="batchDetailCurrentPage() === 0" (click)="batchDetailPage.set(batchDetailCurrentPage() - 1)"><i class="fa-solid fa-chevron-left"></i></button>
+            <span>{{ batchDetailCurrentPage() + 1 }} / {{ batchDetailPageCount() }}</span>
+            <button type="button" class="secondary-button compact-btn" title="Sonraki sayfa" [disabled]="batchDetailCurrentPage() + 1 >= batchDetailPageCount()" (click)="batchDetailPage.set(batchDetailCurrentPage() + 1)"><i class="fa-solid fa-chevron-right"></i></button>
           </div>
           <ng-template #noBatchDetailItems>
             <div class="modal-empty-state" *ngIf="!batchDetailLoading()">
