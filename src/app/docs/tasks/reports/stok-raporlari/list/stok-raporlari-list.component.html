@@ -118,6 +118,30 @@
           </label>
         </ng-container>
 
+        <ng-container *ngIf="selectedReport() === 'satis-yil-karsilastirma'">
+          <label class="field">
+            <span>Karşılaştırma</span>
+            <select [value]="comparison.mode()" (change)="comparison.update('mode',$any($event.target).value)">
+              <option value="previous-year">Geçen Yılın Aynı Dönemi</option>
+              <option value="custom">Farklı Tarih Aralığı</option>
+            </select>
+          </label>
+          <label class="field" *ngIf="comparison.mode() === 'custom'">
+            <span>2. Dönem Başlangıç</span>
+            <input type="date" [value]="comparison.startDate()" (input)="comparison.update('start',$any($event.target).value)" />
+          </label>
+          <label class="field" *ngIf="comparison.mode() === 'custom'">
+            <span>2. Dönem Bitiş</span>
+            <input type="date" [value]="comparison.endDate()" (input)="comparison.update('end',$any($event.target).value)" />
+          </label>
+          <label class="field">
+            <span>Kırılım</span>
+            <select [value]="comparison.group()" (change)="comparison.update('group',$any($event.target).value)">
+              <option *ngFor="let group of comparison.groups" [value]="group.value">{{ group.label }}</option>
+            </select>
+          </label>
+        </ng-container>
+
         <ng-template #datedSingleFilter>
           <label class="field" *ngIf="usesSnapshotDate()">
             <span>Rapor Tarihi</span>
@@ -597,6 +621,7 @@
               <span class="price-product-identity">
                 <small>{{ group.stockCode }}</small>
                 <strong>{{ group.stockName }}</strong>
+                <small>{{ group.priceScopeLabel }}</small>
               </span>
 
               <span class="price-product-stat">

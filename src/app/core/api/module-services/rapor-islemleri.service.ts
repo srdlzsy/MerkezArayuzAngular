@@ -63,6 +63,7 @@ import type {
   WarehouseZeroStockDto,
   WarehouseZeroStockHttpRequest,
   YearSalesComparisonItemDto,
+  PeriodComparisonHttpRequest,
   ValorPaymentSummaryReportDto,
   ZReportBankAnalysisItemDto,
   BranchOutageAnalysisHttpRequest,
@@ -390,9 +391,9 @@ export class RaporIslemleriService extends BaseApiService {
   }
 
   getYearSalesComparisonReport(
-    request: FilteredDateRangeReportHttpRequest
+    request: PeriodComparisonHttpRequest
   ): Observable<YearSalesComparisonItemDto[]> {
-    return this.getStockReport<YearSalesComparisonItemDto[], FilteredDateRangeReportHttpRequest>(
+    return this.getStockReport<YearSalesComparisonItemDto[], PeriodComparisonHttpRequest>(
       'satislar/yil-karsilastirma',
       request
     );

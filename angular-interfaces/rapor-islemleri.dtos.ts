@@ -273,6 +273,14 @@ export interface FilteredDateRangeReportHttpRequest {
   take?: number | null;
 }
 
+export interface PeriodComparisonHttpRequest extends FilteredDateRangeReportHttpRequest {
+  search?: string | null;
+  modelCode?: string | null;
+  previousStartDate?: string | null;
+  previousEndDate?: string | null;
+  groupBy?: 'stock' | 'category' | 'subcategory' | 'segment' | 'subsegment' | null;
+}
+
 export interface ReturnBranchReportHttpRequest {
   warehouseNo?: number | null;
   startDate: string;
@@ -300,6 +308,8 @@ export interface ProfitabilityReportHttpRequest {
 }
 
 export interface CategorySalesAnalysisHttpRequest {
+  search?: string | null;
+  modelCode?: string | null;
   warehouseNo?: number | null;
   startDate: string;
   endDate: string;
@@ -486,17 +496,17 @@ export interface BranchSalesReportItemDto {
 }
 
 export interface YearSalesComparisonItemDto {
-  groupCode?: string | null;
-  groupName?: string | null;
   stockCode?: string | null;
   stockName?: string | null;
-  currentYearQuantity?: number | null;
-  previousYearQuantity?: number | null;
+  barcode?: string | null;
+  currentQuantity?: number | null;
+  previousQuantity?: number | null;
   quantityDifference?: number | null;
-  currentYearAmount?: number | null;
-  previousYearAmount?: number | null;
+  currentAmount?: number | null;
+  previousAmount?: number | null;
   amountDifference?: number | null;
-  changePercent?: number | null;
+  quantityChangePercent?: number | null;
+  amountChangePercent?: number | null;
 }
 
 export interface ReturnBranchReportItemDto {
@@ -549,6 +559,10 @@ export interface CategorySalesAnalysisItemDto {
 }
 
 export interface BranchPriceDifferenceItemDto {
+  priceListNo?: number;
+  unitPointer?: number;
+  paymentPlanNo?: number;
+  currencyNo?: number;
   warehouseNo?: number | null;
   warehouseName?: string | null;
   stockCode?: string | null;
@@ -1103,6 +1117,7 @@ export interface SupplierBranchStockMatrixDto {
 }
 
 export interface BranchOutageAnalysisHttpRequest {
+  warehouseNo?: number | null;
   startDate: string;
   endDate: string;
 }
@@ -1125,21 +1140,15 @@ export interface LiveStockAndPriceHttpRequest {
 
 export interface LiveStockAndPriceBranchItemDto {
   warehouseNo: number;
-  warehouseName: string;
-  region: string;
-  stockQuantity: number;
+  branchName: string;
+  currentQuantity: number;
   salesPrice: number;
-  purchasePrice: number;
-  vatRate: number;
-  currency: string;
-  lastMovementDate?: string | null;
+  latestPurchasePrice: number;
 }
 
 export interface LiveStockAndPriceDto {
   stockCode: string;
-  stockName: string;
+  productName: string;
   barcode: string;
-  unit: string;
-  totalStockQuantity: number;
   branches: LiveStockAndPriceBranchItemDto[];
 }

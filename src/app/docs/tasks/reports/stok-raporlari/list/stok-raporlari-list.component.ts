@@ -71,6 +71,7 @@ import {
 import { ApiListTableComponent } from '../../../core/api-list-table/api-list-table.component';
 import { ApiListTableColumn } from '../../../core/api-list-table/api-list-table.types';
 import { getErrorMessage } from '../../../settings/settings-task.helpers';
+import { StockReportPeriodComparison } from './stock-report-period-comparison';
 
 type StockReportKey =
   | 'son-stok'
@@ -126,6 +127,7 @@ interface StockReportLoadResult {
 
 interface BranchPriceProductGroup {
   key: string;
+  priceScopeLabel: string;
   stockCode: string;
   stockName: string;
   rows: readonly BranchPriceDifferenceItemDto[];
@@ -531,14 +533,14 @@ const BRANCH_SALES_COLUMNS: readonly ApiListTableColumn<BranchSalesReportItemDto
 ];
 
 const YEAR_SALES_COLUMNS: readonly ApiListTableColumn<YearSalesComparisonItemDto>[] = [
-  { key: 'groupName', label: 'Kırılım', resolveValue: (row) => row.groupName || row.groupCode || formatStock(row) },
-  { key: 'currentYearQuantity', label: 'Bu Yıl Miktar', tableAlign: 'right', resolveValue: (row) => formatNumber(row.currentYearQuantity) },
-  { key: 'previousYearQuantity', label: 'Geçen Yıl Miktar', tableAlign: 'right', resolveValue: (row) => formatNumber(row.previousYearQuantity) },
+  { key: 'stockName', label: 'Kırılım', resolveValue: (row) => formatStock(row) },
+  { key: 'currentQuantity', label: '1. Dönem Miktar', tableAlign: 'right', resolveValue: (row) => formatNumber(row.currentQuantity) },
+  { key: 'previousQuantity', label: '2. Dönem Miktar', tableAlign: 'right', resolveValue: (row) => formatNumber(row.previousQuantity) },
   { key: 'quantityDifference', label: 'Miktar Fark', tableAlign: 'right', resolveValue: (row) => formatNumber(row.quantityDifference) },
-  { key: 'currentYearAmount', label: 'Bu Yıl', tableAlign: 'right', resolveValue: (row) => formatMoney(row.currentYearAmount) },
-  { key: 'previousYearAmount', label: 'Geçen Yıl', tableAlign: 'right', resolveValue: (row) => formatMoney(row.previousYearAmount) },
+  { key: 'currentAmount', label: '1. Dönem', tableAlign: 'right', resolveValue: (row) => formatMoney(row.currentAmount) },
+  { key: 'previousAmount', label: '2. Dönem', tableAlign: 'right', resolveValue: (row) => formatMoney(row.previousAmount) },
   { key: 'amountDifference', label: 'Tutar Fark', tableAlign: 'right', resolveValue: (row) => formatMoney(row.amountDifference) },
-  { key: 'changePercent', label: 'Değişim', tableAlign: 'right', resolveValue: (row) => formatPercent(row.changePercent) }
+  { key: 'amountChangePercent', label: 'Değişim', tableAlign: 'right', resolveValue: (row) => `%${formatNumber(row.amountChangePercent)}` }
 ];
 
 const RETURN_COLUMNS: readonly ApiListTableColumn<ReturnBranchReportItemDto>[] = [
@@ -626,13 +628,10 @@ const BRANCH_OUTAGE_COLUMNS: readonly ApiListTableColumn<BranchOutageAnalysisIte
 ];
 
 const LIVE_STOCK_PRICE_COLUMNS: readonly ApiListTableColumn<LiveStockAndPriceBranchItemDto>[] = [
-  { key: 'region', label: 'Bolge' },
-  { key: 'warehouseName', label: 'Sube', resolveValue: (row) => formatWarehouse(row) },
-  { key: 'stockQuantity', label: 'Eldeki Stok', tableAlign: 'right', resolveValue: (row) => formatNumber(row.stockQuantity) },
+  { key: 'branchName', label: 'Sube', resolveValue: (row) => formatWarehouse(row) },
+  { key: 'currentQuantity', label: 'Eldeki Stok', tableAlign: 'right', resolveValue: (row) => formatNumber(row.currentQuantity) },
   { key: 'salesPrice', label: 'Satis Fiyati', tableAlign: 'right', resolveValue: (row) => formatMoney(row.salesPrice) },
-  { key: 'purchasePrice', label: 'Son Alis Fiyati', tableAlign: 'right', resolveValue: (row) => formatMoney(row.purchasePrice) },
-  { key: 'vatRate', label: 'KDV %', tableAlign: 'right', resolveValue: (row) => `%${row.vatRate ?? 0}` },
-  { key: 'lastMovementDate', label: 'Son Hareket', resolveValue: (row) => formatDateOnly(row.lastMovementDate) }
+  { key: 'latestPurchasePrice', label: 'Son Alis Fiyati', tableAlign: 'right', resolveValue: (row) => formatMoney(row.latestPurchasePrice) }
 ];
 
 const REPORT_DEFINITIONS: readonly StockReportDefinition[] = [
@@ -779,8 +778,8 @@ const REPORT_DEFINITIONS: readonly StockReportDefinition[] = [
   {
     key: 'satis-yil-karsilastirma',
     group: 'Satis',
-    label: 'Yil Karsilastirma',
-    description: 'Secili araligi onceki yil degerleriyle karsilastirir.',
+    label: 'Dönem Karşılaştırma',
+    description: 'İki dönemin satış ve iadelerini ürün veya kategori kırılımında karşılaştırır.',
     endpoint: '/api/rapor-islemleri/stok-raporlari/satislar/yil-karsilastirma',
     mode: 'date-range',
     columns: YEAR_SALES_COLUMNS
@@ -895,6 +894,7 @@ export class StokRaporlariListComponent implements OnDestroy {
   protected readonly selectedReport = signal<StockReportKey>('son-stok');
   protected readonly startDate = signal(this.getRelativeDate(-6));
   protected readonly endDate = signal(this.getToday());
+  protected readonly comparison = new StockReportPeriodComparison(() => this.clearLoadedResult());
   protected readonly reportDate = signal(this.getToday());
   protected readonly countDate = signal(this.getToday());
   protected readonly pastYear = signal(new Date().getFullYear() - 1);
@@ -996,7 +996,7 @@ export class StokRaporlariListComponent implements OnDestroy {
     for (const row of this.rows() as readonly BranchPriceDifferenceItemDto[]) {
       const stockCode = row.stockCode?.trim() || '';
       const stockName = row.stockName?.trim() || '';
-      const key = `${stockCode}\u0000${stockName}`;
+      const key = `${stockCode}\u0000${stockName}\u0000${row.priceListNo ?? 1}\u0000${row.unitPointer ?? 1}\u0000${row.paymentPlanNo ?? 0}\u0000${row.currencyNo ?? 0}`;
       const existingRows = groupedRows.get(key);
 
       if (existingRows) {
@@ -1016,6 +1016,7 @@ export class StokRaporlariListComponent implements OnDestroy {
 
         return {
           key,
+          priceScopeLabel: `Liste ${firstRow?.priceListNo ?? 1}, Birim ${firstRow?.unitPointer ?? 1}, Plan ${firstRow?.paymentPlanNo ?? 0}, Döviz ${firstRow?.currencyNo ?? 0}`,
           stockCode: firstRow?.stockCode?.trim() || '-',
           stockName: firstRow?.stockName?.trim() || 'Urun adi bulunamadi',
           rows: sortedRows,
@@ -1069,7 +1070,8 @@ export class StokRaporlariListComponent implements OnDestroy {
     () => this.selectedReport() === 'depoda-var-subede-yok'
   );
   protected readonly usesCategoryOptions = computed(() =>
-    ['son-stok', 'kategori-son-stok', 'envanter-degeri', 'kategori-satis-analizi'].includes(this.selectedReport())
+    ['son-stok', 'kategori-son-stok', 'envanter-degeri', 'kategori-satis-analizi'].includes(this.selectedReport()) ||
+    (this.selectedReport()==='satis-yil-karsilastirma' && this.filterType()==='category')
   );
   protected readonly usesPrimaryTextInput = computed(
     () => Boolean(this.primaryLabel()) && this.selectedReport() !== 'kategori-son-stok'
@@ -1246,6 +1248,7 @@ export class StokRaporlariListComponent implements OnDestroy {
   }
 
   protected resetAllFilters(): void {
+    this.comparison.reset();
     this.preferredDatePreset.set(null);
     this.startDate.set(this.getRelativeDate(-6));
     this.endDate.set(this.getToday());
@@ -1628,7 +1631,7 @@ export class StokRaporlariListComponent implements OnDestroy {
     row: BranchPriceDifferenceItemDto
   ): string => `${row.warehouseNo ?? row.warehouseName ?? 'warehouse'}-${index}`;
   protected readonly formatReportMoney = formatMoney;
-  protected readonly formatReportPercent = formatPercent;
+  protected readonly formatReportPercent = (value: unknown) => `%${formatNumber(value)}`;
   protected readonly formatReportWarehouse = formatWarehouse;
   protected togglePriceProduct(key: string): void {
     this.expandedPriceProductKey.update((currentKey) => (currentKey === key ? null : key));
@@ -1743,8 +1746,9 @@ export class StokRaporlariListComponent implements OnDestroy {
           .pipe(map((rows: BranchSalesReportItemDto[]) => this.buildBranchSalesResult(rows ?? [])));
       case 'satis-yil-karsilastirma':
         return this.raporIslemleriService
-          .getYearSalesComparisonReport(this.buildFilteredDateRangeRequest())
-          .pipe(map((rows: YearSalesComparisonItemDto[]) => this.buildYearSalesResult(rows ?? [])));
+          .getYearSalesComparisonReport(this.comparison.buildRequest(this.buildFilteredDateRangeRequest(),
+            this.resolveCategoryCode(),this.primaryCode(),this.filterType(),this.searchText(),this.modelCode()))
+          .pipe(map((rows: YearSalesComparisonItemDto[]) => this.comparison.buildResult(rows ?? [],formatMoney,formatInteger)));
       case 'iadeler-subeler':
         return this.raporIslemleriService
           .getReturnBranchReport(this.buildReturnBranchRequest())
@@ -1780,6 +1784,7 @@ export class StokRaporlariListComponent implements OnDestroy {
       case 'sube-zayiat-fire-analizi':
         return this.raporIslemleriService
           .getSubeZayiatFireAnalizi({
+            warehouseNo: this.resolveWarehouseNo(),
             startDate: this.startDate().trim(),
             endDate: this.endDate().trim()
           })
@@ -1791,8 +1796,8 @@ export class StokRaporlariListComponent implements OnDestroy {
       case 'anlik-fiyat-stok':
         return this.raporIslemleriService
           .getAnlikFiyatStok({
+            warehouseNo: this.resolveWarehouseNo(),
             barcode: this.primaryCode().trim() || undefined,
-            stockCode: this.primaryCode().trim() || undefined
           })
           .pipe(
             map((res: LiveStockAndPriceDto) =>
@@ -1949,18 +1954,6 @@ export class StokRaporlariListComponent implements OnDestroy {
     };
   }
 
-  private buildYearSalesResult(rows: readonly YearSalesComparisonItemDto[]): StockReportLoadResult {
-    return {
-      rows,
-      metrics: [
-        { label: 'Bu Yil', value: formatMoney(sumBy(rows, (row) => row.currentYearAmount)) },
-        { label: 'Gecen Yil', value: formatMoney(sumBy(rows, (row) => row.previousYearAmount)) },
-        { label: 'Fark', value: formatMoney(sumBy(rows, (row) => row.amountDifference)) },
-        { label: 'Kirilim', value: formatInteger(rows.length) }
-      ]
-    };
-  }
-
   private buildReturnResult(rows: readonly ReturnBranchReportItemDto[]): StockReportLoadResult {
     return {
       rows,
@@ -2088,12 +2081,12 @@ export class StokRaporlariListComponent implements OnDestroy {
     return {
       rows,
       metrics: [
-        { label: 'Toplam Stok', value: formatNumber(report?.totalStockQuantity ?? 0) },
-        { label: 'Bulunan Şube', value: formatInteger(rows.filter((r) => (r.stockQuantity ?? 0) > 0).length) },
+        { label: 'Toplam Stok', value: formatNumber(sumBy(rows,row=>row.currentQuantity)) },
+        { label: 'Bulunan Şube', value: formatInteger(rows.filter((r) => (r.currentQuantity ?? 0) > 0).length) },
         { label: 'Ürün Kodu', value: report?.stockCode || '-' },
         { label: 'Barkod', value: report?.barcode || '-' }
       ],
-      note: report?.stockName ? `${report.stockCode} - ${report.stockName}` : undefined
+      note: report?.productName ? `${report.stockCode} - ${report.productName}` : undefined
     };
   }
 
@@ -2326,6 +2319,8 @@ export class StokRaporlariListComponent implements OnDestroy {
 
   private buildCategorySalesAnalysisRequest(): CategorySalesAnalysisHttpRequest {
     return {
+      search: this.searchText().trim() || null,
+      modelCode: this.modelCode().trim() || null,
       warehouseNo: this.resolveWarehouseNo(),
       startDate: this.startDate(),
       endDate: this.endDate(),
@@ -2363,6 +2358,10 @@ export class StokRaporlariListComponent implements OnDestroy {
   }
 
   private validateRequest(): boolean {
+    if (this.selectedReport()==='satis-yil-karsilastirma' && !this.comparison.isValid()) {
+      this.failValidation('İkinci dönem için geçerli başlangıç ve bitiş tarihi seçin.');
+      return false;
+    }
     if (this.usesDateRange()) {
       if (!this.startDate().trim() || !this.endDate().trim()) {
         this.failValidation('Rapor icin baslangic ve bitis tarihi secin.');
