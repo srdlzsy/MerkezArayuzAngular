@@ -97,6 +97,21 @@ describe('TrendyolGoListComponent scope and navigation', () => {
     expect(confirmDialog.confirm).toHaveBeenCalledTimes(2);
   });
 
+  it('confirms the selected price day and preserves the separate stock synchronization option', async () => {
+    const { component, fixture } = create();
+    component.canUpdate = () => true;
+    component.directPriceStockForm.patchValue({ mode: 'changed', sinceDate: '2026-12-24', syncWebProductStocks: true });
+    confirmDialog.confirm.and.resolveTo(false);
+    await component.dispatchDirectPriceStock();
+    const options = confirmDialog.confirm.calls.mostRecent().args[0];
+    const message = typeof options === 'string' ? options : options.message;
+    expect(message).toContain('Fiyat Günü: 2026-12-24');
+    expect(message).toContain('satışa kapatılan ürünler');
+    expect(message).toContain('sadece stokları');
+    expect(service.dispatchTrendyolGoDirectPriceStock).not.toHaveBeenCalled();
+    fixture.destroy();
+  });
+
   it('releases the dispatch lock when bulk stores cannot be fetched', async () => {
     const { component } = create();
     component.canUpdate = () => true;

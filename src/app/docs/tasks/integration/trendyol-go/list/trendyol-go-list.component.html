@@ -1215,12 +1215,12 @@
         <label class="field filter-select-field">
           <span>Fiyat Filtresi</span>
           <select formControlName="mode">
-            <option value="changed">Sadece Değişenler</option>
+            <option value="changed">Fiyat Kaydı Değişenler</option>
             <option value="all">Tüm Ürünler</option>
           </select>
         </label>
         <label class="field date-field" *ngIf="directPriceStockForm.controls.mode.value === 'changed'">
-          <span>Başlangıç Tarihi</span>
+          <span>Fiyat Günü</span>
           <input type="date" formControlName="sinceDate" />
         </label>
         <label class="field catalog-search-field">

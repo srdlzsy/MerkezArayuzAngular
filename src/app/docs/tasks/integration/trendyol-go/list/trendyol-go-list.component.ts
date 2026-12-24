@@ -3704,7 +3704,9 @@ export class TrendyolGoListComponent {
 
     const selectedBarcodes = Array.from(this.selectedDirectBarcodes());
     const preview = this.directPreview();
-    const modeLabel = mode === 'changed' ? 'Değişen Fiyatlar ve Stoklar' : 'Tüm Aktif Fiyatlar ve Stoklar';
+    const modeLabel = mode === 'changed'
+      ? `Fiyat Günü: ${sinceDate || 'Bugün'}`
+      : 'Tüm Aktif Fiyatlar ve Stoklar';
     const targetLabel = isAllStores
       ? `TÜM MAĞAZALAR (${targetStores.length} şube)`
       : isMultipleStores
@@ -3719,9 +3721,12 @@ export class TrendyolGoListComponent {
     const stockSyncSuffix = syncWebProductStocks
       ? ' Ayrıca seçili şubelerin webe açık tüm aktif ürünlerinin sadece stokları da Trendyol Go\'ya yazılacak (şube kasasına fiyat yazılmaz).'
       : '';
+    const saleOffSuffix = mode === 'changed'
+      ? ' Aynı gün satışa kapatılan ürünler de seçim kapsamına göre satıştan kaldırılacak.'
+      : '';
     const confirmed = await this.confirmDialog.confirm({
       title: 'Gönderim Onayı',
-      message: `${targetLabel} için ${scopeDetail} (${modeLabel}) Trendyol Go'ya gönderilecek.${stockSyncSuffix} Devam edilsin mi?`,
+      message: `${targetLabel} için ${scopeDetail} (${modeLabel}) Trendyol Go'ya gönderilecek.${saleOffSuffix}${stockSyncSuffix} Devam edilsin mi?`,
       confirmText: 'Gönder',
       tone: 'warning'
     });
