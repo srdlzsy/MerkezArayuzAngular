@@ -166,4 +166,30 @@ describe('EtParcalamaComponent', () => {
 
     expect(access.activeTab()).toBe('templates');
   });
+
+  it('computes expected kg hint, bar segments, and clears entry quantities cleanly', () => {
+    const { component } = createComponent({
+      permissions: ['stok-islemleri.et-parcalama.create'],
+    });
+
+    const access = component as unknown as {
+      onSourceQuantityChanged: (v: number | null) => void;
+      onEntryQuantityChanged: (idx: number, v: number | null) => void;
+      expectedKgForRow: (ratio: number | null) => number | null;
+      barSegments: () => { mainPct: number; byPct: number; lossPct: number };
+      clearEntryQuantities: () => void;
+      entryStats: () => { totalOutputKg: number; filledCount: number };
+    };
+
+    access.onSourceQuantityChanged(100);
+    expect(access.expectedKgForRow(40)).toBe(40);
+
+    access.onEntryQuantityChanged(0, 75);
+    expect(access.barSegments()).toEqual({ mainPct: 75, byPct: 0, lossPct: 25 });
+    expect(access.entryStats().filledCount).toBe(1);
+
+    access.clearEntryQuantities();
+    expect(access.entryStats().totalOutputKg).toBe(0);
+    expect(access.entryStats().filledCount).toBe(0);
+  });
 });

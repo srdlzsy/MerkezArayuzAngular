@@ -101,6 +101,7 @@ export class EtParcalamaComponent implements OnInit {
   protected readonly entryRows = signal<EntryOutputRow[]>([]);
   protected readonly preview = signal<MeatBreakdownPreviewDto | null>(null);
   protected readonly lastCreated = signal<MeatBreakdownDocumentDetailDto | null>(null);
+  protected readonly showAdvancedOptions = signal(false);
 
   // Extra product search in entry tab
   protected readonly extraProductSearch = signal<string>('');
@@ -211,6 +212,30 @@ export class EtParcalamaComponent implements OnInit {
       isLowYield,
     };
   });
+
+  protected readonly barSegments = computed(() => {
+    const stats = this.entryStats();
+    if (stats.sourceKg <= 0) {
+      return { mainPct: 0, byPct: 0, lossPct: 0 };
+    }
+    if (stats.isOverWeight) {
+      return { mainPct: 100, byPct: 0, lossPct: 0 };
+    }
+    const mainPct = Math.min(100, Math.max(0, (stats.mainMeatKg / stats.sourceKg) * 100));
+    const byPct = Math.min(100 - mainPct, Math.max(0, (stats.byProductKg / stats.sourceKg) * 100));
+    const lossPct = Math.max(0, 100 - mainPct - byPct);
+    return {
+      mainPct: round2(mainPct),
+      byPct: round2(byPct),
+      lossPct: round2(lossPct),
+    };
+  });
+
+  protected readonly templateTotalRatioPercent = computed(() =>
+    round2(
+      this.templateLines().reduce((sum, line) => sum + Number(line.expectedRatioPercent ?? 0), 0),
+    ),
+  );
 
   private createClientRequestId = generateClientRequestId();
 
@@ -382,6 +407,46 @@ export class EtParcalamaComponent implements OnInit {
   protected removeEntryRow(index: number): void {
     this.entryRows.set(this.entryRows().filter((_, i) => i !== index));
     this.preview.set(null);
+  }
+
+  protected clearEntryQuantities(): void {
+    this.entryRows.set(this.entryRows().map((row) => ({ ...row, quantityKg: null })));
+    this.preview.set(null);
+    this.error.set(null);
+  }
+
+  protected focusNextQtyInput(currentIndex: number): void {
+    const nextInput = document.getElementById(`ep-qty-${currentIndex + 1}`) as HTMLInputElement | null;
+    if (nextInput) {
+      nextInput.focus();
+      nextInput.select();
+    }
+  }
+
+  protected expectedKgForRow(expectedRatioPercent: number | null): number | null {
+    const sourceKg = this.entryStats().sourceKg;
+    if (sourceKg <= 0 || expectedRatioPercent === null || expectedRatioPercent <= 0) {
+      return null;
+    }
+    return round2((sourceKg * expectedRatioPercent) / 100);
+  }
+
+  protected openLastCreatedDetail(): void {
+    const created = this.lastCreated();
+    if (created) {
+      this.detailModal.set(created);
+    }
+  }
+
+  protected allocationMethodLabel(method: string): string {
+    if (!method) {
+      return 'Satış değerine göre';
+    }
+    const normalized = method.toUpperCase();
+    if (normalized.includes('NRV') || normalized.includes('SALES')) {
+      return 'Satış değerine göre (NRV)';
+    }
+    return method;
   }
 
   protected searchExtraProduct(): void {
