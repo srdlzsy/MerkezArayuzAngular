@@ -48,6 +48,16 @@ import {
   parseDateRangeToken,
 } from '../furpa-merkez-api.utils';
 import { BaseApiService } from '../base-api.service';
+import type {
+  CreateMeatBreakdownRequest,
+  MeatBreakdownDocumentDetailDto,
+  MeatBreakdownPreviewDto,
+  MeatBreakdownPreviewRequest,
+  MeatBreakdownReportDto,
+  MeatBreakdownSourceSummaryDto,
+  MeatBreakdownTemplateDto,
+  SaveMeatBreakdownTemplateRequest,
+} from '../../../docs/tasks/inventory/et-parcalama/et-parcalama.models';
 
 @Injectable({
   providedIn: 'root',
@@ -446,6 +456,86 @@ export class StokIslemleriService extends BaseApiService {
     return this.post<ExpiryShelfCheckDto, ExpiryShelfActionHttpRequest>(
       `stok-islemleri/skt-raf-kontrolu/${encodeURIComponent(checkId)}/aksiyonlar`,
       request,
+    );
+  }
+
+  getMeatBreakdownTemplates(request?: {
+    warehouseNo?: number | null;
+    includeInactive?: boolean;
+  }): Observable<MeatBreakdownTemplateDto[]> {
+    return this.getWithQuery<MeatBreakdownTemplateDto[]>(
+      'stok-islemleri/et-parcalama/sablonlar',
+      {
+        warehouseNo: request?.warehouseNo ?? undefined,
+        includeInactive: request?.includeInactive ?? false,
+      },
+    );
+  }
+
+  saveMeatBreakdownTemplate(
+    request: SaveMeatBreakdownTemplateRequest,
+  ): Observable<MeatBreakdownTemplateDto> {
+    return this.post<MeatBreakdownTemplateDto, SaveMeatBreakdownTemplateRequest>(
+      'stok-islemleri/et-parcalama/sablonlar',
+      request,
+    );
+  }
+
+  getMeatBreakdownSourceSummary(request: {
+    sourceStockCode: string;
+    warehouseNo?: number | null;
+  }): Observable<MeatBreakdownSourceSummaryDto> {
+    return this.getWithQuery<MeatBreakdownSourceSummaryDto>(
+      'stok-islemleri/et-parcalama/kaynak-ozet',
+      {
+        sourceStockCode: request.sourceStockCode,
+        warehouseNo: request.warehouseNo ?? undefined,
+      },
+    );
+  }
+
+  previewMeatBreakdown(
+    request: MeatBreakdownPreviewRequest,
+  ): Observable<MeatBreakdownPreviewDto> {
+    return this.post<MeatBreakdownPreviewDto, MeatBreakdownPreviewRequest>(
+      'stok-islemleri/et-parcalama/onizleme',
+      request,
+    );
+  }
+
+  createMeatBreakdown(
+    request: CreateMeatBreakdownRequest,
+  ): Observable<MeatBreakdownDocumentDetailDto> {
+    return this.post<MeatBreakdownDocumentDetailDto, CreateMeatBreakdownRequest>(
+      'stok-islemleri/et-parcalama',
+      request,
+    );
+  }
+
+  getMeatBreakdownReport(request: {
+    warehouseNo?: number | null;
+    startDate?: string | null;
+    endDate?: string | null;
+    sourceStockCode?: string | null;
+  }): Observable<MeatBreakdownReportDto> {
+    return this.getWithQuery<MeatBreakdownReportDto>('stok-islemleri/et-parcalama', {
+      warehouseNo: request.warehouseNo ?? undefined,
+      startDate: request.startDate ?? undefined,
+      endDate: request.endDate ?? undefined,
+      sourceStockCode: request.sourceStockCode?.trim() || undefined,
+    });
+  }
+
+  getMeatBreakdownDetail(
+    documentSerie: string,
+    documentOrderNo: number,
+    warehouseNo?: number | null,
+  ): Observable<MeatBreakdownDocumentDetailDto> {
+    return this.getWithQuery<MeatBreakdownDocumentDetailDto>(
+      `stok-islemleri/et-parcalama/${encodeURIComponent(documentSerie)}/${documentOrderNo}`,
+      {
+        warehouseNo: warehouseNo ?? undefined,
+      },
     );
   }
 }

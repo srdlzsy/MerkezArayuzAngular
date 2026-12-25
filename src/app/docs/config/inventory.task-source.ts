@@ -2,6 +2,64 @@ import type { DocsTaskSource } from './docs-task-source.helpers';
 import { singleRouteTask } from './docs-task-source.helpers';
 
 export const INVENTORY_TASK_SOURCE = {
+  'et-parcalama': singleRouteTask(
+    {
+      id: 'et-parcalama',
+      title: 'Et Parcalama',
+      subtitle: 'Karkas et parcalama (tek virman fisi + NRV maliyet dagitimi), sablonlar ve merkez randiman raporu.',
+      baseRouteOrFile: '/api/stok-islemleri/et-parcalama',
+      highlights: [
+        'Tek Mikro Stok Virman Fisi (evraktip=6, proje=ET-PARCALAMA) ile karkas cikis ve parca girisi yapar',
+        'Karkas maliyetini cikti parcalarina guncel satis degeri oraniyla (NRV) kurusuna kadar dagitir',
+        'Kesim kaybi (fire) ve ana et / yan urun randimanini sube ve karkas bazinda izler',
+        'AuthDb uzerinde ek tablo acmadan mevcut ayar deposu ve Mikro verisiyle calisir',
+      ],
+      listTitle: 'Endpointler',
+      items: [
+        {
+          name: 'EtParcalamaController',
+          description: 'Et parcalama sablonlari, NRV maliyet onizleme, virman kaydi ve randiman raporu.',
+          endpoints: [
+            {
+              method: 'GET',
+              path: '/api/stok-islemleri/et-parcalama/sablonlar',
+              description: 'Karkas parcalama sablonlarini getirir',
+            },
+            {
+              method: 'POST',
+              path: '/api/stok-islemleri/et-parcalama/onizleme',
+              description: 'NRV maliyet dagitimi ve randiman onizlemesi hesaplar',
+            },
+            {
+              method: 'POST',
+              path: '/api/stok-islemleri/et-parcalama',
+              description: 'Mikro tek virman fisi ile et parcalama kaydeder',
+            },
+            {
+              method: 'GET',
+              path: '/api/stok-islemleri/et-parcalama',
+              description: 'Tarih ve depo bazli parcalama gecmisi ve randiman raporu',
+            },
+          ],
+        },
+      ],
+      codeSample: `{
+  "warehouseNo": 116,
+  "sourceStockCode": "078750",
+  "sourceQuantityKg": 100,
+  "outputLines": [
+    { "outputStockCode": "016955", "quantityKg": 5 },
+    { "outputStockCode": "015614", "quantityKg": 25 },
+    { "outputStockCode": "015734", "quantityKg": 45 }
+  ]
+}`,
+    },
+    () =>
+      import('../tasks/inventory/et-parcalama/et-parcalama.component').then(
+        (m) => m.EtParcalamaComponent,
+      ),
+    { accessKeyAliases: ['stok-islemleri.et-parcalama', 'EtParcalama'] },
+  ),
   'skt-raf-kontrolu': singleRouteTask(
     {
       id: 'skt-raf-kontrolu',

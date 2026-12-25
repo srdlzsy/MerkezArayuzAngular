@@ -1,0 +1,768 @@
+<div class="ep-page">
+  <header class="page-head">
+    <div class="head-copy">
+      <span class="kicker">STOK İŞLEMLERİ</span>
+      <div class="title-row">
+        <h1>Et Parçalama &amp; Randıman Yönetimi</h1>
+        <span class="pill">Tek Virman Fişi · NRV Maliyet Dağıtımı</span>
+      </div>
+      <p>
+        Karkas çıkışını ve tartılan parça girişlerini tek Mikro virman fişinde işler; maliyeti satış değerine göre adil paylaştırır ve kesim kaybını izler.
+      </p>
+    </div>
+
+    <div class="tab-bar">
+      @if (canCreate()) {
+        <button
+          type="button"
+          class="tab-btn"
+          [class.active]="activeTab() === 'entry'"
+          (click)="switchTab('entry')"
+        >
+          Yeni Parçalama
+        </button>
+      }
+      @if (canList()) {
+        <button
+          type="button"
+          class="tab-btn"
+          [class.active]="activeTab() === 'report'"
+          (click)="switchTab('report')"
+        >
+          Geçmiş &amp; Randıman Raporu
+        </button>
+      }
+      @if (canUpdateTemplates()) {
+        <button
+          type="button"
+          class="tab-btn"
+          [class.active]="activeTab() === 'templates'"
+          (click)="switchTab('templates')"
+        >
+          Parçalama Şablonları
+        </button>
+      }
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="alert alert-error">{{ error() }}</div>
+  }
+  @if (info()) {
+    <div class="alert alert-success">{{ info() }}</div>
+  }
+
+  <!-- TAB 1: YENİ PARÇALAMA -->
+  @if (activeTab() === 'entry' && canCreate()) {
+    <section class="card">
+      <div class="section-head">
+        <h2>1. Depo &amp; Kaynak Karkas Seçimi</h2>
+        <div class="inline-controls">
+          <label class="field-inline">
+            <span>Depo / Şube</span>
+            @if (canUseAllWarehouses() && warehouses().length > 0) {
+              <select
+                [ngModel]="selectedWarehouseNo()"
+                (ngModelChange)="onWarehouseChanged($event)"
+              >
+                @for (w of warehouses(); track w.warehouseNo) {
+                  <option [ngValue]="w.warehouseNo">
+                    {{ w.warehouseNo }} - {{ w.warehouseName }}
+                  </option>
+                }
+              </select>
+            } @else {
+              <input type="text" [value]="'Depo ' + selectedWarehouseNo()" readonly />
+            }
+          </label>
+          <label class="field-inline">
+            <span>Tarih</span>
+            <input
+              type="date"
+              [ngModel]="movementDate()"
+              (ngModelChange)="movementDate.set($event)"
+            />
+          </label>
+        </div>
+      </div>
+
+      <div class="template-cards">
+        @for (tpl of templates(); track tpl.templateId) {
+          @if (tpl.isActive) {
+            <button
+              type="button"
+              class="template-card"
+              [class.selected]="selectedTemplateId() === tpl.templateId"
+              (click)="selectTemplate(tpl)"
+            >
+              <div class="tpl-title">{{ tpl.name }}</div>
+              <div class="tpl-code">{{ tpl.sourceStockCode }} · {{ tpl.sourceStockName }}</div>
+              <div class="tpl-meta">
+                <span>Stok: <strong>{{ formatNum(tpl.sourceStockOnHandKg, 2) }} kg</strong></span>
+                <span>Son Alış: <strong>{{ formatTry(tpl.latestPurchaseUnitCost) }}/kg</strong></span>
+              </div>
+            </button>
+          }
+        }
+      </div>
+
+      @if (sourceSummary(); as summary) {
+        <div class="source-strip">
+          <div>
+            <span class="lbl">Seçili Kaynak</span>
+            <strong>{{ summary.sourceStockCode }} - {{ summary.sourceStockName }}</strong>
+          </div>
+          <div>
+            <span class="lbl">Depodaki Karkas Stoğu</span>
+            <strong [class.text-danger]="summary.stockOnHandKg <= 0">
+              {{ formatNum(summary.stockOnHandKg, 3) }} kg
+            </strong>
+          </div>
+          <div>
+            <span class="lbl">Birim Maliyet ({{ costSourceLabel(summary.costSource) }})</span>
+            <strong>{{ formatTry(summary.latestPurchaseUnitCost) }} / kg</strong>
+          </div>
+        </div>
+      }
+
+      <div class="form-grid">
+        <label class="field">
+          <span>Parçalanan Karkas Miktarı (KG) *</span>
+          <input
+            type="number"
+            step="0.001"
+            min="0"
+            placeholder="Örn: 100"
+            [ngModel]="sourceQuantityKg()"
+            (ngModelChange)="sourceQuantityKg.set($event === '' ? null : +$event); preview.set(null)"
+          />
+        </label>
+        <label class="field">
+          <span>Birim Maliyet Override (TL/KG — Boşsa Son Alış)</span>
+          <input
+            type="number"
+            step="0.01"
+            min="0"
+            [placeholder]="sourceSummary() ? formatNum(sourceSummary()!.latestPurchaseUnitCost, 2) : 'Otomatik'"
+            [ngModel]="sourceUnitCostOverride()"
+            (ngModelChange)="sourceUnitCostOverride.set($event === '' ? null : +$event); preview.set(null)"
+          />
+        </label>
+        <label class="field">
+          <span>Belge No</span>
+          <input
+            type="text"
+            maxlength="50"
+            [ngModel]="documentNo()"
+            (ngModelChange)="documentNo.set($event)"
+          />
+        </label>
+        <label class="field">
+          <span>Açıklama {{ entryStats().isLowYield ? '(Düşük Randıman - Zorunlu *)' : '(Opsiyonel)' }}</span>
+          <input
+            type="text"
+            maxlength="50"
+            placeholder="Örn: Kasap parçalama notu"
+            [ngModel]="description()"
+            (ngModelChange)="description.set($event)"
+          />
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <h2>2. Tartılan Çıktı Parçaları (KG)</h2>
+        <div class="extra-search">
+          <input
+            type="text"
+            placeholder="Şablon dışı ürün ekle (kod veya ad)..."
+            [ngModel]="extraProductSearch()"
+            (ngModelChange)="extraProductSearch.set($event)"
+            (keyup.enter)="searchExtraProduct()"
+          />
+          <button type="button" class="btn-secondary" (click)="searchExtraProduct()">
+            {{ extraProductSearching() ? 'Aranıyor...' : 'Ara' }}
+          </button>
+        </div>
+      </div>
+
+      @if (extraProductResults().length > 0) {
+        <div class="search-results">
+          @for (p of extraProductResults(); track p.stockCode) {
+            <button type="button" class="search-chip" (click)="addExtraProductToEntry(p)">
+              + {{ p.stockCode }} · {{ p.stockName }} ({{ formatTry(p.price) }})
+            </button>
+          }
+        </div>
+      }
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Stok Kodu</th>
+              <th>Ürün Adı</th>
+              <th>Kategori</th>
+              <th class="num">Güncel Satış</th>
+              <th class="num">Rehber %</th>
+              <th class="num col-input">Tartılan Miktar (KG)</th>
+              <th class="num">Gerçekleşen %</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of entryRows(); track row.outputStockCode; let i = $index) {
+              <tr [class.row-filled]="(row.quantityKg ?? 0) > 0">
+                <td class="mono">{{ row.outputStockCode }}</td>
+                <td>{{ row.outputStockName }}</td>
+                <td>
+                  <span
+                    class="badge"
+                    [class.badge-main]="row.lineCategory === 'MainMeat'"
+                    [class.badge-by]="row.lineCategory === 'ByProduct'"
+                  >
+                    {{ categoryLabel(row.lineCategory) }}
+                  </span>
+                </td>
+                <td class="num">{{ formatTry(row.currentSalesPrice) }}</td>
+                <td class="num muted">
+                  {{ row.expectedRatioPercent !== null ? ('%' + formatNum(row.expectedRatioPercent, 1)) : '-' }}
+                </td>
+                <td class="num">
+                  <input
+                    type="number"
+                    class="qty-input"
+                    step="0.001"
+                    min="0"
+                    placeholder="0,000"
+                    [ngModel]="row.quantityKg"
+                    (ngModelChange)="onEntryQuantityChanged(i, $event)"
+                  />
+                </td>
+                <td class="num">
+                  @if (entryStats().sourceKg > 0 && (row.quantityKg ?? 0) > 0) {
+                    %{{ formatNum(((row.quantityKg ?? 0) / entryStats().sourceKg) * 100, 1) }}
+                  } @else {
+                    -
+                  }
+                </td>
+                <td class="act">
+                  <button
+                    type="button"
+                    class="btn-link danger"
+                    title="Satırı kaldır"
+                    (click)="removeEntryRow(i)"
+                  >
+                    Sil
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <!-- CANLI DENGE & RANDIMAN ÇUBUĞU -->
+      <div
+        class="balance-bar"
+        [class.bar-error]="entryStats().isOverWeight"
+        [class.bar-warn]="!entryStats().isOverWeight && entryStats().isLowYield"
+        [class.bar-ok]="!entryStats().isOverWeight && !entryStats().isLowYield && entryStats().totalOutputKg > 0"
+      >
+        <div class="stat">
+          <span>Giren Karkas</span>
+          <strong>{{ formatNum(entryStats().sourceKg, 3) }} kg</strong>
+        </div>
+        <div class="stat">
+          <span>Toplam Çıktı</span>
+          <strong>{{ formatNum(entryStats().totalOutputKg, 3) }} kg (%{{ formatNum(entryStats().yieldPercent, 2) }})</strong>
+        </div>
+        <div class="stat">
+          <span>Ana Et / Yan Ürün</span>
+          <strong>{{ formatNum(entryStats().mainMeatKg, 2) }} / {{ formatNum(entryStats().byProductKg, 2) }} kg</strong>
+        </div>
+        <div class="stat">
+          <span>Kesim Kaybı (Fire)</span>
+          <strong>{{ formatNum(entryStats().cuttingLossKg, 3) }} kg (%{{ formatNum(entryStats().cuttingLossPercent, 2) }})</strong>
+        </div>
+        <div class="bar-actions">
+          <button
+            type="button"
+            class="btn-secondary"
+            [disabled]="previewLoading() || saving() || entryStats().isOverWeight"
+            (click)="runPreview()"
+          >
+            {{ previewLoading() ? 'Hesaplanıyor...' : 'NRV Maliyet Önizle' }}
+          </button>
+          <button
+            type="button"
+            class="btn-primary"
+            [disabled]="saving() || entryStats().isOverWeight || entryStats().filledCount === 0"
+            (click)="submitBreakdown()"
+          >
+            {{ saving() ? 'Kaydediliyor...' : 'Virman Fişini Kaydet' }}
+          </button>
+        </div>
+      </div>
+
+      @if (entryStats().isOverWeight) {
+        <div class="inline-warn error">
+          Toplam çıktı ({{ formatNum(entryStats().totalOutputKg, 3) }} kg), parçalanan karkas miktarını ({{ formatNum(entryStats().sourceKg, 3) }} kg) aşamaz!
+        </div>
+      } @else if (entryStats().isLowYield) {
+        <div class="inline-warn warn">
+          Randıman (%{{ formatNum(entryStats().yieldPercent, 2) }}) beklenen alt sınırın (%{{ formatNum(entryStats().minYield, 1) }}) altında. Kaydetmeden önce açıklama girin.
+        </div>
+      }
+    </section>
+
+    <!-- NRV ÖNİZLEME SONUCU -->
+    @if (preview(); as pv) {
+      <section class="card preview-card">
+        <div class="section-head">
+          <h2>NRV Maliyet Dağıtım Önizlemesi ({{ pv.allocationMethod }})</h2>
+          <span class="pill">
+            Toplam Maliyet: {{ formatTry(pv.sourceTotalCost) }} · Satış Değeri: {{ formatTry(pv.totalSalesValue) }} · Tahmini Brüt Marj: %{{ formatNum(pv.estimatedGrossMarginPercent, 1) }}
+          </span>
+        </div>
+
+        @if (pv.isInsufficientStockWarning) {
+          <div class="inline-warn warn">
+            Uyarı: Depo {{ pv.warehouseNo }} mevcut karkas stoğu ({{ formatNum(pv.sourceStockOnHandKg, 3) }} kg), girilen miktardan ({{ formatNum(pv.sourceQuantityKg, 3) }} kg) düşük.
+          </div>
+        }
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Stok</th>
+                <th>Kategori</th>
+                <th class="num">Miktar (KG)</th>
+                <th class="num">Oran %</th>
+                <th class="num">Satış Fiyatı</th>
+                <th class="num">Satış Değeri</th>
+                <th class="num">Maliyet Payı %</th>
+                <th class="num">Dağıtılan Birim Maliyet</th>
+                <th class="num">Mikro sth_tutar</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (l of pv.lines; track l.outputStockCode) {
+                <tr>
+                  <td><span class="mono">{{ l.outputStockCode }}</span> · {{ l.outputStockName }}</td>
+                  <td>{{ categoryLabel(l.lineCategory) }}</td>
+                  <td class="num">{{ formatNum(l.quantityKg, 3) }}</td>
+                  <td class="num">%{{ formatNum(l.ratioPercent, 2) }}</td>
+                  <td class="num">{{ formatTry(l.salesUnitPrice) }}</td>
+                  <td class="num">{{ formatTry(l.salesTotalValue) }}</td>
+                  <td class="num">%{{ formatNum(l.costSharePercent, 2) }}</td>
+                  <td class="num"><strong>{{ formatTry(l.allocatedUnitCost) }}</strong></td>
+                  <td class="num"><strong>{{ formatTry(l.allocatedTotalCost) }}</strong></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+  }
+
+  <!-- TAB 2: GEÇMİŞ & MERKEZ RANDIMAN RAPORU -->
+  @if (activeTab() === 'report' && canList()) {
+    <section class="card">
+      <div class="filter-row">
+        @if (canUseAllWarehouses()) {
+          <label class="field-inline">
+            <span>Depo / Şube</span>
+            <select
+              [ngModel]="reportWarehouseNo()"
+              (ngModelChange)="reportWarehouseNo.set($event === null ? null : +$event)"
+            >
+              <option [ngValue]="null">Tüm Depolar</option>
+              @for (w of warehouses(); track w.warehouseNo) {
+                <option [ngValue]="w.warehouseNo">{{ w.warehouseNo }} - {{ w.warehouseName }}</option>
+              }
+            </select>
+          </label>
+        }
+        <label class="field-inline">
+          <span>Başlangıç</span>
+          <input type="date" [ngModel]="reportStartDate()" (ngModelChange)="reportStartDate.set($event)" />
+        </label>
+        <label class="field-inline">
+          <span>Bitiş</span>
+          <input type="date" [ngModel]="reportEndDate()" (ngModelChange)="reportEndDate.set($event)" />
+        </label>
+        <label class="field-inline">
+          <span>Karkas Kodu</span>
+          <input
+            type="text"
+            placeholder="Tümü (örn. 078750)"
+            [ngModel]="reportSourceCode()"
+            (ngModelChange)="reportSourceCode.set($event)"
+          />
+        </label>
+        <button type="button" class="btn-primary" [disabled]="reportLoading()" (click)="loadReport()">
+          {{ reportLoading() ? 'Sorgulanıyor...' : 'Raporu Getir' }}
+        </button>
+      </div>
+    </section>
+
+    @if (report(); as r) {
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span>Toplam Fiş</span>
+          <strong>{{ r.totalDocumentCount }}</strong>
+          <small>{{ r.lowYieldDocumentCount }} düşük randıman uyarılı</small>
+        </div>
+        <div class="kpi-card">
+          <span>Toplam Karkas</span>
+          <strong>{{ formatNum(r.totalSourceKg, 2) }} kg</strong>
+          <small>Maliyet: {{ formatTry(r.totalSourceCost) }}</small>
+        </div>
+        <div class="kpi-card">
+          <span>Toplam Çıktı / Randıman</span>
+          <strong>%{{ formatNum(r.overallYieldPercent, 2) }}</strong>
+          <small>{{ formatNum(r.totalOutputKg, 2) }} kg (Ana Et %{{ formatNum(r.overallMainMeatYieldPercent, 1) }})</small>
+        </div>
+        <div class="kpi-card">
+          <span>Kesim Kaybı (Fire)</span>
+          <strong>{{ formatNum(r.totalCuttingLossKg, 2) }} kg</strong>
+          <small>Oran: %{{ formatNum(r.overallCuttingLossPercent, 2) }}</small>
+        </div>
+      </div>
+
+      @if (r.byWarehouse.length > 0) {
+        <section class="card">
+          <div class="section-head">
+            <h2>Şube / Depo Bazlı Randıman Özeti</h2>
+            @if (reportWarehouseNo() !== null && canUseAllWarehouses()) {
+              <button type="button" class="btn-link" (click)="filterReportByWarehouse(null)">
+                Tüm Depoları Göster
+              </button>
+            }
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Depo / Şube</th>
+                  <th class="num">Fiş</th>
+                  <th class="num">Karkas (KG)</th>
+                  <th class="num">Ana Et (KG)</th>
+                  <th class="num">Yan Ürün (KG)</th>
+                  <th class="num">Kesim Kaybı (KG)</th>
+                  <th class="num">Randıman %</th>
+                  <th class="num">Ana Et %</th>
+                  <th class="num">Kayıp %</th>
+                  <th class="num">Toplam Maliyet</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (w of r.byWarehouse; track w.warehouseNo) {
+                  <tr class="clickable" (click)="filterReportByWarehouse(w.warehouseNo)">
+                    <td><strong>{{ w.warehouseNo }} - {{ w.warehouseName }}</strong></td>
+                    <td class="num">{{ w.documentCount }}</td>
+                    <td class="num">{{ formatNum(w.totalSourceKg, 2) }}</td>
+                    <td class="num">{{ formatNum(w.mainMeatOutputKg, 2) }}</td>
+                    <td class="num">{{ formatNum(w.byProductOutputKg, 2) }}</td>
+                    <td class="num">{{ formatNum(w.totalCuttingLossKg, 2) }}</td>
+                    <td class="num">
+                      <span class="badge" [class.badge-warn]="w.lowYieldCount > 0" [class.badge-main]="w.lowYieldCount === 0">
+                        %{{ formatNum(w.averageYieldPercent, 2) }}
+                      </span>
+                    </td>
+                    <td class="num">%{{ formatNum(w.averageMainMeatYieldPercent, 1) }}</td>
+                    <td class="num">%{{ formatNum(w.averageCuttingLossPercent, 2) }}</td>
+                    <td class="num">{{ formatTry(w.totalSourceCost) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+
+      <section class="card">
+        <div class="section-head">
+          <h2>Et Parçalama Fişleri ({{ r.items.length }})</h2>
+        </div>
+        @if (r.items.length === 0) {
+          <p class="empty-note">Seçilen tarih ve depo aralığında et parçalama virman fişi bulunamadı.</p>
+        } @else {
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Tarih</th>
+                  <th>Evrak</th>
+                  <th>Depo / Şube</th>
+                  <th>Kaynak Karkas</th>
+                  <th class="num">Karkas (KG)</th>
+                  <th class="num">Çıktı (KG)</th>
+                  <th class="num">Kayıp (KG)</th>
+                  <th class="num">Randıman</th>
+                  <th class="num">Maliyet</th>
+                  <th>Açıklama</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of r.items; track item.documentSerie + '-' + item.documentOrderNo) {
+                  <tr [class.row-warn]="item.isLowYieldWarning">
+                    <td>{{ item.movementDate | date: 'dd.MM.yyyy' }}</td>
+                    <td class="mono">{{ item.documentSerie }} / {{ item.documentOrderNo }}</td>
+                    <td>{{ item.warehouseNo }} - {{ item.warehouseName }}</td>
+                    <td><span class="mono">{{ item.sourceStockCode }}</span> · {{ item.sourceStockName }}</td>
+                    <td class="num">{{ formatNum(item.sourceQuantityKg, 2) }}</td>
+                    <td class="num">{{ formatNum(item.totalOutputKg, 2) }}</td>
+                    <td class="num">{{ formatNum(item.cuttingLossKg, 2) }}</td>
+                    <td class="num">
+                      <span class="badge" [class.badge-warn]="item.isLowYieldWarning" [class.badge-main]="!item.isLowYieldWarning">
+                        %{{ formatNum(item.yieldPercent, 2) }}
+                      </span>
+                    </td>
+                    <td class="num">{{ formatTry(item.sourceTotalCost) }}</td>
+                    <td class="muted">{{ item.description || '-' }}</td>
+                    <td class="act">
+                      @if (canDetail()) {
+                        <button type="button" class="btn-secondary btn-sm" (click)="openDetail(item)">
+                          Detay
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+  }
+
+  <!-- TAB 3: PARÇALAMA ŞABLONLARI -->
+  @if (activeTab() === 'templates' && canUpdateTemplates()) {
+    <div class="tpl-layout">
+      <section class="card">
+        <div class="section-head">
+          <h2>Mevcut Şablonlar ({{ templates().length }})</h2>
+          <button type="button" class="btn-primary btn-sm" (click)="startNewTemplate()">
+            + Yeni Şablon
+          </button>
+        </div>
+
+        <div class="tpl-list">
+          @for (tpl of templates(); track tpl.templateId) {
+            <button
+              type="button"
+              class="tpl-list-item"
+              [class.selected]="editingTemplateId() === tpl.templateId"
+              (click)="editTemplate(tpl)"
+            >
+              <div>
+                <strong>{{ tpl.name }}</strong>
+                <div class="muted mono">{{ tpl.sourceStockCode }} · {{ tpl.sourceStockName }}</div>
+              </div>
+              <span class="badge" [class.badge-main]="tpl.isActive" [class.badge-by]="!tpl.isActive">
+                {{ tpl.lines.length }} parça · {{ tpl.isActive ? 'Aktif' : 'Pasif' }}
+              </span>
+            </button>
+          }
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <h2>{{ editingTemplateId() ? 'Şablonu Düzenle' : 'Yeni Parçalama Şablonu' }}</h2>
+        </div>
+
+        <div class="form-grid">
+          <label class="field">
+            <span>Şablon Adı *</span>
+            <input type="text" [ngModel]="templateName()" (ngModelChange)="templateName.set($event)" />
+          </label>
+          <label class="field">
+            <span>Kaynak Karkas Stoku (Mikro'da Ara) *</span>
+            <div class="inline-search">
+              <input
+                type="text"
+                placeholder="Örn: KARKAS veya 078750"
+                [ngModel]="tplSourceSearch()"
+                (ngModelChange)="tplSourceSearch.set($event)"
+                (keyup.enter)="searchTemplateSource()"
+              />
+              <button type="button" class="btn-secondary btn-sm" (click)="searchTemplateSource()">Ara</button>
+            </div>
+            @if (templateSourceCode()) {
+              <small class="picked">Seçili: <strong>{{ templateSourceCode() }} - {{ templateSourceName() }}</strong></small>
+            }
+          </label>
+          <label class="field">
+            <span>Min. Beklenen Randıman %</span>
+            <input
+              type="number"
+              min="0"
+              max="100"
+              [ngModel]="templateMinYield()"
+              (ngModelChange)="templateMinYield.set(+$event)"
+            />
+          </label>
+          <label class="field">
+            <span>Durum</span>
+            <select [ngModel]="templateIsActive()" (ngModelChange)="templateIsActive.set($event === true || $event === 'true')">
+              <option [ngValue]="true">Aktif</option>
+              <option [ngValue]="false">Pasif</option>
+            </select>
+          </label>
+        </div>
+
+        @if (tplSourceResults().length > 0) {
+          <div class="search-results">
+            @for (p of tplSourceResults(); track p.stockCode) {
+              <button type="button" class="search-chip" (click)="pickTemplateSource(p)">
+                {{ p.stockCode }} · {{ p.stockName }}
+              </button>
+            }
+          </div>
+        }
+
+        <div class="section-head mt">
+          <h3>Çıktı Parçaları ({{ templateLines().length }})</h3>
+          <div class="extra-search">
+            <input
+              type="text"
+              placeholder="Çıktı ürünü ara (kıyma, kuşbaşı, kemik)..."
+              [ngModel]="tplOutputSearch()"
+              (ngModelChange)="tplOutputSearch.set($event)"
+              (keyup.enter)="searchTemplateOutput()"
+            />
+            <button type="button" class="btn-secondary btn-sm" (click)="searchTemplateOutput()">Ara</button>
+          </div>
+        </div>
+
+        @if (tplOutputResults().length > 0) {
+          <div class="search-results">
+            @for (p of tplOutputResults(); track p.stockCode) {
+              <button type="button" class="search-chip" (click)="addTemplateOutput(p)">
+                + {{ p.stockCode }} · {{ p.stockName }}
+              </button>
+            }
+          </div>
+        }
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Stok</th>
+                <th>Kategori</th>
+                <th class="num">Rehber %</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (line of templateLines(); track line.outputStockCode; let i = $index) {
+                <tr>
+                  <td><span class="mono">{{ line.outputStockCode }}</span> · {{ line.outputStockName }}</td>
+                  <td>
+                    <select
+                      [ngModel]="line.lineCategory"
+                      (ngModelChange)="updateTemplateLineCategory(i, $event)"
+                    >
+                      <option value="MainMeat">Ana Et</option>
+                      <option value="ByProduct">Yan Ürün (Kemik/Yağ)</option>
+                    </select>
+                  </td>
+                  <td class="num">
+                    <input
+                      type="number"
+                      class="qty-input"
+                      min="0"
+                      max="100"
+                      step="0.5"
+                      [ngModel]="line.expectedRatioPercent"
+                      (ngModelChange)="updateTemplateLineRatio(i, $event)"
+                    />
+                  </td>
+                  <td class="act">
+                    <button type="button" class="btn-link danger" (click)="removeTemplateLine(i)">Kaldır</button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn-primary" [disabled]="templateSaving()" (click)="saveTemplate()">
+            {{ templateSaving() ? 'Kaydediliyor...' : 'Şablonu Kaydet' }}
+          </button>
+        </div>
+      </section>
+    </div>
+  }
+
+  <!-- DETAY MODALI -->
+  @if (detailModal(); as d) {
+    <div class="modal-backdrop" (click)="closeDetail()">
+      <div class="modal-panel" (click)="$event.stopPropagation()">
+        <div class="modal-head">
+          <div>
+            <span class="kicker">ET PARÇALAMA VİRMAN FİŞİ DETAYI</span>
+            <h2>{{ d.documentSerie }} / {{ d.documentOrderNo }} · {{ d.warehouseNo }} - {{ d.warehouseName }}</h2>
+            <p>
+              {{ d.movementDate | date: 'dd.MM.yyyy' }} · Kaynak: {{ d.sourceStockCode }} - {{ d.sourceStockName }}
+              ({{ formatNum(d.sourceQuantityKg, 3) }} kg · {{ formatTry(d.sourceTotalCost) }})
+            </p>
+          </div>
+          <button type="button" class="btn-secondary btn-sm" (click)="closeDetail()">Kapat</button>
+        </div>
+
+        <div class="kpi-grid compact">
+          <div class="kpi-card">
+            <span>Çıktı / Randıman</span>
+            <strong>{{ formatNum(d.totalOutputKg, 3) }} kg (%{{ formatNum(d.yieldPercent, 2) }})</strong>
+          </div>
+          <div class="kpi-card">
+            <span>Ana Et / Yan Ürün</span>
+            <strong>{{ formatNum(d.mainMeatOutputKg, 2) }} / {{ formatNum(d.byProductOutputKg, 2) }} kg</strong>
+          </div>
+          <div class="kpi-card">
+            <span>Kesim Kaybı (Fire)</span>
+            <strong>{{ formatNum(d.cuttingLossKg, 3) }} kg (%{{ formatNum(d.cuttingLossPercent, 2) }})</strong>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Stok</th>
+                <th>Kategori</th>
+                <th class="num">Miktar (KG)</th>
+                <th class="num">Oran %</th>
+                <th class="num">Birim Maliyet</th>
+                <th class="num">Mikro Tutar</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (l of d.lines; track l.lineNo) {
+                <tr>
+                  <td><span class="mono">{{ l.outputStockCode }}</span> · {{ l.outputStockName }}</td>
+                  <td>{{ categoryLabel(l.lineCategory) }}</td>
+                  <td class="num">{{ formatNum(l.quantityKg, 3) }}</td>
+                  <td class="num">%{{ formatNum(l.ratioPercent, 2) }}</td>
+                  <td class="num">{{ formatTry(l.allocatedUnitCost) }}</td>
+                  <td class="num"><strong>{{ formatTry(l.allocatedTotalCost) }}</strong></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  }
+</div>

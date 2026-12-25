@@ -85,6 +85,7 @@ const DOCS_TASK_ROUTE_PERMISSION_CODES: Readonly<Record<string, readonly string[
   'masraf-fisleri': ['stok-islemleri.masraf-fisleri.page'],
   'sayim-sonuclari': ['stok-islemleri.sayim-sonuclari.page'],
   virmanlar: ['stok-islemleri.virmanlar.page'],
+  'et-parcalama': ['stok-islemleri.et-parcalama.page'],
   'stok-anomali-merkezi': ['stok-islemleri.stok-anomali-merkezi.page'],
   'skt-raf-kontrolu': ['stok-islemleri.skt-raf-kontrolu.page'],
   'satis-analizleri': ['rapor-islemleri.satis-analizleri.page'],
