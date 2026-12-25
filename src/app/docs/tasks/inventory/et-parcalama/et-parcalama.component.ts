@@ -102,6 +102,7 @@ export class EtParcalamaComponent implements OnInit {
   protected readonly preview = signal<MeatBreakdownPreviewDto | null>(null);
   protected readonly lastCreated = signal<MeatBreakdownDocumentDetailDto | null>(null);
   protected readonly showAdvancedOptions = signal(false);
+  protected readonly showExtraSearch = signal(false);
 
   // Extra product search in entry tab
   protected readonly extraProductSearch = signal<string>('');
@@ -243,6 +244,8 @@ export class EtParcalamaComponent implements OnInit {
   protected onEscapePressed(): void {
     if (this.detailModal()) {
       this.closeDetail();
+    } else if (this.preview()) {
+      this.preview.set(null);
     }
   }
 
@@ -492,6 +495,7 @@ export class EtParcalamaComponent implements OnInit {
     ]);
     this.extraProductSearch.set('');
     this.extraProductResults.set([]);
+    this.showExtraSearch.set(false);
     this.error.set(null);
   }
 
