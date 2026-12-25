@@ -206,4 +206,19 @@ describe('EtParcalamaComponent', () => {
 
     expect(access.warehouseOptions()).toEqual([{ warehouseNo: 1, warehouseName: 'MERKEZ 1' }]);
   });
+
+  it('opens on Liste & Rapor tab by default when user has both list and create permissions', () => {
+    const { component } = createComponent({
+      permissions: ['stok-islemleri.et-parcalama.list', 'stok-islemleri.et-parcalama.create'],
+    });
+
+    const access = component as unknown as {
+      activeTab: () => string;
+      switchTab: (tab: 'entry' | 'report' | 'templates') => void;
+    };
+
+    expect(access.activeTab()).toBe('report');
+    access.switchTab('entry');
+    expect(access.activeTab()).toBe('entry');
+  });
 });

@@ -57,6 +57,13 @@ h1, h2, h3, p {
   text-transform: uppercase;
 }
 
+.ep-topbar-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
 .ep-tabs {
   display: inline-flex;
   gap: 0.24rem;
@@ -1346,6 +1353,16 @@ h1, h2, h3, p {
 
 .ep-muted-inline { color: var(--ep-muted); font-size: 0.78rem; }
 .ep-empty { padding: 1.25rem 0; text-align: center; color: var(--ep-muted); font-size: 0.84rem; }
+.ep-empty-state {
+  display: grid;
+  justify-items: center;
+  gap: 0.55rem;
+  padding: 1.25rem 0;
+
+  .ep-empty {
+    padding: 0;
+  }
+}
 .ep-mt { margin-top: 0.75rem; }
 .ep-mt-sm { margin-top: 0.45rem; }
 .ep-mb-sm { margin-bottom: 0.65rem; }

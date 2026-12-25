@@ -6,47 +6,61 @@
     </div>
 
     @if (hasAnyTabAccess()) {
-      <nav class="ep-tabs" role="tablist" aria-label="Et parçalama sekmeleri">
-        @if (canCreate()) {
-          <button
-            type="button"
-            role="tab"
-            class="ep-tab"
-            [class.active]="activeTab() === 'entry'"
-            [attr.aria-selected]="activeTab() === 'entry'"
-            (click)="switchTab('entry')"
-          >
-            <i class="fa-solid fa-scale-balanced" aria-hidden="true"></i>
-            <span>Yeni İşlem</span>
+      <div class="ep-topbar-actions">
+        <nav class="ep-tabs" role="tablist" aria-label="Et parçalama sekmeleri">
+          @if (canList()) {
+            <button
+              type="button"
+              role="tab"
+              class="ep-tab"
+              [class.active]="activeTab() === 'report'"
+              [attr.aria-selected]="activeTab() === 'report'"
+              (click)="switchTab('report')"
+            >
+              <i class="fa-solid fa-chart-column" aria-hidden="true"></i>
+              <span>Liste &amp; Rapor</span>
+            </button>
+          }
+          @if (canCreate()) {
+            <button
+              type="button"
+              role="tab"
+              class="ep-tab"
+              [class.active]="activeTab() === 'entry'"
+              [attr.aria-selected]="activeTab() === 'entry'"
+              (click)="switchTab('entry')"
+            >
+              <i class="fa-solid fa-scale-balanced" aria-hidden="true"></i>
+              <span>Yeni İşlem</span>
+            </button>
+          }
+          @if (canUpdateTemplates()) {
+            <button
+              type="button"
+              role="tab"
+              class="ep-tab"
+              [class.active]="activeTab() === 'templates'"
+              [attr.aria-selected]="activeTab() === 'templates'"
+              (click)="switchTab('templates')"
+            >
+              <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+              <span>Şablonlar</span>
+            </button>
+          }
+        </nav>
+
+        @if (activeTab() !== 'entry' && canCreate()) {
+          <button type="button" class="ep-btn-primary" (click)="switchTab('entry')">
+            <i class="fa-solid fa-plus" aria-hidden="true"></i>
+            <span>Yeni Parçalama</span>
+          </button>
+        } @else if (activeTab() === 'entry' && canList()) {
+          <button type="button" class="ep-btn-outline" (click)="switchTab('report')">
+            <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+            <span>Listeye Dön</span>
           </button>
         }
-        @if (canList()) {
-          <button
-            type="button"
-            role="tab"
-            class="ep-tab"
-            [class.active]="activeTab() === 'report'"
-            [attr.aria-selected]="activeTab() === 'report'"
-            (click)="switchTab('report')"
-          >
-            <i class="fa-solid fa-chart-column" aria-hidden="true"></i>
-            <span>Geçmiş &amp; Rapor</span>
-          </button>
-        }
-        @if (canUpdateTemplates()) {
-          <button
-            type="button"
-            role="tab"
-            class="ep-tab"
-            [class.active]="activeTab() === 'templates'"
-            [attr.aria-selected]="activeTab() === 'templates'"
-            (click)="switchTab('templates')"
-          >
-            <i class="fa-solid fa-sliders" aria-hidden="true"></i>
-            <span>Şablonlar</span>
-          </button>
-        }
-      </nav>
+      </div>
     }
   </header>
 
@@ -67,6 +81,11 @@
       @if (lastCreated() && canDetail()) {
         <button type="button" class="ep-btn-outline ep-btn-sm" (click)="openLastCreatedDetail()">
           Fişi Gör
+        </button>
+      }
+      @if (activeTab() === 'entry' && canList()) {
+        <button type="button" class="ep-btn-outline ep-btn-sm" (click)="switchTab('report')">
+          Listeye Dön
         </button>
       }
       <button type="button" class="ep-alert-close" aria-label="Kapat" (click)="info.set(null)">
@@ -644,7 +663,15 @@
           <h2>Parçalama Kayıtları ({{ r.items.length }})</h2>
         </div>
         @if (r.items.length === 0) {
-          <p class="ep-empty">Bu tarih aralığında kayıt bulunamadı.</p>
+          <div class="ep-empty-state">
+            <p class="ep-empty">Bu tarih aralığında kayıt bulunamadı.</p>
+            @if (canCreate()) {
+              <button type="button" class="ep-btn-primary ep-btn-sm" (click)="switchTab('entry')">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                <span>Yeni Parçalama Oluştur</span>
+              </button>
+            }
+          </div>
         } @else {
           <div class="ep-table-wrap">
             <table class="ep-table">

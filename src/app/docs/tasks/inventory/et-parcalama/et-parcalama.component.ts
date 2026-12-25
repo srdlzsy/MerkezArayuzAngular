@@ -77,7 +77,7 @@ export class EtParcalamaComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly activeTab = signal<EtParcalamaTab>('entry');
+  protected readonly activeTab = signal<EtParcalamaTab>('report');
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly previewLoading = signal(false);
@@ -274,12 +274,12 @@ export class EtParcalamaComponent implements OnInit {
       }
     }
 
-    if (!this.canCreate()) {
-      if (this.canList()) {
-        this.activeTab.set('report');
-      } else if (this.canUpdateTemplates()) {
-        this.activeTab.set('templates');
-      }
+    if (this.canList()) {
+      this.activeTab.set('report');
+    } else if (this.canCreate()) {
+      this.activeTab.set('entry');
+    } else if (this.canUpdateTemplates()) {
+      this.activeTab.set('templates');
     }
 
     this.loadWarehouses();
@@ -298,6 +298,8 @@ export class EtParcalamaComponent implements OnInit {
       this.loadReport();
     } else if (tab === 'templates') {
       this.loadTemplates(true);
+    } else if (tab === 'entry' && this.templates().length === 0 && !this.loading()) {
+      this.loadTemplates(false);
     }
   }
 
