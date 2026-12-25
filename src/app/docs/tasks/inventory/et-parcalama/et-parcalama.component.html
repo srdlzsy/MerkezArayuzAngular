@@ -46,10 +46,28 @@
   </header>
 
   @if (error()) {
-    <div class="alert alert-error">{{ error() }}</div>
+    <div class="alert alert-error" role="alert">
+      <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+      <span>{{ error() }}</span>
+      <button type="button" class="alert-close" aria-label="Kapat" (click)="error.set(null)">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+    </div>
   }
   @if (info()) {
-    <div class="alert alert-success">{{ info() }}</div>
+    <div class="alert alert-success" role="status">
+      <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+      <span>{{ info() }}</span>
+      <button type="button" class="alert-close" aria-label="Kapat" (click)="info.set(null)">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+    </div>
+  }
+
+  @if (!hasAnyTabAccess()) {
+    <section class="card">
+      <p class="empty-note">Bu ekrandaki işlemler için yetkiniz bulunmuyor.</p>
+    </section>
   }
 
   <!-- TAB 1: YENİ PARÇALAMA -->
@@ -72,7 +90,7 @@
                 }
               </select>
             } @else {
-              <input type="text" [value]="'Depo ' + selectedWarehouseNo()" readonly />
+              <input type="text" [value]="currentWarehouseLabel()" readonly />
             }
           </label>
           <label class="field-inline">
@@ -86,9 +104,20 @@
         </div>
       </div>
 
-      <div class="template-cards">
-        @for (tpl of templates(); track tpl.templateId) {
-          @if (tpl.isActive) {
+      @if (loading() && activeTemplates().length === 0) {
+        <p class="empty-note">Parçalama şablonları yükleniyor...</p>
+      } @else if (activeTemplates().length === 0) {
+        <div class="empty-state-box">
+          <span>Aktif parçalama şablonu bulunamadı.</span>
+          @if (canUpdateTemplates()) {
+            <button type="button" class="btn-secondary btn-sm" (click)="switchTab('templates')">
+              Şablon Oluştur
+            </button>
+          }
+        </div>
+      } @else {
+        <div class="template-cards">
+          @for (tpl of activeTemplates(); track tpl.templateId) {
             <button
               type="button"
               class="template-card"
@@ -103,8 +132,8 @@
               </div>
             </button>
           }
-        }
-      </div>
+        </div>
+      }
 
       @if (sourceSummary(); as summary) {
         <div class="source-strip">
@@ -134,7 +163,7 @@
             min="0"
             placeholder="Örn: 100"
             [ngModel]="sourceQuantityKg()"
-            (ngModelChange)="sourceQuantityKg.set($event === '' ? null : +$event); preview.set(null)"
+            (ngModelChange)="onSourceQuantityChanged($event)"
           />
         </label>
         <label class="field">
@@ -145,7 +174,7 @@
             min="0"
             [placeholder]="sourceSummary() ? formatNum(sourceSummary()!.latestPurchaseUnitCost, 2) : 'Otomatik'"
             [ngModel]="sourceUnitCostOverride()"
-            (ngModelChange)="sourceUnitCostOverride.set($event === '' ? null : +$event); preview.set(null)"
+            (ngModelChange)="onSourceUnitCostOverrideChanged($event)"
           />
         </label>
         <label class="field">
@@ -389,11 +418,19 @@
         }
         <label class="field-inline">
           <span>Başlangıç</span>
-          <input type="date" [ngModel]="reportStartDate()" (ngModelChange)="reportStartDate.set($event)" />
+          <input
+            type="date"
+            [ngModel]="reportStartDate()"
+            (ngModelChange)="reportStartDate.set($event); activeReportPreset.set(null)"
+          />
         </label>
         <label class="field-inline">
           <span>Bitiş</span>
-          <input type="date" [ngModel]="reportEndDate()" (ngModelChange)="reportEndDate.set($event)" />
+          <input
+            type="date"
+            [ngModel]="reportEndDate()"
+            (ngModelChange)="reportEndDate.set($event); activeReportPreset.set(null)"
+          />
         </label>
         <label class="field-inline">
           <span>Karkas Kodu</span>
@@ -402,10 +439,45 @@
             placeholder="Tümü (örn. 078750)"
             [ngModel]="reportSourceCode()"
             (ngModelChange)="reportSourceCode.set($event)"
+            (keyup.enter)="loadReport()"
           />
         </label>
         <button type="button" class="btn-primary" [disabled]="reportLoading()" (click)="loadReport()">
           {{ reportLoading() ? 'Sorgulanıyor...' : 'Raporu Getir' }}
+        </button>
+      </div>
+      <div class="preset-row" aria-label="Hızlı tarih seçimi">
+        <button
+          type="button"
+          class="preset-chip"
+          [class.is-active]="activeReportPreset() === 'today'"
+          (click)="applyReportDatePreset('today')"
+        >
+          Bugün
+        </button>
+        <button
+          type="button"
+          class="preset-chip"
+          [class.is-active]="activeReportPreset() === 'week'"
+          (click)="applyReportDatePreset('week')"
+        >
+          Son 7 Gün
+        </button>
+        <button
+          type="button"
+          class="preset-chip"
+          [class.is-active]="activeReportPreset() === 'month'"
+          (click)="applyReportDatePreset('month')"
+        >
+          Son 30 Gün
+        </button>
+        <button
+          type="button"
+          class="preset-chip"
+          [class.is-active]="activeReportPreset() === 'thisMonth'"
+          (click)="applyReportDatePreset('thisMonth')"
+        >
+          Bu Ay
         </button>
       </div>
     </section>
@@ -462,7 +534,10 @@
               </thead>
               <tbody>
                 @for (w of r.byWarehouse; track w.warehouseNo) {
-                  <tr class="clickable" (click)="filterReportByWarehouse(w.warehouseNo)">
+                  <tr
+                    [class.clickable]="canUseAllWarehouses()"
+                    (click)="filterReportByWarehouse(w.warehouseNo)"
+                  >
                     <td><strong>{{ w.warehouseNo }} - {{ w.warehouseName }}</strong></td>
                     <td class="num">{{ w.documentCount }}</td>
                     <td class="num">{{ formatNum(w.totalSourceKg, 2) }}</td>
@@ -528,7 +603,12 @@
                     <td class="muted">{{ item.description || '-' }}</td>
                     <td class="act">
                       @if (canDetail()) {
-                        <button type="button" class="btn-secondary btn-sm" (click)="openDetail(item)">
+                        <button
+                          type="button"
+                          class="btn-secondary btn-sm"
+                          [disabled]="detailLoading()"
+                          (click)="openDetail(item)"
+                        >
                           Detay
                         </button>
                       }
@@ -594,7 +674,14 @@
                 (ngModelChange)="tplSourceSearch.set($event)"
                 (keyup.enter)="searchTemplateSource()"
               />
-              <button type="button" class="btn-secondary btn-sm" (click)="searchTemplateSource()">Ara</button>
+              <button
+                type="button"
+                class="btn-secondary btn-sm"
+                [disabled]="tplSourceSearching()"
+                (click)="searchTemplateSource()"
+              >
+                {{ tplSourceSearching() ? 'Aranıyor...' : 'Ara' }}
+              </button>
             </div>
             @if (templateSourceCode()) {
               <small class="picked">Seçili: <strong>{{ templateSourceCode() }} - {{ templateSourceName() }}</strong></small>
@@ -607,7 +694,7 @@
               min="0"
               max="100"
               [ngModel]="templateMinYield()"
-              (ngModelChange)="templateMinYield.set(+$event)"
+              (ngModelChange)="onTemplateMinYieldChanged($event)"
             />
           </label>
           <label class="field">
@@ -639,7 +726,14 @@
               (ngModelChange)="tplOutputSearch.set($event)"
               (keyup.enter)="searchTemplateOutput()"
             />
-            <button type="button" class="btn-secondary btn-sm" (click)="searchTemplateOutput()">Ara</button>
+            <button
+              type="button"
+              class="btn-secondary btn-sm"
+              [disabled]="tplOutputSearching()"
+              (click)="searchTemplateOutput()"
+            >
+              {{ tplOutputSearching() ? 'Aranıyor...' : 'Ara' }}
+            </button>
           </div>
         </div>
 
@@ -664,33 +758,39 @@
               </tr>
             </thead>
             <tbody>
-              @for (line of templateLines(); track line.outputStockCode; let i = $index) {
+              @if (templateLines().length === 0) {
                 <tr>
-                  <td><span class="mono">{{ line.outputStockCode }}</span> · {{ line.outputStockName }}</td>
-                  <td>
-                    <select
-                      [ngModel]="line.lineCategory"
-                      (ngModelChange)="updateTemplateLineCategory(i, $event)"
-                    >
-                      <option value="MainMeat">Ana Et</option>
-                      <option value="ByProduct">Yan Ürün (Kemik/Yağ)</option>
-                    </select>
-                  </td>
-                  <td class="num">
-                    <input
-                      type="number"
-                      class="qty-input"
-                      min="0"
-                      max="100"
-                      step="0.5"
-                      [ngModel]="line.expectedRatioPercent"
-                      (ngModelChange)="updateTemplateLineRatio(i, $event)"
-                    />
-                  </td>
-                  <td class="act">
-                    <button type="button" class="btn-link danger" (click)="removeTemplateLine(i)">Kaldır</button>
-                  </td>
+                  <td colspan="4" class="empty-note">Henüz çıktı ürünü eklenmedi. Yukarıdan arayıp ekleyebilirsiniz.</td>
                 </tr>
+              } @else {
+                @for (line of templateLines(); track line.outputStockCode; let i = $index) {
+                  <tr>
+                    <td><span class="mono">{{ line.outputStockCode }}</span> · {{ line.outputStockName }}</td>
+                    <td>
+                      <select
+                        [ngModel]="line.lineCategory"
+                        (ngModelChange)="updateTemplateLineCategory(i, $event)"
+                      >
+                        <option value="MainMeat">Ana Et</option>
+                        <option value="ByProduct">Yan Ürün (Kemik/Yağ)</option>
+                      </select>
+                    </td>
+                    <td class="num">
+                      <input
+                        type="number"
+                        class="qty-input"
+                        min="0"
+                        max="100"
+                        step="0.5"
+                        [ngModel]="line.expectedRatioPercent"
+                        (ngModelChange)="updateTemplateLineRatio(i, $event)"
+                      />
+                    </td>
+                    <td class="act">
+                      <button type="button" class="btn-link danger" (click)="removeTemplateLine(i)">Kaldır</button>
+                    </td>
+                  </tr>
+                }
               }
             </tbody>
           </table>

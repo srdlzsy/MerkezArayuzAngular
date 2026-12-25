@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  HostListener,
   OnInit,
   computed,
   inject,
@@ -17,7 +18,11 @@ import { AramaService } from '../../../../core/api/module-services/arama.service
 import { StokIslemleriService } from '../../../../core/api/module-services/stok-islemleri.service';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { generateClientRequestId } from '../../../../core/api/furpa-merkez-api.utils';
-import { currentUserCanUseAllWarehouses } from '../../core/admin-warehouse.helpers';
+import {
+  currentUserCanUseAllWarehouses,
+  currentUserHasPermission,
+  formatCurrentWarehouseLabel,
+} from '../../core/admin-warehouse.helpers';
 import { getErrorMessage } from '../../settings/settings-task.helpers';
 import type {
   MeatBreakdownDocumentDetailDto,
@@ -127,8 +132,11 @@ export class EtParcalamaComponent implements OnInit {
   protected readonly templateLines = signal<TemplateDraftLine[]>([]);
   protected readonly tplSourceSearch = signal<string>('');
   protected readonly tplSourceResults = signal<ProductLookupItemDto[]>([]);
+  protected readonly tplSourceSearching = signal(false);
   protected readonly tplOutputSearch = signal<string>('');
   protected readonly tplOutputResults = signal<ProductLookupItemDto[]>([]);
+  protected readonly tplOutputSearching = signal(false);
+  protected readonly activeReportPreset = signal<'today' | 'week' | 'month' | 'thisMonth' | null>('month');
 
   protected readonly canCreate = computed(() =>
     this.hasPermission(`${PERMISSION_PREFIX}.create`),
@@ -144,6 +152,15 @@ export class EtParcalamaComponent implements OnInit {
   );
   protected readonly canUseAllWarehouses = computed(() =>
     currentUserCanUseAllWarehouses(this.auth.currentUser(), `${PERMISSION_PREFIX}.all-warehouses`),
+  );
+  protected readonly hasAnyTabAccess = computed(
+    () => this.canCreate() || this.canList() || this.canUpdateTemplates(),
+  );
+  protected readonly currentWarehouseLabel = computed(() =>
+    formatCurrentWarehouseLabel(this.auth.currentUser()),
+  );
+  protected readonly activeTemplates = computed(() =>
+    this.templates().filter((t) => t.isActive),
   );
 
   protected readonly activeTemplate = computed(
@@ -197,6 +214,13 @@ export class EtParcalamaComponent implements OnInit {
 
   private createClientRequestId = generateClientRequestId();
 
+  @HostListener('document:keydown.escape')
+  protected onEscapePressed(): void {
+    if (this.detailModal()) {
+      this.closeDetail();
+    }
+  }
+
   ngOnInit(): void {
     const userWh = Number(this.auth.currentUser()?.depoNo ?? 0);
     if (userWh > 0) {
@@ -206,12 +230,18 @@ export class EtParcalamaComponent implements OnInit {
       }
     }
 
-    if (!this.canCreate() && this.canList()) {
-      this.activeTab.set('report');
+    if (!this.canCreate()) {
+      if (this.canList()) {
+        this.activeTab.set('report');
+      } else if (this.canUpdateTemplates()) {
+        this.activeTab.set('templates');
+      }
     }
 
     this.loadWarehouses();
-    this.loadTemplates();
+    if (this.canCreate() || this.canUpdateTemplates()) {
+      this.loadTemplates(this.activeTab() === 'templates');
+    }
     if (this.canList()) {
       this.loadReport();
     }
@@ -268,7 +298,7 @@ export class EtParcalamaComponent implements OnInit {
             }
           }
         },
-        error: (err: unknown) => this.error.set(getErrorMessage(err, 'Sablonlar yuklenemedi.')),
+        error: (err: unknown) => this.error.set(getErrorMessage(err, 'Şablonlar yüklenemedi.')),
       });
   }
 
@@ -326,11 +356,23 @@ export class EtParcalamaComponent implements OnInit {
       });
   }
 
+  protected onSourceQuantityChanged(value: number | string | null | undefined): void {
+    const parsed = parseOptionalNonNegativeNumber(value);
+    this.sourceQuantityKg.set(parsed);
+    this.preview.set(null);
+  }
+
+  protected onSourceUnitCostOverrideChanged(value: number | string | null | undefined): void {
+    const parsed = parseOptionalNonNegativeNumber(value);
+    this.sourceUnitCostOverride.set(parsed);
+    this.preview.set(null);
+  }
+
   protected onEntryQuantityChanged(index: number, value: number | string | null): void {
-    const parsed = value === '' || value === null ? null : Number(value);
+    const parsed = parseOptionalNonNegativeNumber(value);
     const next = this.entryRows().map((row, i) =>
       i === index
-        ? { ...row, quantityKg: parsed !== null && Number.isFinite(parsed) ? parsed : null }
+        ? { ...row, quantityKg: parsed }
         : row,
     );
     this.entryRows.set(next);
@@ -364,7 +406,7 @@ export class EtParcalamaComponent implements OnInit {
   protected addExtraProductToEntry(product: ProductLookupItemDto): void {
     const code = product.stockCode.trim().toUpperCase();
     if (code === this.sourceStockCode().trim().toUpperCase()) {
-      this.error.set('Kaynak karkas stogu cikti olarak eklenemez.');
+      this.error.set('Kaynak karkas stoğu çıktı olarak eklenemez.');
       return;
     }
     if (this.entryRows().some((r) => r.outputStockCode.toUpperCase() === code)) {
@@ -404,7 +446,7 @@ export class EtParcalamaComponent implements OnInit {
       )
       .subscribe({
         next: (res: MeatBreakdownPreviewDto) => this.preview.set(res),
-        error: (err: unknown) => this.error.set(getErrorMessage(err, 'Maliyet onizlemesi hesaplanamadi.')),
+        error: (err: unknown) => this.error.set(getErrorMessage(err, 'Maliyet önizlemesi hesaplanamadı.')),
       });
   }
 
@@ -417,7 +459,7 @@ export class EtParcalamaComponent implements OnInit {
     const stats = this.entryStats();
     if (stats.isLowYield && !this.description().trim()) {
       this.error.set(
-        `Randiman (%${stats.yieldPercent}) beklenen alt sinirin (%${stats.minYield}) altinda. Kaydetmek icin aciklama girin.`,
+        `Randıman (%${stats.yieldPercent}) beklenen alt sınırın (%${stats.minYield}) altında. Kaydetmek için açıklama girin.`,
       );
       return;
     }
@@ -452,15 +494,34 @@ export class EtParcalamaComponent implements OnInit {
           this.entryRows.set(this.entryRows().map((r) => ({ ...r, quantityKg: null })));
           this.createClientRequestId = generateClientRequestId();
           this.info.set(
-            `Et parcalama virman fisi kaydedildi: ${created.documentSerie} / ${created.documentOrderNo} (${created.sourceQuantityKg} kg -> ${created.totalOutputKg} kg, %${created.yieldPercent} randiman).`,
+            `Et parçalama virman fişi kaydedildi: ${created.documentSerie} / ${created.documentOrderNo} (${created.sourceQuantityKg} kg → ${created.totalOutputKg} kg, %${created.yieldPercent} randıman).`,
           );
           this.refreshSourceSummary(created.sourceStockCode);
           if (this.canList()) {
             this.loadReport();
           }
         },
-        error: (err: unknown) => this.error.set(getErrorMessage(err, 'Et parcalama fisi kaydedilemedi.')),
+        error: (err: unknown) => this.error.set(getErrorMessage(err, 'Et parçalama fişi kaydedilemedi.')),
       });
+  }
+
+  protected applyReportDatePreset(preset: 'today' | 'week' | 'month' | 'thisMonth'): void {
+    const today = new Date();
+    const end = formatIsoDate(today);
+    let start = end;
+
+    if (preset === 'week') {
+      start = formatIsoDate(new Date(today.getTime() - 6 * 24 * 60 * 60 * 1000));
+    } else if (preset === 'month') {
+      start = formatIsoDate(new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000));
+    } else if (preset === 'thisMonth') {
+      start = formatIsoDate(new Date(today.getFullYear(), today.getMonth(), 1));
+    }
+
+    this.activeReportPreset.set(preset);
+    this.reportStartDate.set(start);
+    this.reportEndDate.set(end);
+    this.loadReport();
   }
 
   protected loadReport(): void {
@@ -479,7 +540,7 @@ export class EtParcalamaComponent implements OnInit {
       )
       .subscribe({
         next: (res: MeatBreakdownReportDto) => this.report.set(res),
-        error: (err: unknown) => this.error.set(getErrorMessage(err, 'Randiman raporu yuklenemedi.')),
+        error: (err: unknown) => this.error.set(getErrorMessage(err, 'Randıman raporu yüklenemedi.')),
       });
   }
 
@@ -505,7 +566,7 @@ export class EtParcalamaComponent implements OnInit {
       )
       .subscribe({
         next: (detail: MeatBreakdownDocumentDetailDto) => this.detailModal.set(detail),
-        error: (err: unknown) => this.error.set(getErrorMessage(err, 'Fis detayi alinamadi.')),
+        error: (err: unknown) => this.error.set(getErrorMessage(err, 'Fiş detayı alınamadı.')),
       });
   }
 
@@ -557,9 +618,13 @@ export class EtParcalamaComponent implements OnInit {
       this.tplSourceResults.set([]);
       return;
     }
+    this.tplSourceSearching.set(true);
     this.arama
       .searchStock(q, 15, false)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.tplSourceSearching.set(false)),
+      )
       .subscribe({
         next: (items: ProductLookupItemDto[]) => this.tplSourceResults.set(items),
         error: () => this.tplSourceResults.set([]),
@@ -582,19 +647,28 @@ export class EtParcalamaComponent implements OnInit {
       this.tplOutputResults.set([]);
       return;
     }
+    this.tplOutputSearching.set(true);
     this.arama
       .searchStock(q, 15, false)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.tplOutputSearching.set(false)),
+      )
       .subscribe({
         next: (items: ProductLookupItemDto[]) => this.tplOutputResults.set(items),
         error: () => this.tplOutputResults.set([]),
       });
   }
 
+  protected onTemplateMinYieldChanged(value: number | string | null | undefined): void {
+    const parsed = parseOptionalNonNegativeNumber(value);
+    this.templateMinYield.set(parsed !== null ? Math.min(100, parsed) : 0);
+  }
+
   protected addTemplateOutput(product: ProductLookupItemDto): void {
     const code = product.stockCode.trim().toUpperCase();
     if (code === this.templateSourceCode().trim().toUpperCase()) {
-      this.error.set('Kaynak karkas stogu cikti listesine eklenemez.');
+      this.error.set('Kaynak karkas stoğu çıktı listesine eklenemez.');
       return;
     }
     if (this.templateLines().some((l) => l.outputStockCode.toUpperCase() === code)) {
@@ -646,11 +720,11 @@ export class EtParcalamaComponent implements OnInit {
 
   protected saveTemplate(): void {
     if (!this.templateName().trim() || !this.templateSourceCode().trim()) {
-      this.error.set('Sablon adi ve kaynak karkas stogu zorunludur.');
+      this.error.set('Şablon adı ve kaynak karkas stoğu zorunludur.');
       return;
     }
     if (this.templateLines().length === 0) {
-      this.error.set('En az bir cikti urun satiri ekleyin.');
+      this.error.set('En az bir çıktı ürün satırı ekleyin.');
       return;
     }
 
@@ -681,21 +755,16 @@ export class EtParcalamaComponent implements OnInit {
       )
       .subscribe({
         next: (saved: MeatBreakdownTemplateDto) => {
-          this.info.set(`Sablon kaydedildi: ${saved.name} (${saved.sourceStockCode})`);
+          this.info.set(`Şablon kaydedildi: ${saved.name} (${saved.sourceStockCode})`);
           this.editingTemplateId.set(saved.templateId);
           this.loadTemplates(true);
         },
-        error: (err: unknown) => this.error.set(getErrorMessage(err, 'Sablon kaydedilemedi.')),
+        error: (err: unknown) => this.error.set(getErrorMessage(err, 'Şablon kaydedilemedi.')),
       });
   }
 
   private hasPermission(code: string): boolean {
-    const normalized = code.trim().toLowerCase();
-    return (
-      this.auth
-        .currentUser()
-        ?.permissions.some((item: string) => item.trim().toLowerCase() === normalized) ?? false
-    );
+    return currentUserHasPermission(this.auth.currentUser(), code);
   }
 
   protected categoryLabel(category: string): string {
@@ -737,11 +806,11 @@ export class EtParcalamaComponent implements OnInit {
     const sourceCode = this.sourceStockCode().trim().toUpperCase();
     const sourceQty = Number(this.sourceQuantityKg() ?? 0);
     if (!sourceCode) {
-      this.error.set('Once bir karkas sablonu secin.');
+      this.error.set('Önce bir karkas şablonu seçin.');
       return null;
     }
     if (!Number.isFinite(sourceQty) || sourceQty <= 0) {
-      this.error.set('Parcalanan karkas miktarini (kg) girin.');
+      this.error.set('Parçalanan karkas miktarını (kg) girin.');
       return null;
     }
 
@@ -754,12 +823,12 @@ export class EtParcalamaComponent implements OnInit {
       }));
 
     if (filledLines.length === 0) {
-      this.error.set('En az bir cikti urun icin miktar (kg) girin.');
+      this.error.set('En az bir çıktı ürün için miktar (kg) girin.');
       return null;
     }
 
     if (this.entryStats().isOverWeight) {
-      this.error.set('Toplam cikti miktari, parcalanan karkas miktarini asamaz.');
+      this.error.set('Toplam çıktı miktarı, parçalanan karkas miktarını aşamaz.');
       return null;
     }
 
@@ -788,6 +857,17 @@ export class EtParcalamaComponent implements OnInit {
       })),
     );
   }
+}
+
+function parseOptionalNonNegativeNumber(value: number | string | null | undefined): number | null {
+  if (value === '' || value === null || value === undefined) {
+    return null;
+  }
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    return null;
+  }
+  return parsed;
 }
 
 function round2(n: number): number {
