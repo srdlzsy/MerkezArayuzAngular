@@ -161,6 +161,22 @@ export class EtParcalamaComponent implements OnInit {
   protected readonly currentWarehouseLabel = computed(() =>
     formatCurrentWarehouseLabel(this.auth.currentUser()),
   );
+  protected readonly warehouseOptions = computed<readonly { warehouseNo: number; warehouseName: string }[]>(() => {
+    const list = this.warehouses().map((w) => ({
+      warehouseNo: Number(w.warehouseNo),
+      warehouseName: w.warehouseName,
+    }));
+    const selected = this.selectedWarehouseNo();
+    if (selected > 0 && !list.some((w) => w.warehouseNo === selected)) {
+      const user = this.auth.currentUser();
+      const fallbackName =
+        user && Number(user.depoNo) === selected && user.depoIsmi?.trim()
+          ? user.depoIsmi.trim()
+          : `Depo ${selected}`;
+      return [{ warehouseNo: selected, warehouseName: fallbackName }, ...list];
+    }
+    return list;
+  });
   protected readonly activeTemplates = computed(() =>
     this.templates().filter((t) => t.isActive),
   );
@@ -291,7 +307,9 @@ export class EtParcalamaComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (list: WarehouseLookupItemDto[]) => {
-          const sorted = [...list].sort((a, b) => a.warehouseNo - b.warehouseNo);
+          const sorted = list
+            .map((w) => ({ ...w, warehouseNo: Number(w.warehouseNo) }))
+            .sort((a, b) => a.warehouseNo - b.warehouseNo);
           this.warehouses.set(sorted);
         },
         error: () => {

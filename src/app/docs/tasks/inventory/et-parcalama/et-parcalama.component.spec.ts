@@ -192,4 +192,18 @@ describe('EtParcalamaComponent', () => {
     expect(access.entryStats().totalOutputKg).toBe(0);
     expect(access.entryStats().filledCount).toBe(0);
   });
+
+  it('includes the active user warehouse in warehouseOptions when lookup list omits it', () => {
+    const { component } = createComponent({
+      depoNo: 1,
+      depoIsmi: 'MERKEZ 1',
+      permissions: ['stok-islemleri.et-parcalama.create', 'stok-islemleri.et-parcalama.all-warehouses'],
+    });
+
+    const access = component as unknown as {
+      warehouseOptions: () => Array<{ warehouseNo: number; warehouseName: string }>;
+    };
+
+    expect(access.warehouseOptions()).toEqual([{ warehouseNo: 1, warehouseName: 'MERKEZ 1' }]);
+  });
 });
