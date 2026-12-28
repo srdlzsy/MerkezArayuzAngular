@@ -8,7 +8,7 @@ import type {
   CashTurnoverRouteSource,
   CashTurnoverSource
 } from '@interfaces';
-import { finalize } from 'rxjs';
+import { finalize, Subscription } from 'rxjs';
 
 import { KasaIslemleriService } from '../../../../../core/api/module-services/kasa-islemleri.service';
 import { AuthService } from '../../../../../core/auth/services/auth.service';
@@ -17,13 +17,17 @@ import { DocsContentPage } from '../../../../models/docs.models';
 import { ApiListTableComponent } from '../../../core/api-list-table/api-list-table.component';
 import { ApiListTableColumn } from '../../../core/api-list-table/api-list-table.types';
 import { ApiTaskListPageBase } from '../../../core/api-list-page/api-task-list-page.base';
-import { formatCurrentWarehouseLabel } from '../../../core/admin-warehouse.helpers';
+import { formatCurrentWarehouseLabel, getCurrentWarehouseNo } from '../../../core/admin-warehouse.helpers';
 import { ExcelExportButtonComponent } from '../../../core/excel-export/excel-export-button.component';
 import {
   ExcelExportColumn,
   ExcelExportSheet,
   exportRowsToExcel
 } from '../../../core/excel-export/excel-export.utils';
+import {
+  BranchFilters, DEFAULT_FILTERS, branchRegion, comparison as getBranchComparisonTotal,
+  filterBranches, grossSales as getBranchGrossSalesTotal, summarizeBranches, summarizeRegions
+} from './turnover-analysis';
 import { CashTurnoverDetailDialogData } from '../kasa-cirolari.models';
 import { KasaCirolariDetailComponent } from '../detail/kasa-cirolari-detail.component';
 
@@ -67,14 +71,6 @@ function getCashTurnoverGrossSalesTotal(row: CashTurnoverListItemDto): number {
 
 function getCashTurnoverComparisonTotal(row: CashTurnoverListItemDto): number {
   return row.comparisonTotal ?? row.totalCollectionAmount;
-}
-
-function getBranchGrossSalesTotal(row: CashTurnoverOverviewBranchDto): number {
-  return row.grossSalesTotal ?? row.overallTotal;
-}
-
-function getBranchComparisonTotal(row: CashTurnoverOverviewBranchDto): number {
-  return row.comparisonTotal ?? row.collectionTotal ?? row.overallTotal;
 }
 
 function getCashTurnoverSourceLabel(
@@ -172,14 +168,26 @@ export class KasaCirolariListComponent extends ApiTaskListPageBase<
   protected readonly createComponent = KasaCirolariDetailComponent;
   protected override readonly canCreate = false;
   protected readonly selectedSource = signal<CashTurnoverRouteSource>('new');
-  protected readonly overviewScope = signal<'all' | 'current'>('current');
+  private readonly requestedScope = signal<'all' | 'current' | null>(null);
+  protected readonly selectedBranchNo = computed(() =>
+    this.resolveListWarehouseNo() ?? getCurrentWarehouseNo(this.authService.currentUser())
+  );
+  protected readonly overviewScope = computed(() => {
+    if (!this.isAdminUser()) return 'current';
+    if (!this.selectedBranchNo()) return 'all';
+    return this.requestedScope() ?? (this.resolveListWarehouseNo() ? 'current' : 'all');
+  });
   protected readonly overviewPanelOpen = signal(false);
   protected readonly overviewExporting = signal(false);
   protected readonly excelExportErrorMessage = signal<string | null>(null);
 
   private readonly authService = inject(AuthService);
   private readonly kasaIslemleriService = inject(KasaIslemleriService);
-  private overviewRequestId = 0;
+  private overviewRequest?: Subscription;
+  private readonly overviewKey = computed(() =>
+    [this.selectedSource(), this.startDate(), this.endDate(), this.overviewScope(), this.selectedBranchNo()].join('|')
+  );
+  private readonly loadedOverviewKey = signal('');
 
   protected override readonly currentWarehouseLabel = computed(() => {
     return formatCurrentWarehouseLabel(this.authService.currentUser());
@@ -193,7 +201,48 @@ export class KasaCirolariListComponent extends ApiTaskListPageBase<
 
     return `${startDate} - ${endDate}`;
   });
-  protected readonly overview = signal<CashTurnoverOverviewDto | null>(null);
+  private readonly rawOverview = signal<CashTurnoverOverviewDto | null>(null);
+  protected readonly branchFilters = signal<BranchFilters>(DEFAULT_FILTERS);
+  protected readonly regionName = branchRegion;
+  protected readonly regions = computed(() =>
+    [...new Set((this.rawOverview()?.subeCirolari ?? []).map(branchRegion))]
+      .sort((a, b) => a.localeCompare(b, 'tr', { numeric: true }))
+  );
+  protected readonly invalidAmounts = computed(() => {
+    const { minimum, maximum } = this.branchFilters();
+    return minimum !== null && maximum !== null && minimum > maximum;
+  });
+  protected readonly overviewPendingChanges = computed(() => this.loadedOverviewKey() !== this.overviewKey());
+  protected readonly overview = computed(() => {
+    const data = this.rawOverview();
+    if (!data || this.overviewPendingChanges()) return null;
+    const filtered = filterBranches(data.subeCirolari, this.branchFilters());
+    return summarizeBranches(filtered);
+  });
+  protected readonly regionRows = computed(() => {
+    const data = this.overview();
+    return data ? summarizeRegions(data) : [];
+  });
+  protected readonly availableBranchCount = computed(() => this.rawOverview()?.subeCirolari.length ?? 0);
+  protected readonly statusOptions = [
+    { value: 'all', label: 'Tüm şubeler' },
+    { value: 'missing', label: 'Ödeme verisi eksik' },
+    { value: 'complete', label: 'Ödeme verisi mevcut' },
+    { value: 'gap', label: 'Brüt satış ve mutabakat farklı' }
+  ] as const;
+
+  protected updateBranchFilter(change: Partial<BranchFilters>): void {
+    this.branchFilters.update(current => ({ ...current, ...change }));
+  }
+
+  protected resetBranchFilters(): void {
+    this.branchFilters.set(DEFAULT_FILTERS);
+  }
+
+  protected setAmount(field: 'minimum' | 'maximum', input: HTMLInputElement): void {
+    this.updateBranchFilter({ [field]: Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : null });
+  }
+
   protected readonly overviewLoading = signal(false);
   protected readonly overviewError = signal<string | null>(null);
   protected readonly newRowCount = computed(
@@ -227,7 +276,7 @@ export class KasaCirolariListComponent extends ApiTaskListPageBase<
     this.rows().reduce((total, row) => total + this.toSafeNumber(row.paymentLineCount), 0)
   );
   protected readonly salesCollectionGap = computed(() =>
-    this.totalSalesAmount() - this.totalNetCollection()
+    (Math.round(this.totalSalesAmount() * 100) - Math.round(this.totalNetCollection() * 100)) / 100
   );
   protected readonly collectionRate = computed(() => {
     const salesAmount = this.totalSalesAmount();
@@ -242,7 +291,10 @@ export class KasaCirolariListComponent extends ApiTaskListPageBase<
     () => `${this.newRowCount()} yeni / ${this.oldRowCount()} eski`
   );
   protected readonly overviewScopeLabel = computed(() =>
-    this.overviewScope() === 'all' ? 'Tum Subeler' : this.currentWarehouseLabel()
+    this.overviewScope() === 'all' ? 'Tüm Şubeler' : this.selectedBranchLabel()
+  );
+  protected readonly selectedBranchLabel = computed(() =>
+    this.resolveListWarehouseNo() ? this.selectedWarehouseLabel() : this.currentWarehouseLabel()
   );
 
   // Sıralama durumları
@@ -387,7 +439,8 @@ export class KasaCirolariListComponent extends ApiTaskListPageBase<
       return;
     }
 
-    this.overviewScope.set(scope);
+    this.requestedScope.set(scope);
+    this.resetBranchFilters();
 
     if (this.overviewPanelOpen()) {
       this.loadOverview();
@@ -400,6 +453,8 @@ export class KasaCirolariListComponent extends ApiTaskListPageBase<
 
     if (nextOpenState) {
       this.loadOverview();
+    } else {
+      this.overviewRequest?.unsubscribe();
     }
   }
 
@@ -467,22 +522,11 @@ export class KasaCirolariListComponent extends ApiTaskListPageBase<
   protected async exportOverview(): Promise<void> {
     const overview = this.overview();
 
-    if (!overview || this.overviewExporting()) {
+    if (!overview || !overview.subeCirolari.length || this.overviewLoading() || this.overviewExporting()) {
       return;
     }
 
-    const sheets: ExcelExportSheet<object>[] = [
-      {
-        sheetName: 'Gunluk Ozet',
-        rows: [overview],
-        columns: this.getOverviewSummaryExportColumns()
-      },
-      {
-        sheetName: 'Sube Toplamlari',
-        rows: this.branchOverviewRows(),
-        columns: this.getBranchOverviewExportColumns()
-      }
-    ];
+    const sheets = this.buildOverviewSheets(overview);
 
     this.overviewExporting.set(true);
     this.excelExportErrorMessage.set(null);
@@ -493,9 +537,9 @@ export class KasaCirolariListComponent extends ApiTaskListPageBase<
           'Kasa Ciro Ozeti',
           this.selectedSourceLabel(),
           this.selectedDateRangeLabel(),
-          this.overviewScopeLabel()
+          this.overviewScopeLabel(), this.branchFilters().region
         ].join(' '),
-        sheets: sheets.filter((sheet) => sheet.rows.length > 0)
+        sheets
       });
     } catch {
       this.excelExportErrorMessage.set('Excel dosyasi olusturulamadi.');
@@ -525,45 +569,37 @@ export class KasaCirolariListComponent extends ApiTaskListPageBase<
     `${row.branchNo}-${row.region}`;
 
   private loadOverview(): void {
-    const requestId = ++this.overviewRequestId;
+    this.overviewRequest?.unsubscribe();
+    this.rawOverview.set(null);
+    this.overviewError.set(null);
+    this.loadedOverviewKey.set(this.overviewKey());
+    if (!this.startDate() || !this.endDate() || this.startDate() > this.endDate()) {
+      this.overviewError.set('Geçerli bir tarih aralığı seçin.');
+      return;
+    }
 
     this.overviewLoading.set(true);
-    this.overviewError.set(null);
-
-    this.kasaIslemleriService
+    this.overviewRequest = this.kasaIslemleriService
       .getKasaCiroOzeti(
         {
           startDate: this.startDate().trim(),
           endDate: this.endDate().trim(),
           warehouseNo:
-            this.isAdminUser() && this.overviewScope() === 'all'
-              ? undefined
-              : this.resolveListWarehouseNo()
+            this.isAdminUser() && this.overviewScope() === 'current'
+              ? this.selectedBranchNo() ?? undefined
+              : undefined
         },
         this.selectedSource()
       )
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => {
-          if (requestId === this.overviewRequestId) {
-            this.overviewLoading.set(false);
-          }
-        })
+        finalize(() => this.overviewLoading.set(false))
       )
       .subscribe({
         next: (overview: CashTurnoverOverviewDto) => {
-          if (requestId !== this.overviewRequestId) {
-            return;
-          }
-
-          this.overview.set(overview);
+          this.rawOverview.set(overview);
         },
         error: (error: unknown) => {
-          if (requestId !== this.overviewRequestId) {
-            return;
-          }
-
-          this.overview.set(null);
           this.overviewError.set(
             this.resolveHttpErrorMessage(
               error,
@@ -590,10 +626,47 @@ export class KasaCirolariListComponent extends ApiTaskListPageBase<
     return 0;
   }
 
+  private buildOverviewSheets(overview: CashTurnoverOverviewDto): ExcelExportSheet<object>[] {
+    return [
+      {
+        sheetName: 'Dönem Özeti',
+        rows: [overview],
+        columns: this.getOverviewSummaryExportColumns()
+      },
+      {
+        sheetName: 'Bölge Toplamları',
+        rows: this.regionRows(),
+        columns: [
+          { label: 'Bölge', value: 'region' },
+          { label: 'Şube Sayısı', value: 'branchCount', type: 'number' },
+          { label: 'Brüt Satış', value: 'dailyTotal', type: 'currency' },
+          { label: 'Ciro Payı (%)', value: 'share', type: 'number' },
+          { label: 'Tahsilat', value: 'dailyCollectionTotal', type: 'currency' },
+          { label: 'Mutabakat', value: 'dailyComparisonTotal', type: 'currency' },
+          { label: 'Nakit', value: 'dailyCashPayment', type: 'currency' },
+          { label: 'Kredi Kartı', value: 'dailyCreditCardPayment', type: 'currency' },
+          { label: 'Müşteri', value: 'dailyCustomerCount', type: 'number' },
+          { label: 'Ort. Sepet', value: 'averageBasketAmount', type: 'currency' },
+          { label: 'Ödeme Verisi Eksik Şube', value: 'dailyPaymentDataMissingBranchCount', type: 'number' }
+        ]
+      },
+      {
+        sheetName: 'Şube Toplamları',
+        rows: this.branchOverviewRows(),
+        columns: this.getBranchOverviewExportColumns()
+      }
+    ];
+  }
+
   private getOverviewSummaryExportColumns(): readonly ExcelExportColumn<CashTurnoverOverviewDto>[] {
     return [
       { label: 'Kaynak', value: () => this.selectedSourceLabel() },
       { label: 'Kapsam', value: () => this.overviewScopeLabel() },
+      { label: 'Bölge', value: () => this.branchFilters().region || 'Tüm bölgeler' },
+      { label: 'Şube araması', value: () => this.branchFilters().search },
+      { label: 'Durum', value: () => this.statusOptions.find(o => o.value === this.branchFilters().status)?.label },
+      { label: 'Alt sınır (TL)', value: () => this.branchFilters().minimum, type: 'currency' },
+      { label: 'Üst sınır (TL)', value: () => this.branchFilters().maximum, type: 'currency' },
       { label: 'Tarih Araligi', value: () => this.selectedDateRangeLabel() },
       { label: 'Brut Satis', value: (row) => row.dailyGrossSalesTotal ?? row.dailyTotal, type: 'currency' },
       { label: 'Tahsilat', value: (row) => row.dailyCollectionTotal ?? row.dailyTotal, type: 'currency' },
@@ -613,7 +686,7 @@ export class KasaCirolariListComponent extends ApiTaskListPageBase<
     return [
       { label: 'Sube No', value: 'branchNo', type: 'number' },
       { label: 'Sube', value: 'branchName' },
-      { label: 'Bolge', value: 'region' },
+      { label: 'Bölge', value: (row) => branchRegion(row) },
       { label: 'Musteri', value: 'customerCount', type: 'number' },
       { label: 'Son Fis', value: 'lastBillTime' },
       { label: 'Nakit', value: 'cashTotal', type: 'currency' },

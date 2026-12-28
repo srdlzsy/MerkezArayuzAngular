@@ -699,15 +699,17 @@ export const CASH_REGISTER_TASK_SOURCE = {
   'kasa-cirolari': singleRouteTask(
     {
       id: 'kasa-cirolari',
-      title: 'Kasa Cirolari',
+      title: 'Kasa Ciroları',
       subtitle:
-        'Yeni, eski ve toplam kasa ciro rotalarini liste, sube bazli ozet ve detay gorunumleriyle sunar.',
+        'Yeni ve eski kasa cirolarını genel, bölge ve şube bazında karşılaştırın. Kasiyer ve vardiya kayıtlarını inceleyin.',
       baseRouteOrFile:
         '/api/kasa-islemleri/kasa-cirolari | /api/kasa-islemleri/kasa-cirolari/yeni | /api/kasa-islemleri/kasa-cirolari/eski | /api/kasa-islemleri/kasa-cirolari/toplam | /api/kasa-islemleri/kasa-cirolari/ozet',
       highlights: [
         'Liste request modeli WarehouseOrderDateRangeHttpRequest yapisindadir',
-        'Liste tarafinda warehouseNo verilmezse JWT icindeki kullanici deposu kullanilir',
-        'Ozet tarafinda warehouseNo verilmezse tum subeler, verilirse tek sube doner',
+        'Liste ve özet, tüm depolar yetkisi olmayan kullanıcılarda oturum deposuyla sınırlıdır.',
+        'Analizi aç ile bölge, şube, brüt ciro ve ödeme durumuna göre filtreleyebilirsiniz.',
+        'Bölge toplamları Mikro depo kartındaki bölge koduna göre hesaplanır. Ortalama sepet, toplam brüt satışın toplam müşteri sayısına bölünmesiyle bulunur.',
+        'Özet filtreleri kasiyer listesini değiştirmez. Analizin Excel çıktısı dönem, bölge ve şube sayfalarını içerir.',
         'Yeni kasa rotalari ShopigoCiroConnection ile SHOPIGO kaynagindan okunur',
         'Eski kasa rotalari Summaries ve ozet tarafinda TurnoverTotals/TurnoverDetails kaynaklarini kullanir',
         'source alani satirin new veya old kaynagini gosterir',
@@ -718,7 +720,7 @@ export const CASH_REGISTER_TASK_SOURCE = {
         {
           name: 'KasaCirolariController',
           description:
-            'Kasa cirolarini vardiya ve kasiyer bazinda aggregate eder; yeni, eski ve toplam rotalarda ayni response modelini sunar.',
+            'Kasa cirolarını vardiya ve kasiyer bazında toplar. Yeni, eski ve toplam rotalarda aynı yanıt modelini kullanır.',
           endpoints: [
             {
               method: 'GET',
