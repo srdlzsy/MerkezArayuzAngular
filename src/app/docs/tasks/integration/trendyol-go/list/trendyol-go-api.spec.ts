@@ -142,6 +142,13 @@ describe('Trendyol Go price/stock API', () => {
     request.flush({ storeId: 402535, warehouseNo: 1, storeName: 'Test', mode: 'changed', totalCount: 1, items: [] });
   });
 
+  it('sends the full web price option explicitly for preview', () => {
+    service.getTrendyolGoDirectPriceStockPreview({ storeId: 402535, syncWebProductPrices: true }).subscribe();
+    const request = http.expectOne(candidate => candidate.url.endsWith('/price-stock/direct-preview'));
+    expect(request.request.params.get('syncWebProductPrices')).toBe('true');
+    request.flush({ items: [] });
+  });
+
   it('loads all changed Mikro products when no explicit take is supplied', () => {
     service.getTrendyolGoDirectPriceStockPreview({ storeId: 402535 }).subscribe();
     const request = http.expectOne((candidate) =>

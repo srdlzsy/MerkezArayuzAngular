@@ -77,10 +77,10 @@
     <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
     <div class="branch-sync-global-copy">
       <strong *ngIf="branchPosFailedTasks().length; else branchRetryTitle">
-        {{ branchPosFailedTasks().length }} şubeye bağlanılamadı; otomatik deneme durduruldu
+        {{ branchPosFailedTasks().length }} kasa görevi durdu. Nedeni kontrol edin.
       </strong>
       <ng-template #branchRetryTitle>
-        <strong>{{ branchPosRetryTasks().length }} şubeye şu anda bağlanılamıyor; otomatik tekrar denenecek</strong>
+        <strong>{{ branchPosRetryTasks().length }} kasa görevi otomatik olarak tekrar denenecek</strong>
       </ng-template>
       <span
         *ngIf="(branchPosFailedTasks()[0] || branchPosRetryTasks()[0]) as task"
@@ -93,7 +93,7 @@
       <button
         type="button"
         class="secondary-button compact-btn"
-        (click)="openWorkflowsWithFilter(branchPosFailedTasks().length ? 'issues' : 'active')"
+        (click)="openWorkflowsWithFilter('issues'); workflowSource.set('pos')"
       >
         Detayı Aç
       </button>
@@ -1260,10 +1260,14 @@
           </label>
           <label
             class="field checkbox-label"
-            title="Fiyatı değişenlere ek olarak seçili şubelerin webe açık tüm aktif ürünlerinin yalnızca stokları da Trendyol Go'ya gönderilir (şube kasasına fiyat yazılmaz)."
+            title="Tek başına seçilirse diğer aktif web ürünlerinin yalnız stokları güncellenir."
           >
             <input type="checkbox" formControlName="syncWebProductStocks" />
             <span>Webe Açık Stokları da Güncelle</span>
+          </label>
+          <label class="field checkbox-label" title="Fiyatı değişmemiş aktif web ürünlerini de fiyat ve stok paketine ekler.">
+            <input type="checkbox" formControlName="syncWebProductPrices" />
+            <span>Tüm Web Ürünlerinin Fiyatını da Güncelle</span>
           </label>
           <button
             type="button"
@@ -1286,6 +1290,21 @@
         </div>
       </div>
 
+      @if (directPriceStockForm.controls.syncWebProductPrices.value) {
+        <div class="tg-full-sync" role="status">
+          <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+          <span>
+            <strong>Fiyat ve stok birlikte gönderilecek.</strong>
+            @if (selectedDirectCount()) {
+              Yalnız {{ selectedDirectCount() }} seçili barkod.
+              <button type="button" class="secondary-button compact-btn" (click)="clearDirectBarcodeSelection()">Seçimi temizle</button>
+            }
+            @else if (directPriceStockForm.controls.search.value.trim()) { Yalnız aramaya uyan ürünler dahildir. }
+            @else { Seçilen şubelerde fiyatı değişmeyen aktif web ürünleri de dahildir. }
+            @if (isBranchPosSyncEnabled()) { Onaylanan fiyatlar şube kasasına da aktarılır. }
+          </span>
+        </div>
+      }
       <section
         class="multi-store-picker"
         [class.is-open]="multiStorePickerOpen()"
@@ -1551,7 +1570,7 @@
                       *ngFor="let bId of sr.batchRequestIds; trackBy: trackBatchId"
                       class="batch-badge"
                       [attr.data-tone]="getBatchChipTone(bId)"
-                      (click)="checkPriceStockBatch(bId)"
+                      (click)="checkPriceStockBatch(bId)" [disabled]="!canViewWorkflows()"
                       [title]="'İşlem No: ' + bId + ' — Detay için tıklayın'"
                     >
                       <i
@@ -1568,7 +1587,7 @@
                       *ngFor="let bId of sr.catalogBatchRequestIds; trackBy: trackBatchId"
                       class="batch-badge catalog-batch-badge"
                       [attr.data-tone]="getBatchChipTone(bId)"
-                      (click)="checkPriceStockBatch(bId)"
+                      (click)="checkPriceStockBatch(bId)" [disabled]="!canViewWorkflows()"
                       [title]="'Katalog İşlem No: ' + bId + ' — Detay için tıklayın'"
                     >
                       <i class="fa-solid fa-boxes-stacked"></i>
@@ -1911,7 +1930,7 @@
               type="button"
               class="secondary-button query-btn"
               (click)="openBatchDetailModal(batchId)"
-              [disabled]="!canDetail()"
+              [disabled]="!canViewWorkflows()"
               title="Paket satırlarını detaylı modalda aç"
             >
               <i class="fa-solid fa-magnifying-glass"></i>
@@ -1921,7 +1940,7 @@
               type="button"
               class="secondary-button query-btn"
               (click)="checkPriceStockBatch(batchId)"
-              [disabled]="busyAction() !== null || !canDetail()"
+              [disabled]="busyAction() !== null || !canViewWorkflows()"
             >
               <i class="fa-solid fa-arrows-rotate" [class.fa-spin]="busyAction() === 'batch-query-' + batchId"></i>
               <span>Sonucu Sorgula</span>
@@ -2005,7 +2024,7 @@
                   type="button"
                   class="warning-button auto-catalog-btn"
                   (click)="autoCreateFromBatch(missing.storeId, missing.barcodes)"
-                  [disabled]="busyAction() !== null || !canUpdate()"
+                  [disabled]="busyAction() !== null || !canCreateCatalog()"
                 >
                   <i class="fa-solid fa-cloud-arrow-up" [class.fa-spin]="busyAction() === 'auto-create-catalog'"></i>
                   <span>{{ missing.barcodes.length }} Ürünü Kataloğa Ekle</span>
@@ -2110,6 +2129,7 @@
           <button
             type="button"
             class="metric-pill is-warn-pill is-clickable-pill"
+            [disabled]="!canResolveMapping()"
             (click)="openCatalogIssuesForStore(selectedStoreId())"
             title="Eşleme bekleyen ürünleri listele"
           >
@@ -2299,7 +2319,7 @@
               type="button"
               class="secondary-button query-btn"
               (click)="checkCatalogBatch(batchId)"
-              [disabled]="busyAction() !== null || !canDetail()"
+              [disabled]="busyAction() !== null || !canViewWorkflows()"
             >
               <i class="fa-solid fa-arrows-rotate" [class.fa-spin]="busyAction() === 'batch-query-' + batchId"></i>
               <span>Sonucu Sorgula</span>
@@ -2368,8 +2388,8 @@
     <header class="workflow-heading">
       <h3>İşlem Takibi</h3>
       <span class="workflow-total" aria-live="polite">
-        {{ filteredBatchWorkflows().length }} / {{ batchWorkflows().length }} paket
-        <ng-container *ngIf="visibleWorkflowPosTasks().length"> · {{ visibleWorkflowPosTasks().length }} kasa görevi</ng-container>
+        {{ filteredBatchWorkflows().length }} paket · {{ visibleWorkflowPosTasks().length }} kasa görevi
+        <small *ngIf="lastWorkflowRefreshAtMs()"> · Son kontrol {{ lastWorkflowRefreshAtMs() | date:'HH:mm:ss' }}</small>
       </span>
       <div class="workflow-history" *ngIf="workflowHistoryPage() || hasMoreWorkflowHistory()">
         <button type="button" class="icon-button" (click)="changeWorkflowHistoryPage(-1)" [disabled]="workflowHistoryPage() === 0 || loadingBatchWorkflows() || directDispatchModalSummary()?.isActive" title="Önceki sayfa" aria-label="Önceki sayfa"><i class="fa-solid fa-chevron-left"></i></button>
@@ -2393,7 +2413,7 @@
           [attr.aria-pressed]="workflowFilter() === 'all'"
           (click)="workflowFilter.set('all')"
         >
-          Tümü ({{ batchWorkflows().length }})
+          Tümü ({{ workflowCounts().all }})
         </button>
         <button
           type="button"
@@ -2401,7 +2421,7 @@
           [attr.aria-pressed]="workflowFilter() === 'active'"
           (click)="workflowFilter.set('active')"
         >
-          İşlemde ({{ activeWorkflowCount() }})
+          İşlemde ({{ workflowCounts().active }})
         </button>
         <button
           type="button"
@@ -2410,7 +2430,7 @@
           [attr.aria-pressed]="workflowFilter() === 'issues'"
           (click)="workflowFilter.set('issues')"
         >
-          Sorunlu ({{ batchIssueWorkflowCount() }})
+          Sorunlu ({{ workflowCounts().issues }})
         </button>
         <button
           type="button"
@@ -2418,10 +2438,19 @@
           [attr.aria-pressed]="workflowFilter() === 'succeeded'"
           (click)="workflowFilter.set('succeeded')"
         >
-          Tamamlanan ({{ completedWorkflowCount() }})
+          Başarılı ({{ workflowCounts().succeeded }})
         </button>
       </div>
 
+      <select class="tg-source-select" aria-label="İşlem ve hata kaynağı" [value]="workflowSource()"
+        (change)="workflowSource.set($any($event.target).value); workflowFilter.set('all'); expandedWorkflowKey.set(null)">
+        <option value="all">Tüm kaynaklar</option>
+        <option value="trendyol">Trendyol yanıtları · Hatalı</option>
+        <option value="furpa">Furpa · Eksik veya hatalı veri</option>
+        <option value="pos">Şube kasası · Tüm görevler</option>
+        <option value="connection">Bağlantı sorunları</option>
+        <option value="unknown">Kaynağı belirsiz</option>
+      </select>
       <div class="modal-search-box workflows-search-box">
         <i class="fa-solid fa-magnifying-glass"></i>
         <input
@@ -2429,11 +2458,14 @@
           [value]="workflowSearch()"
           (input)="onWorkflowSearch($event)"
           aria-label="Bu sayfadaki işlemlerde ara"
-          placeholder="Mağaza, depo, işlem no veya hata ara"
+          placeholder="Bu sayfada şube, barkod veya hata ara"
         />
       </div>
     </div>
 
+    <small class="tg-guidance" *ngIf="batchWorkflows().length || branchPosSyncTasks().length">
+      Filtreler açık görevlere ve bu sayfadaki geçmişe uygulanır. Otomatik denemeyi bekleyen görevler hem işlemde hem sorunlu görünür.
+    </small>
     <div
       class="workflows-pos-card"
       [class.is-retrying-only]="hasOnlyRetryingWorkflowPosTasks()"
@@ -2447,11 +2479,14 @@
         <button
           type="button"
           class="secondary-button compact-btn"
+          *ngIf="canViewManagement()"
           (click)="openManagement('pos-queue')"
         >
           Tüm Kasa Kuyruğu
         </button>
       </div>
+      <details [open]="workflowSource() === 'pos' || workflowFilter() !== 'all' || branchPosIssueCount() > 0 || activeBranchPosSyncCount() > 0">
+        <summary class="tg-pos-toggle">Kasa görevlerini göster / gizle</summary>
       <div class="workflows-pos-table-wrap">
         <table class="management-table">
           <thead>
@@ -2489,16 +2524,19 @@
                 <strong *ngIf="task.lastError">{{ task.status === 'Processing' ? 'Önceki deneme: ' : '' }}{{ formatBranchPosErrorSummary(task.lastError) }}</strong>
                 <small *ngIf="task.status === 'Pending'">En erken deneme: {{ task.nextAttemptAtUtc | date:'dd.MM.yyyy HH:mm:ss' }}</small>
                 <small *ngIf="task.status === 'Processing'">Aktarım devam ediyor.</small>
-                <small *ngIf="task.status === 'Failed'">Otomatik deneme durduruldu.</small>
+                <small *ngIf="task.status === 'Pending' && task.lastError">Otomatik denenecek. Yeniden göndermeyin.</small>
+                <small *ngIf="task.status === 'Failed'">Sorunu giderdikten sonra yalnız kasa aktarımını tekrar deneyin.</small>
+                <small *ngIf="task.status === 'Succeeded'">Aktarıldı {{ task.completedAtUtc | date:'dd.MM HH:mm' }}</small>
+                <details *ngIf="task.lastError" class="tg-technical"><summary>Teknik bilgiler</summary>{{ task.lastError }}</details>
               </td>
               <td data-label="Tarih">{{ task.createdAtUtc | date:'dd.MM.yyyy HH:mm' }}</td>
               <td>
                 <button
                   type="button"
                   class="icon-button"
-                  *ngIf="task.status === 'Failed'"
+                  *ngIf="task.status === 'Failed' && canRetryPos()"
                   (click)="retryBranchPosSyncTask(task)"
-                  [disabled]="!canUpdate() || !isBranchPosSyncEnabled() || busyAction() !== null"
+                  [disabled]="!isBranchPosSyncEnabled() || busyAction() !== null"
                   title="Kasa aktarımını yeniden dene"
                   aria-label="Kasa aktarımını yeniden dene"
                 >
@@ -2509,6 +2547,7 @@
           </tbody>
         </table>
       </div>
+      </details>
     </div>
 
     <div class="table-wrap workflows-table-wrap" *ngIf="filteredBatchWorkflows().length; else emptyWorkflows">
@@ -2549,6 +2588,10 @@
                   [class.is-error]="item.status === 'Failed'">{{ batchWorkflowLabel(item) }}</span>
               </td>
               <td class="wf-col-summary">
+                <div class="tg-origins" *ngIf="view.sources.length">
+                  @for (source of view.sources; track source) { <span class="tg-origin" [attr.data-source]="source">{{ sourceLabels[source] }}</span> }
+                  @if (view.counts && view.headline !== view.counts) { <small>{{ view.counts }}</small> }
+                </div>
                 @if (view.hasExpandableDetail) {
                   <button type="button" class="wf-disclosure" [attr.aria-expanded]="expanded"
                     (click)="toggleWorkflowExpand(key); $event.stopPropagation()">
@@ -2565,7 +2608,7 @@
               <td class="wf-col-action">
                 <button type="button" class="secondary-button compact-btn" *ngIf="item.batchRequestId"
                   (click)="openBatchDetailModal(item.batchRequestId, item); $event.stopPropagation()"
-                  [disabled]="!canDetail()" title="Paket satırlarını aç"
+                  [disabled]="!canViewWorkflows()" title="Paket satırlarını aç"
                   [attr.aria-label]="'Paket detayı: ' + getStoreLabelForWarehouse(item.warehouseNo, item.storeId)">
                   <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Detay
                 </button>
@@ -2574,19 +2617,23 @@
             @if (expanded) {
               <tr class="workflow-detail-row">
                 <td colspan="7">
+                  @if (view.issues.length > 1) { <small class="tg-guidance">Bir satırda birden fazla sorun olabilir. Toplamda her satır bir kez sayılır.</small> }
                   @for (issue of view.issues; track $index) {
+                    @let error = classifyError(issue.cause, issue);
                     <section class="wf-issue">
-                      @if (view.issues.length > 1) { <strong>{{ issue.title }}</strong> }
-                      @if (issue.countIsExact && issue.affectedItemCount > 0) { <span>{{ issue.affectedItemCount }} ürün</span> }
+                      <span class="tg-origin" [attr.data-source]="error.source">{{ sourceLabels[error.source] }}</span>
+                      <strong>{{ issue.title }}</strong>
+                      @if (issue.countIsExact && issue.affectedItemCount > 0) { <span>{{ issue.affectedItemCount }} satır</span> }
                       <dl>
-                        @if (issue.cause && !issue.cause.includes(issue.title)) {
-                          <div><dt>Sebep</dt><dd>{{ issue.cause }}</dd></div>
-                        }
+                        @if (issue.productHint) { <div><dt>Ürün</dt><dd>{{ issue.productHint }}</dd></div> }
                         @if (issue.impact) { <div><dt>Etki</dt><dd>{{ issue.impact }}</dd></div> }
                         @if (issue.recommendedAction || issue.action) {
                           <div><dt>Yapılacak işlem</dt><dd>{{ issue.recommendedAction || issue.action }}</dd></div>
                         }
                       </dl>
+                      @if (error.category === 'mapping' && canResolveMapping() && item.storeId) {
+                        <button type="button" class="secondary-button compact-btn" (click)="openCatalogIssuesForStore(item.storeId)">Eşlemeleri kontrol et</button>
+                      }
                     </section>
                   }
                   @if (view.issues.length) {
@@ -2620,7 +2667,7 @@
             <strong>
               {{ loadingBatchWorkflows() ? 'İşlemler yükleniyor…' : batchWorkflows().length ? 'Seçilen filtrede kayıt yok' : 'Kayıtlı işlem bulunmuyor' }}
             </strong>
-            <button type="button" class="secondary-button" *ngIf="!loadingBatchWorkflows() && batchWorkflows().length" (click)="openWorkflowsWithFilter('all')">Filtreleri temizle</button>
+            <button type="button" class="secondary-button" *ngIf="!loadingBatchWorkflows() && (batchWorkflows().length || branchPosSyncTasks().length)" (click)="openWorkflowsWithFilter('all')">Filtreleri temizle</button>
           </div>
         </div>
       </ng-template>
@@ -3778,7 +3825,7 @@
             <i class="fa-solid fa-triangle-exclamation"></i>
             <div>
               <strong>{{ attentionCount }} şube kasa aktarımı tamamlanamadı</strong>
-              <span>Trendyol Go güncel; ancak şube kasasına henüz yazılamadı. Bekleyen kayıtlar en fazla 5 kez denenir.</span>
+              <span>Sıradaki görevler otomatik denenir. Duran görevlerde önce sorunu giderin, ardından kasa aktarımını tekrar deneyin.</span>
             </div>
           </div>
 
@@ -3801,16 +3848,17 @@
                     <small *ngIf="task.status === 'Pending'">En erken deneme: {{ task.nextAttemptAtUtc | date:'dd.MM.yyyy HH:mm:ss' }}</small>
                     <small *ngIf="task.status === 'Processing'">Aktarım devam ediyor.</small>
                     <small *ngIf="task.status === 'Failed'">Otomatik deneme durduruldu.</small>
-                    <span *ngIf="task.status === 'Succeeded'">-</span>
+                    <small *ngIf="task.status === 'Succeeded'">Aktarıldı {{ task.completedAtUtc | date:'dd.MM HH:mm' }}</small>
+                    <details *ngIf="task.lastError" class="tg-technical"><summary>Teknik bilgiler</summary>{{ task.lastError }}</details>
                   </td>
                   <td>{{ task.createdAtUtc | date:'dd.MM.yyyy HH:mm' }}</td>
                   <td>
                     <button
                       type="button"
                       class="icon-button"
-                      *ngIf="task.status === 'Failed'"
+                      *ngIf="task.status === 'Failed' && canRetryPos()"
                       (click)="retryBranchPosSyncTask(task)"
-                      [disabled]="!canUpdate() || !isBranchPosSyncEnabled() || busyAction() !== null"
+                      [disabled]="!isBranchPosSyncEnabled() || busyAction() !== null"
                       title="Kasa aktarımını yeniden dene"
                       aria-label="Kasa aktarımını yeniden dene"
                     >
@@ -4066,7 +4114,7 @@
               type="button"
               class="warning-button auto-catalog-btn"
               (click)="autoCreateFromBatch(missing.storeId, missing.barcodes)"
-              [disabled]="busyAction() !== null || !canUpdate()"
+              [disabled]="busyAction() !== null || !canCreateCatalog()"
             >
               <i class="fa-solid fa-cloud-arrow-up" [class.fa-spin]="busyAction() === 'auto-create-catalog'"></i>
               <span>{{ missing.barcodes.length }} Ürünü Kataloğa Ekle</span>
@@ -4155,7 +4203,7 @@
             class="secondary-button compact-btn"
             (click)="loadBatchWorkflows()"
             [disabled]="loadingBatchWorkflows()"
-            *ngIf="!directMode()"
+            *ngIf="!directMode() && canViewWorkflows()"
             title="Durumu şimdi yenile"
           >
             <i class="fa-solid fa-arrows-rotate" [class.is-spinning]="loadingBatchWorkflows()"></i>
@@ -4172,6 +4220,9 @@
         </div>
       </header>
 
+      <p class="workflow-load-error" role="alert" *ngIf="!directMode() && (!canViewWorkflows() || workflowLoadError())">
+        {{ canViewWorkflows() ? 'Takip yenilenemedi. Son bilgiler gösteriliyor. Yeniden göndermeden önce takibi yenileyin.' : 'Gönderim sonuçlarını izlemek için işlem takibi ve tüm depolar yetkisi gerekir.' }}
+      </p>
       <div class="dispatch-modal-progress-band">
         <div class="progress-meta">
           <span>
@@ -4251,16 +4302,23 @@
       </div>
 
       <div class="dispatch-modal-toolbar">
-        <button type="button" class="secondary-button compact-btn" [attr.aria-pressed]="directDispatchModalFilter() === 'connection'" (click)="setDirectDispatchModalFilter(directDispatchModalFilter() === 'connection' ? 'all' : 'connection')">
-          <i class="fa-solid fa-plug-circle-xmark"></i><span>Bağlantı sorunu olanlar ({{ modalSum.connectionIssueCount }})</span>
-        </button>
+        <div class="tg-origins" *ngIf="liveSourceCounts().length" role="group" aria-label="Sorun kaynağına göre şubeler">
+          <span>İlgili şubeler</span>
+          @for (entry of liveSourceCounts(); track entry.source) {
+            <button type="button" class="tg-origin" [attr.data-source]="entry.source"
+              [attr.aria-pressed]="liveSource() === entry.source"
+              (click)="directDispatchModalFilter.set('all'); liveSource.set(liveSource() === entry.source ? 'all' : entry.source)">
+              {{ sourceLabels[entry.source] }} ({{ entry.count }})
+            </button>
+          }
+        </div>
         <div class="modal-search-box">
           <i class="fa-solid fa-magnifying-glass"></i>
           <input
             type="search"
             [value]="directDispatchModalSearch()"
             (input)="onDirectDispatchModalSearch($event)"
-            placeholder="Şube adı, depo no veya durum ara..."
+            aria-label="Canlı takipte ara" placeholder="Şube, barkod, paket veya hata ara"
           />
         </div>
         <span class="modal-toolbar-note">
@@ -4325,6 +4383,13 @@
                         </span>
                       </div>
                     </div>
+                    <div class="tg-origins" *ngIf="row.metrics.errorGroups.length">
+                      @for (source of row.sources; track source) {
+                        @if (source !== 'pos' && (source !== 'connection' || !row.branchPos.isConnectionIssue || row.trendyol.isConnectionIssue)) {
+                          <span class="tg-origin" [attr.data-source]="source">{{ sourceLabels[source] }}</span>
+                        }
+                      }
+                    </div>
                     <small class="modal-stage-detail" *ngIf="row.trendyol.detail" [title]="row.trendyol.detail">
                       {{ row.trendyol.detail }}
                     </small>
@@ -4373,7 +4438,7 @@
                     <button
                       type="button"
                       class="modal-inspect-btn"
-                      *ngIf="row.batchRequestIds.length > 0"
+                      *ngIf="row.batchRequestIds.length > 0 && canViewWorkflows()"
                       (click)="inspectBatchFromModal(row.batchRequestIds[0])"
                       [title]="'İşlem detayını incele: ' + row.batchRequestIds[0]"
                     >
@@ -4429,7 +4494,7 @@
                       <button
                         type="button"
                         class="secondary-button compact-btn"
-                        *ngIf="row.metrics.hasMappingIssues && canUpdate()"
+                        *ngIf="row.metrics.hasMappingIssues && canResolveMapping()"
                         (click)="openCatalogIssuesForStore(row.storeId)"
                       >
                         <i class="fa-solid fa-link"></i>
@@ -4438,16 +4503,25 @@
                     </div>
 
                     <div class="modal-error-groups" *ngIf="row.metrics.errorGroups.length > 0">
-                      <strong class="modal-detail-subtitle">Hata Nedenleri Özeti</strong>
+                      <strong class="modal-detail-subtitle">Ne yapılmalı?</strong>
+                      <small *ngIf="row.metrics.errorGroups.length > 1">Aynı satır birden fazla nedenle listelenebilir.</small>
                       <ul>
                         <li *ngFor="let grp of row.metrics.errorGroups">
-                          <span class="error-group-reason">{{ grp.reason }}</span>
+                          <span class="error-group-reason">
+                            @if (grp.source) { <span class="tg-origin" [attr.data-source]="grp.source">{{ sourceLabels[grp.source] }}</span> }
+                            {{ grp.reason }}
+                            @if (grp.productHint) { <strong> · {{ grp.productHint }}</strong> }
+                          </span>
                           <strong class="error-group-count">{{ grp.countIsExact === true ? grp.count + ' satır' : 'Adet doğrulanmadı' }}</strong>
                           <small *ngIf="grp.action">{{ grp.action }}</small>
                         </li>
                       </ul>
                     </div>
 
+                    <details class="tg-technical" *ngIf="row.metrics.errorDetails.length">
+                      <summary>Teknik bilgiler</summary>
+                      @for (detail of row.metrics.errorDetails; track $index) { <p>{{ detail }}</p> }
+                    </details>
                     <div class="modal-batch-breakdown" *ngIf="row.metrics.batches.length > 0">
                       <strong class="modal-detail-subtitle">Paketler (Detay sorgulamak için tıklayın)</strong>
                       <div class="modal-batch-chip-grid">
@@ -4456,6 +4530,7 @@
                           class="modal-batch-item"
                           *ngFor="let batch of row.metrics.batches"
                           [attr.data-tone]="batch.tone"
+                          [disabled]="!canViewWorkflows() || !batch.batchRequestId"
                           (click)="inspectBatchFromModal(batch.batchRequestId)"
                           [title]="batch.detail || batch.batchRequestId"
                         >
@@ -4593,7 +4668,7 @@
               type="button"
               class="modal-kpi-card"
               [class.is-active]="batchDetailFilter() === 'all'"
-              (click)="batchDetailFilter.set('all'); batchDetailPage.set(0)"
+              (click)="batchDetailFilter.set('all'); batchDetailErrorCategory.set('all'); batchDetailPage.set(0)"
             >
               <span>Toplam Satır</span>
               <strong>{{ summary.itemCount }}</strong>
@@ -4602,7 +4677,7 @@
               type="button"
               class="modal-kpi-card is-success"
               [class.is-active]="batchDetailFilter() === 'succeeded'"
-              (click)="batchDetailFilter.set('succeeded'); batchDetailPage.set(0)"
+              (click)="batchDetailFilter.set('succeeded'); batchDetailErrorCategory.set('all'); batchDetailPage.set(0)"
             >
               <span>Başarılı</span>
               <strong>{{ summary.successCountKnown ? summary.successItemCount : '-' }}</strong>
@@ -4611,12 +4686,12 @@
               type="button"
               class="modal-kpi-card is-danger"
               [class.is-active]="batchDetailFilter() === 'failed'"
-              (click)="batchDetailFilter.set('failed'); batchDetailPage.set(0)"
+              (click)="batchDetailFilter.set('failed'); batchDetailErrorCategory.set('all'); batchDetailPage.set(0)"
             >
               <span>Hatalı</span>
               <strong>{{ summary.failedCountKnown ? summary.failedItemCount : '-' }}</strong>
             </button>
-            <button type="button" class="modal-kpi-card is-info" [class.is-active]="batchDetailFilter() === 'pending'" (click)="batchDetailFilter.set('pending'); batchDetailPage.set(0)">
+            <button type="button" class="modal-kpi-card is-info" [class.is-active]="batchDetailFilter() === 'pending'" (click)="batchDetailFilter.set('pending'); batchDetailErrorCategory.set('all'); batchDetailPage.set(0)">
               <span>Bekleyen / Doğrulanmayan</span><strong>{{ summary.pendingCountKnown ? summary.pendingItemCount : '-' }}</strong>
             </button>
             <div class="modal-kpi-card is-static">
@@ -4630,6 +4705,8 @@
           </div>
           @for (group of batchDetailGroups(); track $index) {
             <div class="batch-detail-wf-note">
+              @let error = classifyError(group.cause, group);
+              <span class="tg-origin" [attr.data-source]="error.source">{{ sourceLabels[error.source] }}</span>
               <strong>{{ group.title }}{{ group.countIsExact ? ' · ' + group.affectedItemCount + ' satır' : '' }}</strong>
               <span>{{ group.recommendedAction || group.action }}</span>
               @if (group.rawMessages?.length || group.rawMessage) {
@@ -4643,7 +4720,7 @@
                 <div class="batch-detail-wf-note">
                   <strong>{{ view.headline }}</strong>
                   @for (issue of view.issues; track $index) {
-                    <span>@if ($index) { {{ issue.title }}: }{{ issue.recommendedAction || issue.action }}</span>
+                    <span>{{ sourceLabels[classifyError(issue.cause, issue).source] }} · {{ issue.title }}. {{ issue.recommendedAction || issue.action }}</span>
                   }
                   @if (view.hasExpandableDetail && view.details.length) {
                     <details class="batch-detail-wf-collapse">
@@ -4672,9 +4749,11 @@
             <span class="modal-toolbar-note">
               {{ filteredBatchDetailItems().length }} / {{ batchDetailAllItems().length }} satır
             </span>
-            <select aria-label="Hata türü" [value]="batchDetailErrorCategory()" (change)="batchDetailErrorCategory.set($any($event.target).value); batchDetailPage.set(0)">
+            <select aria-label="Hata türü" [value]="batchDetailErrorCategory()" (change)="batchDetailErrorCategory.set($any($event.target).value); batchDetailFilter.set('all'); batchDetailPage.set(0)">
               <option value="all">Tüm hata türleri</option><option value="daily_stock_lock">Günlük stok kilidi</option>
               <option value="missing_catalog">Eksik katalog</option><option value="stock_closed">Stok kapalı</option>
+              <option value="mapping">Furpa verisi veya eşleme</option><option value="price">Fiyat</option>
+              <option value="duplicate">Tekrarlanan istek</option>
               <option value="connection">Bağlantı</option><option value="unknown">Diğer hatalar</option>
             </select>
           </div>
@@ -4718,8 +4797,8 @@
                   </td>
                   <td class="batch-reason-cell" [attr.data-label]="row.errors.length ? 'Hata nedeni' : null">
                     <ng-container *ngIf="row.errors.length; else okReasonText">
-                      <div *ngFor="let error of row.errors"><strong>{{ error.title }}</strong><p>{{ error.action }}</p>
-                        <details><summary>Ham hata</summary>{{ error.rawMessage }}</details>
+                      <div *ngFor="let error of row.errors"><span class="tg-origin" [attr.data-source]="error.source">{{ sourceLabels[error.source] }}</span> <strong>{{ error.title }}</strong><p>{{ error.action }}</p>
+                        <details *ngIf="error.rawMessage"><summary>Teknik bilgiler</summary>{{ error.rawMessage }}</details>
                       </div>
                     </ng-container>
                     <ng-template #okReasonText>

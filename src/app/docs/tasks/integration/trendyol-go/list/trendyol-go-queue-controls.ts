@@ -66,6 +66,13 @@ export class TrendyolGoQueueControls {
     return historical(batches) >= this.historyPageSize || historical(posTasks) >= this.historyPageSize;
   }
 
+  // Live tracking can request a wider history. Keep page offsets fixed and never trim active jobs.
+  historyPageItems<T extends { status: string }>(rows: T[]): T[] {
+    if (rows.length <= this.historyPageSize) return rows;
+    let historical = 0;
+    return rows.filter(item => item.status === 'Pending' || item.status === 'Processing' || ++historical <= this.historyPageSize);
+  }
+
   beginSession(): void {
     this.historyPage.set(0);
     this.sessionBatches.set([]);

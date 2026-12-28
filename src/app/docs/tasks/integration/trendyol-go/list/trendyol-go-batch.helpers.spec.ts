@@ -597,7 +597,9 @@ describe('trendyol-go-batch.helpers', () => {
     expect(rows[0].metrics.countsUncertain).toBeTrue();
     expect(rows[0].metrics.alternateBarcodeRecoveredCount).toBe(10);
     expect(rows[0].metrics.batches.length).toBe(3);
-    expect(rows[0].metrics.errorGroups[0]).toEqual({ reason: 'Barkodlu Ürün bulunamadı', count: 35 });
+    expect(rows[0].metrics.errorGroups[0]).toEqual({
+      reason: 'Barkodlu Ürün bulunamadı', count: 35, source: 'trendyol', action: jasmine.any(String), countIsExact: false
+    });
     expect(rows[0].branchPos.label).toBe('Kasa aktarımı kapalı');
 
     const summary = buildTrendyolGoModalSessionSummary(session, rows);
@@ -668,7 +670,7 @@ describe('trendyol-go-batch.helpers', () => {
     expect(graceRows[0].branchPos.label).toBe('Kasa görevi bekleniyor...');
     expect(graceRows[0].branchPos.isPending).toBeTrue();
 
-    // 2. After 20s grace window with still no POS task => clear "Şubeye yazılmadı"
+    // 2. A missing task is not proof that nothing was written to the register.
     const settledRows = buildTrendyolGoModalStoreRows(
       session,
       workflows,
@@ -676,7 +678,7 @@ describe('trendyol-go-batch.helpers', () => {
       true,
       Date.parse('2026-12-08T07:25:35Z')
     );
-    expect(settledRows[0].branchPos.label).toBe('Şubeye yazılmadı');
+    expect(settledRows[0].branchPos.label).toBe('Kasa görevi görünmüyor');
     expect(settledRows[0].branchPos.isPending).toBeFalse();
 
     // 3. Naive UTC POS task (no trailing 'Z') must still match sessionFloorMs and report "Şubeye yazıldı"

@@ -75,7 +75,7 @@ describe('TrendyolGoListComponent scope and navigation', () => {
 
   it('bulk enriches detail on demand, caches identities and hides stock-only prices', async () => {
     const { component, fixture } = create();
-    component.canDetail = () => true;
+    component.canViewWorkflows = () => true;
     service.getTrendyolGoProductBatchRequest.and.returnValue(of({ status: 'COMPLETED', itemCount: 2, failedItemCount: 0, batchRequestType: 'price-and-inventory', items: [{ barcode: '1', status: 'SUCCESS' }, { barcode: '2', status: 'SUCCESS' }] }));
     service.lookupTrendyolGoProductsByBarcodes.and.returnValue(of([{ barcode: '1', stockCode: 'ST1', productName: 'Product 1' }, { barcode: '2', stockCode: 'ST2', productName: 'Product 2' }]));
     expect(service.lookupTrendyolGoProductsByBarcodes).not.toHaveBeenCalled();
@@ -97,9 +97,28 @@ describe('TrendyolGoListComponent scope and navigation', () => {
     fixture.destroy();
   });
 
+  it('separates POS and batch filters and blocks unauthorized monitoring', () => {
+    const { component, fixture } = create();
+    component.loadBatchWorkflows();
+    expect(service.getTrendyolGoWorkflowStatus).not.toHaveBeenCalled();
+    component.batchWorkflows.set([{ status: 'Failed', lastError: 'Marka eşlemesi gerekli', batchRequestId: 'x', warehouseNo: 110, storeId: 1 }]);
+    component.branchPosSyncTasks.set([{ status: 'Pending', lastError: 'pg_hba.conf' }, { status: 'Succeeded' }]);
+    expect(component.workflowCounts()).toEqual({ all: 3, active: 1, issues: 2, succeeded: 1 });
+    component.workflowSource.set('furpa');
+    expect(component.filteredBatchWorkflows().length).toBe(1);
+    expect(component.visibleWorkflowPosTasks().length).toBe(0);
+    component.workflowSource.set('pos');
+    component.workflowFilter.set('succeeded');
+    expect(component.visibleWorkflowPosTasks().length).toBe(1);
+    expect(component.filteredBatchWorkflows().length).toBe(0);
+    const past = Array.from({length: 150}, () => ({status: 'Succeeded'}));
+    expect(component.queueControls.historyPageItems([...past, { status: 'Pending' }]).length).toBe(101);
+    fixture.destroy();
+  });
+
   it('retains the displayed history page when a request fails and clears stale filters from shortcuts', () => {
     const { component, fixture } = create();
-    component.canDetail = () => true;
+    component.canViewWorkflows = () => true;
     component.loadBatchWorkflows();
     component.workflowSearch.set('önceki mağaza');
     component.expandedWorkflowKey.set('old');
@@ -120,7 +139,7 @@ describe('TrendyolGoListComponent scope and navigation', () => {
 
   it('keeps explicit refresh available after polling has settled', () => {
     const { component, fixture } = create();
-    component.canDetail = () => true;
+    component.canViewWorkflows = () => true;
     component.loadBatchWorkflows();
     expect(component.workflowPollTimer).toBeUndefined();
     component.loadBatchWorkflows();
@@ -166,6 +185,28 @@ describe('TrendyolGoListComponent scope and navigation', () => {
     expect(service.dispatchTrendyolGoDirectPriceStock).not.toHaveBeenCalled();
     await component.dispatchDirectPriceStock();
     expect(confirmDialog.confirm).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends a single price and inventory request for all active web products with opt-in and keeps barcode scope', async () => {
+    const { component, fixture } = create();
+    component.canUpdate = () => true;
+    const controls = component.directPriceStockForm.controls;
+    expect(controls.syncWebProductPrices.value).toBeFalse();
+    controls.syncWebProductStocks.setValue(false);
+    controls.search.setValue('süt');
+    component.selectedDirectBarcodes.set(new Set(['001']));
+    controls.syncWebProductPrices.setValue(true);
+    expect(controls.syncWebProductStocks.value).toBeTrue();
+    await component.dispatchDirectPriceStock();
+    const options = confirmDialog.confirm.calls.mostRecent().args[0];
+    expect(typeof options === 'string' ? options : options.message).toContain('fiyat değişmemiş olsa da');
+    expect(service.dispatchTrendyolGoDirectPriceStock).toHaveBeenCalledTimes(1);
+    expect(service.dispatchTrendyolGoDirectPriceStock.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({
+      syncWebProductPrices: true, syncWebProductStocks: false, search: 'süt', barcodes: ['001']
+    }));
+    controls.syncWebProductStocks.setValue(false);
+    expect(controls.syncWebProductPrices.value).toBeFalse();
+    fixture.destroy();
   });
 
   it('confirms the selected price day and preserves the separate stock synchronization option', async () => {

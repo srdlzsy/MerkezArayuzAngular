@@ -18,6 +18,59 @@ describe('Trendyol reporting correctness', () => {
   const closed = 'Ürününüz stok problemi nedeni ile kapatılmıştır. Satışa tekrar açılması için stok sayınızın artması gerekmektedir.';
   const daily = 'Günlük stok güncelleme limiti nedeniyle stok kilitlidir.';
 
+  it('offers an action for rejected rows with no explanation from Trendyol', () => {
+    const [failed] = parseTrendyolGoBatchItems({ items: [{ barcode: '001', status: 'FAILED', failureReasons: [] }] });
+    expect(failed.errors[0].source).toBe('trendyol');
+    expect(failed.errors[0].title).toContain('Neden bildirilmedi');
+    const [row] = buildTrendyolGoModalStoreRows(session, [workflow({ kind: 'PriceStock', resultSummary: 'Basarili urunler sube POS kuyruguna yazildi.' })], [], true, startedAtMs + 60000);
+    expect(row.branchPos.tone).toBe('warning');
+    expect(row.sources).toEqual(['pos']);
+  });
+
+  it('keeps two causes for the same failed row without counting the row twice', () => {
+    const issue = { code: 'CATALOG_PRODUCT_NOT_FOUND', title: 'Ürün yok', cause: missing, impact: '', recommendedAction: 'Kontrol', affectedItemCount: 1, countIsExact: true };
+    const wf = workflow({ status: 'Failed', reporting: { itemCount: 1, succeededItemCount: 0, failedItemCount: 1, pendingItemCount: 0, source: 'batch',
+      groups: [issue, { ...issue, code: 'BRAND_MAPPING_REQUIRED', title: 'Marka eksik', productHint: 'Ürün 1' }] } });
+    const [row] = buildTrendyolGoModalStoreRows(session, [wf], [], true, startedAtMs);
+    expect(row.sources).toEqual(['trendyol', 'furpa']);
+    expect(row.metrics.failedItemCount).toBe(1);
+    expect(row.metrics.errorGroups[1].productHint).toBe('Ürün 1');
+    expect(row.trendyol.detail).toBe('Marka eksik');
+    expect(classifyTrendyolGoError('8690502136514 barkodlu ürün bulunamadı').source).toBe('trendyol');
+    expect(classifyTrendyolGoError('502 Bad Gateway').source).toBe('connection');
+    expect(classifyTrendyolGoError('beklenmeyen yanıt').source).toBe('unknown');
+  });
+
+  it('matches the source task ID, ignores another simultaneous dispatch and continues tracking a partial send', () => {
+    const result = { ...session.stores[0].result!, followUpTaskIds: ['initial'] };
+    const tracked = { ...session, stores: [{ ...session.stores[0], result }] };
+    const previous = workflow({ id: 'other', batchRequestId: 'other', status: 'Failed' });
+    const otherPos = { ...previous, itemCount: 10, storeName: 'Test', blockedItemCount: 0, lastError: 'timeout' };
+    const current = workflow({ kind: 'PriceStock', resultSummary: 'Basarili urunler sube POS kuyruguna yazildi.' });
+    const [row] = buildTrendyolGoModalStoreRows(tracked, [previous, current],
+      [otherPos, { ...otherPos, id: 'initial', status: 'Succeeded', lastError: null }], true, startedAtMs + 90000);
+    expect(row.metrics.totalBatchCount).toBe(1);
+    expect(row.outcome).toBe('succeeded');
+    expect(row.branchPos.label).toBe('Şubeye yazıldı');
+    const partial = { ...tracked, stores: [{ ...tracked.stores[0], result: { ...result, success: false, errorMessage: 'timeout' } }] };
+    const [pending] = buildTrendyolGoModalStoreRows(partial, [{ ...current, status: 'Pending' }], [], true, startedAtMs);
+    expect(pending.trendyol.isPending).toBeTrue();
+    expect(pending.trendyol.label).toBe('Kısmi gönderim');
+  });
+
+  it('keeps store-specific queue states separate from the Trendyol result', () => {
+    const pending = { ...workflow(), status: 'Pending', storeName: 'Test', itemCount: 3, blockedItemCount: 0, nextAttemptAtUtc: '2026-12-24T10:04:00Z' };
+    const rows = buildTrendyolGoModalStoreRows(session, [workflow({kind: 'PriceStock'})],
+      [{...pending, storeId: 2, status: 'Failed', lastError: 'connection timeout'}, pending], true, startedAtMs + 120000);
+    expect(rows[0].branchPos.label).toBe('Sıra bekliyor');
+    expect(rows[0].branchPos.detail).toContain('2 dk');
+    const [retry] = buildTrendyolGoModalStoreRows(session, [workflow({kind: 'PriceStock'})],
+      [{...pending, lastError: 'pg_hba.conf', attemptCount: 1}], true, startedAtMs + 120000);
+    expect(retry.sources).toEqual(['pos', 'connection']);
+    expect(retry.branchPos.detail).toContain('erişimi reddetti');
+    expect(retry.trendyol.tone).toBe('success');
+  });
+
   it('classifies stock lock, missing catalog and the exact stock closure message independently', () => {
     expect([daily, missing, closed].map(raw => classifyTrendyolGoError(raw).category)).toEqual(['daily_stock_lock', 'missing_catalog', 'stock_closed']);
     expect(classifyTrendyolGoError(closed).rawMessage).toBe(closed);
@@ -87,6 +140,7 @@ describe('Trendyol reporting correctness', () => {
     expect(parsed.errors[0]).toEqual(jasmine.objectContaining({ code: issue.code, title: issue.title, action: issue.recommendedAction, rawMessage: missing }));
     const rows = buildTrendyolGoModalStoreRows(session, [workflow({ status: 'PartiallySucceeded' })], [], false);
     const excel = buildTrendyolGoFailedExcelRows(rows, { initial: batch }, new Map());
+    expect(excel[0].source).toBe('Furpa');
     expect(excel[0].title).toBe(issue.title);
     expect(excel[0].action).toBe(issue.recommendedAction);
     expect(excel[0].rawMessage).toBe(missing);

@@ -7,7 +7,7 @@ import type {
   ITrendyolGoPriceStockPreviewItemApiDto
 } from '@interfaces';
 import type { TrendyolGoJsonDto } from '../../../../../core/api/module-services/entegrasyon-islemleri.service';
-import { classifyTrendyolGoError, readTrendyolGoItemErrors, readTrendyolGoRawReasons, trendyolGoErrorLookup, isTrendyolGoSuccessfulStatus, isTrendyolGoTerminalStatus, type TrendyolGoErrorView } from './trendyol-go-reporting';
+import { errorSourceText, issueSourceLabels, type IssueSource, classifyTrendyolGoError, readTrendyolGoItemErrors, readTrendyolGoRawReasons, trendyolGoErrorLookup, isTrendyolGoSuccessfulStatus, isTrendyolGoTerminalStatus, type TrendyolGoErrorView } from './trendyol-go-reporting';
 
 export type JsonRecord = Record<string, unknown>;
 export type TrendyolGoLiveTone = 'info' | 'success' | 'warning' | 'danger';
@@ -64,6 +64,8 @@ export interface ITrendyolGoStoreStageBadge {
 }
 
 export interface ITrendyolGoStoreErrorGroup {
+  source?: IssueSource;
+  productHint?: string | null;
   reason: string;
   count: number;
   category?: string;
@@ -111,6 +113,7 @@ export interface ITrendyolGoModalStoreRowView {
   overallTone: TrendyolGoLiveTone | 'neutral';
   overallCategory: 'active' | 'succeeded' | 'issues';
   hasConnectionIssue: boolean;
+  sources: IssueSource[];
   trendyol: ITrendyolGoStoreStageBadge;
   branchPos: ITrendyolGoStoreStageBadge;
   batchRequestIds: string[];
@@ -948,6 +951,15 @@ export function parseTrendyolGoBatchItems(batchResult: unknown): ITrendyolGoBatc
     const isPending = !isFailed && !isSuccess;
 
     const reasons = readTrendyolGoRawReasons(rawItem['failureReasons']);
+    const itemErrors = reasons.length ? reasons.map(reason => {
+      const classified = classifyTrendyolGoError(reason, errorLookup.get(reason));
+      return { ...classified, rawMessage: reason };
+    }) : readTrendyolGoItemErrors(rawItem);
+    if (isFailed && !itemErrors.length) {
+      itemErrors.push(classifyTrendyolGoError('', { code: 'UPSTREAM_REJECTED',
+        title: 'Trendyol satırı reddetti. Neden bildirilmedi.',
+        recommendedAction: 'Barkod ve paket numarasıyla destek isteyin.' }));
+    }
 
     const reqItem = isTrendyolGoRecord(rawItem['requestItem']) ? rawItem['requestItem'] : {};
     const product = isTrendyolGoRecord(reqItem['product']) ? reqItem['product'] : {};
@@ -996,11 +1008,7 @@ export function parseTrendyolGoBatchItems(batchResult: unknown): ITrendyolGoBatc
       reasons,
       isSucceeded: isSuccess,
       isPending,
-      errors: reasons.length ? reasons.map(reason => {
-        const issue = errorLookup.get(reason);
-        const classified = classifyTrendyolGoError(reason, issue);
-        return { ...classified, rawMessage: reason };
-      }) : readTrendyolGoItemErrors(rawItem)
+      errors: itemErrors
     });
   }
 
@@ -1605,9 +1613,7 @@ export function classifyTrendyolGoUpstreamConnectionError(error: string | null |
   if (
     lower.includes('failed to fetch') ||
     lower.includes('status: 0') ||
-    lower.includes('502') ||
-    lower.includes('503') ||
-    lower.includes('504') ||
+    /(?:^|\bhttp\s*|\bstatus[: ]+)(?:502|503|504)\b/.test(lower) ||
     lower.includes('timeout') ||
     lower.includes('timed out') ||
     lower.includes('zaman asimi') ||
@@ -1620,7 +1626,7 @@ export function classifyTrendyolGoUpstreamConnectionError(error: string | null |
   ) {
     return {
       isConnectionIssue: true,
-      shortMessage: 'Trendyol Go bağlantısı kurulamadı'
+      shortMessage: 'Bağlantı kesildi. Tekrar göndermeden önce sonucu kontrol edin.'
     };
   }
 
@@ -1743,13 +1749,21 @@ function aggregateStoreWorkflowMetrics(
 ): ITrendyolGoStoreAggregatedMetrics {
   const direct = store.result?.directOutcome;
   if (direct) {
+    const errors = [...new Set(direct.packages.flatMap(p => p.error ? [p.error] : []))];
+    if (!errors.length && direct.unconfirmedCount) errors.push('Paket sonucu doğrulanamadı');
+    if (!errors.length && direct.rejectedCount) errors.push('Trendyol işlemi reddetti');
     return {
       totalBatchCount: direct.packages.length,
       completedBatchCount: direct.packages.filter(p => !p.unconfirmedCount).length,
       succeededItemCount: direct.confirmedCount, failedItemCount: direct.rejectedCount,
       alternateBarcodeRecoveredCount: 0, catalogCreatedCount: 0, hasProductCounts: true,
-      pendingItemCount: 0, countsUncertain: direct.unconfirmedCount > 0, hasMappingIssues: false,
-      errorGroups: [], errorDetails: direct.packages.flatMap(p => p.error ? [p.error] : []),
+      pendingItemCount: direct.unconfirmedCount, countsUncertain: direct.unconfirmedCount > 0, hasMappingIssues: false,
+      errorGroups: errors.map(message => {
+        const error = classifyTrendyolGoError(message);
+        return { source: error.source === 'unknown' && !direct.unconfirmedCount && direct.rejectedCount ? 'trendyol' : error.source,
+          reason: error.category === 'unknown' && !direct.unconfirmedCount && direct.rejectedCount ? 'Trendyol işlemi reddetti' : error.title,
+          action: error.action, count: 0, countIsExact: false };
+      }), errorDetails: errors,
       batches: direct.packages.map(p => ({
         batchRequestId: p.batchRequestId, kind: p.kind,
         kindLabel: p.kind === 'SaleStatus' ? 'Satış kapatma' : p.kind === 'StockOnly' ? 'Sadece stok' : 'Fiyat ve stok',
@@ -1811,7 +1825,7 @@ function aggregateStoreWorkflowMetrics(
         const key = classified.code;
         const existing = groupedErrors.get(key);
         if (existing) { existing.count += issue.affectedItemCount; existing.countIsExact = existing.countIsExact !== false && issue.countIsExact !== false; }
-        else groupedErrors.set(key, { reason: classified.title, count: issue.affectedItemCount, category: classified.category, action: classified.action, countIsExact: issue.countIsExact ?? false });
+        else groupedErrors.set(key, { source: classified.source, productHint: issue.productHint, reason: classified.title, count: issue.affectedItemCount, category: classified.category, action: classified.action, countIsExact: issue.countIsExact ?? false });
       }
     }
     if (wf.status === 'Failed' || wf.status === 'PartiallySucceeded') {
@@ -1832,7 +1846,8 @@ function aggregateStoreWorkflowMetrics(
             if (existing) {
               existing.count += normalized.count;
             } else {
-              groupedErrors.set(key, { reason: normalized.reason, count: normalized.count });
+              const error = classifyTrendyolGoError(seg);
+              groupedErrors.set(key, { source: error.source, action: error.action, reason: normalized.reason, count: normalized.count, countIsExact: false });
             }
           }
         }
@@ -1862,11 +1877,16 @@ function aggregateStoreWorkflowMetrics(
     });
   }
 
-  if (store.result?.errorMessage && !errorDetails.includes(store.result.errorMessage)) {
+  if (store.result?.errorMessage && !store.result.success && !errorDetails.includes(store.result.errorMessage)) {
     errorDetails.push(store.result.errorMessage);
   }
   if (store.clientError && !errorDetails.includes(store.clientError)) {
     errorDetails.push(store.clientError);
+  }
+
+  if (!groupedErrors.size && errorDetails.length) {
+    const error = classifyTrendyolGoError(errorDetails[0]);
+    groupedErrors.set(error.code, { source: error.source, action: error.action, reason: error.title, count: 0, countIsExact: false });
   }
 
   // These are operation rows, including separate catalog/recovery stages, never unique products.
@@ -1922,9 +1942,15 @@ export function buildTrendyolGoModalStoreRows(
       workflowByBatchId,
       sessionFloorMs
     );
+    // StageForBatchAsync uses the source task ID as the POS primary key.
+    // Old responses without task IDs retain the store/time fallback.
+    const posIds = result?.followUpTaskIds?.length
+      ? new Set([...result.followUpTaskIds, ...relatedWorkflows.map(workflow => workflow.id)]) : null;
     const relatedPosTasks = branchPosTasks.filter((task) => {
-      const sameStore = task.storeId === store.storeId || task.warehouseNo === store.warehouseNo;
+      if (!result) return false;
+      const sameStore = task.storeId && store.storeId ? task.storeId === store.storeId : task.warehouseNo === store.warehouseNo;
       if (!sameStore) return false;
+      if (posIds) return posIds.has(task.id);
       const createdMs = parseUtcTimestampMs(task.createdAtUtc);
       return createdMs === null || createdMs >= sessionFloorMs;
     });
@@ -1947,7 +1973,14 @@ export function buildTrendyolGoModalStoreRows(
       nowMs
     );
 
-    const hasConnectionIssue = trendyol.isConnectionIssue || branchPos.isConnectionIssue;
+    const sources = new Set<IssueSource>();
+    if (trendyol.tone !== 'success') {
+      for (const group of metrics.errorGroups) sources.add(group.source ?? 'unknown');
+      if (!sources.size && !trendyol.isConnectionIssue && (trendyol.tone === 'danger' || trendyol.tone === 'warning')) sources.add('unknown');
+    }
+    if (branchPos.tone === 'danger' || branchPos.tone === 'warning') sources.add('pos');
+    if (trendyol.isConnectionIssue || branchPos.isConnectionIssue) sources.add('connection');
+    const hasConnectionIssue = sources.has('connection');
     const hasDanger = trendyol.tone === 'danger' || branchPos.tone === 'danger';
     const hasWarning = trendyol.tone === 'warning' || branchPos.tone === 'warning';
     const isPending = trendyol.isPending || branchPos.isPending;
@@ -1982,6 +2015,7 @@ export function buildTrendyolGoModalStoreRows(
       stage: store.stage,
       overallTone,
       overallCategory,
+      sources: [...sources],
       hasConnectionIssue,
       trendyol,
       branchPos,
@@ -2010,7 +2044,13 @@ function collectStoreSessionWorkflows(
     }
   }
 
-  // Also pick up backend-created follow-up tasks (e.g. alternate-barcode recovery or auto-catalog)
+  // Only the recovery path can add new package IDs to a tracked submission.
+  if (result.followUpTaskIds?.length) {
+    const parents = [...collected.values()].filter(wf => wf.kind.startsWith('CatalogThen') ||
+      !!wf.alternateBarcodeRecoveredCount || !!wf.catalogCreatedCount);
+    if (!parents.length) return [...collected.values()];
+    sessionFloorMs = Math.max(sessionFloorMs, Math.min(...parents.map(wf => parseUtcTimestampMs(wf.createdAtUtc) ?? sessionFloorMs)));
+  }
   for (const wf of workflows) {
     if (wf.storeId !== store.storeId) continue;
     const createdMs = parseUtcTimestampMs(wf.createdAtUtc);
@@ -2060,7 +2100,7 @@ function resolveModalTrendyolBadge(
   if (store.stage === 'error') {
     const classified = classifyTrendyolGoUpstreamConnectionError(store.clientError);
     return {
-      label: classified.isConnectionIssue ? 'Trendyol bağlantısı yok' : 'Gönderim hatası',
+      label: classified.isConnectionIssue ? 'Bağlantı sorunu' : 'Gönderim hatası',
       detail: classified.shortMessage,
       tone: 'danger',
       isPending: false,
@@ -2091,11 +2131,12 @@ function resolveModalTrendyolBadge(
   }
   if (!result.success && !isTrendyolGoCatalogPending(result) && result.workflowStatus !== 'QueuedWithWarnings') {
     const classified = classifyTrendyolGoUpstreamConnectionError(result.errorMessage);
+    const waiting = !!result.followUpTaskIds?.length && metrics.completedBatchCount < metrics.totalBatchCount;
     return {
-      label: classified.isConnectionIssue ? 'Trendyol bağlantısı yok' : 'Trendyol hatası',
-      detail: classified.shortMessage,
-      tone: 'danger',
-      isPending: false,
+      label: waiting ? 'Kısmi gönderim' : classified.isConnectionIssue ? 'Bağlantı sorunu' : 'Gönderim hatası',
+      detail: waiting ? 'İletilen paketler izleniyor. Tekrar göndermeyin.' : classified.shortMessage,
+      tone: waiting ? 'warning' : 'danger',
+      isPending: waiting,
       isConnectionIssue: classified.isConnectionIssue
     };
   }
@@ -2191,10 +2232,12 @@ function resolveModalTrendyolBadge(
   if (failedWorkflows.length > 0) {
     const firstError = failedWorkflows[0]?.lastError || result.errorMessage || 'Gönderim işleminde hata oluştu';
     const classified = classifyTrendyolGoUpstreamConnectionError(firstError);
+    const issue = metrics.errorGroups.find(group => group.source === 'furpa') ?? metrics.errorGroups[0];
+    const partial = metrics.succeededItemCount > 0;
     return {
-      label: classified.isConnectionIssue ? 'Trendyol bağlantısı yok' : 'Trendyol hatası',
-      detail: classified.shortMessage,
-      tone: 'danger',
+      label: partial ? 'Kısmi hata' : classified.isConnectionIssue ? 'Bağlantı sorunu' : 'İşlem tamamlanamadı',
+      detail: issue?.reason || classified.shortMessage,
+      tone: partial ? 'warning' : 'danger',
       isPending: false,
       isConnectionIssue: classified.isConnectionIssue
     };
@@ -2220,13 +2263,8 @@ function resolveModalTrendyolBadge(
       };
     }
 
-    const topReason = metrics.errorGroups[0]
-      ? `${metrics.errorGroups[0].reason}${metrics.errorGroups[0].count > 1 ? ` (${metrics.errorGroups[0].count})` : ''}`
-      : (partialWorkflows[0]?.lastError || result.errorMessage || 'Bazı ürünlerde hata var');
-
-    const compactDetail = metrics.hasProductCounts
-      ? topReason
-      : (partialWorkflows[0]?.resultSummary || topReason);
+    const topReason = metrics.errorGroups.find(group => group.source === 'furpa') ?? metrics.errorGroups[0];
+    const compactDetail = topReason?.reason || partialWorkflows[0]?.lastError || result.errorMessage || 'Bazı ürünlerde hata var';
 
     return {
       label: metrics.hasProductCounts && metrics.failedItemCount > 0
@@ -2260,16 +2298,16 @@ function resolveModalBranchPosBadge(
   sessionStartedAtMs: number,
   nowMs: number
 ): ITrendyolGoStoreStageBadge {
-  if (store.result?.workflowStatus === 'DirectUnknown') {
+  if (store.result?.workflowStatus === 'DirectUnknown' || store.result?.workflowStatus === 'Unconfirmed') {
     return { label: 'Kasa sonucu bilinmiyor', detail: 'Şube kasasını kontrol edin.', tone: 'warning', isPending: false, isConnectionIssue: false };
   }
   const direct = store.result?.directOutcome;
   if (direct) {
     return {
       label: direct.posError ? 'Kasa kontrolü gerekli' : direct.posWrittenCount ? 'Şubeye yazıldı' : 'Kasa aktarımı yok',
-      detail: direct.posError || (direct.posWrittenCount ? `${direct.posWrittenCount} ürün kasaya yazıldı` : 'Kasaya yazılacak onaylı fiyat veya satış durumu yok.'),
+      detail: formatTrendyolGoBranchErrorSummary(direct.posError) || (direct.posWrittenCount ? `${direct.posWrittenCount} ürün kasaya yazıldı` : 'Kasaya yazılacak onaylı fiyat veya satış durumu yok.'),
       tone: direct.posError ? 'danger' : direct.posWrittenCount ? 'success' : 'neutral',
-      isPending: false, isConnectionIssue: false
+      isPending: false, isConnectionIssue: classifyTrendyolGoBranchConnectionError(direct.posError).isConnectionIssue
     };
   }
   if (store.stage === 'queued' || store.stage === 'sending') {
@@ -2325,7 +2363,7 @@ function resolveModalBranchPosBadge(
     if (failedTask) {
       const classified = classifyTrendyolGoBranchConnectionError(failedTask.lastError);
       return {
-        label: classified.isConnectionIssue ? 'Şubeye bağlantı yok' : 'Şubeye yazılamadı',
+        label: 'Şubeye yazılamadı',
         detail: `${classified.shortMessage} (${failedTask.attemptCount} deneme)`,
         tone: 'danger',
         isPending: false,
@@ -2339,25 +2377,34 @@ function resolveModalBranchPosBadge(
     if (retryingTask) {
       const classified = classifyTrendyolGoBranchConnectionError(retryingTask.lastError);
       return {
-        label: classified.isConnectionIssue ? 'Şubeye bağlantı yok' : 'Yazılamadı (tekrar denenecek)',
-        detail: `${classified.shortMessage} — otomatik tekrar denenecek (${retryingTask.attemptCount}. deneme)`,
+        label: formatTrendyolGoBranchPosStatus(retryingTask),
+        detail: [classified.shortMessage, retryingTask.status === 'Pending' && retryingTask.nextAttemptAtUtc
+          ? 'Sonraki deneme ' + formatTimeTr(parseUtcTimestampMs(retryingTask.nextAttemptAtUtc)) : 'Tekrar deneniyor'].join(' · '),
         tone: 'danger',
         isPending: true,
         isConnectionIssue: classified.isConnectionIssue
       };
     }
 
-    const pendingTask = posTasks.find((t) => t.status === 'Pending' || t.status === 'Processing');
+    const pendingTask = deliveries.find(t => t.status === 'Processing') ?? deliveries.find(t => t.status === 'Pending');
     if (pendingTask) {
+      const elapsed = Math.floor((nowMs - (parseUtcTimestampMs(pendingTask.createdAtUtc) ?? nowMs)) / 60000);
       return {
-        label: 'Şubeye yazılıyor...',
-        detail: totalPosItems > 0
-          ? `${totalPosItems} ürün şube kasasına aktarılıyor`
-          : 'Şube kasa veritabanına yazılıyor',
+        label: formatTrendyolGoBranchPosStatus(pendingTask),
+        detail: `${pendingTask.itemCount} ürün` + (elapsed > 0 ? ` · ${elapsed} dk önce sıraya alındı` : ''),
         tone: 'info',
         isPending: true,
         isConnectionIssue: false
       };
+    }
+
+    const unverified = relatedWorkflows.filter(wf => /pos kuyru[gğ]una yaz[iı]ld[iı]/i.test(wf.resultSummary || '') &&
+      !posTasks.some(task => task.id === wf.id));
+    if (store.result?.followUpTaskIds?.length && unverified.length) {
+      const waiting = unverified.some(wf => nowMs - (parseUtcTimestampMs(wf.completedAtUtc) ?? sessionStartedAtMs) < BRANCH_POS_ENQUEUE_GRACE_MS);
+      return { label: waiting ? 'Kasa görevi bekleniyor' : 'Kasa sonucu eksik',
+        detail: `${unverified.length} paketin kasa sonucu henüz doğrulanmadı.`,
+        tone: waiting ? 'info' : 'warning', isPending: waiting, isConnectionIssue: false };
     }
 
     if (deliveries.length !== posTasks.length) {
@@ -2405,7 +2452,7 @@ function resolveModalBranchPosBadge(
     };
   }
 
-  if (trendyol.tone === 'danger' || (metrics.hasProductCounts && metrics.succeededItemCount === 0)) {
+  if (metrics.hasProductCounts && metrics.succeededItemCount === 0 && !metrics.countsUncertain) {
     return {
       label: 'Şubeye yazılmadı',
       detail: 'Başarılı ürün olmadığı için kasa aktarımı yapılmadı',
@@ -2415,17 +2462,8 @@ function resolveModalBranchPosBadge(
     };
   }
 
-  if (relatedWorkflows.length > 0 && relatedWorkflows.every((wf) => wf.kind === 'SaleStatus' || wf.kind === 'StockOnly')) {
-    const isStockOnly = relatedWorkflows.every((wf) => wf.kind === 'StockOnly');
-    return {
-      label: 'Gerekli değil',
-      detail: isStockOnly
-        ? 'Yalnızca Trendyol Go stokları güncellendi (şube kasasına fiyat yazılmaz)'
-        : 'Yalnızca stok veya satış durumu güncellendi',
-      tone: 'neutral',
-      isPending: false,
-      isConnectionIssue: false
-    };
+  if (relatedWorkflows.length && relatedWorkflows.every(wf => wf.kind === 'StockOnly')) {
+    return { label: 'Gerekli değil', detail: 'Stok güncellemesi kasaya yazılmaz.', tone: 'neutral', isPending: false, isConnectionIssue: false };
   }
 
   const latestWorkflowCompletedMs = relatedWorkflows.reduce<number | null>((latest, wf) => {
@@ -2446,10 +2484,11 @@ function resolveModalBranchPosBadge(
     };
   }
 
+  const expected = relatedWorkflows.some(wf => /(?:pos|kasa) kuyru[gğ]una yaz[iı]ld[iı]/i.test(wf.resultSummary || ''));
   return {
-    label: 'Şubeye yazılmadı',
-    detail: 'Bu gönderimde şube kasa görevi oluşmadı (fiyat değişikliği yok veya aktarım gerekmedi)',
-    tone: 'neutral',
+    label: expected ? 'Kasa sonucu doğrulanamadı' : 'Kasa görevi görünmüyor',
+    detail: expected ? 'Kasa kuyruğunu kontrol edin. Paketi yeniden göndermeyin.' : 'Bu gönderim için eşleşen kasa kaydı bulunamadı.',
+    tone: expected ? 'warning' : 'neutral',
     isPending: false,
     isConnectionIssue: false
   };
@@ -2568,7 +2607,7 @@ export function buildTrendyolGoFailedExcelRows(
         pushUnique({
           warehouseNo: row.warehouseNo,
           storeName: row.storeName,
-          source: 'Trendyol Go',
+          source: errorSourceText(item.errors.length ? item.errors : [classified]),
           barcode: item.barcode,
           stockCode: (item.stockCode !== '-' ? item.stockCode : '') || lookup?.stockCode || '',
           productName: item.productName || lookup?.productName || '',
@@ -2602,7 +2641,7 @@ export function buildTrendyolGoFailedExcelRows(
         pushUnique({
           warehouseNo: row.warehouseNo,
           storeName: row.storeName,
-          source: 'Trendyol Go',
+          source: issueSourceLabels[classifyTrendyolGoError(detail).source],
           barcode: parsedDetail.barcode || '-',
           stockCode: lookup?.stockCode || '',
           productName: parsedDetail.productName || lookup?.productName || '',
@@ -2655,7 +2694,8 @@ export function buildTrendyolGoModalSessionSummary(
   rows: readonly ITrendyolGoModalStoreRowView[]
 ): ITrendyolGoModalSessionSummary {
   const totalCount = rows.length;
-  const sentCount = session.stores.filter((s) => s.stage !== 'queued' && s.stage !== 'sending').length;
+  const sentCount = session.stores.filter(s => s.stage === 'dispatched' && (!!s.result?.batchRequestIds?.length ||
+    !!s.result?.catalogBatchRequestIds?.length || !!s.result?.directOutcome?.packages.length)).length;
   const activeCount = rows.filter((r) => r.overallCategory === 'active').length;
   const succeededCount = rows.filter((r) => r.outcome === 'succeeded').length;
   const issueCount = rows.filter((r) => r.overallCategory === 'issues').length;
@@ -2754,6 +2794,8 @@ export function buildTrendyolGoModalSessionSummary(
 export type TrendyolGoWorkflowFilter = 'all' | 'active' | 'issues' | 'succeeded';
 
 export interface ITrendyolGoWorkflowSummaryView {
+  counts: string;
+  sources: IssueSource[];
   headline: string;
   issues: NonNullable<ITrendyolGoBatchWorkflowApiDto['issues']>;
   details: string[];
@@ -2769,6 +2811,8 @@ export function parseTrendyolGoWorkflowSummary(
   item: ITrendyolGoBatchWorkflowApiDto
 ): ITrendyolGoWorkflowSummaryView {
   const issues = workflowIssues(item);
+  const sources = new Set(issues.map(issue => classifyTrendyolGoError(issue.cause, issue).source));
+  if (!sources.size && isWorkflowIssue(item)) sources.add(classifyTrendyolGoError(item.lastError || '').source);
   const messages = [item.resultSummary, item.lastError].map(text => text?.trim() || '').filter(Boolean);
   const details = [...new Set(issues.length
     ? [...messages, ...issues.flatMap(issue => [...(issue.rawMessages ?? []), issue.rawMessage || ''])].filter(Boolean)
@@ -2784,7 +2828,7 @@ export function parseTrendyolGoWorkflowSummary(
   const preview = raw.length > 100 ? raw.slice(0, 100).trimEnd() + '…' : raw;
   const headline = first?.title || first?.cause || (succeededCount != null && failedCount != null ? counts : preview || counts) || '—';
   return {
-    headline,
+    headline, counts, sources: [...sources],
     issues,
     details,
     extraCount: Math.max(0, (issues.length || details.length) - 1),
@@ -2804,6 +2848,11 @@ export function normalizeWorkflowSearchText(value: string): string {
     .replace(/ç/g, 'c');
 }
 
+export function isWorkflowIssue(item: Pick<ITrendyolGoBatchWorkflowApiDto, 'status' | 'lastError'>): boolean {
+  return item.status === 'Failed' || item.status === 'PartiallySucceeded' ||
+    (item.status === 'Pending' || item.status === 'Processing') && !!item.lastError;
+}
+
 export function filterTrendyolGoWorkflows(
   workflows: readonly ITrendyolGoBatchWorkflowApiDto[],
   filter: TrendyolGoWorkflowFilter,
@@ -2816,7 +2865,7 @@ export function filterTrendyolGoWorkflows(
     if (filter === 'active' && item.status !== 'Pending' && item.status !== 'Processing') {
       return false;
     }
-    if (filter === 'issues' && item.status !== 'Failed' && item.status !== 'PartiallySucceeded') {
+    if (filter === 'issues' && !isWorkflowIssue(item)) {
       return false;
     }
     if (filter === 'succeeded' && item.status !== 'Succeeded') {
@@ -2834,7 +2883,7 @@ export function filterTrendyolGoWorkflows(
         item.batchRequestId ?? '',
         item.resultSummary ?? '',
         item.lastError ?? '',
-        ...workflowIssues(item).flatMap(issue => [issue.code, issue.title, issue.cause, issue.impact, issue.recommendedAction || issue.action]),
+        ...workflowIssues(item).flatMap(issue => [issue.code, issue.title, issue.productHint, issue.cause, issue.impact, issue.recommendedAction || issue.action]),
         formatTrendyolGoBatchWorkflowKindLabel(item),
         formatTrendyolGoBatchWorkflowLabel(item)
       ].join(' ')

@@ -1223,6 +1223,7 @@ export class EntegrasyonIslemleriService extends BaseApiService {
     mode?: 'all' | 'changed';
     sinceDate?: string | null;
     onlyFlaggedChanged?: boolean | null;
+    syncWebProductPrices?: boolean;
     search?: string | null;
     take?: number;
   }) {
@@ -1232,6 +1233,7 @@ export class EntegrasyonIslemleriService extends BaseApiService {
         storeId: params.storeId,
         mode: params.mode ?? 'changed',
         sinceDate: params.sinceDate ?? undefined,
+        syncWebProductPrices: params.syncWebProductPrices ? 'true' : undefined,
         onlyFlaggedChanged:
           params.onlyFlaggedChanged !== undefined && params.onlyFlaggedChanged !== null
             ? String(params.onlyFlaggedChanged)

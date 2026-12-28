@@ -1710,6 +1710,7 @@ export interface ITrendyolGoDirectPriceStockDispatchHttpRequestApiDto {
   barcodes?: string[];
   autoCreateMissingCatalog?: boolean;
   syncWebProductStocks?: boolean;
+  syncWebProductPrices?: boolean;
   enforceBulkStoreEligibility?: boolean;
 }
 
@@ -1831,6 +1832,8 @@ export interface ITrendyolGoBatchWorkflowApiDto {
 }
 
 export interface ITrendyolGoWorkflowIssueApiDto {
+  source?: 'trendyol' | 'furpa' | 'connection' | 'unknown';
+  productHint?: string | null;
   code: string;
   title: string;
   cause: string;
