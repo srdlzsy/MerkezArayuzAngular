@@ -31,6 +31,7 @@
 
       <button type="button" *ngIf="canViewManagement() && canAccessAllStores()"
         class="secondary-button header-test-btn" (click)="branchConnectionsOpen.set(!branchConnectionsOpen())"
+        aria-label="Şube bağlantıları" title="Şube bağlantıları"
         [attr.aria-expanded]="branchConnectionsOpen()" aria-controls="branch-connections">
         <i class="fa-solid fa-network-wired" aria-hidden="true"></i>
         <span>Şube Bağlantıları</span>

@@ -46,7 +46,7 @@
 
         <label class="field" *ngIf="canReport()">
           <span>Kampanya no</span>
-          <input type="number" min="1" formControlName="promotionId" placeholder="Tümü" />
+          <input type="number" min="1" inputmode="numeric" formControlName="promotionId" placeholder="Tümü" />
         </label>
         <label class="field" *ngIf="showReceiptAction()">
           <span>Limit</span>
@@ -75,6 +75,7 @@
         class="analysis-tab"
         *ngFor="let tab of visibleTabs()"
         [class.is-active]="activeTab() === tab.id"
+        [attr.aria-pressed]="activeTab() === tab.id"
         [class.has-issues]="tab.id === 'anomaliler' && getTabCount(tab.id) > 0"
         (click)="selectTab(tab.id)"
       >
@@ -159,7 +160,7 @@
     }
 
     <!-- Risk Çubuğu (Sağlık Özeti Sekmesinde) -->
-    <section class="risk-strip" *ngIf="activeTab() === 'saglik-ozeti' && sortedActiveRows().length" aria-label="Risk ozeti">
+    <section class="risk-strip" *ngIf="activeTab() === 'saglik-ozeti' && sortedActiveRows().length" aria-label="Risk özeti">
       <article class="risk-card risk-card-critical">
         <i class="fa-solid fa-radiation"></i>
         <div>
@@ -269,7 +270,7 @@
         <span class="context-badge">{{ activeTabDefinition().label }}</span>
         <span class="context-badge">{{ scopeLabel() }}</span>
       </div>
-      <strong>{{ applied()?.startDate }} - {{ applied()?.endDate }}</strong>
+      <strong>{{ applied()?.startDate | date:'dd.MM.yyyy' }} - {{ applied()?.endDate | date:'dd.MM.yyyy' }}</strong>
     </div>
 
     <article class="state-card state-card-error" *ngIf="errorMessage() as currentError">
@@ -278,7 +279,7 @@
     </article>
 
     <article class="state-card state-card-error" *ngIf="excelExportErrorMessage() as exportError">
-      <h3>Excel Aktarimi Basarisiz</h3>
+      <h3>Excel aktarımı başarısız</h3>
       <p>{{ exportError }}</p>
     </article>
 
@@ -315,6 +316,7 @@
   class="dialog-backdrop"
   *ngIf="receiptDialogOpen()"
   role="presentation"
+  (document:keydown.escape)="closeReceiptDetail()"
   (click)="closeReceiptDetail()"
 >
   <article
@@ -324,24 +326,25 @@
     aria-labelledby="receipt-dialog-title"
     (click)="$event.stopPropagation()"
   >
-    <article class="state-card state-card-error" *ngIf="receiptDetailError() as detailError">
-      <h3>Fiş detayi acilamadi</h3>
-      <p>{{ detailError }}</p>
-    </article>
+    @if (!selectedReceiptDetail()) {
+      <div class="state-card receipt-detail-head" [class.state-card-error]="receiptDetailError()">
+        <div aria-live="polite">
+          <h3 id="receipt-dialog-title">{{ receiptDetailLoading() ? 'Fiş detayı yükleniyor…' : 'Fiş detayı açılamadı' }}</h3>
+          <p *ngIf="receiptDetailError() as detailError">{{ detailError }}</p>
+        </div>
+        <button type="button" class="task-action task-action-secondary" (click)="closeReceiptDetail()">Kapat</button>
+      </div>
+    }
 
     <article class="state-card state-card-error" *ngIf="excelExportErrorMessage() as exportError">
-      <h3>Excel Aktarimi Basarisiz</h3>
+      <h3>Excel aktarımı başarısız</h3>
       <p>{{ exportError }}</p>
-    </article>
-
-    <article class="state-card" *ngIf="receiptDetailLoading()">
-      <h3>Fiş detayi yukleniyor</h3>
     </article>
 
     <section class="receipt-detail-panel" *ngIf="selectedReceiptDetail() as detail">
       <header class="receipt-detail-head">
         <div>
-          <span class="section-kicker">Fiş Detay</span>
+          <span class="section-kicker">Fiş Detayı</span>
           <h3 id="receipt-dialog-title">{{ detail.receiptNumber || detail.uuid || 'Fiş' }}</h3>
           <p>{{ detail.warehouseName }} ({{ detail.warehouseNo }}) / Kasa {{ detail.cashRegisterNo }} / {{ detail.cashierName || detail.cashierCode || '-' }}</p>
         </div>
@@ -349,7 +352,7 @@
           <app-excel-export-button
             [exporting]="receiptDetailExporting()"
             [summary]="
-              detail.saleRows.length + detail.productLines.length + detail.payments.length + (detail.refunds?.length || 0) + 1 + ' kayit'
+              detail.saleRows.length + detail.productLines.length + detail.payments.length + (detail.refunds?.length || 0) + 1 + ' kayıt'
             "
             (exportRequested)="exportReceiptDetail(detail)"
           ></app-excel-export-button>
@@ -403,9 +406,9 @@
               <thead><tr><th>İade fişi</th><th>İade tarihi</th><th class="align-right">Tutar</th></tr></thead>
               <tbody>
                 <tr *ngFor="let refund of detail.refunds">
-                  <td>{{ refund.receiptNumber || refund.uuid }}</td>
-                  <td>{{ refund.receivedAt | date:'dd.MM.yyyy HH:mm' }}</td>
-                  <td class="align-right">{{ refund.amount | number:'1.2-2' }} TL</td>
+                  <td data-label="İade fişi">{{ refund.receiptNumber || refund.uuid }}</td>
+                  <td data-label="İade tarihi">{{ refund.receivedAt | date:'dd.MM.yyyy HH:mm' }}</td>
+                  <td data-label="Tutar" class="align-right">{{ refund.amount | number:'1.2-2' }} TL</td>
                 </tr>
               </tbody>
             </table>
@@ -432,13 +435,13 @@
               </thead>
               <tbody>
                 <tr *ngFor="let row of detail.saleRows">
-                  <td>{{ row.id }}</td>
-                  <td>{{ row.receivedAt | date:'dd.MM.yyyy HH:mm:ss' }}</td>
-                  <td>{{ row.documentNo || '—' }} / {{ row.invoiceNo || '—' }}</td>
-                  <td>{{ row.deviceSerialNo || '—' }}</td>
-                  <td class="align-right">{{ row.saleTotal | number:'1.2-2' }}</td>
-                  <td class="align-right">{{ row.remainingAmount | number:'1.2-2' }}</td>
-                  <td>{{ row.status === '4' ? 'Tamamlandı' : row.status }}</td>
+                  <td data-label="Id">{{ row.id }}</td>
+                  <td data-label="Alınma">{{ row.receivedAt | date:'dd.MM.yyyy HH:mm:ss' }}</td>
+                  <td data-label="Belge / Fatura">{{ row.documentNo || '—' }} / {{ row.invoiceNo || '—' }}</td>
+                  <td data-label="Cihaz">{{ row.deviceSerialNo || '—' }}</td>
+                  <td data-label="Tutar" class="align-right">{{ row.saleTotal | number:'1.2-2' }}</td>
+                  <td data-label="Shopigo kalan" class="align-right">{{ row.remainingAmount | number:'1.2-2' }}</td>
+                  <td data-label="Durum">{{ row.status === '4' ? 'Tamamlandı' : row.status }}</td>
                 </tr>
               </tbody>
             </table>
@@ -463,11 +466,11 @@
               </thead>
               <tbody>
                 <tr *ngFor="let row of detail.productLines">
-                  <td>{{ row.inventoryName || '—' }}<br><small>{{ row.inventoryCode || '—' }}</small></td>
-                  <td>{{ row.barcode || '—' }}</td>
-                  <td class="align-right">{{ (row.unitPrice | number:'1.2-2') ?? '—' }}</td>
-                  <td class="align-right">{{ row.quantity | number:'1.0-3' }}</td>
-                  <td class="align-right">{{ row.totalPrice | number:'1.2-2' }}</td>
+                  <td data-label="Ürün / Stok kodu">{{ row.inventoryName || '—' }}<br><small>{{ row.inventoryCode || '—' }}</small></td>
+                  <td data-label="Barkod">{{ row.barcode || '—' }}</td>
+                  <td data-label="Birim fiyat" class="align-right">{{ (row.unitPrice | number:'1.2-2') ?? '—' }}</td>
+                  <td data-label="Miktar" class="align-right">{{ row.quantity | number:'1.0-3' }}</td>
+                  <td data-label="Toplam" class="align-right">{{ row.totalPrice | number:'1.2-2' }}</td>
                 </tr>
               </tbody>
             </table>
@@ -491,11 +494,11 @@
               </thead>
               <tbody>
                 <tr *ngFor="let row of detail.payments">
-                  <td>{{ row.paymentMethodName || row.paymentMethodCode }}</td>
-                  <td>{{ row.paymentMethodId ?? '—' }} / {{ row.paymentMethodCode }}</td>
-                  <td>{{ labelOf(row.category) }}</td>
-                  <td class="align-right">{{ row.amount | number:'1.2-2' }}</td>
-                  <td>{{ row.isIncludedInTotals ? 'Dahil' : 'Hariç' }}</td>
+                  <td data-label="Ödeme">{{ row.paymentMethodName || row.paymentMethodCode }}</td>
+                  <td data-label="Yöntem ID / Kod">{{ row.paymentMethodId ?? '—' }} / {{ row.paymentMethodCode }}</td>
+                  <td data-label="Kategori">{{ labelOf(row.category) }}</td>
+                  <td data-label="Tutar" class="align-right">{{ row.amount | number:'1.2-2' }}</td>
+                  <td data-label="Toplam">{{ row.isIncludedInTotals ? 'Dahil' : 'Hariç' }}</td>
                 </tr>
               </tbody>
             </table>

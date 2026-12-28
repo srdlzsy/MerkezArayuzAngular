@@ -197,6 +197,7 @@
             <input
               id="ep-source-kg"
               type="number"
+              inputmode="decimal"
               step="0.001"
               min="0"
               placeholder="0"
@@ -240,13 +241,13 @@
                     [class.is-filled]="(row.quantityKg ?? 0) > 0"
                     [class.is-byproduct]="row.lineCategory === 'ByProduct'"
                   >
-                    <td>
+                    <td data-label="Stok Kodu">
                       <span class="ep-code-badge">{{ row.outputStockCode }}</span>
                     </td>
-                    <td>
+                    <td data-label="Ürün Adı">
                       <strong class="ep-product-name">{{ row.outputStockName }}</strong>
                     </td>
-                    <td>
+                    <td data-label="Tür">
                       <span
                         class="ep-type-badge"
                         [class.is-main]="row.lineCategory !== 'ByProduct'"
@@ -255,8 +256,8 @@
                         {{ row.lineCategory === 'ByProduct' ? 'Yan Ürün' : 'Ana Et' }}
                       </span>
                     </td>
-                    <td class="num ep-price-cell">{{ formatTry(row.currentSalesPrice) }}</td>
-                    <td class="num ep-guide-cell">
+                    <td data-label="Satış Fiyatı" class="num ep-price-cell">{{ formatTry(row.currentSalesPrice) }}</td>
+                    <td data-label="Rehber" class="num ep-guide-cell">
                       @if (row.expectedRatioPercent !== null) {
                         <span>%{{ formatNum(row.expectedRatioPercent, 0) }}</span>
                         @if (expectedKgForRow(row.expectedRatioPercent); as estKg) {
@@ -266,9 +267,11 @@
                         <span class="ep-muted-inline">-</span>
                       }
                     </td>
-                    <td class="num">
+                    <td data-label="Tartılan (KG)" class="num">
                       <input
                         [id]="'ep-qty-' + i"
+                        [attr.aria-label]="row.outputStockName + ' tartılan miktar (kg)'"
+                        inputmode="decimal"
                         type="number"
                         class="ep-qty-input"
                         [class.has-value]="(row.quantityKg ?? 0) > 0"
@@ -280,7 +283,7 @@
                         (keydown.enter)="$event.preventDefault(); focusNextQtyInput(i)"
                       />
                     </td>
-                    <td class="num">
+                    <td data-label="Oran" class="num">
                       @if (entryStats().sourceKg > 0 && (row.quantityKg ?? 0) > 0) {
                         <span class="ep-ratio-pill">
                           %{{ formatNum(((row.quantityKg ?? 0) / entryStats().sourceKg) * 100, 1) }}
@@ -638,18 +641,26 @@
               <tbody>
                 @for (w of r.byWarehouse; track w.warehouseNo) {
                   <tr [class.clickable]="canUseAllWarehouses()" (click)="filterReportByWarehouse(w.warehouseNo)">
-                    <td><strong>{{ w.warehouseNo }} - {{ w.warehouseName }}</strong></td>
-                    <td class="num">{{ w.documentCount }}</td>
-                    <td class="num">{{ formatNum(w.totalSourceKg, 2) }}</td>
-                    <td class="num">{{ formatNum(w.mainMeatOutputKg, 2) }}</td>
-                    <td class="num">{{ formatNum(w.byProductOutputKg, 2) }}</td>
-                    <td class="num">{{ formatNum(w.totalCuttingLossKg, 2) }}</td>
-                    <td class="num">
+                    <td data-label="Şube">
+                      @if (canUseAllWarehouses()) {
+                        <button type="button" class="ep-text-btn" (click)="$event.stopPropagation(); filterReportByWarehouse(w.warehouseNo)">
+                          {{ w.warehouseNo }} - {{ w.warehouseName }}
+                        </button>
+                      } @else {
+                        <strong>{{ w.warehouseNo }} - {{ w.warehouseName }}</strong>
+                      }
+                    </td>
+                    <td data-label="Fiş" class="num">{{ w.documentCount }}</td>
+                    <td data-label="Karkas (KG)" class="num">{{ formatNum(w.totalSourceKg, 2) }}</td>
+                    <td data-label="Ana Et (KG)" class="num">{{ formatNum(w.mainMeatOutputKg, 2) }}</td>
+                    <td data-label="Yan Ürün (KG)" class="num">{{ formatNum(w.byProductOutputKg, 2) }}</td>
+                    <td data-label="Fire (KG)" class="num">{{ formatNum(w.totalCuttingLossKg, 2) }}</td>
+                    <td data-label="Randıman" class="num">
                       <span class="ep-status-pill" [class.is-warn]="w.lowYieldCount > 0" [class.is-ok]="w.lowYieldCount === 0">
                         %{{ formatNum(w.averageYieldPercent, 1) }}
                       </span>
                     </td>
-                    <td class="num">{{ formatTry(w.totalSourceCost) }}</td>
+                    <td data-label="Maliyet" class="num">{{ formatTry(w.totalSourceCost) }}</td>
                   </tr>
                 }
               </tbody>
@@ -693,20 +704,20 @@
               <tbody>
                 @for (item of r.items; track item.documentSerie + '-' + item.documentOrderNo) {
                   <tr [class.is-warn]="item.isLowYieldWarning">
-                    <td>{{ item.movementDate | date: 'dd.MM.yyyy' }}</td>
-                    <td class="mono">{{ item.documentSerie }}/{{ item.documentOrderNo }}</td>
-                    <td>{{ item.warehouseNo }} - {{ item.warehouseName }}</td>
-                    <td><span class="ep-code-badge">{{ item.sourceStockCode }}</span></td>
-                    <td><strong>{{ item.sourceStockName }}</strong></td>
-                    <td class="num">{{ formatNum(item.sourceQuantityKg, 2) }} kg</td>
-                    <td class="num">{{ formatNum(item.totalOutputKg, 2) }} kg</td>
-                    <td class="num">{{ formatNum(item.cuttingLossKg, 2) }} kg</td>
-                    <td class="num">
+                    <td data-label="Tarih">{{ item.movementDate | date: 'dd.MM.yyyy' }}</td>
+                    <td data-label="Evrak" class="mono">{{ item.documentSerie }}/{{ item.documentOrderNo }}</td>
+                    <td data-label="Şube">{{ item.warehouseNo }} - {{ item.warehouseName }}</td>
+                    <td data-label="Stok Kodu"><span class="ep-code-badge">{{ item.sourceStockCode }}</span></td>
+                    <td data-label="Karkas"><strong>{{ item.sourceStockName }}</strong></td>
+                    <td data-label="Giren" class="num">{{ formatNum(item.sourceQuantityKg, 2) }} kg</td>
+                    <td data-label="Çıkan" class="num">{{ formatNum(item.totalOutputKg, 2) }} kg</td>
+                    <td data-label="Fire" class="num">{{ formatNum(item.cuttingLossKg, 2) }} kg</td>
+                    <td data-label="Randıman" class="num">
                       <span class="ep-status-pill" [class.is-warn]="item.isLowYieldWarning" [class.is-ok]="!item.isLowYieldWarning">
                         %{{ formatNum(item.yieldPercent, 1) }}
                       </span>
                     </td>
-                    <td class="num">{{ formatTry(item.sourceTotalCost) }}</td>
+                    <td data-label="Maliyet" class="num">{{ formatTry(item.sourceTotalCost) }}</td>
                     <td class="act">
                       @if (canDetail()) {
                         <button
@@ -900,11 +911,12 @@
               } @else {
                 @for (line of templateLines(); track line.outputStockCode; let i = $index) {
                   <tr>
-                    <td><span class="ep-code-badge">{{ line.outputStockCode }}</span></td>
-                    <td><strong>{{ line.outputStockName }}</strong></td>
-                    <td>
+                    <td data-label="Stok Kodu"><span class="ep-code-badge">{{ line.outputStockCode }}</span></td>
+                    <td data-label="Ürün Adı"><strong>{{ line.outputStockName }}</strong></td>
+                    <td data-label="Tür">
                       <select
                         class="ep-select-sm"
+                        [attr.aria-label]="line.outputStockName + ' türü'"
                         [ngModel]="line.lineCategory"
                         (ngModelChange)="updateTemplateLineCategory(i, $event)"
                       >
@@ -912,7 +924,7 @@
                         <option value="ByProduct">Yan Ürün</option>
                       </select>
                     </td>
-                    <td class="num">
+                    <td data-label="Rehber %" class="num">
                       <input
                         type="number"
                         class="ep-qty-input"
@@ -920,6 +932,8 @@
                         max="100"
                         step="0.5"
                         placeholder="0"
+                        [attr.aria-label]="line.outputStockName + ' rehber oranı (%)'"
+                        inputmode="decimal"
                         [ngModel]="line.expectedRatioPercent"
                         (ngModelChange)="updateTemplateLineRatio(i, $event)"
                       />
@@ -1010,12 +1024,12 @@
             <tbody>
               @for (l of pv.lines; track l.outputStockCode) {
                 <tr>
-                  <td><span class="ep-code-badge">{{ l.outputStockCode }}</span></td>
-                  <td><strong>{{ l.outputStockName }}</strong></td>
-                  <td class="num">{{ formatNum(l.quantityKg, 2) }} kg</td>
-                  <td class="num ep-price-cell">{{ formatTry(l.salesUnitPrice) }}</td>
-                  <td class="num"><strong>{{ formatTry(l.allocatedUnitCost) }}</strong></td>
-                  <td class="num"><strong>{{ formatTry(l.allocatedTotalCost) }}</strong></td>
+                  <td data-label="Stok Kodu"><span class="ep-code-badge">{{ l.outputStockCode }}</span></td>
+                  <td data-label="Parça"><strong>{{ l.outputStockName }}</strong></td>
+                  <td data-label="Miktar" class="num">{{ formatNum(l.quantityKg, 2) }} kg</td>
+                  <td data-label="Satış Fiyatı" class="num ep-price-cell">{{ formatTry(l.salesUnitPrice) }}</td>
+                  <td data-label="Birim Maliyet" class="num"><strong>{{ formatTry(l.allocatedUnitCost) }}</strong></td>
+                  <td data-label="Toplam Maliyet" class="num"><strong>{{ formatTry(l.allocatedTotalCost) }}</strong></td>
                 </tr>
               }
             </tbody>
@@ -1089,12 +1103,12 @@
             <tbody>
               @for (l of d.lines; track l.lineNo) {
                 <tr>
-                  <td><span class="ep-code-badge">{{ l.outputStockCode }}</span></td>
-                  <td><strong>{{ l.outputStockName }}</strong></td>
-                  <td class="num">{{ formatNum(l.quantityKg, 2) }} kg</td>
-                  <td class="num">%{{ formatNum(l.ratioPercent, 1) }}</td>
-                  <td class="num">{{ formatTry(l.allocatedUnitCost) }}</td>
-                  <td class="num"><strong>{{ formatTry(l.allocatedTotalCost) }}</strong></td>
+                  <td data-label="Stok Kodu"><span class="ep-code-badge">{{ l.outputStockCode }}</span></td>
+                  <td data-label="Parça"><strong>{{ l.outputStockName }}</strong></td>
+                  <td data-label="Miktar" class="num">{{ formatNum(l.quantityKg, 2) }} kg</td>
+                  <td data-label="Oran" class="num">%{{ formatNum(l.ratioPercent, 1) }}</td>
+                  <td data-label="Birim Maliyet" class="num">{{ formatTry(l.allocatedUnitCost) }}</td>
+                  <td data-label="Toplam Maliyet" class="num"><strong>{{ formatTry(l.allocatedTotalCost) }}</strong></td>
                 </tr>
               }
             </tbody>

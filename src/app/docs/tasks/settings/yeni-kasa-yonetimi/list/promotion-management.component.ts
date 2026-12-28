@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
+import '@angular/common/locales/global/tr';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectorRef, Component, DestroyRef, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, LOCALE_ID, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Observable, finalize } from 'rxjs';
@@ -40,6 +41,7 @@ export function newCampaign(code = 'PUF1'): Campaign {
 
 @Component({
   selector: 'app-promotion-management', standalone: true,
+  providers: [{ provide: LOCALE_ID, useValue: 'tr-TR' }],
   imports: [CommonModule, FormsModule],
   templateUrl: './promotion-management.component.html',
   styleUrl: './promotion-management.component.scss'
@@ -139,8 +141,9 @@ export class PromotionManagementComponent {
   }
 
   get filtered() {
+    const query = this.search.trim().toLocaleLowerCase('tr');
     return this.catalog.items.filter(i => (!this.filter || i.status === this.filter) &&
-      (i.campaign.name + ' ' + i.campaign.code + ' ' + i.id).toLocaleLowerCase('tr').includes(this.search.toLocaleLowerCase('tr')));
+      (!query || [i.campaign.name, i.campaign.code, this.title(i.campaign.code), i.id].join(' ').toLocaleLowerCase('tr').includes(query)));
   }
 
   count(key: string) { return this.catalog.items.filter(i => i.status === key).length; }

@@ -35,12 +35,12 @@
         <tbody>
           @for (row of visible(); track row.warehouseNo) {
             <tr>
-              <td><b>{{ row.warehouseNo }}</b> · {{ row.branchName }}</td>
-              <td>{{ row.branchHost || '—' }}</td>
-              <td><span class="result" [class.ok]="row.pingStatus === 'Ok'">{{ status(row.pingStatus, row.pingMs) }}</span></td>
-              <td>{{ row.posHost ? row.posHost + ':' + row.posPort : '—' }} <small>{{ sources[row.posSource] }}</small></td>
-              <td><span class="result" [class.ok]="row.tcpStatus === 'Ok'">{{ status(row.tcpStatus, row.tcpMs) }}</span></td>
-              <td>{{ row.checkedAtUtc | date:'HH:mm:ss' }}</td>
+              <td data-label="Şube"><b>{{ row.warehouseNo }}</b> · {{ row.branchName }}</td>
+              <td data-label="Şube adresi">{{ row.branchHost || '—' }}</td>
+              <td data-label="Ping"><span class="result" [class.ok]="row.pingStatus === 'Ok'">{{ status(row.pingStatus, row.pingMs) }}</span></td>
+              <td data-label="POS hedefi">{{ row.posHost ? row.posHost + ':' + row.posPort : '—' }} <small>{{ sources[row.posSource] }}</small></td>
+              <td data-label="POS portu · TCP"><span class="result" [class.ok]="row.tcpStatus === 'Ok'">{{ status(row.tcpStatus, row.tcpMs) }}</span></td>
+              <td data-label="Kontrol saati">{{ row.checkedAtUtc | date:'HH:mm:ss' }}</td>
             </tr>
           } @empty {
             <tr><td colspan="6">Sorunlu şube bulunmuyor.</td></tr>

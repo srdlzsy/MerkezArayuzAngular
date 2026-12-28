@@ -1037,16 +1037,18 @@ th {
   .orders-filter-actions { grid-column: 1 / -1; }
 }
 
+@container tgo-workspace (max-width: 960px) {
+  .header-actions { order: 2; margin-left: auto; }
+  .header-store-group { order: 3; flex: 1 1 100%; }
+  .global-store-picker select { flex: 1; width: auto; }
+}
+
 @container tgo-workspace (max-width: 700px) {
   .order-card-header, .orders-filter-row { grid-template-columns: minmax(0, 1fr); }
   .page-header { gap: 0.55rem; }
-  .page-header .page-brand { flex: 1; }
-  .header-actions { order: 2; margin-left: auto; }
-  .header-store-group { order: 3; flex: 1 1 100%; }
   .header-test-btn span { display: none; }
   .connection-state { min-width: 0; }
   .global-store-picker { width: 100%; }
-  .global-store-picker select { flex: 1; width: auto; }
   .orders-loaded-context small { margin-left: 0; }
   .status-scope-label { margin-left: 0; }
   .order-card-actions { flex-wrap: wrap; }

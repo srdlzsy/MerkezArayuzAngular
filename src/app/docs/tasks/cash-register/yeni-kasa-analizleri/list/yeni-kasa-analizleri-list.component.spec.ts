@@ -53,6 +53,22 @@ describe('Yeni Kasa Analizleri', () => {
     }));
   });
 
+  it('allows closing a pending receipt and cancels the old request', () => {
+    const { service } = setup();
+    const pending = new Subject<never>();
+    service.getYeniKasaFisDetay.and.returnValue(pending);
+    const fixture = TestBed.createComponent(YeniKasaAnalizleriListComponent);
+    const page = fixture.componentInstance;
+    page['openReceiptDetail']({ uuid: 'abc' } as Parameters<typeof page['openReceiptDetail']>[0]);
+    fixture.detectChanges();
+    expect(pending.observed).toBeTrue();
+    fixture.nativeElement.querySelector('.receipt-dialog button').click();
+    fixture.detectChanges();
+    expect(pending.observed).toBeFalse();
+    expect(page['receiptDetailLoading']()).toBeFalse();
+    expect(fixture.nativeElement.querySelector('.receipt-dialog')).toBeNull();
+  });
+
   it('shows the outstanding balance, items and refunds separately in the receipt', () => {
     setup();
     const fixture = TestBed.createComponent(YeniKasaAnalizleriListComponent);
@@ -78,6 +94,7 @@ describe('Yeni Kasa Analizleri', () => {
     });
     fixture.detectChanges();
     const text = fixture.nativeElement.querySelector('.receipt-detail-panel').textContent;
+    expect(text).toContain('100,00 TL');
     expect(text).toContain('Shopigo kalan');
     expect(text).toContain('Elma');
     expect(text).toContain('001234');

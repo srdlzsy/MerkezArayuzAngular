@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import '@angular/common/locales/global/tr';
+import { ChangeDetectionStrategy, Component, DestroyRef, LOCALE_ID, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, Subscription, finalize } from 'rxjs';
@@ -84,6 +85,10 @@ function formatDateOnly(value: string | null | undefined): string {
     : normalizedValue;
 }
 
+const dateTimeFormat = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
+const moneyFormat = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const quantityFormat = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+
 function formatDateTime(value: string | null | undefined): string {
   const normalizedValue = value?.trim() ?? '';
 
@@ -97,21 +102,15 @@ function formatDateTime(value: string | null | undefined): string {
     return normalizedValue;
   }
 
-  return new Intl.DateTimeFormat('tr-TR', {
-    dateStyle: 'short',
-    timeStyle: 'short'
-  }).format(date);
+  return dateTimeFormat.format(date);
 }
 
-function formatNumber(value: number | null | undefined, digits = 2): string {
+function formatNumber(value: number | null | undefined, digits: 2 | 3 = 2): string {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
     return '-';
   }
 
-  return new Intl.NumberFormat('tr-TR', {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits
-  }).format(value);
+  return (digits === 3 ? quantityFormat : moneyFormat).format(value);
 }
 
 function buildWarehouseLabel(row: { warehouseNo?: number; warehouseName?: string }): string {
@@ -268,6 +267,7 @@ function getRiskLabel(riskLevel: string | null | undefined): string {
 
 @Component({
   selector: 'app-yeni-kasa-analizleri-list',
+  providers: [{ provide: LOCALE_ID, useValue: 'tr-TR' }],
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, ApiListTableComponent, ExcelExportButtonComponent],
   templateUrl: './yeni-kasa-analizleri-list.component.html',
@@ -280,27 +280,27 @@ export class YeniKasaAnalizleriListComponent {
     {
       id: 'saglik-ozeti',
       label: 'Sağlık',
-      summary: 'Sube ve kasa bazinda risk, problemli fis ve baskin sorun ozeti'
+      summary: 'Şube ve kasa bazında risk, problemli fiş ve öne çıkan sorunlar'
     },
     {
       id: 'ciro-ozeti',
       label: 'Ciro Özeti',
-      summary: 'Sube, kasa ve kasiyer bazli satis/odeme mutabakati'
+      summary: 'Şube, kasa ve kasiyer bazında satış ve ödeme mutabakatı'
     },
     {
       id: 'kasa-ozeti',
       label: 'Kasa Özeti',
-      summary: 'Kasa bazli nakit, kart, yemek/gift ve bilinmeyen odeme toplamlari'
+      summary: 'Kasa bazında nakit, kart, yemek kartı, hediye ve bilinmeyen ödeme toplamları'
     },
     {
       id: 'fis-mutabakat',
       label: 'Fiş Mutabakat',
-      summary: 'Fiş header, urun satiri ve odeme toplami karsilastirmasi'
+      summary: 'Fiş tutarı, ürün satırları ve ödeme toplamı karşılaştırması'
     },
     {
       id: 'anomaliler',
       label: 'Anomaliler',
-      summary: 'Duplicate, bilinmeyen odeme ve tutarsal sorunlar'
+      summary: 'Mükerrer kayıtlar, bilinmeyen ödemeler ve tutar farkları'
     },
     {
       id: 'promosyon-analizi', label: 'Promosyon Analizi', summary: 'Kampanya ve şubeye göre satışlar'
@@ -308,7 +308,7 @@ export class YeniKasaAnalizleriListComponent {
     {
       id: 'odeme-tipleri',
       label: 'Ödeme Tipleri',
-      summary: 'Shopigo odeme kodu ve payment_methods eslesmeleri'
+      summary: 'Shopigo ödeme kodları ve ödeme yöntemi eşleşmeleri'
     }
   ];
 
@@ -352,6 +352,7 @@ export class YeniKasaAnalizleriListComponent {
   protected readonly labelOf = labelOf;
   protected readonly applied = signal<YeniKasaAnalizHttpRequest | null>(null);
   private rowsSubscription?: Subscription;
+  private receiptSubscription?: Subscription;
 
   protected readonly activeRows = computed(() => this.rowsByTab()[this.activeTab()]);
   protected readonly canReport = computed(() =>
@@ -567,7 +568,7 @@ export class YeniKasaAnalizleriListComponent {
             [activeTab]: []
           }));
           this.errorMessage.set(
-            this.getErrorMessage(error, 'Yeni kasa analiz kayitlari getirilemedi.')
+            this.getErrorMessage(error, 'Yeni kasa analiz kayıtları getirilemedi.')
           );
         }
       });
@@ -587,18 +588,19 @@ export class YeniKasaAnalizleriListComponent {
     }
     const request = this.buildReceiptDetailRequest(row);
 
+    this.receiptSubscription?.unsubscribe();
     this.receiptDialogOpen.set(true);
     this.selectedReceiptDetail.set(null);
 
     if (!request) {
-      this.receiptDetailError.set('Fiş detayi icin uuid veya tarih/depo/kasa/fis no bilgisi bulunamadi.');
+      this.receiptDetailError.set('Fiş için UUID veya tarih, depo, kasa ve fiş numarası bulunamadı.');
       return;
     }
 
     this.receiptDetailLoading.set(true);
     this.receiptDetailError.set(null);
 
-    this.kasaIslemleriService
+    this.receiptSubscription = this.kasaIslemleriService
       .getYeniKasaFisDetay(request)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
@@ -611,17 +613,14 @@ export class YeniKasaAnalizleriListComponent {
         error: (error: unknown) => {
           this.selectedReceiptDetail.set(null);
           this.receiptDetailError.set(
-            this.getErrorMessage(error, 'Fiş detayi getirilemedi.')
+            this.getErrorMessage(error, 'Fiş detayı getirilemedi.')
           );
         }
       });
   }
 
   protected closeReceiptDetail(): void {
-    if (this.receiptDetailLoading()) {
-      return;
-    }
-
+    this.receiptSubscription?.unsubscribe();
     this.receiptDialogOpen.set(false);
     this.selectedReceiptDetail.set(null);
     this.receiptDetailError.set(null);
@@ -650,12 +649,14 @@ export class YeniKasaAnalizleriListComponent {
 
   protected getSearchPlaceholder(): string {
     switch (this.activeTab()) {
+      case 'promosyon-analizi':
+        return 'Kampanya adı, numarası, tipi veya şube ara';
       case 'odeme-tipleri':
         return 'Ödeme kodu, ad veya kategori ara';
       case 'saglik-ozeti':
         return 'Risk, depo, kasa veya sorun ara';
       case 'anomaliler':
-        return 'Seviye, tip, fis, depo veya aciklama ara';
+        return 'Seviye, tip, fiş, depo veya açıklama ara';
       case 'fis-mutabakat':
         return 'Fiş no, uuid, sorun, kasa veya kasiyer ara';
       default:

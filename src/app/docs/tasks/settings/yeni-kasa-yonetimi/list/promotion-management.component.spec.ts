@@ -60,6 +60,17 @@ describe('Shopigo promosyonları', () => {
     expect(api.state).not.toHaveBeenCalled();
   });
 
+  it('görünen kampanya tipiyle arar ve örnek sepeti Türkçe gösterir', () => {
+    const { page, fixture, row } = setup();
+    page.search = '  ÜRÜNE ÜRÜN  ';
+    expect(page.filtered).toEqual([row]);
+    page.open(row, 'view');
+    page.offer('0012');
+    page.price = 1234.5;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('1.234,50 TL');
+  });
+
   it('işlem iptal edilirse durum değişmez', () => {
     const { page, api, row } = setup('promosyon-publish');
     spyOn(window, 'confirm').and.returnValue(false);

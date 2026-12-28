@@ -1,3 +1,5 @@
+@use '../../core/compact-records';
+
 :host {
   display: block;
   width: 100%;
@@ -13,6 +15,9 @@
 
 .ep-page {
   display: grid;
+  container: breakdown / inline-size;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: break-word;
   gap: 0.75rem;
   width: 100%;
   min-width: 0;
@@ -58,6 +63,7 @@ h1, h2, h3, p {
 }
 
 .ep-topbar-actions {
+  min-width: 0;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -322,8 +328,8 @@ h1, h2, h3, p {
   gap: 0.85rem;
   align-items: start;
 
-  @media (max-width: 1080px) {
-    grid-template-columns: 1fr;
+  @container breakdown (max-width: 82rem) {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -430,6 +436,7 @@ h1, h2, h3, p {
 
   span {
     display: inline-flex;
+    flex: none;
     align-items: center;
     padding: 0 0.72rem;
     background: var(--ep-accent);
@@ -519,6 +526,7 @@ h1, h2, h3, p {
 
 /* TABLES */
 .ep-table-wrap {
+  container: breakdown-table / inline-size;
   overflow-x: auto;
   border: 1px solid var(--ep-line);
   border-radius: 8px;
@@ -539,12 +547,12 @@ h1, h2, h3, p {
   thead th {
     background: #f1f5f9;
     color: #334155;
-    font-size: 0.72rem;
+    font-size: 0.78rem;
     font-weight: 800;
     text-transform: uppercase;
-    letter-spacing: 0.03em;
+    letter-spacing: 0;
     border-bottom: 1px solid #cbd5e1;
-    white-space: nowrap;
+    overflow-wrap: normal;
   }
 
   tbody tr:nth-child(even) {
@@ -562,6 +570,7 @@ h1, h2, h3, p {
   .num {
     text-align: right;
     font-variant-numeric: tabular-nums;
+    overflow-wrap: normal;
   }
 
   .act {
@@ -1010,6 +1019,8 @@ h1, h2, h3, p {
 .ep-select-sm,
 .ep-date-sm,
 .ep-input-sm {
+  min-width: 0;
+  max-width: 100%;
   padding: 0.4rem 0.6rem;
   border: 1px solid var(--ep-line-strong);
   border-radius: 7px;
@@ -1263,8 +1274,8 @@ h1, h2, h3, p {
   gap: 0.85rem;
   align-items: start;
 
-  @media (max-width: 900px) {
-    grid-template-columns: 1fr;
+  @container breakdown (max-width: 60rem) {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1325,8 +1336,8 @@ h1, h2, h3, p {
   grid-template-columns: minmax(180px, 1.4fr) minmax(140px, 0.8fr) minmax(120px, 0.8fr);
   gap: 0.65rem;
 
-  @media (max-width: 680px) {
-    grid-template-columns: 1fr;
+  @container breakdown (max-width: 36rem) {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1373,6 +1384,7 @@ h1, h2, h3, p {
   inset: 0;
   background: rgba(15, 23, 42, 0.48);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: 1rem;
   z-index: 1000;
@@ -1381,8 +1393,8 @@ h1, h2, h3, p {
 .ep-modal {
   background: #ffffff;
   border-radius: 12px;
-  width: min(860px, 95vw);
-  max-height: 88vh;
+  width: min(860px, 100%);
+  max-height: calc(100dvh - 2rem);
   overflow-y: auto;
   padding: 1.05rem 1.2rem;
   box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
@@ -1413,9 +1425,49 @@ h1, h2, h3, p {
 
 .ep-modal-foot {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.5rem;
   margin-top: 0.9rem;
   padding-top: 0.75rem;
   border-top: 1px solid var(--ep-line);
+}
+
+@container breakdown-table (max-width: 50rem) {
+  .ep-table-wrap {
+    @include compact-records.rows;
+    tbody tr { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); }
+    td:is([data-label="Şube"], [data-label="Karkas"], [data-label="Ürün Adı"], [data-label="Parça"]) {
+      grid-column: 1 / -1;
+    }
+    .act { align-self: end; }
+    .ep-qty-input, .ep-select-sm { width: 100%; }
+    .ep-text-btn { padding: 0; text-align: left; }
+    .ep-guide-cell .ep-est-kg { margin-left: 0; }
+  }
+}
+
+@container breakdown (max-width: 48rem) {
+  .ep-topbar, .ep-card, .ep-bar, .ep-modal { padding: 0.65rem; }
+  .ep-bar-right, .ep-inline-control, .ep-karkas-pills, .ep-filter-inputs { min-width: 0; }
+  .ep-karkas-pill, .ep-source-info, .ep-modal-head > div { overflow-wrap: anywhere; }
+  .ep-inline-control, .ep-filter-inputs { width: 100%; }
+  .ep-inline-control select { flex: 1; }
+  .ep-parts-hint, .ep-topbar-actions > .ep-btn-primary { display: none; }
+  .ep-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem; }
+  .ep-kpi { padding: 0.5rem; }
+  .ep-kpi strong { font-size: 1rem; }
+  .ep-modal-backdrop { padding: 0.4rem; }
+  .ep-modal { max-height: calc(100dvh - 0.8rem); }
+  button, input, select { min-height: 2.5rem; }
+  .ep-row-remove { min-width: 2.5rem; }
+}
+
+@container breakdown (max-width: 36rem) {
+  .ep-topbar-actions, .ep-tabs, .ep-presets { width: 100%; }
+  .ep-tab, .ep-preset { flex: 1; justify-content: center; padding: 0.3rem 0.15rem; }
+  .ep-tab i { display: none; }
+  .ep-filter-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ep-filter-inputs select { grid-column: 1 / -1; }
+  .ep-date-sm { padding-inline: 0.2rem; }
 }

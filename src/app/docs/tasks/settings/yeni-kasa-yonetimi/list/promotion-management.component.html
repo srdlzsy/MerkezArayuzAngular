@@ -1,7 +1,7 @@
 <nav class="bar" aria-label="Promosyon işlemleri">
   @for (entry of pages; track entry.key) {
     @if (allowed(entry.permission)) {
-      <button [class.primary]="page === entry.key" [disabled]="busy" (click)="switchPage(entry.key)">{{entry.label}}</button>
+      <button [class.primary]="page === entry.key" [attr.aria-pressed]="page === entry.key" [disabled]="busy" (click)="switchPage(entry.key)">{{entry.label}}</button>
     }
   }
   @if (!editing) { <button class="right" [disabled]="busy" (click)="refresh()">Yenile</button> }
@@ -69,24 +69,26 @@
           </div>
           <p>Yeni satırda 2 üründen 1’i ücretsizdir. Farklı ürün veya miktar için satırı düzenleyin.</p>
         }
-        <div class="table-wrap">
+        @if (p.rule.productDiscounts.length) {
+        <div class="table-wrap offers">
           <table>
             <thead><tr><th>Alınan stok</th><th>Adet</th><th>İndirimli stok</th><th>Adet</th><th>Uygulama</th><th>Değer</th><th></th></tr></thead>
             <tbody>
               @for (o of p.rule.productDiscounts; track o; let i = $index) {
                 <tr>
-                  <td><input aria-label="Alınan stok" [(ngModel)]="o.requiredInventoryCode" (ngModelChange)="o.requiredInventoryName = ''"><small>{{o.requiredInventoryName}}</small></td>
-                  <td><input type="number" min="0" aria-label="Alınan miktar" [(ngModel)]="o.requiredQuantity"></td>
-                  <td><input aria-label="İndirimli stok" [(ngModel)]="o.discountedInventoryCode" (ngModelChange)="o.discountedInventoryName = ''"><small>{{o.discountedInventoryName}}</small></td>
-                  <td><input type="number" min="0" aria-label="İndirimli miktar" [(ngModel)]="o.discountedQuantity"></td>
-                  <td><select aria-label="Uygulama" [(ngModel)]="o.discountType"><option value="PERCENTAGE">İndirim %</option><option value="FIXED">Sabit fiyat TL</option></select></td>
-                  <td><input type="number" min="0" aria-label="Değer" [(ngModel)]="o.value"></td>
+                  <td data-label="Alınan stok"><input aria-label="Alınan stok" [(ngModel)]="o.requiredInventoryCode" (ngModelChange)="o.requiredInventoryName = ''"><small>{{o.requiredInventoryName}}</small></td>
+                  <td data-label="Alınan adet"><input type="number" inputmode="decimal" min="0" aria-label="Alınan miktar" [(ngModel)]="o.requiredQuantity"></td>
+                  <td data-label="İndirimli stok"><input aria-label="İndirimli stok" [(ngModel)]="o.discountedInventoryCode" (ngModelChange)="o.discountedInventoryName = ''"><small>{{o.discountedInventoryName}}</small></td>
+                  <td data-label="İndirimli adet"><input type="number" inputmode="decimal" min="0" aria-label="İndirimli miktar" [(ngModel)]="o.discountedQuantity"></td>
+                  <td data-label="Uygulama"><select aria-label="Uygulama" [(ngModel)]="o.discountType"><option value="PERCENTAGE">İndirim %</option><option value="FIXED">Sabit fiyat TL</option></select></td>
+                  <td [attr.data-label]="o.discountType === 'PERCENTAGE' ? 'İndirim (%)' : 'Fiyat (TL)'"><input type="number" inputmode="decimal" min="0" aria-label="Değer" [(ngModel)]="o.value"></td>
                   <td>@if (!viewing) { <button (click)="p.rule.productDiscounts.splice(i,1)">Kaldır</button> }</td>
                 </tr>
               }
             </tbody>
           </table>
         </div>
+        }
       } @else {
         <h4>{{title(p.code)}}</h4>
         <div class="grid">
@@ -133,24 +135,24 @@
       </div>
     }
   } @else {
-    <div class="bar">
-      <button [class.primary]="!filter" (click)="filter=''">Tümü ({{catalog.items.length}})</button>
+    <div class="bar filters">
+      <button [class.primary]="!filter" [attr.aria-pressed]="!filter" (click)="filter=''">Tümü ({{catalog.items.length}})</button>
       @for (s of states | keyvalue; track s.key) {
-        <button [class.primary]="filter === s.key" (click)="filter=s.key">{{s.value}} ({{count(s.key)}})</button>
+        <button [class.primary]="filter === s.key" [attr.aria-pressed]="filter === s.key" (click)="filter=s.key">{{s.value}} ({{count(s.key)}})</button>
       }
-      <input class="wide" type="search" [(ngModel)]="search" placeholder="Kampanya, tip veya no ara">
+      <input class="wide" type="search" aria-label="Kampanya ara" [(ngModel)]="search" placeholder="Kampanya, tip veya no ara">
       @if (allowed('promosyon-create')) { <button class="primary" [disabled]="busy" (click)="open()">+ Yeni kampanya</button> }
     </div>
     <p>Durumlar Shopigo kaydını gösterir. Şubedeki kasanın güncellemeyi aldığını ayrıca kontrol edin.</p>
-    <div class="table-wrap"><table>
+    <div class="table-wrap campaigns"><table>
       <thead><tr><th>Kampanya</th><th>Tarih aralığı</th><th>Şube kapsamı</th><th>Durum</th><th>İşlemler</th></tr></thead>
       <tbody>
         @for (row of filtered; track row.id) {
           <tr>
             <td><b>{{row.campaign.name}}</b><small>#{{row.id}} · {{row.campaign.code}} · {{title(row.campaign.code)}}</small></td>
-            <td>{{row.campaign.startDate | date:'dd.MM.yyyy HH:mm'}}<small>{{row.campaign.endDate | date:'dd.MM.yyyy HH:mm'}}</small></td>
-            <td>{{scope(row.campaign)}}</td>
-            <td><span [class.live]="row.status === 'Active'">{{states[row.status]}}</span>
+            <td data-label="Tarih aralığı">{{row.campaign.startDate | date:'dd.MM.yyyy HH:mm'}}<small>{{row.campaign.endDate | date:'dd.MM.yyyy HH:mm'}}</small></td>
+            <td data-label="Şube kapsamı">{{scope(row.campaign)}}</td>
+            <td data-label="Durum"><span [class.live]="row.status === 'Active'">{{states[row.status]}}</span>
               @if (row.readOnlyReason) { <small>Salt okunur</small> }</td>
             <td><div class="bar">
               <button [disabled]="busy" (click)="open(row,'view')">Detay</button>
@@ -180,8 +182,10 @@
     <thead><tr><th>Stok kodu</th><th>Ürün</th><th>Engel kaynağı</th><th>İşlem</th></tr></thead>
     <tbody>
       @for (p of blocked; track $index) {
-        <tr><td>{{p.code}}</td><td>{{p.name}}</td><td>{{p.inventoryBlocked ? 'Stok kartı' : ''}} {{p.listed ? 'Hariç listesi' : ''}}</td>
+        <tr><td data-label="Stok kodu">{{p.code}}</td><td data-label="Ürün">{{p.name}}</td><td data-label="Engel kaynağı">{{p.inventoryBlocked ? 'Stok kartı' : ''}} {{p.listed ? 'Hariç listesi' : ''}}</td>
           <td>@if (p.listed) { <button [disabled]="busy" (click)="setBlock(p)">Listeden çıkar</button> }</td></tr>
+      } @empty {
+        @if (!busy && !error) { <tr><td colspan="4">İndirime kapalı ürün bulunamadı.</td></tr> }
       }
     </tbody>
   </table></div>
@@ -194,7 +198,9 @@
         <tbody>
           @for (g of groups(page); track g.id) {
             <tr><td><button [disabled]="busy" [class.primary]="group?.id === g.id" (click)="clearGroup(g)">{{g.name}}</button></td>
-              <td>{{g.memberCount}}</td><td><button [disabled]="busy" (click)="archiveGroup(g)">Arşivle</button></td></tr>
+              <td data-label="Üye">{{g.memberCount}}</td><td><button [disabled]="busy" (click)="archiveGroup(g)">Arşivle</button></td></tr>
+          } @empty {
+            @if (!busy && !error) { <tr><td colspan="3">Tanımlı grup yok.</td></tr> }
           }
         </tbody>
       </table></div>
@@ -211,7 +217,7 @@
         <button class="primary right" [disabled]="!groupName.trim()" (click)="saveGroup()">Grubu kaydet</button>
       </div>
       @if (group) {
-        <div class="bar"><input class="wide" [(ngModel)]="memberQuery" placeholder="Üye ara" (keydown.enter)="listMembers(0)">
+        <div class="bar"><input class="wide" aria-label="Üye ara" [(ngModel)]="memberQuery" placeholder="Üye ara" (keydown.enter)="listMembers(0)">
           <button (click)="listMembers(0)">Ara</button></div>
         <div class="scroll">
           @for (member of members; track member.id) {
