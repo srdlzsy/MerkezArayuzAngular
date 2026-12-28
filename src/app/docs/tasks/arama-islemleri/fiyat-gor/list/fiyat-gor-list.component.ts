@@ -23,6 +23,8 @@ export class FiyatGorListComponent {
   private readonly aramaService = inject(AramaService);
   private readonly authService = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly pendingSearches = new Set<string>();
+  private activeSearch: string | null = null;
 
   protected readonly results = signal<ProductLookupItemDto[]>([]);
   protected readonly isLoading = signal(false);
@@ -48,31 +50,51 @@ export class FiyatGorListComponent {
     this.hasSearched.set(true);
 
     if (!query) {
+      this.activeSearch = null;
+      this.isLoading.set(false);
       this.results.set([]);
       this.errorMessage.set('Aramak icin barkod, stok kodu veya urun adi gir.');
       return;
     }
 
+    const warehouseNo = this.normalizeWarehouseNo();
+    const take = Math.min(this.take, 100);
+    const includeDelisted = this.resolveIncludeDelisted();
+    const key = JSON.stringify([query, warehouseNo, take, includeDelisted]);
+
+    // Reuse a pending lookup even if the user switched away and back to it.
+    this.activeSearch = key;
     this.isLoading.set(true);
+    if (this.pendingSearches.has(key)) {
+      return;
+    }
+    this.pendingSearches.add(key);
 
     this.aramaService
-      .searchPrices(
-        query,
-        this.normalizeWarehouseNo(),
-        this.take,
-        this.resolveIncludeDelisted()
-      )
+      .searchPrices(query, warehouseNo, take, includeDelisted)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.isLoading.set(false))
+        finalize(() => {
+          this.pendingSearches.delete(key);
+          if (this.activeSearch === key) {
+            this.activeSearch = null;
+            this.isLoading.set(false);
+          }
+        })
       )
       .subscribe({
         next: (results: ProductLookupItemDto[]) => {
+          if (this.activeSearch !== key) {
+            return;
+          }
           this.results.set(results ?? []);
           this.lastTags.set({});
           this.lastTagErrorMessage.set('');
         },
         error: (error: HttpErrorResponse) => {
+          if (this.activeSearch !== key) {
+            return;
+          }
           this.results.set([]);
           this.errorMessage.set(this.resolveErrorMessage(error, 'Fiyat sorgusu yapilamadi.'));
         }
@@ -80,6 +102,8 @@ export class FiyatGorListComponent {
   }
 
   protected clear(): void {
+    this.activeSearch = null;
+    this.isLoading.set(false);
     this.searchQuery = '';
     this.warehouseNo = null;
     this.hideDelistedProducts = false;

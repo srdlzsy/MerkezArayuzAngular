@@ -197,7 +197,11 @@ describe('cash summary report number workflows', () => {
   it('initializes edit with reportNo and preserves it in header updates', () => {
     const subject = editSubject();
     expect(subject.editableZReportNo()).toBe('AbC-12/34_5.6');
+    subject.updateEditableZTotalValue(130);
     subject.saveEdit();
+    expect(api.updateCashSummaryDetails).not.toHaveBeenCalled();
+    expect(api.updateCashSummaryBanknotes).not.toHaveBeenCalled();
+    expect(api.updateCashSummaryGiftChecks).not.toHaveBeenCalled();
     expect(api.updateCashSummaryHeader).toHaveBeenCalledWith('F120.4', 1, jasmine.objectContaining({
       zReportNo: 0, reportNo: 'AbC-12/34_5.6'
     }));
@@ -244,9 +248,22 @@ describe('cash summary report number workflows', () => {
       updatedSummaryLineCount: 1, updatedBanknoteLineCount: 0, updatedGiftCheckLineCount: 0
     }));
     api.updateCashSummaryDetails.and.returnValue(throwError(() => new Error('Detail update failed')));
+    subject.updateEditableZReportNo('42');
+    subject.editableDetails.set([{ typeName: 'Kart', paymentTypeID: 3, amount: 125, slipNumber: 1 }]);
     subject.saveEdit();
+    expect(api.updateCashSummaryDetails).toHaveBeenCalledTimes(1);
+    expect(subject.feedback().tone).toBe('error');
     expect(summary.reportNo).toBe('00042');
     expect(summary.zReportNo).toBe(42);
+  });
+
+  it('skips all writes when the user saves an unchanged document', () => {
+    const subject = editSubject();
+    subject.saveEdit();
+    expect(api.updateCashSummaryHeader).not.toHaveBeenCalled();
+    expect(api.updateCashSummaryDetails).not.toHaveBeenCalled();
+    expect(api.updateCashSummaryBanknotes).not.toHaveBeenCalled();
+    expect(api.updateCashSummaryGiftChecks).not.toHaveBeenCalled();
   });
 
   it('rejects invalid PAV edits before calling the API', () => {

@@ -84,6 +84,9 @@ export class AddLabel implements AfterViewInit, OnDestroy {
   protected onSearchChange(): void {
     const query = this.searchText.trim();
     this.clearSearchTimer();
+    if (this.isSearching && this.activeSearch === query) {
+      return;
+    }
     ++this.searchRequestId;
     this.searchSubscription?.unsubscribe();
     this.isSearching = false;

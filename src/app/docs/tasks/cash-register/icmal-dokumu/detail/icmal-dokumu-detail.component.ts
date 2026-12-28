@@ -2,7 +2,8 @@ import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize, switchMap } from 'rxjs';
+import { finalize } from 'rxjs';
+import { IcmalEdit, saveIcmalChanges, validateIcmalEdit } from './icmal-edit';
 import type {
   IBanknoteMovementsCT,
   CashSummaryZReportTotalDto,
@@ -16,7 +17,6 @@ import type {
   ISummariesDetailsCT,
   UpdateCashSummaryBanknoteLineHttpRequest,
   UpdateCashSummaryDetailLineHttpRequest,
-  UpdateCashSummaryHeaderResponse,
   UpdateCashSummaryGiftCheckLineHttpRequest
 } from '@interfaces';
 
@@ -149,6 +149,9 @@ export class IcmalDokumuDetailComponent
   );
   protected readonly isEditing = signal(false);
   protected readonly isSaving = signal(false);
+  private savedEdit?: IcmalEdit;
+  private editLoadFailed = false;
+  private reloadOnCancel = false;
   protected readonly isDeleting = signal(false);
   protected readonly activeDetailView = signal<DetailView>('card');
   protected readonly activeEditableSection = signal<EditableSection>('header');
@@ -465,6 +468,10 @@ export class IcmalDokumuDetailComponent
   }
 
   protected startEdit(): void {
+    if (this.editLoadFailed || this.isLoading()) {
+      this.feedback.set({ tone: 'error', title: 'Eksik icmal', message: 'Bilgiler yüklenemedi. Detayı yeniden açın.' });
+      return;
+    }
     if (!this.canUpdate()) {
       this.feedback.set({
         tone: 'error',
@@ -488,6 +495,8 @@ export class IcmalDokumuDetailComponent
     );
     this.activeEditableSection.set('header');
     this.selectedEditablePaymentCategory.set('');
+    this.reloadOnCancel = false;
+    this.savedEdit = this.editSnapshot();
     this.isEditing.set(true);
     this.scrollDialogToTop();
   }
@@ -518,6 +527,7 @@ export class IcmalDokumuDetailComponent
     this.editableDetails.set([]);
     this.editableBanknoteMovements.set([]);
     this.editableGiftCheckMovements.set([]);
+    if (this.reloadOnCancel) this.loadDetailData();
     this.scrollDialogToTop();
   }
 
@@ -977,6 +987,19 @@ export class IcmalDokumuDetailComponent
     );
   }
 
+  private editSnapshot(): IcmalEdit {
+    return {
+      header: {
+        report: resolveCashSummaryReportNo(this.editableZReportNo(), this.isNewCashRegister(), { allowLegacyZero: true }),
+        zTotalValue: this.editableZTotalValue(),
+        summaryDate: this.editableSummaryDate()
+      },
+      details: this.buildEditableDetailsRequest(),
+      banknotes: this.buildEditableBanknotesRequest(),
+      giftChecks: this.buildEditableGiftChecksRequest()
+    };
+  }
+
   protected saveEdit(): void {
     const summary = this.summary;
 
@@ -1002,84 +1025,24 @@ export class IcmalDokumuDetailComponent
       return;
     }
 
-    const warehouseNo = this.resolveRequestWarehouseNo();
-    const reportNumbers = resolveCashSummaryReportNo(this.editableZReportNo(), this.isNewCashRegister(), {
-      allowLegacyZero: true
-    });
-    const zTotalValue = this.editableZTotalValue();
-    const summaryDate = this.editableSummaryDate();
-    if (!reportNumbers || zTotalValue < 0 || !summaryDate) {
-      this.feedback.set({
-        tone: 'error',
-        title: 'Baslik bilgileri eksik',
-        message: this.isNewCashRegister()
-          ? 'Icmal tarihi, gecerli Z / Rapor No (en fazla 40 karakter: A-Z, a-z, 0-9, . _ / -) ve sifir veya pozitif Z toplami girilmelidir.'
-          : 'Icmal tarihi, sifir veya pozitif tam sayi Z numarasi ve sifir veya pozitif Z toplami girilmelidir.'
-      });
-      this.activeEditableSection.set('header');
-      return;
-    }
-
-    const validationMessage = this.validateEditableRows();
-
+    if (!this.savedEdit) return;
+    const edit = this.editSnapshot();
+    const validationMessage = validateIcmalEdit(this.savedEdit, edit) ?? this.validateEditableRows();
     if (validationMessage) {
-      this.feedback.set({
-        tone: 'error',
-        title: 'Eksik satir var',
-        message: validationMessage
-      });
+      this.feedback.set({ tone: 'error', title: 'İcmal kaydedilemedi', message: validationMessage });
       return;
     }
 
     this.feedback.set(null);
     this.isSaving.set(true);
-
-    this.kasaIslemleriService
-      .updateCashSummaryHeader(
-        summary.documentSerie,
-        summary.documentOrderNo,
-        {
-          warehouseNo,
-          ...reportNumbers,
-          zTotalValue,
-          summaryDate
-        }
-      )
+    saveIcmalChanges(this.kasaIslemleriService, summary.documentSerie, summary.documentOrderNo,
+      this.resolveRequestWarehouseNo(), this.savedEdit, edit, response => {
+        summary.zReportNo = response.zReportNo;
+        summary.reportNo = response.reportNo === undefined ? edit.header.report?.reportNo : response.reportNo;
+        summary.summaryDate = new Date(`${edit.header.summaryDate}T00:00:00`);
+        this.zTotalValue.set(response.zTotalValue);
+      })
       .pipe(
-        switchMap((response: UpdateCashSummaryHeaderResponse) => {
-          summary.zReportNo = response.zReportNo;
-          summary.reportNo = response.reportNo === undefined ? reportNumbers.reportNo : response.reportNo;
-          summary.summaryDate = new Date(`${summaryDate}T00:00:00`);
-          this.zTotalValue.set(response.zTotalValue);
-          return this.kasaIslemleriService.updateCashSummaryDetails(
-            summary.documentSerie,
-            summary.documentOrderNo,
-            {
-              warehouseNo,
-              details: this.buildEditableDetailsRequest()
-            }
-          );
-        }),
-        switchMap(() =>
-          this.kasaIslemleriService.updateCashSummaryBanknotes(
-            summary.documentSerie,
-            summary.documentOrderNo,
-            {
-              warehouseNo,
-              banknoteMovements: this.buildEditableBanknotesRequest()
-            }
-          )
-        ),
-        switchMap(() =>
-          this.kasaIslemleriService.updateCashSummaryGiftChecks(
-            summary.documentSerie,
-            summary.documentOrderNo,
-            {
-              warehouseNo,
-              giftCheckMovements: this.buildEditableGiftChecksRequest()
-            }
-          )
-        ),
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.isSaving.set(false))
       )
@@ -1090,14 +1053,15 @@ export class IcmalDokumuDetailComponent
           this.feedback.set({
             tone: 'info',
             title: 'Icmal guncellendi',
-            message: 'Tarih, Z bilgileri, odeme, banknot ve hediye ceki satirlari kaydedildi.'
+            message: 'İcmal bilgileri güncel.'
           });
           this.loadDetailData();
         },
         error: (error: HttpErrorResponse) => {
+          this.reloadOnCancel = true;
           this.feedback.set({
             tone: 'error',
-            title: 'Guncelleme tamamlanamadi',
+            title: 'Güncelleme tamamlanamadı. Önceki adımlar kaydedilmiş olabilir.',
             message: resolveHttpErrorMessage(
               error,
               'Icmal bilgileri kaydedilirken bir hata olustu.'
@@ -1193,6 +1157,7 @@ export class IcmalDokumuDetailComponent
     this.loadIssues.set([]);
     this.isLoading.set(true);
     const issues: string[] = [];
+    this.editLoadFailed = false;
     let pendingRequests = 6;
 
     const finalizeRequest = () => {
@@ -1223,6 +1188,7 @@ export class IcmalDokumuDetailComponent
           finalizeRequest();
         },
         error: () => {
+          this.editLoadFailed = true;
           this.summariesDetails.set([]);
           issues.push('Odeme detaylari getirilemedi.');
           finalizeRequest();
@@ -1240,6 +1206,7 @@ export class IcmalDokumuDetailComponent
           finalizeRequest();
         },
         error: () => {
+          this.editLoadFailed = true;
           this.banknoteMovements.set([]);
           issues.push('Nakit hareket detayi getirilemedi.');
           finalizeRequest();
@@ -1257,6 +1224,7 @@ export class IcmalDokumuDetailComponent
           finalizeRequest();
         },
         error: () => {
+          this.editLoadFailed = true;
           this.giftCheckMovements.set([]);
           issues.push('Hediye ceki hareketleri getirilemedi.');
           finalizeRequest();
@@ -1320,6 +1288,7 @@ export class IcmalDokumuDetailComponent
           finalizeRequest();
         },
         error: () => {
+          this.editLoadFailed = true;
           this.zTotalValue.set(null);
           issues.push('Kayitli Z raporu toplami getirilemedi.');
           finalizeRequest();

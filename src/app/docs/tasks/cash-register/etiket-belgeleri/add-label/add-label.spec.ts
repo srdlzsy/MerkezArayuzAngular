@@ -64,6 +64,9 @@ describe('AddLabel', () => {
     page.searchText = 'süt';
     page.onSearchChange();
     tick(300);
+    page.searchText += ' ';
+    page.onSearchChange();
+    tick(300);
     page.onSearchEnter();
     page.onSearchEnter();
     expect(aramaService.searchPrices).toHaveBeenCalledTimes(1);
