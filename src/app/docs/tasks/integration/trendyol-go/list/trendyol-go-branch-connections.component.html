@@ -1,0 +1,54 @@
+<section aria-label="Şube bağlantı kontrolü" [attr.aria-busy]="loading()">
+  <header>
+    <h3>Şube bağlantı kontrolü</h3>
+    <button type="button" (click)="closed.emit()" aria-label="Şube bağlantı kontrolünü kapat">Kapat</button>
+  </header>
+  <div class="actions">
+    <div role="group" aria-label="Şube kapsamı" class="scope">
+      <button type="button" [disabled]="loading()" [attr.aria-pressed]="scope() === 'trendyol'"
+        (click)="select('trendyol')">Trendyol şubeleri</button>
+      <button type="button" [disabled]="loading()" [attr.aria-pressed]="scope() === 'all'"
+        (click)="select('all')">Tüm kayıtlı şubeler</button>
+    </div>
+    <button type="button" class="primary" [disabled]="loading()" (click)="check()">
+      <i class="fa-solid" [class.fa-spinner]="loading()" [class.fa-spin]="loading()" [class.fa-play]="!loading()" aria-hidden="true"></i>
+      {{ loading() ? 'Kontrol ediliyor…' : 'Bağlantıları kontrol et' }}
+    </button>
+    @if (issues().length) {
+      <button type="button" [disabled]="loading()" (click)="check(true)">Sorunluları tekrar kontrol et ({{ issues().length }})</button>
+    }
+  </div>
+  <p>Ping, merkez API’den şube adresine gönderilir. TCP, kasa aktarımının kullandığı portu kontrol eder.
+    Ping engellense bile port açık olabilir. Bu test oturum açmaz ve fiyat göndermez.</p>
+  @if (error()) { <p role="alert">{{ error() }}</p> }
+  @if (checked() && rows().length) {
+    <div class="stats" aria-live="polite">
+      <strong>{{ rows().length }} şube</strong>
+      <span>Ping yanıtı <b>{{ pingCount() }}/{{ rows().length }}</b></span>
+      <span>POS portu açık <b>{{ tcpCount() }}/{{ rows().length }}</b></span>
+      <label><input type="checkbox" [checked]="onlyIssues()" (change)="onlyIssues.set(!onlyIssues())" />
+        Yalnız sorunlular ({{ issues().length }})</label>
+    </div>
+    <div class="results">
+      <table aria-label="Şube ping ve POS bağlantı sonuçları">
+        <thead><tr><th>Şube</th><th>Şube adresi</th><th>Ping</th><th>POS hedefi</th><th>POS portu · TCP</th><th>Kontrol saati</th></tr></thead>
+        <tbody>
+          @for (row of visible(); track row.warehouseNo) {
+            <tr>
+              <td><b>{{ row.warehouseNo }}</b> · {{ row.branchName }}</td>
+              <td>{{ row.branchHost || '—' }}</td>
+              <td><span class="result" [class.ok]="row.pingStatus === 'Ok'">{{ status(row.pingStatus, row.pingMs) }}</span></td>
+              <td>{{ row.posHost ? row.posHost + ':' + row.posPort : '—' }} <small>{{ sources[row.posSource] }}</small></td>
+              <td><span class="result" [class.ok]="row.tcpStatus === 'Ok'">{{ status(row.tcpStatus, row.tcpMs) }}</span></td>
+              <td>{{ row.checkedAtUtc | date:'HH:mm:ss' }}</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6">Sorunlu şube bulunmuyor.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else if (checked()) {
+    <p role="status">Bu kapsamda kayıtlı şube bulunamadı.</p>
+  }
+</section>

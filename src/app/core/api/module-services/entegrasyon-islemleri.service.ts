@@ -115,6 +115,7 @@ import type {
   ITrendyolGoBatchWorkflowApiDto,
   ITrendyolGoBranchPosSyncTaskApiDto,
   ITrendyolGoWorkflowStatusApiDto,
+  ITrendyolGoBranchConnectionResult,
   ITrendyolGoBatchItemsRequestApiDto,
   ITrendyolGoBrandsQueryApiDto,
   ITrendyolGoClaimsQueryApiDto,
@@ -962,6 +963,12 @@ export class EntegrasyonIslemleriService extends BaseApiService {
   getTrendyolGoBulkDispatchStores() {
     return this.get<TrendyolGoStoreMappingDto[]>(
       'entegrasyon-islemleri/trendyol-go/bulk-dispatch-stores'
+    );
+  }
+
+  checkTrendyolGoBranchConnections(scope: 'trendyol' | 'all', warehouseNos?: number[]) {
+    return this.post<ITrendyolGoBranchConnectionResult[], { scope: string; warehouseNos?: number[] }>(
+      'entegrasyon-islemleri/trendyol-go/branch-connection-checks', { scope, warehouseNos }
     );
   }
 

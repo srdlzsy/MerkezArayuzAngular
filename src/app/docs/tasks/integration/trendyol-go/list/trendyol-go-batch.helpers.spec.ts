@@ -37,6 +37,36 @@ import {
 } from './trendyol-go-batch.helpers';
 
 describe('trendyol-go-batch.helpers', () => {
+  it('keeps direct POS failure separate from confirmed Trendyol items without waiting for a worker', () => {
+    const store = { storeId: 101, warehouseNo: 116, storeName: 'Test' };
+    const session: ITrendyolGoDirectDispatchSession = {
+      id: 1, startedAtMs: 1, modeLabel: 'Test', scopeDetail: 'Test', autoCreateMissingCatalog: false,
+      isSending: false, cancelRequested: false, currentStoreIndex: 0,
+      stores: [{
+        ...store, stage: 'dispatched', clientError: null, startedAtMs: 1, dispatchedAtMs: 2,
+        result: {
+          ...store, success: false, batchCount: 1, itemCount: 2, workflowStatus: 'DirectReview',
+          batchRequestIds: ['abc'], errorMessage: 'Kasa kontrolü',
+          directOutcome: {
+            confirmedCount: 2, rejectedCount: 0, unconfirmedCount: 0,
+            posRequiredCount: 2, posWrittenCount: 0, posError: 'Kasa kontrolü', success: false,
+            packages: [{ batchRequestId: 'abc', kind: 'PriceStock', confirmedCount: 2, rejectedCount: 0, unconfirmedCount: 0 }]
+          }
+        }
+      }]
+    };
+    const [row] = buildTrendyolGoModalStoreRows(session, [], [], true);
+    expect(row.trendyol.tone).toBe('success');
+    expect(row.branchPos.tone).toBe('danger');
+    expect(row.branchPos.isPending).toBeFalse();
+    expect(row.metrics.succeededItemCount).toBe(2);
+    expect(row.overallCategory).toBe('issues');
+  });
+
+  it('does not label superseded work as written to POS', () => {
+    expect(formatTrendyolGoBranchPosStatus({status: 'Superseded'})).toBe('Yeni pakete devredildi');
+  });
+
   it('distinguishes access denial from network failure and never labels the source IP as the branch', () => {
     const error = '28000: no pg_hba.conf entry for host "10.0.0.100", user "market"';
     expect(formatTrendyolGoBranchErrorSummary(error)).toContain('erişimi reddetti');

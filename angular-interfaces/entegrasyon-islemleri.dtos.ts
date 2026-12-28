@@ -1344,6 +1344,7 @@ export type IPosAccountingModuleActionScaffoldResponseApiDto =
 export interface ITrendyolGoConnectionStatusApiDto {
   managementStorageEnabled?: boolean;
   storageModeWarning?: string | null;
+  executionMode?: 'DurableQueue' | 'Direct';
   enabled?: boolean;
   configured?: boolean;
   isConnected?: boolean;
@@ -1630,7 +1631,40 @@ export interface ITrendyolGoPriceStockDispatchHttpRequestApiDto {
   barcodes: string[];
 }
 
+export interface ITrendyolGoBranchConnectionResult {
+  warehouseNo: number;
+  branchName: string;
+  branchHost?: string | null;
+  pingStatus: string;
+  pingMs?: number | null;
+  posHost?: string | null;
+  posPort: number;
+  posSource: 'Branch' | 'Warehouse' | 'Shared';
+  tcpStatus: string;
+  tcpMs?: number | null;
+  checkedAtUtc: string;
+}
+
+export interface ITrendyolGoDirectOutcome {
+  success: boolean;
+  confirmedCount: number;
+  rejectedCount: number;
+  unconfirmedCount: number;
+  posRequiredCount: number;
+  posWrittenCount: number;
+  posError?: string | null;
+  packages: readonly {
+    batchRequestId: string;
+    kind: string;
+    confirmedCount: number;
+    rejectedCount: number;
+    unconfirmedCount: number;
+    error?: string | null;
+  }[];
+}
+
 export interface ITrendyolGoPriceStockDispatchApiDto {
+  directOutcome?: ITrendyolGoDirectOutcome | null;
   upstreamResponses?: readonly Record<string, unknown>[] | null;
   [key: string]: unknown;
 }
@@ -1694,6 +1728,7 @@ export interface ITrendyolGoDirectStoreDispatchResultApiDto {
   workflowStatus?: 'PriceStockQueued' | 'CatalogAndPriceStockQueued' | 'StockOnlyQueued' | 'PriceStockAndStockSyncQueued' | 'Failed' | string;
   stockSyncItemCount?: number;
   stockSyncBatchCount?: number;
+  directOutcome?: ITrendyolGoDirectOutcome | null;
 }
 
 export interface ITrendyolGoDirectPriceStockDispatchResultApiDto {

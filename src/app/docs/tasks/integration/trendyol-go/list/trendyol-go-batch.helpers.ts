@@ -1328,6 +1328,7 @@ export function isTrendyolGoCatalogPending(
 export function formatTrendyolGoDirectStoreStatusLabel(
   result: ITrendyolGoDirectStoreDispatchResultApiDto
 ): string {
+  if (result.directOutcome) return result.success ? 'Doğrudan tamamlandı' : 'Kontrol gerekli';
   if (result.workflowStatus === 'QueuedWithWarnings') {
     return `Kuyrukta (uyarı): ${result.errorMessage || 'Bazı ürünler gönderilmedi'}`;
   }
@@ -1384,6 +1385,13 @@ export function resolveTrendyolGoDirectStoreLiveStatus(
   workflowByBatchId: ReadonlyMap<string, ITrendyolGoBatchWorkflowApiDto>,
   getManualBatchSummary: (batchId: string) => TrendyolGoBatchSummaryInput | null
 ): ITrendyolGoDirectStoreLiveStatus {
+  if (sr.directOutcome) {
+    const outcome = sr.directOutcome;
+    return {
+      label: formatTrendyolGoDirectStoreStatusLabel(sr), tone: sr.success ? 'success' : 'warning', isPending: false,
+      detailText: sr.errorMessage || `${outcome.confirmedCount} onaylandı, ${outcome.posWrittenCount} kasaya yazıldı`
+    };
+  }
   if (!sr.success && !isTrendyolGoCatalogPending(sr) && sr.workflowStatus !== 'QueuedWithWarnings') {
     return {
       label: 'Hata Oluştu',
@@ -1578,6 +1586,7 @@ export function formatTrendyolGoBranchErrorSummary(error: string | null | undefi
 
 export function formatTrendyolGoBranchPosStatus(task: Pick<ITrendyolGoBranchPosSyncTaskApiDto, 'status' | 'lastError'>): string {
   if (task.status === 'Succeeded') return 'Şubeye yazıldı';
+  if (task.status === 'Superseded') return 'Yeni pakete devredildi';
   if (task.status === 'Processing') return 'Şubeye yazılıyor';
   if (task.status === 'Failed') return 'Aktarım durduruldu';
   return task.lastError ? 'Tekrar denenecek' : 'Sıra bekliyor';
@@ -1732,6 +1741,24 @@ function aggregateStoreWorkflowMetrics(
   catalogBatchIds: readonly string[],
   workflows: readonly ITrendyolGoBatchWorkflowApiDto[]
 ): ITrendyolGoStoreAggregatedMetrics {
+  const direct = store.result?.directOutcome;
+  if (direct) {
+    return {
+      totalBatchCount: direct.packages.length,
+      completedBatchCount: direct.packages.filter(p => !p.unconfirmedCount).length,
+      succeededItemCount: direct.confirmedCount, failedItemCount: direct.rejectedCount,
+      alternateBarcodeRecoveredCount: 0, catalogCreatedCount: 0, hasProductCounts: true,
+      pendingItemCount: 0, countsUncertain: direct.unconfirmedCount > 0, hasMappingIssues: false,
+      errorGroups: [], errorDetails: direct.packages.flatMap(p => p.error ? [p.error] : []),
+      batches: direct.packages.map(p => ({
+        batchRequestId: p.batchRequestId, kind: p.kind,
+        kindLabel: p.kind === 'SaleStatus' ? 'Satış kapatma' : p.kind === 'StockOnly' ? 'Sadece stok' : 'Fiyat ve stok',
+        statusLabel: p.unconfirmedCount ? 'Doğrulanamadı' : p.rejectedCount ? 'Hatalı ürün var' : 'Tamamlandı',
+        tone: p.error ? 'warning' : 'success', succeededCount: p.confirmedCount, failedCount: p.rejectedCount,
+        alternateBarcodeRecoveredCount: 0, catalogCreatedCount: 0, detail: p.error || ''
+      }))
+    };
+  }
   const initialIdSet = new Set([...initialBatchIds, ...catalogBatchIds]);
   const totalBatchCount = new Set([...initialIdSet, ...workflows.map(wf => wf.batchRequestId)]).size;
 
@@ -2052,6 +2079,16 @@ function resolveModalTrendyolBadge(
     };
   }
 
+  if (result.directOutcome) {
+    const { unconfirmedCount, rejectedCount, confirmedCount, posError, packages } = result.directOutcome;
+    const issue = unconfirmedCount || rejectedCount || (!result.success && !posError);
+    return {
+      label: unconfirmedCount ? `${unconfirmedCount} doğrulanamadı` : rejectedCount ? `${rejectedCount} reddedildi`
+        : issue ? 'Kontrol gerekli' : 'Trendyol onayladı',
+      detail: packages.find(p => p.error)?.error || (issue ? result.errorMessage : null) || `${confirmedCount} ürün onaylandı`,
+      tone: issue ? 'warning' : 'success', isPending: false, isConnectionIssue: false
+    };
+  }
   if (!result.success && !isTrendyolGoCatalogPending(result) && result.workflowStatus !== 'QueuedWithWarnings') {
     const classified = classifyTrendyolGoUpstreamConnectionError(result.errorMessage);
     return {
@@ -2223,6 +2260,18 @@ function resolveModalBranchPosBadge(
   sessionStartedAtMs: number,
   nowMs: number
 ): ITrendyolGoStoreStageBadge {
+  if (store.result?.workflowStatus === 'DirectUnknown') {
+    return { label: 'Kasa sonucu bilinmiyor', detail: 'Şube kasasını kontrol edin.', tone: 'warning', isPending: false, isConnectionIssue: false };
+  }
+  const direct = store.result?.directOutcome;
+  if (direct) {
+    return {
+      label: direct.posError ? 'Kasa kontrolü gerekli' : direct.posWrittenCount ? 'Şubeye yazıldı' : 'Kasa aktarımı yok',
+      detail: direct.posError || (direct.posWrittenCount ? `${direct.posWrittenCount} ürün kasaya yazıldı` : 'Kasaya yazılacak onaylı fiyat veya satış durumu yok.'),
+      tone: direct.posError ? 'danger' : direct.posWrittenCount ? 'success' : 'neutral',
+      isPending: false, isConnectionIssue: false
+    };
+  }
   if (store.stage === 'queued' || store.stage === 'sending') {
     return {
       label: 'Bekliyor',
@@ -2268,8 +2317,9 @@ function resolveModalBranchPosBadge(
   }
 
   if (posTasks.length > 0) {
-    const totalPosItems = posTasks.reduce((sum, t) => sum + (t.itemCount || 0), 0);
-    const totalBlockedItems = posTasks.reduce((sum, t) => sum + (t.blockedItemCount || 0), 0);
+    const deliveries = posTasks.filter(t => t.status !== 'Superseded');
+    const totalPosItems = deliveries.reduce((sum, t) => sum + (t.itemCount || 0), 0);
+    const totalBlockedItems = deliveries.reduce((sum, t) => sum + (t.blockedItemCount || 0), 0);
 
     const failedTask = posTasks.find((t) => t.status === 'Failed');
     if (failedTask) {
@@ -2310,7 +2360,17 @@ function resolveModalBranchPosBadge(
       };
     }
 
-    const latestCompletedMs = posTasks.reduce<number | null>((latest, task) => {
+    if (deliveries.length !== posTasks.length) {
+      return {
+        label: 'Yeni pakete devredildi',
+        detail: 'Aynı ürünleri içeren daha güncel kasa görevini takip edin.',
+        tone: 'neutral',
+        isPending: false,
+        isConnectionIssue: false
+      };
+    }
+
+    const latestCompletedMs = deliveries.reduce<number | null>((latest, task) => {
       const ms = parseUtcTimestampMs(task.completedAtUtc);
       if (ms === null) return latest;
       return latest === null || ms > latest ? ms : latest;

@@ -563,6 +563,8 @@ export interface WorkerMonitoringItemDto {
   currentJob: WorkerJobMonitoringDto | null;
   lastJob: WorkerJobMonitoringDto | null;
   unresolvedFailureCount: number;
+  historicalFailureCount?: number;
+  productRejectionCount?: number;
   lastFailedJob: WorkerJobMonitoringDto | null;
 }
 

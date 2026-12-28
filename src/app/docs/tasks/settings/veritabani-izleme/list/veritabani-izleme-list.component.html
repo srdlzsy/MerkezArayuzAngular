@@ -894,7 +894,13 @@
                     >Son hata: {{ formatDate(worker.lastFailureAtUtc) }}</span
                   >
                   <span class="worker-failure-count" *ngIf="worker.unresolvedFailureCount > 0">
-                    {{ worker.unresolvedFailureCount }} cozulmemis is hatasi
+                    {{ worker.unresolvedFailureCount }} açık iş hatası
+                  </span>
+                  <span class="worker-failure-count" *ngIf="worker.productRejectionCount">
+                    {{ worker.productRejectionCount }} pakette ürün reddi · Trendyol Go işlem takibini kontrol edin
+                  </span>
+                  <span class="table-meta" *ngIf="worker.historicalFailureCount">
+                    Geçmişte hata alan {{ worker.historicalFailureCount }} paket · Takibi sona erdi
                   </span>
                   <div class="worker-job" *ngIf="worker.lastFailedJob as failedJob">
                     <strong>{{ failedJob.taskName }}</strong>

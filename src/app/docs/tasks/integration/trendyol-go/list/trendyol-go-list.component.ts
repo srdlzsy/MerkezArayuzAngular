@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { TrendyolGoBranchConnectionsComponent } from './trendyol-go-branch-connections.component';
 import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -179,7 +180,7 @@ interface OrderImageLightboxItem {
   selector: 'app-trendyol-go-list',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, ReactiveFormsModule, TrendyolGoNavigationComponent],
+  imports: [CommonModule, ReactiveFormsModule, TrendyolGoNavigationComponent, TrendyolGoBranchConnectionsComponent],
   templateUrl: './trendyol-go-list.component.html',
   styleUrl: './trendyol-go-list.component.scss'
 })
@@ -459,6 +460,7 @@ export class TrendyolGoListComponent {
     this.loadingPriceStock() || this.loadingCatalogSync());
   protected readonly busyAction = signal<string | null>(null);
 
+  protected readonly directMode = computed(() => this.connectionStatus()?.executionMode === 'Direct');
   protected readonly storageEnabled = computed(() => this.connectionStatus()?.managementStorageEnabled !== false && this.managementOverview()?.managementStorageEnabled !== false);
   protected readonly canViewOrders = computed(() => this.hasPermission('orders-view'));
   protected readonly canViewClaims = computed(() => this.hasPermission('claims-view'));
@@ -467,6 +469,7 @@ export class TrendyolGoListComponent {
   protected readonly canViewCatalog = computed(() => this.hasPermission('catalog-view'));
   protected readonly canViewWorkflows = computed(() => this.hasPermission('workflows-view'));
   protected readonly canViewManagement = computed(() => this.hasPermission('management-view'));
+  protected readonly branchConnectionsOpen = signal(false);
   protected readonly canViewAdvanced = computed(() => this.hasPermission('advanced-view'));
   protected readonly canAccessAllStores = computed(() => this.hasPermission('all-warehouses'));
   protected readonly availableViews = computed(() => TRENDYOL_GO_TABS.filter(tab => this.canView(tab.view)).map(tab => tab.view));
@@ -697,6 +700,11 @@ export class TrendyolGoListComponent {
         batchId,
         resolveTrendyolGoBatchChipTone(batchId, workflows, this.getManualBatchSummary(batchId))
       );
+    }
+    for (const store of result.storeResults) {
+      for (const item of store.directOutcome?.packages ?? []) {
+        tones.set(item.batchRequestId, item.unconfirmedCount || item.rejectedCount ? 'warning' : 'success');
+      }
     }
     return tones;
   });
@@ -3385,7 +3393,7 @@ export class TrendyolGoListComponent {
       .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.busyAction.set(null)))
       .subscribe({
         next: (result: TrendyolGoPriceStockRefreshStatusDto) => {
-          this.setFeedback('info', result.message?.trim() || 'Onizleme yenilemesi arka planda hazirlaniyor.');
+          this.setFeedback('info', result.message?.trim() || (this.directMode() ? 'Önizleme kontrol edildi.' : 'Önizleme arka planda hazırlanıyor.'));
           this.loadPriceStockPreview(true);
         },
         error: (error: unknown) =>
@@ -3444,6 +3452,15 @@ export class TrendyolGoListComponent {
           this.priceStockBatchIds.set(batchIds);
           this.priceStockBatchResults.set({});
           this.invalidatePriceStockPreview();
+          const outcome = result.directOutcome;
+          if (outcome) {
+            this.setFeedback(outcome.success ? 'success' : 'error', [
+              `Trendyol onaylı ${outcome.confirmedCount}, reddedilen ${outcome.rejectedCount}, doğrulanamayan ${outcome.unconfirmedCount}.`,
+              outcome.posError || `Kasaya yazılan ${outcome.posWrittenCount}.`,
+              outcome.packages.find(p => p.error)?.error
+            ].filter(Boolean).join(' '));
+            return;
+          }
           this.loadBatchWorkflows();
           this.setFeedback('info', batchIds.length
             ? `Gönderim kuyruğa alındı. ${batchIds.length} işlem sonucu arka planda otomatik izleniyor.`
@@ -3702,7 +3719,8 @@ export class TrendyolGoListComponent {
 
   private async executeDirectPriceStock(): Promise<void> {
     if (!this.canUpdate() || this.componentDestroyed) return;
-    const { targetScope, mode, sinceDate, search, autoCreateMissingCatalog, syncWebProductStocks } = this.directPriceStockForm.getRawValue();
+    const { targetScope, mode, sinceDate, search, autoCreateMissingCatalog: catalogRequested, syncWebProductStocks } = this.directPriceStockForm.getRawValue();
+    const autoCreateMissingCatalog = !this.directMode() && catalogRequested;
     const isAllStores = targetScope === 'all';
     const isMultipleStores = targetScope === 'multiple';
     const selectedSingleStore = this.selectedStore();
@@ -3844,10 +3862,11 @@ export class TrendyolGoListComponent {
               storeName: store.storeName,
               itemCount: 0,
               batchCount: 0,
-              success: true,
+              success: false,
+              errorMessage: 'Şube sonucu doğrulanamadı. Tekrar göndermeden önce Trendyol kaydını kontrol edin.',
               batchRequestIds: [],
               catalogBatchRequestIds: [],
-              workflowStatus: 'PriceStockQueued'
+              workflowStatus: 'Failed'
             };
 
           resultByStoreId.set(store.storeId, storeResult);
@@ -3877,7 +3896,10 @@ export class TrendyolGoListComponent {
             return;
           }
 
-          const errorMessage = getErrorMessage(error, 'Subeye gonderim sirasinda baglanti hatasi olustu.');
+          const uncertain = this.directMode() && (!(error instanceof HttpErrorResponse) || error.status === 0 || error.status >= 500);
+          const errorMessage = uncertain
+            ? 'Gönderim sonucu doğrulanamadı. Tekrar göndermeden önce Trendyol ve şube kasasını kontrol edin.'
+            : getErrorMessage(error, 'Şubeye gönderim sırasında bağlantı hatası oluştu.');
           const failedResult: ITrendyolGoDirectStoreDispatchResultApiDto = {
             storeId: store.storeId,
             warehouseNo: store.warehouseNo,
@@ -3888,7 +3910,7 @@ export class TrendyolGoListComponent {
             errorMessage,
             batchRequestIds: [],
             catalogBatchRequestIds: [],
-            workflowStatus: 'Failed'
+            workflowStatus: uncertain ? 'DirectUnknown' : 'Failed'
           };
           resultByStoreId.set(store.storeId, failedResult);
 
@@ -4383,7 +4405,7 @@ export class TrendyolGoListComponent {
   protected readonly directStoreStatusLabel = formatTrendyolGoDirectStoreStatusLabel;
 
   protected loadBatchWorkflows(): void {
-    if (!this.canDetail() || this.loadingBatchWorkflows()) return;
+    if (this.directMode() || !this.canDetail() || this.loadingBatchWorkflows()) return;
 
     this.loadingBatchWorkflows.set(true);
     this.service.getTrendyolGoWorkflowStatus(this.workflowHistoryPageSize, this.workflowHistoryPage() * this.workflowHistoryPageSize)

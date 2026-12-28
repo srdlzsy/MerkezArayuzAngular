@@ -29,6 +29,12 @@
         <strong>{{ loadingStatus() ? 'Kontrol ediliyor...' : connectionLabel() }}</strong>
       </div>
 
+      <button type="button" *ngIf="canViewManagement() && canAccessAllStores()"
+        class="secondary-button header-test-btn" (click)="branchConnectionsOpen.set(!branchConnectionsOpen())"
+        [attr.aria-expanded]="branchConnectionsOpen()" aria-controls="branch-connections">
+        <i class="fa-solid fa-network-wired" aria-hidden="true"></i>
+        <span>Şube Bağlantıları</span>
+      </button>
       <button
         *ngIf="canViewManagement()"
         type="button"
@@ -38,7 +44,7 @@
         [disabled]="busyAction() === 'connection' || !selectedStore()"
       >
         <i class="fa-solid fa-plug-circle-check"></i>
-        <span>{{ busyAction() === 'connection' ? 'Kontrol Ediliyor' : 'Bağlantı Kontrolü' }}</span>
+        <span>{{ busyAction() === 'connection' ? 'Kontrol Ediliyor' : 'Trendyol Bağlantısı' }}</span>
       </button>
 
       <button
@@ -56,6 +62,10 @@
       </button>
     </div>
   </header>
+
+  <app-trendyol-go-branch-connections id="branch-connections"
+    *ngIf="branchConnectionsOpen() && canViewManagement() && canAccessAllStores()"
+    (closed)="branchConnectionsOpen.set(false)" />
 
   <section
     class="branch-sync-global-alert"
@@ -109,7 +119,12 @@
     </ng-container>
   </div>
 
-  <div class="feedback" role="status" *ngIf="!storageEnabled()">
+  <div class="feedback" role="status" *ngIf="directMode()">
+    <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+    <span><strong>Doğrudan aktarım.</strong> Şube ve kasa ayarları sunucudan okunur. Sonucu görene kadar ekranı açık tutun.
+      Kalıcı takip, otomatik tekrar ve eksik ürün için otomatik katalog açma kapalıdır.</span>
+  </div>
+  <div class="feedback" role="status" *ngIf="!storageEnabled() && !directMode()">
     <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
     <span><strong>Dosya ayarları etkin:</strong> Mağaza ve eşleştirmeler sunucu yapılandırmasından alınır. Aktarım takibi ve kasa kuyruğu çalışmaya devam eder.</span>
   </div>
@@ -1235,6 +1250,7 @@
         <div class="price-stock-actions-group">
           <label
             class="field checkbox-label"
+            *ngIf="!directMode()"
             title="Trendyol Go kataloğunda bulunmayan ürünler otomatik katalog açma akışına alınır."
           >
             <input type="checkbox" formControlName="autoCreateMissingCatalog" />
@@ -2341,7 +2357,12 @@
   <!-- ======================================================================= -->
   <!-- TAB 4: WORKFLOWS & BATCH MONITOR                                        -->
   <!-- ======================================================================= -->
-  <section class="price-stock-workspace" *ngIf="activeView() === 'workflows'">
+  <section class="price-stock-workspace" *ngIf="activeView() === 'workflows' && directMode()">
+    <h3>İşlem Takibi</h3>
+    <p>Doğrudan modda işlem geçmişi tutulmaz. Gönderimin sonucunu aynı ekranda kontrol edin.</p>
+    <button type="button" class="secondary-button" *ngIf="directDispatchSession()" (click)="openDirectDispatchModal()">Son gönderimi göster</button>
+  </section>
+  <section class="price-stock-workspace" *ngIf="activeView() === 'workflows' && !directMode()">
     <div class="section-head is-compact-head">
       <div class="inline-head-meta">
         <h3>İşlem Takibi</h3>
@@ -2725,6 +2746,7 @@
         <button
           type="button"
           role="tab"
+          *ngIf="!directMode()"
           [class.is-active]="activeManagementTab() === 'pos-queue'"
           (click)="setManagementTab('pos-queue')"
         >
@@ -3761,7 +3783,7 @@
       <!-- =================================================================== -->
       <!-- ALT SEKME 6: ŞUBE KASA AKTARIM KUYRUĞU                              -->
       <!-- =================================================================== -->
-      <div class="mgmt-tab-panel" *ngIf="activeManagementTab() === 'pos-queue'">
+      <div class="mgmt-tab-panel" *ngIf="activeManagementTab() === 'pos-queue' && !directMode()">
         <section class="management-band mgmt-card">
           <div class="management-band-head mgmt-stores-head">
             <div class="mgmt-band-title">
@@ -4156,6 +4178,7 @@
             class="secondary-button compact-btn"
             (click)="loadBatchWorkflows()"
             [disabled]="loadingBatchWorkflows()"
+            *ngIf="!directMode()"
             title="Durumu şimdi yenile"
           >
             <i class="fa-solid fa-arrows-rotate" [class.is-spinning]="loadingBatchWorkflows()"></i>
