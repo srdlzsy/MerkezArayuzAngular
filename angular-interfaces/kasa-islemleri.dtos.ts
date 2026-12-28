@@ -177,6 +177,7 @@ export interface YeniKasaAnalizHttpRequest {
   cashRegisterNo?: string | null;
   cashierCode?: string | null;
   take?: number | null;
+  receiptNumber?: string | null;
   onlyProblematic?: boolean | null;
 }
 
@@ -211,6 +212,8 @@ export interface YeniKasaKasaOzetItemDto {
   cashTotal: number;
   creditCardTotal: number;
   giftCardTotal: number;
+  storeCardTotal: number;
+  onlineTotal: number;
   otherPaymentTotal: number;
   unknownPaymentTotal: number;
   nonCollectionPaymentTotal?: number;
@@ -237,6 +240,8 @@ export interface YeniKasaFisMutabakatItemDto {
   salePaymentDifference: number;
   saleLineDifference: number;
   status: string;
+  paymentSummary: string;
+  paymentMethodCount: number;
   issues: string[];
   receivedAt: string | null;
 }
@@ -267,6 +272,8 @@ export interface YeniKasaPaymentMethodItemDto {
   paymentLineCount: number;
   amount: number;
   isKnown: boolean;
+  collectionAmount: number;
+  receiptCount: number;
 }
 
 export interface YeniKasaSaglikOzetItemDto {
@@ -313,6 +320,7 @@ export interface YeniKasaFisDetayDto {
   saleRows: YeniKasaFisSatisSatiriDto[];
   productLines: YeniKasaFisUrunSatiriDto[];
   payments: YeniKasaFisOdemeSatiriDto[];
+  refunds?: { uuid: string; receiptNumber: string | null; receivedAt: string | null; amount: number }[];
 }
 
 export interface YeniKasaFisSatisSatiriDto {
@@ -326,6 +334,9 @@ export interface YeniKasaFisSatisSatiriDto {
   cashierCode: string;
   saleTotal: number;
   remainingAmount: number;
+  deviceSerialNo: string | null;
+  documentNo: string | null;
+  invoiceNo: string | null;
   marketId: string;
   status: string;
 }
@@ -334,6 +345,10 @@ export interface YeniKasaFisUrunSatiriDto {
   id: number;
   saleUuid: string;
   quantity: number;
+  inventoryName: string | null;
+  inventoryCode: string | null;
+  barcode: string | null;
+  unitPrice: number | null;
   totalPrice: number;
 }
 

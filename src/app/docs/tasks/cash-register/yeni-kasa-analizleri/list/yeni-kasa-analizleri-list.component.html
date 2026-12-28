@@ -2,18 +2,18 @@
   <article class="analysis-workspace">
     <header class="analysis-header">
       <div class="title-block">
-        <span class="section-kicker">Kasa Islemleri</span>
+        <span class="section-kicker">Kasa İşlemleri</span>
         <h2>{{ current.title }}</h2>
       </div>
 
       <form class="filters-grid" [formGroup]="filterForm" (ngSubmit)="loadRows()">
         <label class="field">
-          <span>Baslangic</span>
+          <span>Başlangıç</span>
           <input type="date" formControlName="startDate" />
         </label>
 
         <label class="field">
-          <span>Bitis</span>
+          <span>Bitiş</span>
           <input type="date" formControlName="endDate" />
         </label>
 
@@ -40,11 +40,16 @@
         </label>
 
         <label class="field">
+          <span>Fiş no / UUID</span>
+          <input type="text" formControlName="receiptNumber" maxlength="80" placeholder="Tam numara" autocomplete="off" />
+        </label>
+
+        <label class="field" *ngIf="showReceiptAction()">
           <span>Limit</span>
           <input type="number" formControlName="take" min="1" max="2000" inputmode="numeric" />
         </label>
 
-        <label class="toggle-field">
+        <label class="toggle-field" *ngIf="activeTab() === 'fis-mutabakat'">
           <input type="checkbox" formControlName="onlyProblematic" />
           <span>Sadece problemli</span>
         </label>
@@ -54,7 +59,7 @@
             Temizle
           </button>
           <button type="submit" class="task-action task-action-primary" [disabled]="isLoading()">
-            {{ isLoading() ? 'Yukleniyor...' : 'Listele' }}
+            {{ isLoading() ? 'Yükleniyor...' : 'Listele' }}
           </button>
         </div>
       </form>
@@ -80,78 +85,71 @@
           ></i>
           {{ tab.label }}
         </span>
-        <strong class="tab-count-badge">{{ getTabCount(tab.id) }}</strong>
+        <strong class="tab-count-badge" *ngIf="activeTab() === tab.id && lastLoadedAt()">{{ getTabCount(tab.id) }}</strong>
       </button>
     </nav>
 
-    <!-- Executive KPI Dashboard Cards -->
-    <section class="kpi-dashboard-grid" aria-label="Analiz dashboard ozeti">
-      <article class="kpi-card kpi-card-sales">
-        <div class="kpi-card-header">
-          <span class="kpi-title"><i class="fa-solid fa-chart-line"></i> Toplam Satış</span>
-          <span class="kpi-badge kpi-badge-blue">{{ sortedActiveRows().length }} Kayıt</span>
-        </div>
-        <strong class="kpi-main-val">{{ totalSale() | number:'1.2-2' }} <small>TL</small></strong>
-        <div class="kpi-footer">
-          <span>Sekme: <strong>{{ activeTabDefinition().label }}</strong></span>
-        </div>
-      </article>
-
-      <article class="kpi-card kpi-card-collection">
-        <div class="kpi-card-header">
-          <span class="kpi-title"><i class="fa-solid fa-wallet"></i> Toplam Ödeme</span>
-          <span class="kpi-badge kpi-badge-teal">Tahsilat</span>
-        </div>
-        <strong class="kpi-main-val">{{ totalPayment() | number:'1.2-2' }} <small>TL</small></strong>
-        <div class="kpi-footer">
-          <span>Kapsam: <strong>{{ scopeLabel() }}</strong></span>
-        </div>
-      </article>
-
-      <article class="kpi-card kpi-card-comparison" [class.kpi-card-warn]="totalDifference() !== 0">
-        <div class="kpi-card-header">
-          <span class="kpi-title"><i class="fa-solid fa-scale-balanced"></i> Net Fark / Uyuşmazlık</span>
-          <span *ngIf="totalDifference() !== 0" class="kpi-badge kpi-badge-amber">
-            <i class="fa-solid fa-triangle-exclamation"></i> Uyuşmazlık
-          </span>
-          <span *ngIf="totalDifference() === 0" class="kpi-badge kpi-badge-green">
-            <i class="fa-solid fa-check"></i> Sıfır Fark
-          </span>
-        </div>
-        <strong class="kpi-main-val" [class.text-danger]="totalDifference() !== 0">
-          {{ totalDifference() | number:'1.2-2' }} <small>TL</small>
-        </strong>
-        <div class="kpi-footer">
-          <span *ngIf="totalDifference() !== 0" class="text-danger">
-            Satış ve ödeme arasında fark var
-          </span>
-          <span *ngIf="totalDifference() === 0" class="text-success">
-            Satış ve ödeme satırları tam mutabık
-          </span>
-        </div>
-      </article>
-
-      <article class="kpi-card kpi-card-risk">
-        <div class="kpi-card-header">
-          <span class="kpi-title"><i class="fa-solid fa-shield-virus"></i> Problem & Risk Durumu</span>
-          <span *ngIf="problemCount() > 0" class="kpi-badge kpi-badge-red">
-            {{ problemCount() }} Problem
-          </span>
-          <span *ngIf="problemCount() === 0" class="kpi-badge kpi-badge-green">Temiz</span>
-        </div>
-        <strong class="kpi-main-val">
-          <span *ngIf="criticalCount() > 0" class="text-danger">{{ criticalCount() }} Kritik</span>
-          <span *ngIf="criticalCount() === 0 && warningCount() > 0" class="text-warn">{{ warningCount() }} Uyarı</span>
-          <span *ngIf="criticalCount() === 0 && warningCount() === 0" class="text-success">Sorunsuz</span>
-        </strong>
-        <div class="kpi-footer">
-          <span>Problemli Fiş Sayısı: <strong>{{ problemReceiptCount() }}</strong></span>
-        </div>
-      </article>
+    <section class="kpi-dashboard-grid" *ngIf="sortedActiveRows().length" aria-label="Rapor özeti">
+      @if (activeTab() === 'odeme-tipleri') {
+        <article class="kpi-card kpi-card-sales">
+          <span class="kpi-title">Ödeme satırı</span>
+          <strong class="kpi-main-val">{{ paymentLines() }}</strong>
+        </article>
+        <article class="kpi-card kpi-card-collection">
+          <span class="kpi-title">Tahsilat</span>
+          <strong class="kpi-main-val">{{ totalPayment() | number:'1.2-2' }} <small>TL</small></strong>
+        </article>
+        <article class="kpi-card kpi-card-difference">
+          <span class="kpi-title">Tahsilat dışı</span>
+          <strong class="kpi-main-val">{{ excludedAmount() | number:'1.2-2' }} <small>TL</small></strong>
+        </article>
+        <article class="kpi-card kpi-card-risk">
+          <span class="kpi-title">Eşleşmeyen yöntem</span>
+          <strong class="kpi-main-val">{{ problemCount() }}</strong>
+        </article>
+      } @else if (activeTab() === 'anomaliler') {
+        <article class="kpi-card kpi-card-sales">
+          <span class="kpi-title">Bulgu sayısı</span>
+          <strong class="kpi-main-val">{{ sortedActiveRows().length }}</strong>
+          <div class="kpi-footer">Bir fişte birden fazla bulgu olabilir.</div>
+        </article>
+        @for (level of severityCounts(); track level.name) {
+          <article class="kpi-card kpi-card-risk">
+            <span class="kpi-title">{{ level.name }} öncelik</span>
+            <strong class="kpi-main-val">{{ level.count }}</strong>
+          </article>
+        }
+      } @else {
+        <article class="kpi-card kpi-card-sales">
+          <span class="kpi-title">Satış</span>
+          <strong class="kpi-main-val">{{ totalSale() | number:'1.2-2' }} <small>TL</small></strong>
+          <div class="kpi-footer">{{ sortedActiveRows().length }} rapor satırı</div>
+        </article>
+        <article class="kpi-card kpi-card-collection">
+          <span class="kpi-title">Tahsilat</span>
+          <strong class="kpi-main-val">{{ totalPayment() | number:'1.2-2' }} <small>TL</small></strong>
+        </article>
+        <article class="kpi-card kpi-card-difference">
+          <span class="kpi-title">{{ activeTab() === 'saglik-ozeti' ? 'Mutlak fark toplamı' : 'Net fark' }}</span>
+          <strong class="kpi-main-val">{{ totalDifference() | number:'1.2-2' }} <small>TL</small></strong>
+          <div class="kpi-footer">{{ activeTab() === 'saglik-ozeti' ? 'Fiş farkları ayrı ayrı toplanır.' : 'Satış − tahsilat' }}</div>
+        </article>
+        <article class="kpi-card kpi-card-risk">
+          <span class="kpi-title">{{ activeTab() === 'fis-mutabakat' ? 'Kontrol edilecek fiş' : 'Kontrol edilecek satır' }}</span>
+          <strong class="kpi-main-val">{{ problemCount() }}</strong>
+        </article>
+      }
     </section>
 
+    @if (lastLoadedAt() && activeTab() === 'odeme-tipleri') {
+      <div class="table-context">Karma ödemeli fişler her ilgili yöntemde bir kez sayılır. Tahsilat dışı satırlar toplam ödemeye eklenmez.</div>
+    }
+    @if (showReceiptAction() && activeRows().length === applied()?.take) {
+      <div class="table-context">Liste sınırına ulaşıldı. Özet yalnız getirilen {{ activeRows().length }} satırı kapsar. Belirli bir fiş için tam numarasını veya UUID değerini girin.</div>
+    }
+
     <!-- Risk Çubuğu (Sağlık Özeti Sekmesinde) -->
-    <section class="risk-strip" *ngIf="activeTab() === 'saglik-ozeti'" aria-label="Risk ozeti">
+    <section class="risk-strip" *ngIf="activeTab() === 'saglik-ozeti' && sortedActiveRows().length" aria-label="Risk ozeti">
       <article class="risk-card risk-card-critical">
         <i class="fa-solid fa-radiation"></i>
         <div>
@@ -183,7 +181,7 @@
     </section>
 
     <!-- Dashboard Sıralama ve Hızlı Filtre Barı -->
-    <div class="dashboard-controls-bar">
+    <div class="dashboard-controls-bar" *ngIf="activeTab() !== 'odeme-tipleri'">
       <div class="sort-toolbar">
         <span class="sort-label"><i class="fa-solid fa-arrow-down-wide-short"></i> Sırala:</span>
         <button
@@ -261,11 +259,11 @@
         <span class="context-badge">{{ activeTabDefinition().label }}</span>
         <span class="context-badge">{{ scopeLabel() }}</span>
       </div>
-      <strong>{{ filterForm.getRawValue().startDate }} - {{ filterForm.getRawValue().endDate }}</strong>
+      <strong>{{ applied()?.startDate }} - {{ applied()?.endDate }}</strong>
     </div>
 
     <article class="state-card state-card-error" *ngIf="errorMessage() as currentError">
-      <h3>Liste yuklenemedi</h3>
+      <h3>Liste yüklenemedi</h3>
       <p>{{ currentError }}</p>
     </article>
 
@@ -317,7 +315,7 @@
     (click)="$event.stopPropagation()"
   >
     <article class="state-card state-card-error" *ngIf="receiptDetailError() as detailError">
-      <h3>Fis detayi acilamadi</h3>
+      <h3>Fiş detayi acilamadi</h3>
       <p>{{ detailError }}</p>
     </article>
 
@@ -327,21 +325,21 @@
     </article>
 
     <article class="state-card" *ngIf="receiptDetailLoading()">
-      <h3>Fis detayi yukleniyor</h3>
+      <h3>Fiş detayi yukleniyor</h3>
     </article>
 
     <section class="receipt-detail-panel" *ngIf="selectedReceiptDetail() as detail">
       <header class="receipt-detail-head">
         <div>
-          <span class="section-kicker">Fis Detay</span>
-          <h3 id="receipt-dialog-title">{{ detail.receiptNumber || detail.uuid || 'Fis' }}</h3>
+          <span class="section-kicker">Fiş Detay</span>
+          <h3 id="receipt-dialog-title">{{ detail.receiptNumber || detail.uuid || 'Fiş' }}</h3>
           <p>{{ detail.warehouseName }} ({{ detail.warehouseNo }}) / Kasa {{ detail.cashRegisterNo }} / {{ detail.cashierName || detail.cashierCode || '-' }}</p>
         </div>
         <div class="receipt-head-actions">
           <app-excel-export-button
             [exporting]="receiptDetailExporting()"
             [summary]="
-              detail.saleRows.length + detail.productLines.length + detail.payments.length + 1 + ' kayit'
+              detail.saleRows.length + detail.productLines.length + detail.payments.length + (detail.refunds?.length || 0) + 1 + ' kayit'
             "
             (exportRequested)="exportReceiptDetail(detail)"
           ></app-excel-export-button>
@@ -354,38 +352,55 @@
       <div class="receipt-summary-grid">
         <article>
           <span>Durum</span>
-          <strong>{{ detail.status }}</strong>
+          <strong>{{ labelOf(detail.status) }}</strong>
         </article>
         <article>
-          <span>Satis</span>
+          <span>Satış</span>
           <strong>{{ detail.saleTotal | number:'1.2-2' }} TL</strong>
         </article>
         <article>
-          <span>Urun Toplami</span>
+          <span>Ürün Toplamı</span>
           <strong>{{ detail.productLineTotal | number:'1.2-2' }} TL</strong>
         </article>
         <article>
-          <span>Odeme</span>
+          <span>Ödeme</span>
           <strong>{{ detail.paymentTotal | number:'1.2-2' }} TL</strong>
         </article>
         <article>
-          <span>Odeme Farki</span>
+          <span>Ödeme Farkı</span>
           <strong>{{ detail.salePaymentDifference | number:'1.2-2' }} TL</strong>
         </article>
         <article>
-          <span>Satir Farki</span>
+          <span>Satır Farkı</span>
           <strong>{{ detail.saleLineDifference | number:'1.2-2' }} TL</strong>
         </article>
       </div>
 
       <div class="issue-list" *ngIf="detail.issues.length">
-        <span *ngFor="let issue of detail.issues">{{ issue }}</span>
+        <span *ngFor="let issue of detail.issues">{{ labelOf(issue) }}</span>
       </div>
 
+      @if (detail.refunds?.length) {
+        <section class="detail-table-card">
+          <div class="detail-table-head"><strong>Bağlı iadeler</strong><span>İlk satış ve tahsilat tutarlarından düşülmedi.</span></div>
+          <div class="mini-table-wrap">
+            <table>
+              <thead><tr><th>İade fişi</th><th>İade tarihi</th><th class="align-right">Tutar</th></tr></thead>
+              <tbody>
+                <tr *ngFor="let refund of detail.refunds">
+                  <td>{{ refund.receiptNumber || refund.uuid }}</td>
+                  <td>{{ refund.receivedAt | date:'dd.MM.yyyy HH:mm' }}</td>
+                  <td class="align-right">{{ refund.amount | number:'1.2-2' }} TL</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
       <div class="detail-grid">
         <section class="detail-table-card">
           <div class="detail-table-head">
-            <strong>Satis Satirlari</strong>
+            <strong>Satış Satırları</strong>
             <span>{{ detail.saleRows.length }}</span>
           </div>
           <div class="mini-table-wrap">
@@ -393,19 +408,22 @@
               <thead>
                 <tr>
                   <th>Id</th>
-                  <th>Alinma</th>
-                  <th>Market</th>
+                  <th>Alınma</th>
+                  <th>Belge / Fatura</th><th>Cihaz</th>
                   <th class="align-right">Tutar</th>
+                  <th class="align-right">Shopigo kalan</th>
                   <th>Durum</th>
                 </tr>
               </thead>
               <tbody>
                 <tr *ngFor="let row of detail.saleRows">
                   <td>{{ row.id }}</td>
-                  <td>{{ row.receivedAt }}</td>
-                  <td>{{ row.marketId || row.warehouseCode }}</td>
+                  <td>{{ row.receivedAt | date:'dd.MM.yyyy HH:mm:ss' }}</td>
+                  <td>{{ row.documentNo || '—' }} / {{ row.invoiceNo || '—' }}</td>
+                  <td>{{ row.deviceSerialNo || '—' }}</td>
                   <td class="align-right">{{ row.saleTotal | number:'1.2-2' }}</td>
-                  <td>{{ row.status }}</td>
+                  <td class="align-right">{{ row.remainingAmount | number:'1.2-2' }}</td>
+                  <td>{{ row.status === '4' ? 'Tamamlandı' : row.status }}</td>
                 </tr>
               </tbody>
             </table>
@@ -414,22 +432,26 @@
 
         <section class="detail-table-card">
           <div class="detail-table-head">
-            <strong>Urun Satirlari</strong>
+            <strong>Ürün Satırları</strong>
             <span>{{ detail.productLines.length }}</span>
           </div>
           <div class="mini-table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Id</th>
+                  <th>Ürün / Stok kodu</th>
+                  <th>Barkod</th>
+                  <th class="align-right">Birim fiyat</th>
                   <th class="align-right">Miktar</th>
                   <th class="align-right">Toplam</th>
                 </tr>
               </thead>
               <tbody>
                 <tr *ngFor="let row of detail.productLines">
-                  <td>{{ row.id }}</td>
-                  <td class="align-right">{{ row.quantity | number:'1.2-2' }}</td>
+                  <td>{{ row.inventoryName || '—' }}<br><small>{{ row.inventoryCode || '—' }}</small></td>
+                  <td>{{ row.barcode || '—' }}</td>
+                  <td class="align-right">{{ (row.unitPrice | number:'1.2-2') ?? '—' }}</td>
+                  <td class="align-right">{{ row.quantity | number:'1.0-3' }}</td>
                   <td class="align-right">{{ row.totalPrice | number:'1.2-2' }}</td>
                 </tr>
               </tbody>
@@ -439,15 +461,15 @@
 
         <section class="detail-table-card">
           <div class="detail-table-head">
-            <strong>Odeme Satirlari</strong>
+            <strong>Ödeme Satırları</strong>
             <span>{{ detail.payments.length }}</span>
           </div>
           <div class="mini-table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Odeme</th>
-                  <th>Kategori</th>
+                  <th>Ödeme</th>
+                  <th>Yöntem ID / Kod</th><th>Kategori</th>
                   <th class="align-right">Tutar</th>
                   <th>Toplam</th>
                 </tr>
@@ -455,9 +477,10 @@
               <tbody>
                 <tr *ngFor="let row of detail.payments">
                   <td>{{ row.paymentMethodName || row.paymentMethodCode }}</td>
-                  <td>{{ row.category }}</td>
+                  <td>{{ row.paymentMethodId ?? '—' }} / {{ row.paymentMethodCode }}</td>
+                  <td>{{ labelOf(row.category) }}</td>
                   <td class="align-right">{{ row.amount | number:'1.2-2' }}</td>
-                  <td>{{ row.isIncludedInTotals ? 'Dahil' : 'Haric' }}</td>
+                  <td>{{ row.isIncludedInTotals ? 'Dahil' : 'Hariç' }}</td>
                 </tr>
               </tbody>
             </table>

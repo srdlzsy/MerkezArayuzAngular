@@ -74,13 +74,7 @@
 
 .filters-grid {
   display: grid;
-  grid-template-columns:
-    repeat(2, minmax(128px, 0.8fr))
-    minmax(96px, 0.55fr)
-    repeat(2, minmax(96px, 0.6fr))
-    minmax(86px, 0.45fr)
-    minmax(136px, auto)
-    minmax(160px, auto);
+  grid-template-columns: repeat(auto-fit, minmax(144px, 1fr));
   gap: 0.42rem;
   align-items: end;
 }
@@ -463,8 +457,12 @@
 
 .detail-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.8fr) minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.52rem;
+}
+
+.detail-grid > .detail-table-card:first-child {
+  grid-column: 1 / -1;
 }
 
 .detail-table-card {
@@ -491,15 +489,14 @@
 }
 
 .mini-table-wrap {
-  max-height: 260px;
-  overflow-y: auto;
-  overflow-x: hidden;
+  max-height: 320px;
+  overflow: auto;
 }
 
 .mini-table-wrap table {
   width: 100%;
-  min-width: 0;
-  table-layout: fixed;
+  min-width: 480px;
+  table-layout: auto;
   border-collapse: collapse;
 }
 
@@ -512,6 +509,11 @@
   text-align: left;
   overflow-wrap: anywhere;
   white-space: normal;
+}
+
+.mini-table-wrap .align-right {
+  text-align: right;
+  white-space: nowrap;
 }
 
 .mini-table-wrap th {

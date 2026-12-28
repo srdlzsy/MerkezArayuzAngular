@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Observable, finalize } from 'rxjs';
+import { Observable, Subscription, finalize } from 'rxjs';
 import type {
   YeniKasaAnalizHttpRequest,
   YeniKasaAnomalyItemDto,
@@ -131,14 +131,14 @@ const SAGLIK_OZETI_COLUMNS: readonly ApiListTableColumn<YeniKasaSaglikOzetItemDt
   { key: 'businessDate', label: 'Tarih', resolveValue: (row) => formatDateOnly(row.businessDate) },
   { key: 'warehouseName', label: 'Depo', resolveValue: (row) => buildWarehouseLabel(row) },
   { key: 'cashRegisterNo', label: 'Kasa' },
-  { key: 'receiptCount', label: 'Fis' },
-  { key: 'problemReceiptCount', label: 'Problemli Fis' },
+  { key: 'receiptCount', label: 'Fiş' },
+  { key: 'problemReceiptCount', label: 'Problemli Fiş' },
   { key: 'criticalProblemCount', label: 'Kritik' },
-  { key: 'saleTotal', label: 'Satis', resolveValue: (row) => formatNumber(row.saleTotal) },
-  { key: 'paymentTotal', label: 'Odeme', resolveValue: (row) => formatNumber(row.paymentTotal) },
+  { key: 'saleTotal', label: 'Satış', resolveValue: (row) => formatNumber(row.saleTotal) },
+  { key: 'paymentTotal', label: 'Ödeme', resolveValue: (row) => formatNumber(row.paymentTotal) },
   { key: 'differenceTotal', label: 'Fark', resolveValue: (row) => formatNumber(row.differenceTotal) },
-  { key: 'topIssues', label: 'Baskin Sorunlar', resolveValue: (row) => row.topIssues?.join(', ') || '-' },
-  { key: 'lastSaleAt', label: 'Son Satis', resolveValue: (row) => formatDateTime(row.lastSaleAt) }
+  { key: 'topIssues', label: 'Öne çıkan sorunlar', resolveValue: (row) => row.topIssues?.map(labelOf).join(', ') || '-' },
+  { key: 'lastSaleAt', label: 'Son Satış', resolveValue: (row) => formatDateTime(row.lastSaleAt) }
 ];
 
 const CIRO_OZETI_COLUMNS: readonly ApiListTableColumn<YeniKasaCiroOzetItemDto>[] = [
@@ -147,31 +147,34 @@ const CIRO_OZETI_COLUMNS: readonly ApiListTableColumn<YeniKasaCiroOzetItemDto>[]
   { key: 'cashRegisterNo', label: 'Kasa' },
   { key: 'cashierCode', label: 'Kasiyer Kodu' },
   { key: 'cashierName', label: 'Kasiyer' },
-  { key: 'receiptCount', label: 'Fis' },
-  { key: 'saleRowCount', label: 'Satis Satiri' },
-  { key: 'productLineCount', label: 'Urun Satiri' },
-  { key: 'productQuantity', label: 'Miktar', resolveValue: (row) => formatNumber(row.productQuantity) },
-  { key: 'saleTotal', label: 'Satis', resolveValue: (row) => formatNumber(row.saleTotal) },
-  { key: 'paymentTotal', label: 'Odeme', resolveValue: (row) => formatNumber(row.paymentTotal) },
+  { key: 'receiptCount', label: 'Fiş' },
+  { key: 'saleRowCount', label: 'Satış Satırı' },
+  { key: 'productLineCount', label: 'Ürün Satırı' },
+  { key: 'productQuantity', label: 'Miktar', resolveValue: (row) => formatNumber(row.productQuantity, 3) },
+  { key: 'saleTotal', label: 'Satış', resolveValue: (row) => formatNumber(row.saleTotal) },
+  { key: 'paymentTotal', label: 'Ödeme', resolveValue: (row) => formatNumber(row.paymentTotal) },
   { key: 'difference', label: 'Fark', resolveValue: (row) => formatNumber(row.difference) },
-  { key: 'lastSaleAt', label: 'Son Satis', resolveValue: (row) => formatDateTime(row.lastSaleAt) }
+  { key: 'lastSaleAt', label: 'Son Satış', resolveValue: (row) => formatDateTime(row.lastSaleAt) }
 ];
 
 const KASA_OZETI_COLUMNS: readonly ApiListTableColumn<YeniKasaKasaOzetItemDto>[] = [
   { key: 'businessDate', label: 'Tarih', resolveValue: (row) => formatDateOnly(row.businessDate) },
   { key: 'warehouseName', label: 'Depo', resolveValue: (row) => buildWarehouseLabel(row) },
   { key: 'cashRegisterNo', label: 'Kasa' },
-  { key: 'receiptCount', label: 'Fis' },
+  { key: 'receiptCount', label: 'Fiş' },
   { key: 'cashierCount', label: 'Kasiyer' },
-  { key: 'saleTotal', label: 'Satis', resolveValue: (row) => formatNumber(row.saleTotal) },
-  { key: 'paymentTotal', label: 'Odeme', resolveValue: (row) => formatNumber(row.paymentTotal) },
+  { key: 'saleTotal', label: 'Satış', resolveValue: (row) => formatNumber(row.saleTotal) },
+  { key: 'paymentTotal', label: 'Ödeme', resolveValue: (row) => formatNumber(row.paymentTotal) },
   { key: 'cashTotal', label: 'Nakit', resolveValue: (row) => formatNumber(row.cashTotal) },
   { key: 'creditCardTotal', label: 'Kart', resolveValue: (row) => formatNumber(row.creditCardTotal) },
-  { key: 'giftCardTotal', label: 'Yemek/Gift', resolveValue: (row) => formatNumber(row.giftCardTotal) },
-  { key: 'nonCollectionPaymentTotal', label: 'Tahsilat Disi', resolveValue: (row) => formatNumber(row.nonCollectionPaymentTotal ?? 0) },
+  { key: 'giftCardTotal', label: 'Yemek / hediye', resolveValue: (row) => formatNumber(row.giftCardTotal) },
+  { key: 'onlineTotal', label: 'Online / harici', resolveValue: (row) => formatNumber(row.onlineTotal) },
+  { key: 'storeCardTotal', label: 'Furpa kart', resolveValue: (row) => formatNumber(row.storeCardTotal) },
+  { key: 'otherPaymentTotal', label: 'Diğer', resolveValue: (row) => formatNumber(row.otherPaymentTotal) },
+  { key: 'nonCollectionPaymentTotal', label: 'Tahsilat dışı', resolveValue: (row) => formatNumber(row.nonCollectionPaymentTotal ?? 0) },
   { key: 'unknownPaymentTotal', label: 'Bilinmeyen', resolveValue: (row) => formatNumber(row.unknownPaymentTotal) },
   { key: 'difference', label: 'Fark', resolveValue: (row) => formatNumber(row.difference) },
-  { key: 'lastSaleAt', label: 'Son Satis', resolveValue: (row) => formatDateTime(row.lastSaleAt) }
+  { key: 'lastSaleAt', label: 'Son Satış', resolveValue: (row) => formatDateTime(row.lastSaleAt) }
 ];
 
 const FIS_MUTABAKAT_COLUMNS: readonly ApiListTableColumn<YeniKasaFisMutabakatItemDto>[] = [
@@ -179,52 +182,68 @@ const FIS_MUTABAKAT_COLUMNS: readonly ApiListTableColumn<YeniKasaFisMutabakatIte
   { key: 'warehouseName', label: 'Depo', resolveValue: (row) => buildWarehouseLabel(row) },
   { key: 'cashRegisterNo', label: 'Kasa' },
   { key: 'cashierCode', label: 'Kasiyer' },
-  { key: 'receiptNumber', label: 'Fis No' },
-  { key: 'uuid', label: 'Uuid' },
-  { key: 'status', label: 'Durum', type: 'status' },
-  { key: 'saleTotal', label: 'Satis', resolveValue: (row) => formatNumber(row.saleTotal) },
-  { key: 'productLineTotal', label: 'Urun Toplami', resolveValue: (row) => formatNumber(row.productLineTotal) },
-  { key: 'paymentTotal', label: 'Odeme', resolveValue: (row) => formatNumber(row.paymentTotal) },
-  { key: 'salePaymentDifference', label: 'Odeme Farki', resolveValue: (row) => formatNumber(row.salePaymentDifference) },
-  { key: 'saleLineDifference', label: 'Satir Farki', resolveValue: (row) => formatNumber(row.saleLineDifference) },
-  { key: 'issues', label: 'Sorunlar', resolveValue: (row) => row.issues?.join(', ') || '-' },
-  { key: 'receivedAt', label: 'Alinma', resolveValue: (row) => formatDateTime(row.receivedAt) }
+  { key: 'receiptNumber', label: 'Fiş No' },
+  { key: 'paymentSummary', label: 'Ödeme dağılımı' },
+  { key: 'paymentMethodCount', label: 'Yöntem sayısı' },
+  { key: 'uuid', label: 'UUID' },
+  { key: 'status', label: 'Durum', type: 'status', resolveValue: (row) => labelOf(row.status) },
+  { key: 'saleTotal', label: 'Satış', resolveValue: (row) => formatNumber(row.saleTotal) },
+  { key: 'productLineTotal', label: 'Ürün Toplamı', resolveValue: (row) => formatNumber(row.productLineTotal) },
+  { key: 'paymentTotal', label: 'Ödeme', resolveValue: (row) => formatNumber(row.paymentTotal) },
+  { key: 'salePaymentDifference', label: 'Ödeme Farkı', resolveValue: (row) => formatNumber(row.salePaymentDifference) },
+  { key: 'saleLineDifference', label: 'Satır Farkı', resolveValue: (row) => formatNumber(row.saleLineDifference) },
+  { key: 'issues', label: 'Sorunlar', resolveValue: (row) => row.issues?.map(labelOf).join(', ') || '-' },
+  { key: 'receivedAt', label: 'Alınma', resolveValue: (row) => formatDateTime(row.receivedAt) }
 ];
 
 const ANOMALI_COLUMNS: readonly ApiListTableColumn<YeniKasaAnomalyItemDto>[] = [
-  { key: 'severity', label: 'Seviye', type: 'status' },
-  { key: 'type', label: 'Tip' },
+  { key: 'severity', label: 'Seviye', type: 'status', resolveValue: (row) => labelOf(row.severity) },
+  { key: 'type', label: 'Tip', resolveValue: (row) => labelOf(row.type) },
   { key: 'businessDate', label: 'Tarih', resolveValue: (row) => formatDateOnly(row.businessDate) },
   { key: 'warehouseName', label: 'Depo', resolveValue: (row) => buildWarehouseLabel(row) },
   { key: 'cashRegisterNo', label: 'Kasa' },
   { key: 'cashierCode', label: 'Kasiyer' },
-  { key: 'receiptNumber', label: 'Fis No' },
-  { key: 'saleTotal', label: 'Satis', resolveValue: (row) => formatNumber(row.saleTotal) },
-  { key: 'paymentTotal', label: 'Odeme', resolveValue: (row) => formatNumber(row.paymentTotal) },
+  { key: 'receiptNumber', label: 'Fiş No' },
+  { key: 'saleTotal', label: 'Satış', resolveValue: (row) => formatNumber(row.saleTotal) },
+  { key: 'paymentTotal', label: 'Ödeme', resolveValue: (row) => formatNumber(row.paymentTotal) },
   { key: 'difference', label: 'Fark', resolveValue: (row) => formatNumber(row.difference) },
-  { key: 'description', label: 'Aciklama' }
+  { key: 'description', label: 'Açıklama' }
 ];
 
 const ODEME_TIPI_COLUMNS: readonly ApiListTableColumn<YeniKasaPaymentMethodItemDto>[] = [
   { key: 'paymentMethodCode', label: 'Kod' },
-  { key: 'paymentMethodName', label: 'Odeme Tipi' },
-  { key: 'category', label: 'Kategori', type: 'status' },
-  { key: 'paymentMethodId', label: 'Method Id' },
-  { key: 'pavoMediator', label: 'Pavo Mediator' },
-  { key: 'pavoType', label: 'Pavo Type' },
-  { key: 'paymentLineCount', label: 'Satir' },
-  { key: 'amount', label: 'Tutar', resolveValue: (row) => formatNumber(row.amount) },
-  { key: 'isKnown', label: 'Eslesme', resolveValue: (row) => (row.isKnown ? 'Biliniyor' : 'Bilinmiyor') }
+  { key: 'paymentMethodName', label: 'Ödeme Tipi' },
+  { key: 'category', label: 'Kategori', type: 'status', resolveValue: (row) => labelOf(row.category) },
+  { key: 'paymentMethodId', label: 'Yöntem ID' },
+  { key: 'pavoMediator', label: 'Pavo aracı kodu' },
+  { key: 'pavoType', label: 'Pavo tipi' },
+  { key: 'paymentLineCount', label: 'Satır' },
+  { key: 'receiptCount', label: 'Fiş sayısı' },
+  { key: 'collectionAmount', label: 'Tahsilat', resolveValue: (row) => formatNumber(row.collectionAmount) },
+  { key: 'amount', label: 'Satır tutarı', resolveValue: (row) => formatNumber(row.amount) },
+  { key: 'isKnown', label: 'Eşleşme', resolveValue: (row) => (row.isKnown ? 'Biliniyor' : 'Bilinmiyor') }
 ];
+
+const labels: Record<string, string> = {
+  Cash: 'Nakit', CreditCard: 'Banka / kredi kartı', GiftCard: 'Yemek / hediye kartı',
+  Online: 'Online / harici', StoreCard: 'Furpa kart', None: 'Tahsilat dışı', Other: 'Diğer',
+  Unknown: 'Tanımsız', MissingUuid: 'Fiş UUID eksik', MissingWarehouseMapping: 'Depo eşleşmedi',
+  EmptyCashRegisterNo: 'Kasa no eksik', MissingCashier: 'Kasiyer eksik', DuplicateSaleRow: 'Tekrarlı satış',
+  DuplicateReceiptNumber: 'Tekrarlı fiş no', MissingSaleItems: 'Ürün satırı yok', MissingPayment: 'Ödeme yok',
+  MissingPaymentAmount: 'Eksik tahsilat', OverPaymentAmount: 'Fazla tahsilat',
+  SaleLineTotalMismatch: 'Ürün tutarı farklı', UnknownPaymentMethod: 'Ödeme yöntemi eşleşmedi',
+  High: 'Yüksek', Medium: 'Orta', Low: 'Düşük', OK: 'Uyumlu', Problem: 'Kontrol edin'
+};
+const labelOf = (key: string) => labels[key] ?? key;
 
 function getRiskLabel(riskLevel: string | null | undefined): string {
   switch (riskLevel) {
     case 'Critical':
       return 'Kritik';
     case 'Warning':
-      return 'Uyari';
+      return 'Uyarı';
     case 'Healthy':
-      return 'Saglikli';
+      return 'Sağlıklı';
     default:
       return riskLevel?.trim() || '-';
   }
@@ -243,23 +262,23 @@ export class YeniKasaAnalizleriListComponent {
   protected readonly tabs: readonly TabDefinition[] = [
     {
       id: 'saglik-ozeti',
-      label: 'Saglik',
+      label: 'Sağlık',
       summary: 'Sube ve kasa bazinda risk, problemli fis ve baskin sorun ozeti'
     },
     {
       id: 'ciro-ozeti',
-      label: 'Ciro Ozeti',
+      label: 'Ciro Özeti',
       summary: 'Sube, kasa ve kasiyer bazli satis/odeme mutabakati'
     },
     {
       id: 'kasa-ozeti',
-      label: 'Kasa Ozeti',
+      label: 'Kasa Özeti',
       summary: 'Kasa bazli nakit, kart, yemek/gift ve bilinmeyen odeme toplamlari'
     },
     {
       id: 'fis-mutabakat',
-      label: 'Fis Mutabakat',
-      summary: 'Fis header, urun satiri ve odeme toplami karsilastirmasi'
+      label: 'Fiş Mutabakat',
+      summary: 'Fiş header, urun satiri ve odeme toplami karsilastirmasi'
     },
     {
       id: 'anomaliler',
@@ -268,7 +287,7 @@ export class YeniKasaAnalizleriListComponent {
     },
     {
       id: 'odeme-tipleri',
-      label: 'Odeme Tipleri',
+      label: 'Ödeme Tipleri',
       summary: 'Shopigo odeme kodu ve payment_methods eslesmeleri'
     }
   ];
@@ -284,6 +303,7 @@ export class YeniKasaAnalizleriListComponent {
     }),
     warehouseNo: new FormControl<number | null>(null),
     cashRegisterNo: new FormControl<string>('', { nonNullable: true }),
+    receiptNumber: new FormControl('', { nonNullable: true }),
     cashierCode: new FormControl<string>('', { nonNullable: true }),
     take: new FormControl<number>(500, {
       nonNullable: true,
@@ -308,6 +328,10 @@ export class YeniKasaAnalizleriListComponent {
   protected readonly receiptDetailExporting = signal(false);
   protected readonly excelExportErrorMessage = signal<string | null>(null);
 
+  protected readonly labelOf = labelOf;
+  protected readonly applied = signal<YeniKasaAnalizHttpRequest | null>(null);
+  private rowsSubscription?: Subscription;
+
   protected readonly activeRows = computed(() => this.rowsByTab()[this.activeTab()]);
   protected readonly activeColumns = computed<readonly ApiListTableColumn<YeniKasaAnalizRow>[]>(() => {
     switch (this.activeTab()) {
@@ -329,36 +353,35 @@ export class YeniKasaAnalizleriListComponent {
   protected readonly activeTabDefinition = computed(
     () => this.tabs.find((tab) => tab.id === this.activeTab()) ?? this.tabs[0]
   );
-  protected readonly totalSale = computed(() =>
-    this.activeRows().reduce((total, row) => total + this.toSafeNumber(this.readRowNumber(row, 'saleTotal')), 0)
-  );
-  protected readonly totalPayment = computed(() =>
-    this.activeRows().reduce((total, row) => total + this.toSafeNumber(this.readRowNumber(row, 'paymentTotal')), 0)
-  );
+  private sumColumn(...keys: string[]): number {
+    return this.sortedActiveRows().reduce((sum, row) =>
+      sum + Math.round(this.toSafeNumber(this.readFirstRowNumber(row, keys)) * 100), 0) / 100;
+  }
+
+  protected readonly totalSale = computed(() => this.sumColumn('saleTotal'));
+  protected readonly totalPayment = computed(() => this.sumColumn('collectionAmount', 'paymentTotal'));
+  protected readonly excludedAmount = computed(() => this.sumColumn('amount') - this.totalPayment());
   protected readonly totalDifference = computed(() =>
-    this.activeRows().reduce(
-      (total, row) =>
-        total +
-        this.toSafeNumber(
-          this.readFirstRowNumber(row, ['difference', 'differenceTotal'])
-        ),
-      0
-    )
+    this.sumColumn('difference', 'differenceTotal', 'salePaymentDifference')
   );
+  protected readonly paymentLines = computed(() => this.sumColumn('paymentLineCount'));
   protected readonly problemCount = computed(() =>
-    this.activeRows().filter((row) => this.isProblemRow(row)).length
+    this.sortedActiveRows().filter((row) => this.isProblemRow(row)).length
   );
+  protected readonly severityCounts = computed(() => ['High', 'Medium', 'Low'].map(key => ({
+    name: labelOf(key), count: this.sortedActiveRows().filter(row => this.readRowText(row, 'severity') === key).length
+  })));
   protected readonly criticalCount = computed(
-    () => this.activeRows().filter((row) => this.readRowText(row, 'riskLevel') === 'Critical').length
+    () => this.sortedActiveRows().filter((row) => this.readRowText(row, 'riskLevel') === 'Critical').length
   );
   protected readonly warningCount = computed(
-    () => this.activeRows().filter((row) => this.readRowText(row, 'riskLevel') === 'Warning').length
+    () => this.sortedActiveRows().filter((row) => this.readRowText(row, 'riskLevel') === 'Warning').length
   );
   protected readonly healthyCount = computed(
-    () => this.activeRows().filter((row) => this.readRowText(row, 'riskLevel') === 'Healthy').length
+    () => this.sortedActiveRows().filter((row) => this.readRowText(row, 'riskLevel') === 'Healthy').length
   );
   protected readonly problemReceiptCount = computed(() =>
-    this.activeRows().reduce(
+    this.sortedActiveRows().reduce(
       (total, row) => total + this.toSafeNumber(this.readRowNumber(row, 'problemReceiptCount')),
       0
     )
@@ -382,7 +405,7 @@ export class YeniKasaAnalizleriListComponent {
             this.readFirstRowNumber(row, ['difference', 'differenceTotal', 'salePaymentDifference'])
           )
         );
-        return diff > 0.009;
+        return diff >= 0.01 || Math.abs(this.readRowNumber(row, 'saleLineDifference') ?? 0) >= 0.01;
       });
     }
 
@@ -459,13 +482,13 @@ export class YeniKasaAnalizleriListComponent {
       return formatCurrentWarehouseLabel(this.authService.currentUser());
     }
 
-    const warehouseNo = this.toOptionalNumber(this.filterForm.controls.warehouseNo.value);
+    const warehouseNo = this.applied()?.warehouseNo;
 
     if (warehouseNo) {
       return `Depo ${warehouseNo}`;
     }
 
-    return 'Tum Depolar';
+    return 'Tüm Depolar';
   });
 
   constructor() {
@@ -478,13 +501,14 @@ export class YeniKasaAnalizleriListComponent {
     }
 
     this.activeTab.set(tab);
-
-    if (!this.rowsByTab()[tab].length && !this.isLoading()) {
-      this.loadRows();
-    }
+    this.filterOnlyDifference.set(false);
+    this.loadRows();
   }
 
   protected loadRows(): void {
+    this.rowsSubscription?.unsubscribe();
+    this.lastLoadedAt.set(null);
+    this.rowsByTab.set({ ...EMPTY_ROWS_BY_TAB });
     const request = this.buildRequest();
 
     if (!request) {
@@ -496,7 +520,8 @@ export class YeniKasaAnalizleriListComponent {
     this.isLoading.set(true);
     this.errorMessage.set(null);
 
-    this.fetchRows(activeTab, request)
+    this.applied.set(request);
+    this.rowsSubscription = this.fetchRows(activeTab, request)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.isLoading.set(false))
@@ -528,7 +553,7 @@ export class YeniKasaAnalizleriListComponent {
     this.selectedReceiptDetail.set(null);
 
     if (!request) {
-      this.receiptDetailError.set('Fis detayi icin uuid veya tarih/depo/kasa/fis no bilgisi bulunamadi.');
+      this.receiptDetailError.set('Fiş detayi icin uuid veya tarih/depo/kasa/fis no bilgisi bulunamadi.');
       return;
     }
 
@@ -548,7 +573,7 @@ export class YeniKasaAnalizleriListComponent {
         error: (error: unknown) => {
           this.selectedReceiptDetail.set(null);
           this.receiptDetailError.set(
-            this.getErrorMessage(error, 'Fis detayi getirilemedi.')
+            this.getErrorMessage(error, 'Fiş detayi getirilemedi.')
           );
         }
       });
@@ -565,6 +590,7 @@ export class YeniKasaAnalizleriListComponent {
   }
 
   protected clearFilters(): void {
+    this.filterOnlyDifference.set(false);
     this.filterForm.reset({
       startDate: this.getRelativeDate(0),
       endDate: this.getRelativeDate(0),
@@ -572,6 +598,7 @@ export class YeniKasaAnalizleriListComponent {
       cashRegisterNo: '',
       cashierCode: '',
       take: 500,
+      receiptNumber: '',
       onlyProblematic: false
     });
     this.rowsByTab.set({ ...EMPTY_ROWS_BY_TAB });
@@ -585,20 +612,20 @@ export class YeniKasaAnalizleriListComponent {
   protected getSearchPlaceholder(): string {
     switch (this.activeTab()) {
       case 'odeme-tipleri':
-        return 'Odeme kodu, ad veya kategori ara';
+        return 'Ödeme kodu, ad veya kategori ara';
       case 'saglik-ozeti':
         return 'Risk, depo, kasa veya sorun ara';
       case 'anomaliler':
         return 'Seviye, tip, fis, depo veya aciklama ara';
       case 'fis-mutabakat':
-        return 'Fis no, uuid, sorun, kasa veya kasiyer ara';
+        return 'Fiş no, uuid, sorun, kasa veya kasiyer ara';
       default:
         return 'Tarih, depo, kasa, kasiyer veya tutar ara';
     }
   }
 
   protected getExportFileName(): string {
-    const formValue = this.filterForm.getRawValue();
+    const formValue = this.applied() ?? this.filterForm.getRawValue();
 
     return [
       'Yeni Kasa',
@@ -609,40 +636,54 @@ export class YeniKasaAnalizleriListComponent {
   }
 
   protected exportReceiptDetail(detail: YeniKasaFisDetayDto): Promise<void> {
-    const receiptLabel = detail.receiptNumber || detail.uuid || 'Fis';
+    const receiptLabel = detail.receiptNumber || detail.uuid || 'Fiş';
 
-    return this.exportDetailWorkbook(`Yeni Kasa Fis Detay ${receiptLabel}`, [
+    return this.exportDetailWorkbook(`Yeni Kasa Fiş Detay ${receiptLabel}`, [
       {
         sheetName: 'Ozet',
         rows: [detail],
         columns: this.getReceiptSummaryExportColumns()
       },
       {
-        sheetName: 'Satis Satirlari',
+        sheetName: 'Satış Satırları',
         rows: detail.saleRows ?? [],
         columns: this.getSaleRowExportColumns()
       },
       {
-        sheetName: 'Urun Satirlari',
+        sheetName: 'Ürün Satırları',
         rows: detail.productLines ?? [],
         columns: this.getProductLineExportColumns()
       },
       {
-        sheetName: 'Odeme Satirlari',
+        sheetName: 'Ödeme Satırları',
         rows: detail.payments ?? [],
         columns: this.getPaymentExportColumns()
+      },
+      {
+        sheetName: 'İadeler',
+        rows: detail.refunds ?? [],
+        columns: [
+          { label: 'Fiş no', value: 'receiptNumber' },
+          { label: 'UUID', value: 'uuid' },
+          { label: 'İade tarihi', value: 'receivedAt', type: 'datetime' },
+          { label: 'İade tutarı', value: 'amount', type: 'currency' }
+        ] as ExcelExportColumn<NonNullable<YeniKasaFisDetayDto['refunds']>[number]>[]
       }
     ]);
   }
 
   private buildRequest(): YeniKasaAnalizHttpRequest | null {
-    if (this.filterForm.invalid) {
-      this.filterForm.markAllAsTouched();
-      this.errorMessage.set('Baslangic/bitis tarihi zorunlu; take degeri 1 ile 2000 arasinda olmalidir.');
+    const formValue = this.filterForm.getRawValue();
+    if (formValue.startDate > formValue.endDate) {
+      this.errorMessage.set('Başlangıç tarihi bitiş tarihinden sonra olamaz.');
       return null;
     }
-
-    const formValue = this.filterForm.getRawValue();
+    if (!formValue.startDate || !formValue.endDate ||
+        (this.showReceiptAction() && this.filterForm.controls.take.invalid)) {
+      this.filterForm.markAllAsTouched();
+      this.errorMessage.set('Tarihleri seçin ve 1 ile 2000 arasında bir limit girin.');
+      return null;
+    }
 
     return {
       startDate: formValue.startDate.trim(),
@@ -652,8 +693,9 @@ export class YeniKasaAnalizleriListComponent {
         : undefined,
       cashRegisterNo: formValue.cashRegisterNo.trim() || null,
       cashierCode: formValue.cashierCode.trim() || null,
-      take: this.toOptionalNumber(formValue.take) ?? 500,
-      onlyProblematic: formValue.onlyProblematic
+      receiptNumber: formValue.receiptNumber.trim() || null,
+      take: this.showReceiptAction() ? this.toOptionalNumber(formValue.take) ?? 500 : undefined,
+      onlyProblematic: this.activeTab() === 'fis-mutabakat' && formValue.onlyProblematic
     };
   }
 
@@ -689,6 +731,7 @@ export class YeniKasaAnalizleriListComponent {
     const problemReceiptCount = this.toSafeNumber(this.readRowNumber(row, 'problemReceiptCount'));
 
     return (
+      ('isKnown' in row && !row.isKnown) ||
       status.includes('problem') ||
       !!severity ||
       riskLevel === 'Warning' ||
@@ -826,7 +869,7 @@ export class YeniKasaAnalizleriListComponent {
 
   private getReceiptSummaryExportColumns(): readonly ExcelExportColumn<YeniKasaFisDetayDto>[] {
     return [
-      { label: 'Fis No', value: 'receiptNumber' },
+      { label: 'Fiş No', value: 'receiptNumber' },
       { label: 'Uuid', value: 'uuid' },
       { label: 'Depo No', value: 'warehouseNo', type: 'number' },
       { label: 'Depo', value: 'warehouseName' },
@@ -834,21 +877,25 @@ export class YeniKasaAnalizleriListComponent {
       { label: 'Kasiyer Kodu', value: 'cashierCode' },
       { label: 'Kasiyer', value: 'cashierName' },
       { label: 'Durum', value: 'status' },
-      { label: 'Satis', value: 'saleTotal', type: 'currency' },
-      { label: 'Urun Toplami', value: 'productLineTotal', type: 'currency' },
-      { label: 'Odeme', value: 'paymentTotal', type: 'currency' },
-      { label: 'Odeme Farki', value: 'salePaymentDifference', type: 'currency' },
-      { label: 'Satir Farki', value: 'saleLineDifference', type: 'currency' },
-      { label: 'Sorunlar', value: (row) => row.issues?.join(', ') || '-' }
+      { label: 'Satış', value: 'saleTotal', type: 'currency' },
+      { label: 'Ürün Toplamı', value: 'productLineTotal', type: 'currency' },
+      { label: 'Ödeme', value: 'paymentTotal', type: 'currency' },
+      { label: 'Ödeme Farkı', value: 'salePaymentDifference', type: 'currency' },
+      { label: 'Satır Farkı', value: 'saleLineDifference', type: 'currency' },
+      { label: 'Sorunlar', value: (row) => row.issues?.map(labelOf).join(', ') || '-' }
     ];
   }
 
   private getSaleRowExportColumns(): readonly ExcelExportColumn<YeniKasaSaleRow>[] {
     return [
       { label: 'Id', value: 'id', type: 'number' },
-      { label: 'Alinma', value: 'receivedAt', type: 'datetime' },
+      { label: 'Belge no', value: 'documentNo' },
+      { label: 'Fatura no', value: 'invoiceNo' },
+      { label: 'Cihaz seri no', value: 'deviceSerialNo' },
+      { label: 'Alınma', value: 'receivedAt', type: 'datetime' },
       { label: 'Market', value: (row) => row.marketId || row.warehouseCode || '-' },
       { label: 'Tutar', value: 'saleTotal', type: 'currency' },
+      { label: 'Shopigo kalan', value: 'remainingAmount', type: 'currency' },
       { label: 'Durum', value: 'status' }
     ];
   }
@@ -856,6 +903,10 @@ export class YeniKasaAnalizleriListComponent {
   private getProductLineExportColumns(): readonly ExcelExportColumn<YeniKasaProductLineRow>[] {
     return [
       { label: 'Id', value: 'id', type: 'number' },
+      { label: 'Stok kodu', value: 'inventoryCode' },
+      { label: 'Ürün', value: 'inventoryName' },
+      { label: 'Barkod', value: 'barcode' },
+      { label: 'Birim fiyat', value: 'unitPrice', type: 'currency' },
       { label: 'Miktar', value: 'quantity', type: 'number' },
       { label: 'Toplam', value: 'totalPrice', type: 'currency' }
     ];
@@ -863,8 +914,10 @@ export class YeniKasaAnalizleriListComponent {
 
   private getPaymentExportColumns(): readonly ExcelExportColumn<YeniKasaPaymentRow>[] {
     return [
-      { label: 'Odeme', value: (row) => row.paymentMethodName || row.paymentMethodCode || '-' },
-      { label: 'Kategori', value: 'category' },
+      { label: 'Ödeme', value: (row) => row.paymentMethodName || row.paymentMethodCode || '-' },
+      { label: 'Yöntem ID', value: 'paymentMethodId' },
+      { label: 'Ödeme kodu', value: 'paymentMethodCode' },
+      { label: 'Kategori', value: (row) => labelOf(row.category) },
       { label: 'Tutar', value: 'amount', type: 'currency' },
       { label: 'Toplam', value: (row) => (row.isIncludedInTotals ? 'Dahil' : 'Haric') }
     ];
