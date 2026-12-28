@@ -66,6 +66,45 @@ import type {
 
 import { BaseApiService } from '../base-api.service';
 
+export interface PriceOptions {
+  warehouses: { warehouseNo: number; name: string; region: string }[];
+  lists: { priceListNo: number; name: string }[];
+}
+export interface PriceInput { stockCode: string; price: number }
+export interface PriceChangeRequest {
+  products: PriceInput[];
+  warehouseNos: number[];
+  priceListNo: number;
+  paymentPlanNo: number;
+  unitPointer: number;
+  currencyType: number;
+  changeReason: number;
+  reason: string;
+  previewVersion?: string;
+}
+export interface PriceChangeLine {
+  salesPrice: StockSalesPriceDto;
+  stockName: string;
+  previousPrice: number | null;
+  previousCurrency: number | null;
+  created: boolean;
+  changed: boolean;
+  blockedReason: string | null;
+}
+export interface PriceChangeResult {
+  items: PriceChangeLine[];
+  previewVersion: string;
+  changedCount: number;
+  serie: string | null;
+  orderNo: number | null;
+}
+export interface PriceHistoryItem {
+  serie: string; orderNo: number; lineNo: number; createdAt: string; warehouseNo: number;
+  priceListNo: number; paymentPlanNo: number; unitPointer: number; oldPrice: number | null;
+  newPrice: number | null; oldCurrencyType: number | null; currencyType: number | null; changeReason: number | null;
+  applied: boolean; cancelled: boolean; createdBy: number | null;
+}
+
 const ROOT = 'duzeltme-islemleri/mikro-evrak-duzenleme';
 
 @Injectable({
@@ -231,6 +270,20 @@ export class DuzeltmeIslemleriService extends BaseApiService {
     );
   }
 
+  getPriceOptions() {
+    return this.get<PriceOptions>(`${ROOT}/fiyat-degisiklikleri/secenekler`);
+  }
+
+  getPriceHistory(code: string, priceListNo: number, warehouseNo?: number) {
+    return this.getWithQuery<PriceHistoryItem[]>(
+      `${ROOT}/fiyat-degisiklikleri/gecmis/${encodeURIComponent(code)}`, { priceListNo, warehouseNo });
+  }
+
+  changePrices(body: PriceChangeRequest, preview: boolean) {
+    return this.post<PriceChangeResult, PriceChangeRequest>(
+      `${ROOT}/fiyat-degisiklikleri${preview ? '/onizleme' : ''}`, body);
+  }
+
   getStockSalesPrices(
     stockCode: string,
     warehouseNo?: number | null
@@ -244,7 +297,7 @@ export class DuzeltmeIslemleriService extends BaseApiService {
   upsertStockSalesPrice(
     stockCode: string,
     warehouseNo: number,
-    request: StockSalesPriceUpsertHttpRequest
+    request: StockSalesPriceUpsertHttpRequest & { previewVersion: string }
   ): Observable<StockSalesPriceUpsertResponse> {
     return this.put<StockSalesPriceUpsertResponse, StockSalesPriceUpsertHttpRequest>(
       `${ROOT}/stok-kartlari/${encodeURIComponent(stockCode)}/satis-fiyatlari/${warehouseNo}`,
@@ -254,7 +307,7 @@ export class DuzeltmeIslemleriService extends BaseApiService {
 
   bulkUpsertStockSalesPrice(
     stockCode: string,
-    request: StockSalesPriceBulkUpsertHttpRequest
+    request: StockSalesPriceBulkUpsertHttpRequest & { previewVersion: string }
   ): Observable<StockSalesPriceBulkUpsertResponse> {
     return this.put<StockSalesPriceBulkUpsertResponse, StockSalesPriceBulkUpsertHttpRequest>(
       `${ROOT}/stok-kartlari/${encodeURIComponent(stockCode)}/satis-fiyatlari/toplu`,
@@ -265,7 +318,7 @@ export class DuzeltmeIslemleriService extends BaseApiService {
   deleteStockSalesPrice(
     stockCode: string,
     warehouseNo: number,
-    request: StockSalesPriceDeleteHttpRequest
+    request: StockSalesPriceDeleteHttpRequest & { expectedGuid: string; expectedUpdatedAt: string }
   ): Observable<MikroDocumentDeleteResponse> {
     return this.http.delete<MikroDocumentDeleteResponse>(
       this.buildUrl(

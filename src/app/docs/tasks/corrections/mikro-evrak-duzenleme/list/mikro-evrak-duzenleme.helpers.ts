@@ -1,6 +1,7 @@
 import type { MikroDocumentCandidateDto } from '@interfaces';
 
 export type EditorTab =
+  | 'price-changes'
   | 'stock-card'
   | 'warehouse-card'
   | 'customer-card'
@@ -66,6 +67,7 @@ export interface FieldContext {
 }
 
 export const MIKRO_EDITOR_TABS = [
+  { id: 'price-changes' as const, label: 'Fiyat Değişiklikleri', icon: 'fa-tags', group: 'cards' },
   { id: 'stock-card' as const, label: 'Stok Kartı', icon: 'fa-box', group: 'cards' },
   { id: 'warehouse-card' as const, label: 'Depo Kartı', icon: 'fa-warehouse', group: 'cards' },
   { id: 'customer-card' as const, label: 'Cari Kartı', icon: 'fa-address-card', group: 'cards' },
@@ -523,6 +525,7 @@ export function mikroCandidateIdentityParts(candidate: MikroDocumentCandidateDto
   ];
 }
 export const TAB_PERMISSION_ACTIONS: Record<EditorTab, { view: string; manage: string; delete?: string }> = {
+  'price-changes': { view: 'price-view', manage: 'price-manage', delete: 'price-delete' },
   'stock-card': { view: 'stock-card-view', manage: 'stock-card-manage' },
   'warehouse-card': { view: 'warehouse-card-view', manage: 'warehouse-card-manage' },
   'customer-card': { view: 'customer-card-view', manage: 'customer-card-manage' },

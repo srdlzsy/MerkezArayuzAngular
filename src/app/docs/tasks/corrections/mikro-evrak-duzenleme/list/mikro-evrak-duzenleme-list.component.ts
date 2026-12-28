@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { PriceChangesComponent } from './price-changes.component';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -37,12 +38,6 @@ import type {
   StockCardWarehousePatchHttpRequest,
   StockCardWarehouseSettingsDto,
   StockCardWarehouseUpdateResponse,
-  StockSalesPriceDto,
-  StockSalesPriceBulkUpsertHttpRequest,
-  StockSalesPriceBulkUpsertResponse,
-  StockSalesPriceDeleteHttpRequest,
-  StockSalesPriceUpsertHttpRequest,
-  StockSalesPriceUpsertResponse,
   StockMovementDocumentDto,
   StockMovementDocumentLineDto,
   StockMovementDocumentLookupHttpRequest,
@@ -97,7 +92,6 @@ import {
   STOCK_CARD_WAREHOUSE_FIELDS,
   STOCK_HEADER_FIELDS,
   STOCK_LINE_FIELDS,
-  STOCK_SALES_PRICE_FIELDS,
   WAREHOUSE_CARD_BOOLEAN_FIELDS,
   WAREHOUSE_CARD_DATE_FIELDS,
   WAREHOUSE_CARD_NUMBER_FIELDS,
@@ -121,7 +115,7 @@ const PERMISSION_PREFIX = 'duzeltme-islemleri.mikro-evrak-duzenleme';
   selector: 'app-mikro-evrak-duzenleme-list',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, CustomerAddressEditorComponent, MikroEditorNavigationComponent, MikroLazyEditorDirective],
+  imports: [PriceChangesComponent, CommonModule, FormsModule, CustomerAddressEditorComponent, MikroEditorNavigationComponent, MikroLazyEditorDirective],
   templateUrl: './mikro-evrak-duzenleme-list.component.html',
   styleUrl: './mikro-evrak-duzenleme-list.component.scss'
 })
@@ -132,7 +126,6 @@ export class MikroEvrakDuzenlemeListComponent {
   protected readonly stockCardNumberFields = STOCK_CARD_NUMBER_FIELDS;
   protected readonly stockCardBooleanFields = STOCK_CARD_BOOLEAN_FIELDS;
   protected readonly stockCardWarehouseFields = STOCK_CARD_WAREHOUSE_FIELDS;
-  protected readonly stockSalesPriceFields = STOCK_SALES_PRICE_FIELDS;
   protected readonly warehouseCardTextFields = WAREHOUSE_CARD_TEXT_FIELDS;
   protected readonly warehouseCardNumberFields = WAREHOUSE_CARD_NUMBER_FIELDS;
   protected readonly warehouseCardDateFields = WAREHOUSE_CARD_DATE_FIELDS;
@@ -164,7 +157,8 @@ export class MikroEvrakDuzenlemeListComponent {
   protected readonly activeTab = signal<EditorTab>('stock-card');
   protected readonly showDocumentFinder = computed(() => ['stock-movement', 'customer-movement', 'company-order', 'warehouse-order'].includes(this.activeTab()));
   protected readonly busyAction = signal<BusyAction | null>(null);
-  protected readonly isWriting = computed(() => /-(save|delete)$/.test(this.busyAction() ?? '') ||
+  protected readonly savingPrice = signal(false);
+  protected readonly isWriting = computed(() => this.savingPrice() || /-(save|delete)$/.test(this.busyAction() ?? '') ||
     ['save', 'delete', 'bulk'].includes(this.warehouseBusyAction() ?? ''));
   protected readonly feedback = signal<Feedback | null>(null);
   protected readonly documentCandidates = signal<MikroDocumentCandidateDto[]>([]);
@@ -178,9 +172,7 @@ export class MikroEvrakDuzenlemeListComponent {
   protected readonly warehouseBusyAction = signal<'load' | 'save' | 'delete' | 'bulk' | null>(null);
   protected readonly bulkWarehouseNos = signal<ReadonlySet<number>>(new Set<number>());
   protected bulkApplyToAllActiveWarehouses = false;
-  protected readonly stockSalesPrices = signal<StockSalesPriceDto[]>([]);
-  protected readonly selectedSalesPrice = signal<StockSalesPriceDto | null>(null);
-  protected readonly salesPriceDraft = signal<StockSalesPriceDto | null>(null);
+  protected readonly canViewPrices = computed(() => this.canViewTab('price-changes'));
   protected readonly warehouseCards = signal<WarehouseCardListItemDto[]>([]);
   protected readonly showWarehousesWithoutRegion = signal(false);
   protected readonly visibleWarehouseCards = computed(() => {
@@ -272,16 +264,6 @@ export class MikroEvrakDuzenlemeListComponent {
     take: 50
   };
   protected warehouseFilterNo: number | null = null;
-  protected salesPriceFilterWarehouseNo: number | null = null;
-  protected newSalesPrice = {
-    warehouseNo: this.authService.currentUser()?.depoNo ?? null,
-    priceListNo: 1,
-    paymentPlanNo: 0,
-    unitPointer: 1,
-    price: null as number | null,
-    currencyType: 0,
-    changeReason: 4
-  };
   protected stockLookup: StockMovementDocumentLookupHttpRequest = {
     documentSerie: '',
     documentOrderNo: 0,
@@ -385,9 +367,6 @@ export class MikroEvrakDuzenlemeListComponent {
       this.warehouseSettingDraft(),
       STOCK_CARD_WAREHOUSE_FIELDS
     )
-  );
-  protected readonly changedSalesPriceFieldCount = computed(() =>
-    this.countChanges(this.selectedSalesPrice(), this.salesPriceDraft(), STOCK_SALES_PRICE_FIELDS)
   );
   protected readonly changedWarehouseCardFieldCount = computed(() =>
     this.countChanges(this.selectedWarehouseCard(), this.warehouseCardDraft(), [
@@ -668,8 +647,6 @@ export class MikroEvrakDuzenlemeListComponent {
     this.feedback.set(null);
     this.stockCardWarehouseSettings.set([]);
     this.selectWarehouseSetting(null);
-    this.stockSalesPrices.set([]);
-    this.selectSalesPrice(null);
     this.trackReadSubscription(
       'stock-detail',
       this.service
@@ -684,7 +661,6 @@ export class MikroEvrakDuzenlemeListComponent {
           next: (card: StockCardDetailDto) => {
             this.applyStockCard(card);
             this.loadStockCardWarehouseSettings();
-            this.loadStockSalesPrices();
           },
           error: (error: unknown) => this.handleError(error, 'Stok kartı detayı getirilemedi.')
         })
@@ -2038,193 +2014,6 @@ export class MikroEvrakDuzenlemeListComponent {
       });
   }
 
-  protected loadStockSalesPrices(): void {
-    const stockCode = this.selectedStockCard()?.stockCode;
-    if (!stockCode || !this.canDetail()) {
-      return;
-    }
-
-    const warehouseNo = this.toPositiveNumber(this.salesPriceFilterWarehouseNo);
-
-    this.busyAction.set('sales-price-load');
-    this.service
-      .getStockSalesPrices(stockCode, warehouseNo)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.busyAction.set(null))
-      )
-      .subscribe({
-        next: (rows: StockSalesPriceDto[]) => {
-          this.stockSalesPrices.set(rows ?? []);
-          const selectedGuid = this.selectedSalesPrice()?.priceGuid;
-          const selected =
-            rows?.find((row) => row.priceGuid === selectedGuid) ?? rows?.[0] ?? null;
-          this.selectSalesPrice(selected);
-        },
-        error: (error: unknown) => {
-          this.stockSalesPrices.set([]);
-          this.selectSalesPrice(null);
-          this.handleError(error, 'Stok satis fiyatlari getirilemedi.');
-        }
-      });
-  }
-
-  protected async saveSalesPriceBulk(): Promise<void> {
-    const stockCode = this.selectedStockCard()?.stockCode;
-    const price = this.toPositiveNumber(this.newSalesPrice.price);
-    const warehouseNos = [...this.bulkWarehouseNos()];
-    if (
-      !stockCode ||
-      !price ||
-      !this.canUpdate() ||
-      (!this.bulkApplyToAllActiveWarehouses && warehouseNos.length === 0)
-    ) {
-      return;
-    }
-
-    const targetText = this.bulkApplyToAllActiveWarehouses
-      ? 'tum aktif depolara'
-      : `${warehouseNos.length} secili depoya`;
-    const confirmed = await this.confirmDialog.confirm({
-      title: 'Satis fiyati toplu uygulansin mi?',
-      message: `${stockCode} icin ${price} tutarindaki fiyat ${targetText} yazilacak.`,
-      confirmText: 'Fiyati Uygula',
-      tone: 'warning'
-    });
-    if (!confirmed) {
-      return;
-    }
-
-    const request: StockSalesPriceBulkUpsertHttpRequest = {
-      warehouseNos,
-      applyToAllActiveWarehouses: this.bulkApplyToAllActiveWarehouses,
-      priceListNo: this.toPositiveNumber(this.newSalesPrice.priceListNo) ?? 1,
-      paymentPlanNo: this.toNonNegativeNumber(this.newSalesPrice.paymentPlanNo) ?? 0,
-      unitPointer: this.toPositiveNumber(this.newSalesPrice.unitPointer) ?? 1,
-      price,
-      currencyType: this.toNonNegativeNumber(this.newSalesPrice.currencyType) ?? 0,
-      changeReason: this.toNonNegativeNumber(this.newSalesPrice.changeReason) ?? 4
-    };
-
-    this.busyAction.set('sales-price-bulk-save');
-    this.feedback.set(null);
-    this.service
-      .bulkUpsertStockSalesPrice(stockCode, request)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.busyAction.set(null))
-      )
-      .subscribe({
-        next: (response: StockSalesPriceBulkUpsertResponse) => {
-          this.loadStockSalesPrices();
-          this.setBulkOperationFeedback('Satis fiyatlari', response);
-        },
-        error: (error: unknown) => this.handleError(error, 'Satis fiyati toplu uygulanamadi.')
-      });
-  }
-
-  protected selectSalesPrice(price: StockSalesPriceDto | null): void {
-    this.selectedSalesPrice.set(price ? this.clone(price) : null);
-    this.salesPriceDraft.set(price ? this.clone(price) : null);
-  }
-
-  protected resetSalesPriceDraft(): void {
-    const original = this.selectedSalesPrice();
-    this.salesPriceDraft.set(original ? this.clone(original) : null);
-  }
-
-  protected saveSalesPrice(): void {
-    const stockCode = this.selectedStockCard()?.stockCode;
-    const original = this.selectedSalesPrice();
-    const draft = this.salesPriceDraft();
-
-    if (!stockCode || !original || !draft || !this.canUpdate()) {
-      return;
-    }
-
-    if (!this.changedSalesPriceFieldCount()) {
-      this.setInfo('Degisiklik yok', 'Kaydedilecek satis fiyati degisikligi bulunmuyor.');
-      return;
-    }
-
-    const request = this.buildSalesPriceRequest(draft);
-    if (!this.validateSalesPriceRequest(original.warehouseNo, request)) {
-      return;
-    }
-
-    this.upsertSalesPrice(stockCode, original.warehouseNo, request);
-  }
-
-  protected async deleteSalesPrice(): Promise<void> {
-    const stockCode = this.selectedStockCard()?.stockCode;
-    const price = this.selectedSalesPrice();
-
-    if (!stockCode || !price || !this.canDelete()) {
-      return;
-    }
-
-    const confirmed = await this.confirmDialog.confirm({
-      title: 'Satis fiyati silinsin mi?',
-      message: `${price.warehouseNo} deposundaki ${price.priceListNo}/${price.unitPointer} satis fiyati silinecek.`,
-      confirmText: 'Sil',
-      tone: 'danger'
-    });
-
-    if (!confirmed) {
-      return;
-    }
-
-    const request: StockSalesPriceDeleteHttpRequest = {
-      priceListNo: price.priceListNo,
-      paymentPlanNo: price.paymentPlanNo,
-      unitPointer: price.unitPointer
-    };
-
-    this.busyAction.set('sales-price-delete');
-    this.feedback.set(null);
-    this.service
-      .deleteStockSalesPrice(stockCode, price.warehouseNo, request)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.busyAction.set(null))
-      )
-      .subscribe({
-        next: (response: MikroDocumentDeleteResponse) => {
-          this.stockSalesPrices.update((rows) =>
-            rows.filter((row) => !this.sameSalesPrice(row, price))
-          );
-          this.selectSalesPrice(null);
-          this.setDeleteFeedback('Stok satis fiyati silindi', response);
-        },
-        error: (error: unknown) => this.handleError(error, 'Stok satis fiyati silinemedi.')
-      });
-  }
-
-  protected saveNewSalesPrice(): void {
-    const stockCode = this.selectedStockCard()?.stockCode;
-    const warehouseNo = this.toPositiveNumber(this.newSalesPrice.warehouseNo);
-
-    if (!stockCode || !warehouseNo || !this.canUpdate()) {
-      this.setInfo('Depo no gerekli', 'Fiyat olusturmak veya guncellemek icin depo no girin.');
-      return;
-    }
-
-    const request: StockSalesPriceUpsertHttpRequest = {
-      priceListNo: this.toPositiveNumber(this.newSalesPrice.priceListNo) ?? 1,
-      paymentPlanNo: this.toNonNegativeNumber(this.newSalesPrice.paymentPlanNo) ?? 0,
-      unitPointer: this.toPositiveNumber(this.newSalesPrice.unitPointer) ?? 1,
-      price: Number(this.newSalesPrice.price),
-      currencyType: this.toNonNegativeNumber(this.newSalesPrice.currencyType) ?? 0,
-      changeReason: this.toNonNegativeNumber(this.newSalesPrice.changeReason) ?? 4
-    };
-
-    if (!this.validateSalesPriceRequest(warehouseNo, request)) {
-      return;
-    }
-
-    this.upsertSalesPrice(stockCode, warehouseNo, request);
-  }
-
   protected resetStockMovement(): void {
     const original = this.stockMovement();
     this.stockMovementDraft.set(original ? this.prepareStockMovement(original) : null);
@@ -2258,11 +2047,7 @@ export class MikroEvrakDuzenlemeListComponent {
     (target as EditableRecord)[key] = this.normalizeFieldInputValue(key, value);
     switch (this.activeTab()) {
       case 'stock-card':
-        if (target === this.salesPriceDraft()) {
-          this.salesPriceDraft.update((draft) => (draft ? { ...draft } : null));
-        } else {
-          this.stockCardDraft.update((draft) => (draft ? { ...draft } : null));
-        }
+        this.stockCardDraft.update((draft) => (draft ? { ...draft } : null));
         break;
       case 'warehouse-card':
         this.warehouseCardDraft.update((draft) => (draft ? { ...draft } : null));
@@ -2303,13 +2088,6 @@ export class MikroEvrakDuzenlemeListComponent {
     return this.fieldMetadataByDefinition().get(field)?.hint ?? null;
   }
 
-  protected sameSalesPriceForTemplate(
-    left: StockSalesPriceDto | null,
-    right: StockSalesPriceDto | null
-  ): boolean {
-    return !!left && !!right && this.sameSalesPrice(left, right);
-  }
-
   protected trackByStockCode = (_index: number, row: StockCardListItemDto): string =>
     row.stockCode;
   protected trackByWarehouseCardNo = (_index: number, row: WarehouseCardListItemDto): number =>
@@ -2320,8 +2098,6 @@ export class MikroEvrakDuzenlemeListComponent {
     _index: number,
     row: StockCardWarehouseSettingsDto
   ): number => row.warehouseNo;
-  protected trackBySalesPrice = (_index: number, row: StockSalesPriceDto): string =>
-    row.priceGuid ?? `${row.stockCode}-${row.priceListNo}-${row.warehouseNo}-${row.unitPointer}-${row.paymentPlanNo}`;
   protected trackByGuid = (
     _index: number,
     row:
@@ -2370,94 +2146,6 @@ export class MikroEvrakDuzenlemeListComponent {
     }
 
     return /^special[123]$/i.test(key) ? 4 : null;
-  }
-
-  private upsertSalesPrice(
-    stockCode: string,
-    warehouseNo: number,
-    request: StockSalesPriceUpsertHttpRequest
-  ): void {
-    this.busyAction.set('sales-price-save');
-    this.feedback.set(null);
-    this.service
-      .upsertStockSalesPrice(stockCode, warehouseNo, request)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.busyAction.set(null))
-      )
-      .subscribe({
-        next: (response: StockSalesPriceUpsertResponse) => {
-          const updated = response.salesPrice;
-          this.stockSalesPrices.update((rows) => {
-            const index = rows.findIndex((row) => this.sameSalesPrice(row, updated));
-            if (index < 0) {
-              return [updated, ...rows];
-            }
-
-            return rows.map((row, rowIndex) => (rowIndex === index ? updated : row));
-          });
-          this.selectSalesPrice(updated);
-          this.feedback.set({
-            tone: 'success',
-            title: response.created ? 'Satis fiyati olusturuldu' : 'Satis fiyati guncellendi',
-            message:
-              response.previousPrice == null
-                ? `${updated.warehouseNo} deposunda fiyat ${updated.price} olarak kaydedildi.`
-                : `${updated.warehouseNo} deposunda fiyat ${response.previousPrice} -> ${updated.price} olarak guncellendi.`
-          });
-        },
-        error: (error: unknown) => this.handleError(error, 'Stok satis fiyati kaydedilemedi.')
-      });
-  }
-
-  private buildSalesPriceRequest(price: StockSalesPriceDto): StockSalesPriceUpsertHttpRequest {
-    return {
-      priceListNo: this.toPositiveNumber(price.priceListNo) ?? 1,
-      paymentPlanNo: this.toNonNegativeNumber(price.paymentPlanNo) ?? 0,
-      unitPointer: this.toPositiveNumber(price.unitPointer) ?? 1,
-      price: Number(price.price),
-      currencyType: this.toNonNegativeNumber(price.currencyType) ?? 0,
-      changeReason: this.toNonNegativeNumber(price.changeReason) ?? 4
-    };
-  }
-
-  private validateSalesPriceRequest(
-    warehouseNo: number,
-    request: StockSalesPriceUpsertHttpRequest
-  ): boolean {
-    if (!Number.isFinite(warehouseNo) || warehouseNo <= 0) {
-      this.feedback.set({
-        tone: 'error',
-        title: 'Depo no gecersiz',
-        message: 'Satis fiyati icin sifirdan buyuk bir depo no girin.'
-      });
-      return false;
-    }
-
-    if (!Number.isFinite(request.price) || request.price <= 0) {
-      this.feedback.set({
-        tone: 'error',
-        title: 'Fiyat gecersiz',
-        message: 'Satis fiyati sifirdan buyuk olmalidir.'
-      });
-      return false;
-    }
-
-    return true;
-  }
-
-  private sameSalesPrice(left: StockSalesPriceDto, right: StockSalesPriceDto): boolean {
-    if (left.priceGuid && right.priceGuid) {
-      return left.priceGuid === right.priceGuid;
-    }
-
-    return (
-      left.stockCode === right.stockCode &&
-      left.priceListNo === right.priceListNo &&
-      left.warehouseNo === right.warehouseNo &&
-      left.unitPointer === right.unitPointer &&
-      left.paymentPlanNo === right.paymentPlanNo
-    );
   }
 
   private applyStockCard(card: StockCardDetailDto): void {
