@@ -62,6 +62,22 @@ describe('FaturaIslemleriListComponent Mikro status preference', () => {
     expect(latest().checkMikroStatus).toBeFalse();
   });
 
+  it('sends a dedicated invoice filter and clears it when switching to general search', () => {
+    const page = TestBed.createComponent(FaturaIslemleriListComponent).componentInstance;
+    const latest = () => service.listInvoiceViewing.calls.mostRecent().args[0];
+    const filters = page['viewingFilterForm'];
+    filters.patchValue({ searchField: 'InvoiceId', searchText: '  FRM123  ' });
+    page['applyViewingFilters']();
+    expect(latest().invoiceId).toBe('FRM123');
+    expect(latest().searchText).toBeUndefined();
+
+    filters.patchValue({ searchField: 'Any', searchText: 'firma' });
+    page['applyViewingFilters']();
+    expect(latest().invoiceId).toBeUndefined();
+    expect(latest().searchField).toBe('Any');
+    expect(latest().searchText).toBe('firma');
+  });
+
   it('respects a manually disabled check when querying again', () => {
     const component = TestBed.createComponent(FaturaIslemleriListComponent).componentInstance;
     component['viewingFilterForm'].controls.checkMikroStatus.setValue(false);

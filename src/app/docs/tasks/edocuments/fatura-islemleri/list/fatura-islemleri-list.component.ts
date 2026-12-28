@@ -61,6 +61,7 @@ import { PdfPrintService } from '../../../core/document-print/pdf-print.service'
 import { DocumentHtmlPreviewService } from '../../../core/document-html-preview/document-html-preview.service';
 import { InvoiceMobileListComponent } from './invoice-mobile-list.component';
 import { printViewingInvoice } from './invoice-viewing-print.helpers';
+import { buildViewingBackendSearch } from './invoice-viewing-search.helpers';
 import {
   compareSendingSortValue,
   getInvoiceScenario,
@@ -127,19 +128,6 @@ interface ViewingSearchFieldOption {
   label: string;
   placeholder: string;
   hint: string;
-}
-
-interface ViewingBackendSearch {
-  invoiceId?: string;
-  despatchId?: string;
-  customerTitle?: string;
-  customerTcknVkn?: string;
-  documentId?: string;
-  orderDocumentId?: string;
-  status?: string;
-  invoiceType?: string;
-  searchField?: IInvoiceViewingSearchFieldApiDto | null;
-  searchText?: string | null;
 }
 
 interface EmbeddedPreferenceOption {
@@ -945,7 +933,7 @@ export class FaturaIslemleriListComponent {
     const searchField = rawValue.searchField || null;
     const hasSearch = !!searchText;
     const backendSearch = hasSearch
-      ? this.buildViewingBackendSearch(searchField, searchText)
+      ? buildViewingBackendSearch(searchField, searchText)
       : {};
 
     if (!keepSelection) {
@@ -1271,32 +1259,6 @@ export class FaturaIslemleriListComponent {
     }
 
     return sort.direction === 'asc' ? '^' : 'v';
-  }
-
-  private buildViewingBackendSearch(
-    searchField: IInvoiceViewingSearchFieldApiDto | null,
-    searchText: string
-  ): ViewingBackendSearch {
-    switch (searchField) {
-      case 'InvoiceId':
-        return { invoiceId: searchText };
-      case 'DespatchId':
-        return { despatchId: searchText };
-      case 'CustomerTitle':
-        return { customerTitle: searchText };
-      case 'CustomerTcknVkn':
-        return { customerTcknVkn: searchText };
-      case 'DocumentId':
-        return { documentId: searchText };
-      case 'OrderDocumentId':
-        return { orderDocumentId: searchText };
-      case 'Status':
-        return { status: searchText };
-      case 'InvoiceType':
-        return { invoiceType: searchText };
-      default:
-        return { searchField, searchText };
-    }
   }
 
   protected openViewingDetail(item: InvoiceViewingListItemDto): void {
