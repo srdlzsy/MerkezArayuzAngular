@@ -157,6 +157,18 @@ import {
 } from '../furpa-merkez-api.utils';
 import { BaseApiService } from '../base-api.service';
 
+export interface PromotionSales {
+  promotionId: number;
+  name: string;
+  code: string;
+  warehouseNo: number;
+  receiptCount: number;
+  gross: number;
+  discount: number;
+  net: number;
+  averageBasket: number;
+}
+
 const ETIKET_BASIM_ROOT = 'kasa-islemleri/manav-mal-kabul-etiket';
 const BIRLIK_KART_ROOT = 'kasa-islemleri/birlik-kart-sorgulama';
 
@@ -164,6 +176,10 @@ const BIRLIK_KART_ROOT = 'kasa-islemleri/birlik-kart-sorgulama';
   providedIn: 'root'
 })
 export class KasaIslemleriService extends BaseApiService {
+  getYeniKasaPromosyonAnalizi(request: YeniKasaAnalizHttpRequest) {
+    return this.getWithQuery<PromotionSales[]>('kasa-islemleri/yeni-kasa-analizleri/promosyon-analizi', request);
+  }
+
   getUrunEtiketleri(
     zamanlama: string,
     warehouseNo?: number | null

@@ -14,7 +14,7 @@ import type {
   YeniKasaSaglikOzetItemDto
 } from '@interfaces';
 
-import { KasaIslemleriService } from '../../../../../core/api/module-services/kasa-islemleri.service';
+import { KasaIslemleriService, type PromotionSales } from '../../../../../core/api/module-services/kasa-islemleri.service';
 import { AuthService } from '../../../../../core/auth/services/auth.service';
 import { DOCS_PAGES } from '../../../../config/docs-pages.config';
 import { DocsContentPage } from '../../../../models/docs.models';
@@ -37,6 +37,7 @@ type YeniKasaAnalizTab =
   | 'kasa-ozeti'
   | 'fis-mutabakat'
   | 'anomaliler'
+  | 'promosyon-analizi'
   | 'odeme-tipleri';
 
 const ALL_WAREHOUSES_PERMISSION = 'kasa-islemleri.yeni-kasa-analizleri.all-warehouses';
@@ -47,6 +48,7 @@ type YeniKasaAnalizRow =
   | YeniKasaKasaOzetItemDto
   | YeniKasaFisMutabakatItemDto
   | YeniKasaAnomalyItemDto
+  | PromotionSales
   | YeniKasaPaymentMethodItemDto;
 
 interface TabDefinition {
@@ -66,6 +68,7 @@ const EMPTY_ROWS_BY_TAB: RowsByTab = {
   'kasa-ozeti': [],
   'fis-mutabakat': [],
   anomaliler: [],
+  'promosyon-analizi': [],
   'odeme-tipleri': []
 };
 
@@ -126,6 +129,18 @@ function buildWarehouseLabel(row: { warehouseNo?: number; warehouseName?: string
   return Number.isFinite(warehouseNo) ? String(warehouseNo) : '-';
 }
 
+const PROMOTION_COLUMNS: readonly ApiListTableColumn<PromotionSales>[] = [
+  { key: 'warehouseNo', label: 'Şube' },
+  { key: 'promotionId', label: 'Kampanya no' },
+  { key: 'name', label: 'Kampanya' },
+  { key: 'code', label: 'Tip' },
+  { key: 'receiptCount', label: 'Fiş' },
+  { key: 'gross', label: 'İndirim öncesi', resolveValue: row => formatNumber(row.gross) },
+  { key: 'discount', label: 'İndirim', resolveValue: row => formatNumber(row.discount) },
+  { key: 'net', label: 'İndirim sonrası', resolveValue: row => formatNumber(row.net) },
+  { key: 'averageBasket', label: 'Ort. sepet', resolveValue: row => formatNumber(row.averageBasket) }
+];
+
 const SAGLIK_OZETI_COLUMNS: readonly ApiListTableColumn<YeniKasaSaglikOzetItemDto>[] = [
   { key: 'riskLevel', label: 'Risk', type: 'status', resolveValue: (row) => getRiskLabel(row.riskLevel) },
   { key: 'businessDate', label: 'Tarih', resolveValue: (row) => formatDateOnly(row.businessDate) },
@@ -183,6 +198,8 @@ const FIS_MUTABAKAT_COLUMNS: readonly ApiListTableColumn<YeniKasaFisMutabakatIte
   { key: 'cashRegisterNo', label: 'Kasa' },
   { key: 'cashierCode', label: 'Kasiyer' },
   { key: 'receiptNumber', label: 'Fiş No' },
+  { key: 'promotionId', label: 'Kampanya no' },
+  { key: 'promotionDiscount', label: 'İndirim', resolveValue: row => formatNumber(row.promotionDiscount) },
   { key: 'paymentSummary', label: 'Ödeme dağılımı' },
   { key: 'paymentMethodCount', label: 'Yöntem sayısı' },
   { key: 'uuid', label: 'UUID' },
@@ -286,6 +303,9 @@ export class YeniKasaAnalizleriListComponent {
       summary: 'Duplicate, bilinmeyen odeme ve tutarsal sorunlar'
     },
     {
+      id: 'promosyon-analizi', label: 'Promosyon Analizi', summary: 'Kampanya ve şubeye göre satışlar'
+    },
+    {
       id: 'odeme-tipleri',
       label: 'Ödeme Tipleri',
       summary: 'Shopigo odeme kodu ve payment_methods eslesmeleri'
@@ -303,6 +323,7 @@ export class YeniKasaAnalizleriListComponent {
     }),
     warehouseNo: new FormControl<number | null>(null),
     cashRegisterNo: new FormControl<string>('', { nonNullable: true }),
+    promotionId: new FormControl<number | null>(null),
     receiptNumber: new FormControl('', { nonNullable: true }),
     cashierCode: new FormControl<string>('', { nonNullable: true }),
     take: new FormControl<number>(500, {
@@ -333,8 +354,13 @@ export class YeniKasaAnalizleriListComponent {
   private rowsSubscription?: Subscription;
 
   protected readonly activeRows = computed(() => this.rowsByTab()[this.activeTab()]);
+  protected readonly canReport = computed(() =>
+    (this.authService.currentUser()?.permissions ?? []).includes('kasa-islemleri.yeni-kasa-analizleri.promosyon-analizi') ||
+    !!this.authService.getTaskPermissionCodes?.('yeni-kasa-analizleri')?.includes('kasa-islemleri.yeni-kasa-analizleri.promosyon-analizi'));
+  protected readonly visibleTabs = computed(() => this.tabs.filter(tab => tab.id !== 'promosyon-analizi' || this.canReport()));
   protected readonly activeColumns = computed<readonly ApiListTableColumn<YeniKasaAnalizRow>[]>(() => {
     switch (this.activeTab()) {
+      case 'promosyon-analizi': return PROMOTION_COLUMNS;
       case 'saglik-ozeti':
         return SAGLIK_OZETI_COLUMNS;
       case 'kasa-ozeti':
@@ -353,7 +379,7 @@ export class YeniKasaAnalizleriListComponent {
   protected readonly activeTabDefinition = computed(
     () => this.tabs.find((tab) => tab.id === this.activeTab()) ?? this.tabs[0]
   );
-  private sumColumn(...keys: string[]): number {
+  protected sumColumn(...keys: string[]): number {
     return this.sortedActiveRows().reduce((sum, row) =>
       sum + Math.round(this.toSafeNumber(this.readFirstRowNumber(row, keys)) * 100), 0) / 100;
   }
@@ -496,6 +522,7 @@ export class YeniKasaAnalizleriListComponent {
   }
 
   protected selectTab(tab: YeniKasaAnalizTab): void {
+    if (tab === 'promosyon-analizi' && !this.canReport()) return;
     if (this.activeTab() === tab) {
       return;
     }
@@ -547,6 +574,17 @@ export class YeniKasaAnalizleriListComponent {
   }
 
   protected openReceiptDetail(row: YeniKasaAnalizRow): void {
+    if ('averageBasket' in row) {
+      const applied = this.applied();
+      if (applied) this.filterForm.patchValue({
+        startDate: applied.startDate, endDate: applied.endDate,
+        cashRegisterNo: applied.cashRegisterNo ?? '', cashierCode: applied.cashierCode ?? '',
+        receiptNumber: applied.receiptNumber ?? '', warehouseNo: row.warehouseNo,
+        promotionId: row.promotionId, onlyProblematic: false
+      });
+      this.selectTab('fis-mutabakat');
+      return;
+    }
     const request = this.buildReceiptDetailRequest(row);
 
     this.receiptDialogOpen.set(true);
@@ -598,6 +636,7 @@ export class YeniKasaAnalizleriListComponent {
       cashRegisterNo: '',
       cashierCode: '',
       take: 500,
+      promotionId: null,
       receiptNumber: '',
       onlyProblematic: false
     });
@@ -693,6 +732,7 @@ export class YeniKasaAnalizleriListComponent {
         : undefined,
       cashRegisterNo: formValue.cashRegisterNo.trim() || null,
       cashierCode: formValue.cashierCode.trim() || null,
+      promotionId: formValue.promotionId,
       receiptNumber: formValue.receiptNumber.trim() || null,
       take: this.showReceiptAction() ? this.toOptionalNumber(formValue.take) ?? 500 : undefined,
       onlyProblematic: this.activeTab() === 'fis-mutabakat' && formValue.onlyProblematic
@@ -704,6 +744,7 @@ export class YeniKasaAnalizleriListComponent {
     request: YeniKasaAnalizHttpRequest
   ): Observable<YeniKasaAnalizRow[]> {
     switch (tab) {
+      case 'promosyon-analizi': return this.kasaIslemleriService.getYeniKasaPromosyonAnalizi(request);
       case 'saglik-ozeti':
         return this.kasaIslemleriService.getYeniKasaSaglikOzeti(request);
       case 'kasa-ozeti':
@@ -871,6 +912,8 @@ export class YeniKasaAnalizleriListComponent {
     return [
       { label: 'Fiş No', value: 'receiptNumber' },
       { label: 'Uuid', value: 'uuid' },
+      { label: 'Kampanya', value: 'promotionId' },
+      { label: 'İndirim', value: 'promotionDiscount', type: 'currency' },
       { label: 'Depo No', value: 'warehouseNo', type: 'number' },
       { label: 'Depo', value: 'warehouseName' },
       { label: 'Kasa', value: 'cashRegisterNo' },

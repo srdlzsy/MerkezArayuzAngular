@@ -171,6 +171,7 @@ export interface CashTurnoverOverviewDto {
 // ============================================================================
 
 export interface YeniKasaAnalizHttpRequest {
+  promotionId?: number | null;
   warehouseNo?: number | null;
   startDate: string;
   endDate: string;
@@ -223,6 +224,8 @@ export interface YeniKasaKasaOzetItemDto {
 }
 
 export interface YeniKasaFisMutabakatItemDto {
+  promotionId?: number | null;
+  promotionDiscount?: number;
   businessDate: string;
   warehouseNo: number;
   warehouseName: string;
@@ -301,6 +304,8 @@ export interface YeniKasaFisDetayHttpRequest {
 }
 
 export interface YeniKasaFisDetayDto {
+  promotionId?: number | null;
+  promotionDiscount?: number;
   uuid: string;
   receiptNumber: string;
   businessDate: string | null;

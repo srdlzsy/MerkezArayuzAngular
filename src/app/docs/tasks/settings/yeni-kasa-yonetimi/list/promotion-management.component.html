@@ -1,0 +1,230 @@
+<nav class="bar" aria-label="Promosyon işlemleri">
+  @for (entry of pages; track entry.key) {
+    @if (allowed(entry.permission)) {
+      <button [class.primary]="page === entry.key" [disabled]="busy" (click)="switchPage(entry.key)">{{entry.label}}</button>
+    }
+  }
+  @if (!editing) { <button class="right" [disabled]="busy" (click)="refresh()">Yenile</button> }
+</nav>
+@if (busy) { <p role="status">İşlem sürüyor…</p> }
+@if (error) { <p role="alert">{{error}}</p> }
+@if (message) { <p role="status">{{message}}</p> }
+<ng-template #lookup>
+  <div class="bar">
+    <input class="wide" aria-label="Ürün ara" placeholder="Barkod, stok kodu veya ürün adı" [(ngModel)]="productQuery" (keydown.enter)="find()">
+    <button [disabled]="busy" (click)="find()">Ürün ara</button>
+  </div>
+  @if (hits.length) {
+    <div class="scroll">
+      @for (hit of hits; track $index) {
+        <button [disabled]="busy || (hit.blocked && page !== 'excluded')" (click)="useProduct(hit)">
+          {{hit.code}} · {{hit.name}} · {{page === 'excluded' ? (hit.listed ? 'Listeden çıkar' : 'Hariç tut') : (hit.blocked ? 'İndirime kapalı' : 'Seç')}}
+        </button>
+      }
+    </div>
+  }
+</ng-template>
+<ng-template #picker let-ids let-type="type">
+  <div class="scroll grid">
+    @for (g of groups(type); track g.id) {
+      <label class="check"><input type="checkbox" [checked]="ids.includes(g.id)" (change)="toggle(ids,g.id)">{{g.name}} ({{g.memberCount}})</label>
+    } @empty { <span>Tanımlı grup yok.</span> }
+  </div>
+</ng-template>
+
+@if (page === 'campaign') {
+  @if (editing; as p) {
+    <div class="bar">
+      <h3>{{viewing ? 'Kampanya detayı' : editingId ? 'Kampanyayı düzenle' : 'Yeni kampanya'}}</h3>
+      <button class="right" [disabled]="busy" (click)="editing = undefined">Listeye dön</button>
+    </div>
+    <fieldset [disabled]="busy || viewing">
+      <div class="grid">
+        <label>Ad<input maxlength="200" [(ngModel)]="p.name"></label>
+        <label>Kampanya tipi<select [ngModel]="p.code" (ngModelChange)="changeType(p,$event)" [disabled]="!!editingId">
+          @if (reason) { <option [value]="p.code">{{p.code}}</option> }
+          @for (type of types; track type[0]) { <option [value]="type[0]">{{type[1]}} ({{type[0]}})</option> }
+        </select></label>
+        <label>Başlangıç<input type="datetime-local" step="1" [(ngModel)]="p.startDate"></label>
+        <label>Bitiş<input type="datetime-local" step="1" [(ngModel)]="p.endDate"></label>
+      </div>
+      <h4>Geçerli şubeler</h4>
+      <label class="check"><input type="checkbox" [(ngModel)]="p.allBranches" (ngModelChange)="p.branchIds = []">Tüm şubeler</label>
+      @if (!p.allBranches) {
+        <div class="grid scroll">
+          @for (b of catalog.branches; track b.id) {
+            <label class="check"><input type="checkbox" [checked]="p.branchIds.includes(b.id)" (change)="toggle(p.branchIds,b.id)">{{b.warehouseNo}} · {{b.name}}</label>
+          }
+        </div>
+      }
+      @if (reason) {
+        <p>Salt okunur · {{reason}} Ayrıntılı kuralı Shopigo üzerinden kontrol edin.</p>
+      } @else if (p.code === 'PUF1') {
+        <h4>Ürün ve fiyat kuralları ({{p.rule.productDiscounts.length}})</h4>
+        @if (!viewing) {
+          <ng-container *ngTemplateOutlet="lookup"/>
+          <div class="bar">
+            <textarea class="wide" aria-label="Stok kodları" placeholder="Excel’den tek sütun stok kodu yapıştırın" [(ngModel)]="bulk"></textarea>
+            <button (click)="importCodes()">Kodları ekle</button>
+          </div>
+          <p>Yeni satırda 2 üründen 1’i ücretsizdir. Farklı ürün veya miktar için satırı düzenleyin.</p>
+        }
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Alınan stok</th><th>Adet</th><th>İndirimli stok</th><th>Adet</th><th>Uygulama</th><th>Değer</th><th></th></tr></thead>
+            <tbody>
+              @for (o of p.rule.productDiscounts; track o; let i = $index) {
+                <tr>
+                  <td><input aria-label="Alınan stok" [(ngModel)]="o.requiredInventoryCode" (ngModelChange)="o.requiredInventoryName = ''"><small>{{o.requiredInventoryName}}</small></td>
+                  <td><input type="number" min="0" aria-label="Alınan miktar" [(ngModel)]="o.requiredQuantity"></td>
+                  <td><input aria-label="İndirimli stok" [(ngModel)]="o.discountedInventoryCode" (ngModelChange)="o.discountedInventoryName = ''"><small>{{o.discountedInventoryName}}</small></td>
+                  <td><input type="number" min="0" aria-label="İndirimli miktar" [(ngModel)]="o.discountedQuantity"></td>
+                  <td><select aria-label="Uygulama" [(ngModel)]="o.discountType"><option value="PERCENTAGE">İndirim %</option><option value="FIXED">Sabit fiyat TL</option></select></td>
+                  <td><input type="number" min="0" aria-label="Değer" [(ngModel)]="o.value"></td>
+                  <td>@if (!viewing) { <button (click)="p.rule.productDiscounts.splice(i,1)">Kaldır</button> }</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <h4>{{title(p.code)}}</h4>
+        <div class="grid">
+          <label>Uygulama<select [(ngModel)]="p.rule.discountType"><option value="PERCENTAGE">Yüzde</option><option value="FIXED">Sabit tutar</option></select></label>
+          <label>Değer<input type="number" min="0" [(ngModel)]="p.rule.value"></label>
+          @if (p.code === 'PTI1') { <label>En az sepet tutarı (TL)<input type="number" min="0" [(ngModel)]="p.rule.minPurchasePrice"></label> }
+          @else if (p.code === 'PUI1') { <label>En az miktar<input type="number" min="0" [(ngModel)]="p.rule.minPurchaseQuantity"></label> }
+          @else { <label>En az tutar (TL)<input type="number" min="0" [(ngModel)]="p.rule.minRequiredPrice"></label> }
+          @if (p.code === 'PUI2') {
+            <label>Alınacak grup<select [ngModel]="p.rule.requiredGroups[0]" (ngModelChange)="p.rule.requiredGroups = [$event]">
+              <option [ngValue]="undefined" disabled>Grup seçin</option>
+              @for (g of groups('product'); track g.id) { <option [ngValue]="g.id">{{g.name}}</option> }
+            </select></label>
+            <label>En fazla indirimli miktar<input type="number" min="0" [(ngModel)]="p.rule.maxDiscountedQuantity"></label>
+          }
+          @if (p.code === 'PUI3') {
+            <label>Alınan miktar<input type="number" min="0" [(ngModel)]="p.rule.requiredGroupQuantity"></label>
+            <label>İndirimli miktar<input type="number" min="0" [(ngModel)]="p.rule.discountedGroupQuantity"></label>
+          }
+        </div>
+        @if (p.code === 'PUI2') {
+          <h4>İndirimli ürün · {{p.rule.discountedProductCode}} {{p.rule.discountedInventoryName}}</h4>
+          @if (!viewing) { <ng-container *ngTemplateOutlet="lookup"/> }
+        } @else if (p.code === 'PUI3') {
+          <h4>Alınacak gruplar</h4><ng-container *ngTemplateOutlet="picker; context: {$implicit:p.rule.requiredGroups, type:'product'}"/>
+          <h4>İndirimli gruplar</h4><ng-container *ngTemplateOutlet="picker; context: {$implicit:p.rule.discountedGroups, type:'product'}"/>
+        } @else {
+          <h4>{{p.code === 'PTI1' ? 'Müşteri' : 'Ürün'}} grupları</h4>
+          <ng-container *ngTemplateOutlet="picker; context: {$implicit:p.rule.groups, type:p.code === 'PTI1' ? 'customer' : 'product'}"/>
+        }
+      }
+    </fieldset>
+    @if (!reason && p.code === 'PUF1' && p.rule.productDiscounts.length) {
+      <div class="bar">
+        <label>İlk satır için normal birim fiyat (TL)<input type="number" min="0" [(ngModel)]="price"></label>
+        @if (simulate(p.rule.productDiscounts[0], price); as result) {
+          <p>Örnek sepet · {{result.before | number:'1.2-2'}} TL − {{result.saving | number:'1.2-2'}} TL = <b>{{result.after | number:'1.2-2'}} TL</b> · Birim {{result.unit | number:'1.2-2'}} TL</p>
+        } @else { <small>Aynı stok için normal fiyat girerek örnek hesaplamayı görün.</small> }
+      </div>
+    }
+    @if (!viewing) {
+      <div class="bar"><span>Kampanya pasif kaydedilir. Yayınlamak için listeden onay verin.</span>
+        <button class="primary right" [disabled]="busy" (click)="save(p)">Pasif kaydet</button>
+      </div>
+    }
+  } @else {
+    <div class="bar">
+      <button [class.primary]="!filter" (click)="filter=''">Tümü ({{catalog.items.length}})</button>
+      @for (s of states | keyvalue; track s.key) {
+        <button [class.primary]="filter === s.key" (click)="filter=s.key">{{s.value}} ({{count(s.key)}})</button>
+      }
+      <input class="wide" type="search" [(ngModel)]="search" placeholder="Kampanya, tip veya no ara">
+      @if (allowed('promosyon-create')) { <button class="primary" [disabled]="busy" (click)="open()">+ Yeni kampanya</button> }
+    </div>
+    <p>Durumlar Shopigo kaydını gösterir. Şubedeki kasanın güncellemeyi aldığını ayrıca kontrol edin.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Kampanya</th><th>Tarih aralığı</th><th>Şube kapsamı</th><th>Durum</th><th>İşlemler</th></tr></thead>
+      <tbody>
+        @for (row of filtered; track row.id) {
+          <tr>
+            <td><b>{{row.campaign.name}}</b><small>#{{row.id}} · {{row.campaign.code}} · {{title(row.campaign.code)}}</small></td>
+            <td>{{row.campaign.startDate | date:'dd.MM.yyyy HH:mm'}}<small>{{row.campaign.endDate | date:'dd.MM.yyyy HH:mm'}}</small></td>
+            <td>{{scope(row.campaign)}}</td>
+            <td><span [class.live]="row.status === 'Active'">{{states[row.status]}}</span>
+              @if (row.readOnlyReason) { <small>Salt okunur</small> }</td>
+            <td><div class="bar">
+              <button [disabled]="busy" (click)="open(row,'view')">Detay</button>
+              @if (!row.readOnlyReason) {
+                @if (allowed('promosyon-create')) { <button [disabled]="busy" (click)="open(row,'copy')">Kopyala</button> }
+                @if (row.status !== 'Deleted') {
+                  @if (!row.enabled || row.status === 'Expired') {
+                    @if (allowed('promosyon-update')) { <button [disabled]="busy" (click)="open(row)">Düzenle</button> }
+                    @if (allowed('promosyon-delete')) { <button [disabled]="busy" (click)="state(row,'arsivle')">Arşivle</button> }
+                  }
+                  @if (row.status !== 'Expired' && allowed('promosyon-publish')) {
+                    <button class="primary" [disabled]="busy" (click)="state(row,row.enabled ? 'durdur' : 'yayinla')">{{row.enabled ? 'Durdur' : 'Yayınla'}}</button>
+                  }
+                }
+              }
+            </div></td>
+          </tr>
+        } @empty { <tr><td colspan="5">Bu seçimde kampanya bulunamadı.</td></tr> }
+      </tbody>
+    </table></div>
+  }
+} @else if (page === 'excluded') {
+  <p>Hariç listesi tüm şubeler için geçerlidir. Listeden çıkarmak stok kartındaki engeli kaldırmaz.</p>
+  <ng-container *ngTemplateOutlet="lookup"/>
+  <h4>İndirime kapalı ürünler ({{blocked.length}})</h4>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Stok kodu</th><th>Ürün</th><th>Engel kaynağı</th><th>İşlem</th></tr></thead>
+    <tbody>
+      @for (p of blocked; track $index) {
+        <tr><td>{{p.code}}</td><td>{{p.name}}</td><td>{{p.inventoryBlocked ? 'Stok kartı' : ''}} {{p.listed ? 'Hariç listesi' : ''}}</td>
+          <td>@if (p.listed) { <button [disabled]="busy" (click)="setBlock(p)">Listeden çıkar</button> }</td></tr>
+      }
+    </tbody>
+  </table></div>
+} @else {
+  <div class="panels">
+    <section>
+      <div class="bar"><h4>Gruplar</h4><button class="right" [disabled]="busy" (click)="clearGroup()">+ Yeni grup</button></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Grup adı</th><th>Üye</th><th></th></tr></thead>
+        <tbody>
+          @for (g of groups(page); track g.id) {
+            <tr><td><button [disabled]="busy" [class.primary]="group?.id === g.id" (click)="clearGroup(g)">{{g.name}}</button></td>
+              <td>{{g.memberCount}}</td><td><button [disabled]="busy" (click)="archiveGroup(g)">Arşivle</button></td></tr>
+          }
+        </tbody>
+      </table></div>
+    </section>
+    <fieldset [disabled]="busy">
+      <h4>{{group ? 'Grubu düzenle' : 'Grup oluştur'}}</h4>
+      <label>Grup adı<input [(ngModel)]="groupName" maxlength="200"></label>
+      @if (page === 'product') { <ng-container *ngTemplateOutlet="lookup"/> }
+      <label>Eklenecek {{page === 'product' ? 'stok' : 'müşteri'}} kodları
+        <textarea rows="3" [(ngModel)]="bulk" placeholder="Her satıra bir kod yapıştırın"></textarea>
+      </label>
+      <div class="bar">
+        <span>{{codes().length}} eklenecek · {{remove.length}} çıkarılacak</span>
+        <button class="primary right" [disabled]="!groupName.trim()" (click)="saveGroup()">Grubu kaydet</button>
+      </div>
+      @if (group) {
+        <div class="bar"><input class="wide" [(ngModel)]="memberQuery" placeholder="Üye ara" (keydown.enter)="listMembers(0)">
+          <button (click)="listMembers(0)">Ara</button></div>
+        <div class="scroll">
+          @for (member of members; track member.id) {
+            <label class="check"><input type="checkbox" [checked]="remove.includes(member.code)" (change)="toggleRemove(member.code)">
+              Çıkar · {{member.code}} {{member.name}}</label>
+          } @empty { <span>Üye bulunamadı.</span> }
+        </div>
+        <div class="bar">
+          <button [disabled]="!offset" (click)="listMembers(offset-100)">Önceki</button>
+          {{offset / 100 + 1}}. sayfa
+          <button [disabled]="members.length < 100" (click)="listMembers(offset+100)">Sonraki</button>
+        </div>
+      }
+    </fieldset>
+  </div>
+}

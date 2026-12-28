@@ -38,7 +38,7 @@
 
       <div class="yk-head-actions">
         <button
-          *ngIf="canUpdate() && canAccessGeneralSettings()"
+          *ngIf="canUpdate() && canAccessGeneralSettings() && activeTab() !== 'promotions'"
           type="button"
           (click)="triggerSyncPush()"
           [disabled]="isLoading('sync-push')"
@@ -49,7 +49,7 @@
           Tüm Kasaları Tetikle (Canlı Dağıtım)
         </button>
         <button
-          *ngIf="hasAnySectionAccess()"
+          *ngIf="hasAnySectionAccess() && activeTab() !== 'promotions'"
           type="button"
           (click)="loadAllData()"
           [disabled]="isLoading('load')"
@@ -140,7 +140,12 @@
         Hızlı Tuş Grupları & Ürünler
         <span class="tab-badge">{{ categories().length }} Grup</span>
       </button>
+      <button *ngIf="canAccessPromotions()" type="button" (click)="setTab('promotions')"
+        class="yk-tab-btn" [class.is-active]="activeTab() === 'promotions'">
+        <i class="fa-solid fa-tags" aria-hidden="true"></i> Promosyon Yönetimi
+      </button>
     </nav>
+    <app-promotion-management *ngIf="activeTab() === 'promotions' && canAccessPromotions()" />
 
     <div *ngIf="!hasAnySectionAccess()" class="yk-alert-box alert-info">
       <div class="alert-icon">

@@ -5,9 +5,14 @@ import { KasaIslemleriService } from '../../../../../core/api/module-services/ka
 import { YeniKasaAnalizleriListComponent } from './yeni-kasa-analizleri-list.component';
 
 describe('Yeni Kasa Analizleri', () => {
-  function setup() {
+  function setup(report = false) {
     const health = new Subject<never[]>();
     const service = {
+      getYeniKasaFisDetay: jasmine.createSpy('detail'),
+      getYeniKasaPromosyonAnalizi: jasmine.createSpy('campaigns').and.returnValue(of([
+        { promotionId: 17, warehouseNo: 101, name: 'Kampanya', code: 'PTI1', receiptCount: 2,
+          gross: 120, discount: 20, net: 100, averageBasket: 50 }
+      ])),
       getYeniKasaSaglikOzeti: () => health,
       getYeniKasaOdemeTipleri: () => of([
         { amount: 100, collectionAmount: 100, isKnown: true, paymentLineCount: 2 },
@@ -20,13 +25,33 @@ describe('Yeni Kasa Analizleri', () => {
     };
     TestBed.configureTestingModule({
       providers: [
-        { provide: AuthService, useValue: { currentUser: () => null } },
+        { provide: AuthService, useValue: { currentUser: () => null,
+          getTaskPermissionCodes: () => report ? ['kasa-islemleri.yeni-kasa-analizleri.promosyon-analizi'] : []
+        } },
         { provide: KasaIslemleriService, useValue: service }
       ]
     });
     const page = TestBed.runInInjectionContext(() => new YeniKasaAnalizleriListComponent());
     return { page, service, health };
   }
+
+  it('hides promotion reporting without permission and does not query it', () => {
+    const { page, service } = setup();
+    page['selectTab']('promosyon-analizi');
+    expect(service.getYeniKasaPromosyonAnalizi).not.toHaveBeenCalled();
+  });
+
+  it('opens the campaign receipts with the applied filters and campaign number', () => {
+    const { page, service } = setup(true);
+    page['filterForm'].patchValue({ cashierCode: '12' });
+    page['selectTab']('promosyon-analizi');
+    expect(page['sumColumn']('discount')).toBe(20);
+    page['filterForm'].patchValue({ cashierCode: '19' });
+    page['openReceiptDetail'](page['rowsByTab']()['promosyon-analizi'][0]);
+    expect(service.getYeniKasaFisMutabakat).toHaveBeenCalledWith(jasmine.objectContaining({
+      promotionId: 17, cashierCode: '12', onlyProblematic: false
+    }));
+  });
 
   it('shows the outstanding balance, items and refunds separately in the receipt', () => {
     setup();

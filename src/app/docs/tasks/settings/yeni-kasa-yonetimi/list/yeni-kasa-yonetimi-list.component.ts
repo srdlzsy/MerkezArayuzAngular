@@ -33,13 +33,15 @@ import { DOCS_PAGES } from '../../../../config/docs-pages.config';
 import { DocsContentPage } from '../../../../models/docs.models';
 import { ActionFeedback, getErrorMessage, hasSettingsPermission } from '../../settings-task.helpers';
 
-type ActiveTab = 'general' | 'payment-methods' | 'role-matrix' | 'display' | 'fast-access';
+import { PromotionManagementComponent } from './promotion-management.component';
+
+type ActiveTab = 'general' | 'payment-methods' | 'role-matrix' | 'display' | 'fast-access' | 'promotions';
 type ActionType = 'load' | 'save-settings' | 'test-ftp' | 'sync-push' | 'save-payment' | 'save-roles' | 'save-display' | 'save-display-order' | 'save-category' | 'save-item' | 'search-stock';
 
 @Component({
   selector: 'app-yeni-kasa-yonetimi-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, PromotionManagementComponent],
   templateUrl: './yeni-kasa-yonetimi-list.component.html',
   styleUrl: './yeni-kasa-yonetimi-list.component.scss'
 })
@@ -100,7 +102,11 @@ export class YeniKasaYonetimiListComponent implements OnInit {
   protected readonly canAccessFastAccess = computed(() =>
     hasSettingsPermission(this.authService, 'yeni-kasa-yonetimi', 'ayar-islemleri.yeni-kasa-yonetimi.hizli-tuslar')
   );
+  protected readonly canAccessPromotions = computed(() =>
+    hasSettingsPermission(this.authService, 'yeni-kasa-yonetimi', 'ayar-islemleri.yeni-kasa-yonetimi.promosyon-list')
+  );
   protected readonly hasAnySectionAccess = computed(() =>
+    this.canAccessPromotions() ||
     this.canAccessGeneralSettings() ||
     this.canAccessPaymentMethods() ||
     this.canAccessRoleMatrix() ||
@@ -227,7 +233,7 @@ export class YeniKasaYonetimiListComponent implements OnInit {
   }
 
   private firstAccessibleTab(): ActiveTab {
-    const tabs: ActiveTab[] = ['general', 'payment-methods', 'role-matrix', 'display', 'fast-access'];
+    const tabs: ActiveTab[] = ['general', 'payment-methods', 'role-matrix', 'display', 'fast-access', 'promotions'];
     return tabs.find(tab => this.canAccessTab(tab)) ?? 'general';
   }
 
@@ -238,6 +244,7 @@ export class YeniKasaYonetimiListComponent implements OnInit {
       case 'role-matrix': return this.canAccessRoleMatrix();
       case 'display': return this.canAccessCustomerDisplay();
       case 'fast-access': return this.canAccessFastAccess();
+      case 'promotions': return this.canAccessPromotions();
     }
   }
 

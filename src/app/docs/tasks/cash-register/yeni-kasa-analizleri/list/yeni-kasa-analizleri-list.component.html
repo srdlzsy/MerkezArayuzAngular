@@ -44,6 +44,10 @@
           <input type="text" formControlName="receiptNumber" maxlength="80" placeholder="Tam numara" autocomplete="off" />
         </label>
 
+        <label class="field" *ngIf="canReport()">
+          <span>Kampanya no</span>
+          <input type="number" min="1" formControlName="promotionId" placeholder="Tümü" />
+        </label>
         <label class="field" *ngIf="showReceiptAction()">
           <span>Limit</span>
           <input type="number" formControlName="take" min="1" max="2000" inputmode="numeric" />
@@ -69,13 +73,14 @@
       <button
         type="button"
         class="analysis-tab"
-        *ngFor="let tab of tabs"
+        *ngFor="let tab of visibleTabs()"
         [class.is-active]="activeTab() === tab.id"
         [class.has-issues]="tab.id === 'anomaliler' && getTabCount(tab.id) > 0"
         (click)="selectTab(tab.id)"
       >
         <span class="tab-label-group">
           <i class="fa-solid"
+            [class.fa-tags]="tab.id === 'promosyon-analizi'"
             [class.fa-heart-pulse]="tab.id === 'saglik-ozeti'"
             [class.fa-sack-dollar]="tab.id === 'ciro-ozeti'"
             [class.fa-cash-register]="tab.id === 'kasa-ozeti'"
@@ -90,7 +95,12 @@
     </nav>
 
     <section class="kpi-dashboard-grid" *ngIf="sortedActiveRows().length" aria-label="Rapor özeti">
-      @if (activeTab() === 'odeme-tipleri') {
+      @if (activeTab() === 'promosyon-analizi') {
+        <article class="kpi-card kpi-card-sales"><span class="kpi-title">Kampanyalı fiş</span><strong class="kpi-main-val">{{ sumColumn('receiptCount') }}</strong></article>
+        <article class="kpi-card kpi-card-sales"><span class="kpi-title">Brüt sepet</span><strong class="kpi-main-val">{{ sumColumn('gross') | number:'1.2-2' }} TL</strong></article>
+        <article class="kpi-card kpi-card-difference"><span class="kpi-title">Kampanya indirimi</span><strong class="kpi-main-val">{{ sumColumn('discount') | number:'1.2-2' }} TL</strong></article>
+        <article class="kpi-card kpi-card-collection"><span class="kpi-title">İndirim sonrası</span><strong class="kpi-main-val">{{ sumColumn('net') | number:'1.2-2' }} TL</strong></article>
+      } @else if (activeTab() === 'odeme-tipleri') {
         <article class="kpi-card kpi-card-sales">
           <span class="kpi-title">Ödeme satırı</span>
           <strong class="kpi-main-val">{{ paymentLines() }}</strong>
@@ -181,7 +191,7 @@
     </section>
 
     <!-- Dashboard Sıralama ve Hızlı Filtre Barı -->
-    <div class="dashboard-controls-bar" *ngIf="activeTab() !== 'odeme-tipleri'">
+    <div class="dashboard-controls-bar" *ngIf="activeTab() !== 'odeme-tipleri' && activeTab() !== 'promosyon-analizi'">
       <div class="sort-toolbar">
         <span class="sort-label"><i class="fa-solid fa-arrow-down-wide-short"></i> Sırala:</span>
         <button
@@ -281,8 +291,8 @@
         [rows]="sortedActiveRows()"
         [columns]="activeColumns()"
         [fitToWidth]="true"
-        [showRowAction]="showReceiptAction()"
-        actionLabel="Fiş Detayı"
+        [showRowAction]="showReceiptAction() || activeTab() === 'promosyon-analizi'"
+        [actionLabel]="activeTab() === 'promosyon-analizi' ? 'Fişleri gör' : 'Fiş Detayı'"
         [filterPlaceholder]="getSearchPlaceholder()"
         [showExport]="true"
         [exportFileName]="getExportFileName()"
@@ -349,6 +359,11 @@
         </div>
       </header>
 
+      @if (detail.promotionId) {
+        <div class="table-context"><strong>Kampanya #{{ detail.promotionId }}</strong>
+          <span>Fişe uygulanan indirim {{ detail.promotionDiscount | number:'1.2-2' }} TL</span>
+        </div>
+      }
       <div class="receipt-summary-grid">
         <article>
           <span>Durum</span>
