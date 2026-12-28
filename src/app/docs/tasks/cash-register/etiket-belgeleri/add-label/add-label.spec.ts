@@ -57,6 +57,23 @@ describe('AddLabel', () => {
     fixture.detectChanges();
   });
 
+  it('keeps the pending price search on Enter and allows a new search after completion', fakeAsync(() => {
+    const page = component as any;
+    const results = new Subject<ProductLookupItemDto[]>();
+    aramaService.searchPrices.and.returnValue(results);
+    page.searchText = 'süt';
+    page.onSearchChange();
+    tick(300);
+    page.onSearchEnter();
+    page.onSearchEnter();
+    expect(aramaService.searchPrices).toHaveBeenCalledTimes(1);
+    results.next([{ stockCode: '123' } as ProductLookupItemDto]);
+    results.complete();
+    expect(page.findProducts[0].stockCode).toBe('123');
+    page.onSearchEnter();
+    expect(aramaService.searchPrices).toHaveBeenCalledTimes(2);
+  }));
+
   it('should create', () => {
     expect(component).toBeTruthy();
   });

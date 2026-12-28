@@ -38,6 +38,7 @@ export class AddLabel implements AfterViewInit, OnDestroy {
   private focusTimer: number | undefined;
   private searchRequestId = 0;
   private searchSubscription?: Subscription;
+  private activeSearch = '';
 
   ngAfterViewInit(): void {
     this.focusTimer = window.setTimeout(() => {
@@ -69,6 +70,9 @@ export class AddLabel implements AfterViewInit, OnDestroy {
     const query = this.searchText.trim();
     if (query.length >= 2) {
       this.clearSearchTimer();
+      if (this.isSearching && this.activeSearch === query) {
+        return;
+      }
       this.searchSubscription?.unsubscribe();
       this.searchProducts(query);
     }
@@ -108,6 +112,7 @@ export class AddLabel implements AfterViewInit, OnDestroy {
 
   private searchProducts(query: string): void {
     const requestId = ++this.searchRequestId;
+    this.activeSearch = query;
     this.isSearching = true;
     this.feedbackMessage = '';
 
