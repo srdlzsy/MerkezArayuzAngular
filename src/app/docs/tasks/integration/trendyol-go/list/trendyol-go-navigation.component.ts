@@ -24,10 +24,10 @@ import { TRENDYOL_GO_TABS, type TrendyolGoView } from './trendyol-go-navigation.
     </nav>
     <label class="navigation-mobile">
       <span class="sr-only">Trendyol Go bölümü</span>
-      <select [value]="activeView()" (change)="selectValue($event)">
+      <select (change)="selectValue($event)">
         <optgroup *ngFor="let group of groups()" [label]="group.label">
           <ng-container *ngFor="let tab of allowedTabs()">
-            <option *ngIf="tab.group === group.key" [value]="tab.view">{{ tab.label }}</option>
+            <option *ngIf="tab.group === group.key" [value]="tab.view" [selected]="tab.view === activeView()">{{ tab.label }}</option>
           </ng-container>
         </optgroup>
       </select>

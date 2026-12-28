@@ -117,6 +117,7 @@ import {
   type ITrendyolGoInvoiceLimitSummary,
   type ITrendyolGoWorkflowSummaryView,
   parseTrendyolGoWorkflowSummary,
+  normalizeWorkflowSearchText,
   formatTrendyolGoBranchErrorSummary,
   formatTrendyolGoBranchPosStatus,
   resolveTrendyolGoConnectionLabel,
@@ -246,6 +247,8 @@ export class TrendyolGoListComponent {
   );
   protected readonly bulkDispatchStores = this.queueControls.bulkStores;
   protected readonly workflowHistoryPage = this.queueControls.historyPage;
+  protected readonly loadedWorkflowPage = signal<number | null>(null);
+  protected readonly workflowLoadError = signal(false);
   protected readonly workflowHistoryPageSize = this.queueControls.historyPageSize;
   protected readonly multiStorePickerOpen = signal(false);
   protected readonly multiStoreSearch = signal('');
@@ -520,7 +523,7 @@ export class TrendyolGoListComponent {
   );
   protected readonly visibleWorkflowPosTasks = computed<ITrendyolGoBranchPosSyncTaskApiDto[]>(() => {
     const filter = this.workflowFilter();
-    const query = this.workflowSearch().trim().toLocaleLowerCase('tr-TR');
+    const query = normalizeWorkflowSearchText(this.workflowSearch().trim());
     const tasks = this.branchPosSyncTasks().filter((item) => {
       if (filter === 'active') {
         return item.status === 'Pending' || item.status === 'Processing';
@@ -539,8 +542,7 @@ export class TrendyolGoListComponent {
     }
 
     return tasks.filter((item) =>
-      `${item.warehouseNo} ${item.storeName} ${item.storeId} ${item.lastError || ''}`
-        .toLocaleLowerCase('tr-TR')
+      normalizeWorkflowSearchText(`depo ${item.warehouseNo} ${item.storeName} ${item.storeId} ${item.lastError || ''} ${formatTrendyolGoBranchErrorSummary(item.lastError || '')}`)
         .includes(query)
     );
   });
@@ -2699,15 +2701,11 @@ export class TrendyolGoListComponent {
           this.invoiceOpenOrderKey.set(null);
 
           this.expandedOrderKeys.set(new Set());
-
-          if (!rows.length) {
-            this.setFeedback('info', 'Seçili filtrelerde sipariş bulunamadı.');
-          }
         },
         error: (error: unknown) => {
           this.orders.set([]);
           this.orderResponse.set(null);
-          this.setFeedback('error', getErrorMessage(error, 'Siparisler alinamadi.'));
+          if (this.activeView() === 'orders') this.setFeedback('error', getErrorMessage(error, 'Siparişler alınamadı.'));
         }
       });
   }
@@ -4408,13 +4406,17 @@ export class TrendyolGoListComponent {
     if (this.directMode() || !this.canDetail() || this.loadingBatchWorkflows()) return;
 
     this.loadingBatchWorkflows.set(true);
-    this.service.getTrendyolGoWorkflowStatus(this.workflowHistoryPageSize, this.workflowHistoryPage() * this.workflowHistoryPageSize)
+    const page = this.workflowHistoryPage();
+    this.service.getTrendyolGoWorkflowStatus(this.workflowHistoryPageSize, page * this.workflowHistoryPageSize)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.loadingBatchWorkflows.set(false))
       )
       .subscribe({
         next: (status: ITrendyolGoWorkflowStatusApiDto) => {
+          this.workflowLoadError.set(false);
+          if (this.loadedWorkflowPage() !== page) this.expandedWorkflowKey.set(null);
+          this.loadedWorkflowPage.set(page);
           this.queueControls.rememberSession(this.directDispatchSession(), status.batchWorkflows ?? [], status.branchPosSyncTasks ?? [], this.directDispatchCompletionNotified);
           this.batchWorkflows.set(status.batchWorkflows ?? []);
           this.branchPosSyncTasks.set(status.branchPosSyncTasks ?? []);
@@ -4441,7 +4443,11 @@ export class TrendyolGoListComponent {
           }
           this.scheduleBatchWorkflowPolling();
         },
-        error: () => this.scheduleBatchWorkflowPolling()
+        error: () => {
+          if (this.workflowHistoryPage() === page) this.workflowHistoryPage.set(this.loadedWorkflowPage() ?? 0);
+          this.workflowLoadError.set(true);
+          this.scheduleBatchWorkflowPolling();
+        }
       });
   }
 
@@ -4479,6 +4485,8 @@ export class TrendyolGoListComponent {
   protected readonly batchWorkflowKindLabel = formatTrendyolGoBatchWorkflowKindLabel;
 
   protected openWorkflowsWithFilter(filter: TrendyolGoWorkflowFilter): void {
+    this.workflowSearch.set('');
+    this.expandedWorkflowKey.set(null);
     this.workflowFilter.set(filter);
     this.activeView.set('workflows');
   }
@@ -4499,7 +4507,7 @@ export class TrendyolGoListComponent {
   }
 
   protected getWorkflowRowKey(item: ITrendyolGoBatchWorkflowApiDto, index: number): string {
-    return `${item.batchRequestId || item.id || index}-${item.warehouseNo}`;
+    return `${item.id || item.batchRequestId || index}-${item.warehouseNo}`;
   }
 
   protected toggleWorkflowExpand(key: string): void {

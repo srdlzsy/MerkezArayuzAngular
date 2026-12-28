@@ -35,6 +35,15 @@ describe('TrendyolGoNavigationComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Teknik İşlemler');
   });
 
+  it('keeps the mobile selection in sync when a shortcut opens workflow history', () => {
+    const fixture = create(['orders', 'workflows', 'management']);
+    fixture.componentRef.setInput('activeView', 'workflows');
+    fixture.detectChanges();
+    fixture.componentRef.setInput('availableViews', ['orders', 'claims', 'workflows', 'management']);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('select').value).toBe('workflows');
+  });
+
   it('supports the compact mobile selector', () => {
     const fixture = create();
     const select = fixture.nativeElement.querySelector('select') as HTMLSelectElement;

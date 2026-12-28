@@ -97,6 +97,27 @@ describe('TrendyolGoListComponent scope and navigation', () => {
     fixture.destroy();
   });
 
+  it('retains the displayed history page when a request fails and clears stale filters from shortcuts', () => {
+    const { component, fixture } = create();
+    component.canDetail = () => true;
+    component.loadBatchWorkflows();
+    component.workflowSearch.set('önceki mağaza');
+    component.expandedWorkflowKey.set('old');
+    component.openWorkflowsWithFilter('issues');
+    expect(component.workflowSearch()).toBe('');
+    expect(component.expandedWorkflowKey()).toBeNull();
+    expect(component.feedback()?.message ?? '').not.toContain('sipariş bulunamadı');
+    service.getTrendyolGoWorkflowStatus.and.returnValue(throwError(() => new Error('offline')));
+    component.changeWorkflowHistoryPage(1);
+    expect(component.workflowHistoryPage()).toBe(0);
+    expect(component.workflowLoadError()).toBeTrue();
+    service.getTrendyolGoWorkflowStatus.and.returnValue(of({ batchWorkflows: [], branchPosSyncTasks: [] }));
+    component.changeWorkflowHistoryPage(1);
+    expect(component.loadedWorkflowPage()).toBe(1);
+    expect(component.workflowLoadError()).toBeFalse();
+    fixture.destroy();
+  });
+
   it('keeps explicit refresh available after polling has settled', () => {
     const { component, fixture } = create();
     component.canDetail = () => true;

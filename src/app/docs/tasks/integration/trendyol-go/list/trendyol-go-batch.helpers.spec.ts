@@ -139,6 +139,36 @@ describe('trendyol-go-batch.helpers', () => {
     createdAtUtc: '2026-11-12T11:59:00Z'
   });
 
+  it('counts issues instead of explanations and prefers report groups over technical summaries', () => {
+    const issue = {
+      title: 'Ürün katalogda yok', cause: 'Ürün bulunamadı', code: 'CATALOG_PRODUCT_NOT_FOUND',
+      affectedItemCount: 1, impact: 'Fiyat güncellenmedi', recommendedAction: 'Eşleştirmeyi kontrol edin'
+    };
+    const workflow = {
+      ...makeWorkflow('pkg', 'Failed'), resultSummary: 'Batch basarisiz; Hatali=1',
+      reporting: { itemCount: 1, succeededItemCount: 0, failedItemCount: 1, pendingItemCount: 0,
+        source: 'api', groups: [issue] },
+      issues: [{ ...issue, title: 'Eski açıklama' }]
+    };
+    const view = parseTrendyolGoWorkflowSummary(workflow);
+    expect(view.headline).toBe(issue.title);
+    expect(view.extraCount).toBe(0);
+    expect(view.issues).toEqual([issue]);
+    expect(view.details).toEqual([workflow.resultSummary]);
+    for (const query of ['urun katalogda', 'eslestirme', 'catalog_product_not_found']) {
+      expect(filterTrendyolGoWorkflows([workflow], 'issues', query, () => '').length).toBe(1);
+    }
+  });
+
+  it('preserves technical details when showing a compact batch summary', () => {
+    const workflow = { ...makeWorkflow('pkg', 'PartiallySucceeded'),
+      resultSummary: 'TGO batch tamamlandi. Basarili=24, Hatali=1.', lastError: 'Fiyat hatası' };
+    const view = parseTrendyolGoWorkflowSummary(workflow);
+    expect(view.headline).toBe('24 başarılı · 1 hatalı');
+    expect(view.hasExpandableDetail).toBeTrue();
+    expect(view.details).toEqual([workflow.resultSummary, workflow.lastError]);
+  });
+
   it('shortens long UUID batch IDs cleanly', () => {
     expect(shortTrendyolGoBatchId('3b6b4a60-7f98-4317-a3fa-695a9deca7c9-1794497665')).toBe('3b6b4a60...497665');
     expect(shortTrendyolGoBatchId('batch-1')).toBe('batch-1');

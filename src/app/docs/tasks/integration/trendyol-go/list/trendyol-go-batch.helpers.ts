@@ -2755,55 +2755,44 @@ export type TrendyolGoWorkflowFilter = 'all' | 'active' | 'issues' | 'succeeded'
 
 export interface ITrendyolGoWorkflowSummaryView {
   headline: string;
+  issues: NonNullable<ITrendyolGoBatchWorkflowApiDto['issues']>;
   details: string[];
   extraCount: number;
   hasExpandableDetail: boolean;
 }
 
+function workflowIssues(item: ITrendyolGoBatchWorkflowApiDto) {
+  return item.reporting?.groups?.length ? item.reporting.groups : item.issues ?? [];
+}
+
 export function parseTrendyolGoWorkflowSummary(
   item: ITrendyolGoBatchWorkflowApiDto
 ): ITrendyolGoWorkflowSummaryView {
-  const issues = item.reporting?.groups?.length ? item.reporting.groups : item.issues ?? [];
-  const structuredDetails = issues.flatMap((issue) => [
-    `${issue.title}: ${issue.cause}`,
-    `Yapılacak işlem: ${issue.recommendedAction}`,
-    ...(issue.rawMessages ?? (issue.rawMessage ? [issue.rawMessage] : []))
-  ]);
-  const raw = (item.resultSummary || item.lastError || '').trim();
-  if (!raw) {
-    return structuredDetails.length
-      ? {
-          headline: issues[0]?.title ?? 'İşlem açıklaması',
-          details: structuredDetails,
-          extraCount: Math.max(0, structuredDetails.length - 1),
-          hasExpandableDetail: true
-        }
-      : { headline: '-', details: [], extraCount: 0, hasExpandableDetail: false };
-  }
-
-  const parts = raw
-    .split(/\s*;\s*/)
-    .map((part) => part.trim())
-    .filter((part) => part.length > 0);
-
-  if (parts.length > 1) {
-    return {
-      headline: parts[0],
-      details: structuredDetails.length ? structuredDetails : parts,
-      extraCount: Math.max(0, (structuredDetails.length || parts.length) - 1),
-      hasExpandableDetail: true
-    };
-  }
-
+  const issues = workflowIssues(item);
+  const messages = [item.resultSummary, item.lastError].map(text => text?.trim() || '').filter(Boolean);
+  const details = [...new Set(issues.length
+    ? [...messages, ...issues.flatMap(issue => [...(issue.rawMessages ?? []), issue.rawMessage || ''])].filter(Boolean)
+    : messages.flatMap(text => text.split(/\s*;\s*/)).filter(Boolean))];
+  const first = issues[0];
+  const raw = details[0] || '';
+  const { succeededCount, failedCount } = parseTrendyolGoWorkflowCounts(item);
+  const counts = [
+    succeededCount != null ? `${succeededCount} başarılı` : '',
+    failedCount != null ? `${failedCount} hatalı` : '',
+    item.reporting?.pendingItemCount ? `${item.reporting.pendingItemCount} bekliyor` : ''
+  ].filter(Boolean).join(' · ');
+  const preview = raw.length > 100 ? raw.slice(0, 100).trimEnd() + '…' : raw;
+  const headline = first?.title || first?.cause || (succeededCount != null && failedCount != null ? counts : preview || counts) || '—';
   return {
-    headline: raw,
-    details: structuredDetails.length ? structuredDetails : [raw],
-    extraCount: 0,
-    hasExpandableDetail: structuredDetails.length > 0 || raw.length > 130
+    headline,
+    issues,
+    details,
+    extraCount: Math.max(0, (issues.length || details.length) - 1),
+    hasExpandableDetail: !!first || details.length > 1 || (!!raw && headline !== raw)
   };
 }
 
-function normalizeWorkflowSearchText(value: string): string {
+export function normalizeWorkflowSearchText(value: string): string {
   return value
     .toLocaleLowerCase('tr-TR')
     .replace(/ı/g, 'i')
@@ -2845,6 +2834,7 @@ export function filterTrendyolGoWorkflows(
         item.batchRequestId ?? '',
         item.resultSummary ?? '',
         item.lastError ?? '',
+        ...workflowIssues(item).flatMap(issue => [issue.code, issue.title, issue.cause, issue.impact, issue.recommendedAction || issue.action]),
         formatTrendyolGoBatchWorkflowKindLabel(item),
         formatTrendyolGoBatchWorkflowLabel(item)
       ].join(' ')

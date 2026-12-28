@@ -40,7 +40,8 @@
         *ngIf="canViewManagement()"
         type="button"
         class="secondary-button header-test-btn"
-        title="Seçili mağaza bağlantısını kontrol et"
+        [title]="'Trendyol bağlantısını kontrol et: ' + (selectedStore()?.storeName || 'Mağaza seçilmedi')"
+        aria-label="Trendyol bağlantısını kontrol et"
         (click)="testConnection()"
         [disabled]="busyAction() === 'connection' || !selectedStore()"
       >
@@ -2363,36 +2364,33 @@
     <p>Doğrudan modda işlem geçmişi tutulmaz. Gönderimin sonucunu aynı ekranda kontrol edin.</p>
     <button type="button" class="secondary-button" *ngIf="directDispatchSession()" (click)="openDirectDispatchModal()">Son gönderimi göster</button>
   </section>
-  <section class="price-stock-workspace" *ngIf="activeView() === 'workflows' && !directMode()">
-    <div class="section-head is-compact-head">
-      <div class="inline-head-meta">
-        <h3>İşlem Takibi</h3>
-        <button type="button" class="icon-button" (click)="changeWorkflowHistoryPage(-1)" [disabled]="workflowHistoryPage() === 0 || loadingBatchWorkflows() || directDispatchModalSummary()?.isActive" title="Önceki geçmiş sayfası" aria-label="Önceki geçmiş sayfası"><i class="fa-solid fa-chevron-left"></i></button>
-        <span>Geçmiş {{ workflowHistoryPage() + 1 }}</span>
-        <button type="button" class="icon-button" (click)="changeWorkflowHistoryPage(1)" [disabled]="!hasMoreWorkflowHistory() || loadingBatchWorkflows() || directDispatchModalSummary()?.isActive" title="Sonraki geçmiş sayfası" aria-label="Sonraki geçmiş sayfası"><i class="fa-solid fa-chevron-right"></i></button>
-        <span>
-          {{ filteredBatchWorkflows().length }} / {{ batchWorkflows().length }} paket
-          <ng-container *ngIf="visibleWorkflowPosTasks().length">
-            &bull; {{ visibleWorkflowPosTasks().length }} şube kasa
-          </ng-container>
-        </span>
+  <section class="price-stock-workspace workflow-panel" *ngIf="activeView() === 'workflows' && !directMode()" aria-label="İşlem Takibi">
+    <header class="workflow-heading">
+      <h3>İşlem Takibi</h3>
+      <span class="workflow-total" aria-live="polite">
+        {{ filteredBatchWorkflows().length }} / {{ batchWorkflows().length }} paket
+        <ng-container *ngIf="visibleWorkflowPosTasks().length"> · {{ visibleWorkflowPosTasks().length }} kasa görevi</ng-container>
+      </span>
+      <div class="workflow-history" *ngIf="workflowHistoryPage() || hasMoreWorkflowHistory()">
+        <button type="button" class="icon-button" (click)="changeWorkflowHistoryPage(-1)" [disabled]="workflowHistoryPage() === 0 || loadingBatchWorkflows() || directDispatchModalSummary()?.isActive" title="Önceki sayfa" aria-label="Önceki sayfa"><i class="fa-solid fa-chevron-left"></i></button>
+        <span>Sayfa {{ (loadedWorkflowPage() ?? 0) + 1 }}</span>
+        <button type="button" class="icon-button" (click)="changeWorkflowHistoryPage(1)" [disabled]="!hasMoreWorkflowHistory() || loadingBatchWorkflows() || directDispatchModalSummary()?.isActive" title="Sonraki sayfa" aria-label="Sonraki sayfa"><i class="fa-solid fa-chevron-right"></i></button>
       </div>
-      <button
-        type="button"
-        class="secondary-button compact-btn"
-        (click)="loadBatchWorkflows()"
-        [disabled]="loadingBatchWorkflows()"
-      >
+      <button type="button" class="secondary-button compact-btn" (click)="loadBatchWorkflows()" [disabled]="loadingBatchWorkflows()">
         <i class="fa-solid fa-arrows-rotate" [class.fa-spin]="loadingBatchWorkflows()"></i>
-        <span>{{ loadingBatchWorkflows() ? 'Yenileniyor...' : 'Yenile' }}</span>
+        Yenile
       </button>
-    </div>
-
+    </header>
+    <p class="workflow-load-error" *ngIf="workflowLoadError()" role="alert">
+      İşlemler yüklenemedi. <ng-container *ngIf="loadedWorkflowPage() !== null">Son alınan sonuçlar gösteriliyor.</ng-container>
+      Yeniden deneyin.
+    </p>
     <div class="workflows-toolbar" *ngIf="batchWorkflows().length || branchPosSyncTasks().length">
       <div class="workflows-filter-pills" role="group" aria-label="İşlem durum filtresi">
         <button
           type="button"
           [class.is-active]="workflowFilter() === 'all'"
+          [attr.aria-pressed]="workflowFilter() === 'all'"
           (click)="workflowFilter.set('all')"
         >
           Tümü ({{ batchWorkflows().length }})
@@ -2400,6 +2398,7 @@
         <button
           type="button"
           [class.is-active]="workflowFilter() === 'active'"
+          [attr.aria-pressed]="workflowFilter() === 'active'"
           (click)="workflowFilter.set('active')"
         >
           İşlemde ({{ activeWorkflowCount() }})
@@ -2408,6 +2407,7 @@
           type="button"
           class="is-warn-pill"
           [class.is-active]="workflowFilter() === 'issues'"
+          [attr.aria-pressed]="workflowFilter() === 'issues'"
           (click)="workflowFilter.set('issues')"
         >
           Sorunlu ({{ batchIssueWorkflowCount() }})
@@ -2415,6 +2415,7 @@
         <button
           type="button"
           [class.is-active]="workflowFilter() === 'succeeded'"
+          [attr.aria-pressed]="workflowFilter() === 'succeeded'"
           (click)="workflowFilter.set('succeeded')"
         >
           Tamamlanan ({{ completedWorkflowCount() }})
@@ -2427,7 +2428,8 @@
           type="search"
           [value]="workflowSearch()"
           (input)="onWorkflowSearch($event)"
-          placeholder="Mağaza, depo, işlem no veya hata ara..."
+          aria-label="Bu sayfadaki işlemlerde ara"
+          placeholder="Mağaza, depo, işlem no veya hata ara"
         />
       </div>
     </div>
@@ -2457,7 +2459,7 @@
               <th>Depo / Mağaza</th>
               <th>Ürün</th>
               <th>Durum</th>
-              <th>Tekrar</th>
+              <th>Deneme</th>
               <th>Açıklama / Sonraki Deneme</th>
               <th>Tarih</th>
               <th>İşlem</th>
@@ -2468,12 +2470,12 @@
               *ngFor="let task of visibleWorkflowPosTasks(); trackBy: trackBranchPosTask"
               [class.sync-row-error]="task.status !== 'Succeeded' && !!task.lastError"
             >
-              <td>
+              <td data-label="Depo / Mağaza">
                 <strong>Depo {{ task.warehouseNo }} — {{ task.storeName }}</strong>
                 <small>Mağaza #{{ task.storeId }}</small>
               </td>
-              <td>{{ task.itemCount }}</td>
-              <td>
+              <td data-label="Ürün">{{ task.itemCount }}</td>
+              <td data-label="Durum">
                 <span
                   class="state-pill"
                   [class.is-off]="task.status === 'Failed' || (task.status === 'Pending' && !!task.lastError)"
@@ -2482,14 +2484,14 @@
                   {{ branchPosStatusLabel(task) }}
                 </span>
               </td>
-              <td>{{ task.attemptCount }}</td>
-              <td class="error-cell" [title]="task.lastError || ''">
+              <td data-label="Deneme">{{ task.attemptCount }}</td>
+              <td data-label="Açıklama" class="error-cell" [title]="task.lastError || ''">
                 <strong *ngIf="task.lastError">{{ task.status === 'Processing' ? 'Önceki deneme: ' : '' }}{{ formatBranchPosErrorSummary(task.lastError) }}</strong>
                 <small *ngIf="task.status === 'Pending'">En erken deneme: {{ task.nextAttemptAtUtc | date:'dd.MM.yyyy HH:mm:ss' }}</small>
                 <small *ngIf="task.status === 'Processing'">Aktarım devam ediyor.</small>
                 <small *ngIf="task.status === 'Failed'">Otomatik deneme durduruldu.</small>
               </td>
-              <td>{{ task.createdAtUtc | date:'dd.MM.yyyy HH:mm' }}</td>
+              <td data-label="Tarih">{{ task.createdAtUtc | date:'dd.MM.yyyy HH:mm' }}</td>
               <td>
                 <button
                   type="button"
@@ -2510,126 +2512,99 @@
     </div>
 
     <div class="table-wrap workflows-table-wrap" *ngIf="filteredBatchWorkflows().length; else emptyWorkflows">
-      <table class="workflows-table">
+      <table class="workflows-table" aria-label="İşlem paketleri">
         <thead>
           <tr>
             <th class="wf-col-store">Mağaza / Depo</th>
-            <th class="wf-col-kind">İşlem Türü</th>
-            <th class="wf-col-batch">İşlem No</th>
+            <th class="wf-col-kind">İşlem / No</th>
             <th class="wf-col-status">Durum</th>
-            <th class="wf-col-attempt numeric">Tekrar</th>
-            <th class="wf-col-summary">Sonuç / Özet</th>
+            <th class="wf-col-summary">Sonuç</th>
+            <th class="wf-col-attempt">Deneme</th>
             <th class="wf-col-date">Tarih</th>
-            <th class="wf-col-action">İşlem</th>
+            <th class="wf-col-action">Paket</th>
           </tr>
         </thead>
         <tbody>
-          <ng-container *ngFor="let item of filteredBatchWorkflows(); let i = index; trackBy: trackByBatchWorkflow">
-            <tr
-              *ngIf="getWorkflowSummaryView(item) as summaryView"
-              [class.is-wf-issue]="item.status === 'Failed' || item.status === 'PartiallySucceeded'"
-              [class.is-wf-expanded]="expandedWorkflowKey() === getWorkflowRowKey(item, i)"
-              [class.is-wf-clickable]="summaryView.hasExpandableDetail"
-              (click)="summaryView.hasExpandableDetail && toggleWorkflowExpand(getWorkflowRowKey(item, i))"
-            >
-              <td class="wf-col-store" [title]="getStoreLabelForWarehouse(item.warehouseNo, item.storeId)">
-                <strong class="wf-store-name">{{ getStoreLabelForWarehouse(item.warehouseNo, item.storeId) }}</strong>
+          @for (item of filteredBatchWorkflows(); track trackByBatchWorkflow($index, item)) {
+            @let view = getWorkflowSummaryView(item);
+            @let key = getWorkflowRowKey(item, $index);
+            @let expanded = view.hasExpandableDetail && expandedWorkflowKey() === key;
+            <tr class="wf-record" [class.is-wf-expanded]="expanded"
+              [class.is-wf-clickable]="view.hasExpandableDetail"
+              (click)="view.hasExpandableDetail && toggleWorkflowExpand(key)">
+              <td class="wf-col-store">
+                <strong>{{ getStoreLabelForWarehouse(item.warehouseNo, item.storeId) }}</strong>
               </td>
               <td class="wf-col-kind">
-                <span class="workflow-kind-badge">
-                  {{ batchWorkflowKindLabel(item) }}
-                </span>
-              </td>
-              <td class="wf-col-batch" [title]="item.batchRequestId || ''">
-                <code class="barcode-pill wf-batch-code">{{ item.batchRequestId || '-' }}</code>
+                {{ batchWorkflowKindLabel(item) }}
+                @if (item.batchRequestId) {
+                  <code [title]="item.batchRequestId">{{ shortBatchId(item.batchRequestId) }}</code>
+                }
               </td>
               <td class="wf-col-status">
-                <span
-                  class="status-pill"
-                  [class.is-ready]="item.status === 'Succeeded'"
+                <span class="status-pill"
+                  [class.is-ready]="item.status === 'Succeeded' && !item.reporting?.pendingItemCount"
                   [class.is-pending]="item.status === 'Pending' || item.status === 'Processing'"
-                  [class.is-warning]="item.status === 'PartiallySucceeded'"
-                  [class.is-error]="item.status === 'Failed'"
-                  [title]="item.lastError || ''"
-                >
-                  {{ batchWorkflowLabel(item) }}
-                </span>
+                  [class.is-warning]="item.status === 'PartiallySucceeded' || !!item.reporting?.pendingItemCount"
+                  [class.is-error]="item.status === 'Failed'">{{ batchWorkflowLabel(item) }}</span>
               </td>
-              <td class="wf-col-attempt numeric">{{ item.attemptCount }}</td>
               <td class="wf-col-summary">
-                <div class="workflow-summary-cell">
-                  <span class="workflow-summary-text" [title]="item.resultSummary || item.lastError || ''">
-                    {{ summaryView.headline }}
-                  </span>
-                  <button
-                    type="button"
-                    class="workflow-more-btn"
-                    *ngIf="summaryView.hasExpandableDetail"
-                    (click)="toggleWorkflowExpand(getWorkflowRowKey(item, i)); $event.stopPropagation()"
-                  >
-                    <ng-container *ngIf="expandedWorkflowKey() === getWorkflowRowKey(item, i); else collapsedLbl">
-                      Gizle
-                    </ng-container>
-                    <ng-template #collapsedLbl>
-                      {{ summaryView.extraCount > 0 ? ('+' + summaryView.extraCount + ' uyarı daha') : 'Tamamını Gör' }}
-                    </ng-template>
+                @if (view.hasExpandableDetail) {
+                  <button type="button" class="wf-disclosure" [attr.aria-expanded]="expanded"
+                    (click)="toggleWorkflowExpand(key); $event.stopPropagation()">
+                    <i class="fa-solid" [class.fa-chevron-down]="!expanded" [class.fa-chevron-up]="expanded" aria-hidden="true"></i>
+                    <span>{{ view.headline }}</span>
+                    @if (view.extraCount) { <strong>+{{ view.extraCount }}</strong> }
                   </button>
-                </div>
+                } @else {
+                  {{ view.headline }}
+                }
               </td>
+              <td class="wf-col-attempt"><span>Deneme: </span>{{ item.attemptCount }}</td>
               <td class="wf-col-date">{{ item.createdAtUtc | date:'dd.MM.yyyy HH:mm' }}</td>
               <td class="wf-col-action">
-                <button
-                  type="button"
-                  class="secondary-button compact-btn"
-                  *ngIf="item.batchRequestId"
+                <button type="button" class="secondary-button compact-btn" *ngIf="item.batchRequestId"
                   (click)="openBatchDetailModal(item.batchRequestId, item); $event.stopPropagation()"
-                  [disabled]="!canDetail()"
-                  title="Paket detayını ve hatalı satırları aç"
-                >
-                  <i class="fa-solid fa-magnifying-glass"></i>
-                  <span>Detay</span>
+                  [disabled]="!canDetail()" title="Paket satırlarını aç"
+                  [attr.aria-label]="'Paket detayı: ' + getStoreLabelForWarehouse(item.warehouseNo, item.storeId)">
+                  <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Detay
                 </button>
               </td>
             </tr>
-            <tr
-              class="workflow-detail-row"
-              *ngIf="expandedWorkflowKey() === getWorkflowRowKey(item, i)"
-            >
-              <td colspan="8">
-                <div class="workflow-detail-box" *ngIf="getWorkflowSummaryView(item) as detailView">
-                  <div class="workflow-detail-head">
-                    <strong>
-                      {{ getStoreLabelForWarehouse(item.warehouseNo, item.storeId) }} —
-                      {{ detailView.details.length }} kayıt detayı
-                    </strong>
-                    <button
-                      type="button"
-                      class="workflow-more-btn"
-                      (click)="toggleWorkflowExpand(getWorkflowRowKey(item, i))"
-                    >
-                      Kapat
-                    </button>
-                  </div>
-                  <div class="workflow-issue-grid" *ngIf="item.issues?.length">
-                    <article class="workflow-issue-card" *ngFor="let issue of item.issues">
-                      <header>
-                        <strong>{{ issue.title }}</strong>
-                        <span>{{ issue.affectedItemCount }} ürün</span>
-                      </header>
+            @if (expanded) {
+              <tr class="workflow-detail-row">
+                <td colspan="7">
+                  @for (issue of view.issues; track $index) {
+                    <section class="wf-issue">
+                      @if (view.issues.length > 1) { <strong>{{ issue.title }}</strong> }
+                      @if (issue.countIsExact && issue.affectedItemCount > 0) { <span>{{ issue.affectedItemCount }} ürün</span> }
                       <dl>
-                        <div><dt>Sebep</dt><dd>{{ issue.cause }}</dd></div>
-                        <div><dt>Etki</dt><dd>{{ issue.impact }}</dd></div>
-                        <div><dt>Yapılacak işlem</dt><dd>{{ issue.recommendedAction }}</dd></div>
+                        @if (issue.cause && !issue.cause.includes(issue.title)) {
+                          <div><dt>Sebep</dt><dd>{{ issue.cause }}</dd></div>
+                        }
+                        @if (issue.impact) { <div><dt>Etki</dt><dd>{{ issue.impact }}</dd></div> }
+                        @if (issue.recommendedAction || issue.action) {
+                          <div><dt>Yapılacak işlem</dt><dd>{{ issue.recommendedAction || issue.action }}</dd></div>
+                        }
                       </dl>
-                    </article>
-                  </div>
-                  <ol class="workflow-error-list">
-                    <li *ngFor="let entry of detailView.details">{{ entry }}</li>
-                  </ol>
-                </div>
-              </td>
-            </tr>
-          </ng-container>
+                    </section>
+                  }
+                  @if (view.issues.length) {
+                    <details class="wf-technical">
+                      <summary>Teknik bilgiler</summary>
+                      <code>{{ item.batchRequestId }}</code>
+                      @for (issue of view.issues; track $index) { <p>{{ issue.code }} · {{ issue.cause }}</p> }
+                      @for (entry of view.details; track entry) { <p>{{ entry }}</p> }
+                    </details>
+                  } @else {
+                    @for (entry of view.details; track entry) {
+                      @if (entry !== view.headline) { <p>{{ entry }}</p> }
+                    }
+                  }
+                </td>
+              </tr>
+            }
+          }
         </tbody>
       </table>
     </div>
@@ -2639,12 +2614,13 @@
         <span>Trendyol Go paket kuyruğunda bu filtreye uyan işlem yok; ilgili şube kasa görevleri yukarıda listeleniyor.</span>
       </div>
       <ng-template #fullyEmptyWorkflows>
-        <div class="empty-state">
+        <div class="empty-state is-compact-empty" *ngIf="!workflowLoadError() || loadedWorkflowPage() !== null">
           <div class="empty-state-box">
             <i class="fa-solid fa-layer-group empty-icon"></i>
             <strong>
-              {{ batchWorkflows().length ? 'Seçilen filtrede kayıt yok' : 'Kayıtlı işlem bulunmuyor' }}
+              {{ loadingBatchWorkflows() ? 'İşlemler yükleniyor…' : batchWorkflows().length ? 'Seçilen filtrede kayıt yok' : 'Kayıtlı işlem bulunmuyor' }}
             </strong>
+            <button type="button" class="secondary-button" *ngIf="!loadingBatchWorkflows() && batchWorkflows().length" (click)="openWorkflowsWithFilter('all')">Filtreleri temizle</button>
           </div>
         </div>
       </ng-template>
@@ -4580,6 +4556,7 @@
             type="button"
             class="secondary-button compact-btn"
             (click)="openBatchDetailModal(batchDetailBatchId(), batchDetailWorkflow(), true)"
+            aria-label="Paket detayını yenile"
             [disabled]="batchDetailLoading()"
             title="Trendyol Go üzerinden yeniden sorgula"
           >
@@ -4590,6 +4567,7 @@
             type="button"
             class="secondary-button compact-btn"
             (click)="closeBatchDetailModal()"
+            aria-label="Paket detayını kapat"
             title="Kapat (Esc)"
           >
             <i class="fa-solid fa-xmark"></i>
@@ -4650,38 +4628,45 @@
           <div class="batch-detail-state-banner" *ngIf="reportProducts.loading() || reportProducts.error()">
             {{ reportProducts.loading() ? 'Ürün bilgileri alınıyor...' : reportProducts.error() }}
           </div>
-          <div class="batch-detail-wf-note" *ngFor="let group of batchDetailGroups()">
-            <strong>{{ group.title }}</strong>
-            <span> · {{ group.countIsExact === true ? group.affectedItemCount + ' satır' : 'Adet doğrulanmadı' }}</span>
-            <p>{{ group.recommendedAction || group.action }}</p>
-            <details><summary>Ham hata</summary><pre>{{ (group.rawMessages || [group.rawMessage]) | json }}</pre></details>
-          </div>
-
-          <ng-container *ngIf="batchDetailWorkflow() as wf">
-            <div class="batch-detail-wf-note" *ngIf="getWorkflowSummaryView(wf) as wfView">
-              <div class="batch-detail-wf-headline">
-                <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
-                <strong [title]="wf.resultSummary || wf.lastError || ''">{{ wfView.headline }}</strong>
-              </div>
-              <details class="batch-detail-wf-collapse" *ngIf="wfView.hasExpandableDetail">
-                <summary>
-                  İşlem / Katalog Notlarını Göster ({{ wfView.details.length }} madde)
-                </summary>
-                <ol class="batch-detail-wf-list">
-                  <li *ngFor="let entry of wfView.details">{{ entry }}</li>
-                </ol>
-              </details>
+          @for (group of batchDetailGroups(); track $index) {
+            <div class="batch-detail-wf-note">
+              <strong>{{ group.title }}{{ group.countIsExact ? ' · ' + group.affectedItemCount + ' satır' : '' }}</strong>
+              <span>{{ group.recommendedAction || group.action }}</span>
+              @if (group.rawMessages?.length || group.rawMessage) {
+                <details><summary>Teknik bilgiler</summary><pre>{{ (group.rawMessages?.length ? group.rawMessages : [group.rawMessage]) | json }}</pre></details>
+              }
             </div>
-          </ng-container>
+          } @empty {
+            @if (batchDetailWorkflow(); as wf) {
+              @let view = getWorkflowSummaryView(wf);
+              @if (view.headline !== '—') {
+                <div class="batch-detail-wf-note">
+                  <strong>{{ view.headline }}</strong>
+                  @for (issue of view.issues; track $index) {
+                    <span>@if ($index) { {{ issue.title }}: }{{ issue.recommendedAction || issue.action }}</span>
+                  }
+                  @if (view.hasExpandableDetail && view.details.length) {
+                    <details class="batch-detail-wf-collapse">
+                      <summary>Teknik bilgiler</summary>
+                      <ol class="batch-detail-wf-list">
+                        @for (entry of view.details; track entry) { <li>{{ entry }}</li> }
+                      </ol>
+                    </details>
+                  }
+                </div>
+              }
+            }
+          }
 
           <div class="dispatch-modal-toolbar" *ngIf="batchDetailAllItems().length">
             <div class="modal-search-box">
               <i class="fa-solid fa-magnifying-glass"></i>
               <input
                 type="search"
+                aria-label="Paket satırlarında ara"
                 [value]="batchDetailSearch()"
                 (input)="onBatchDetailSearch($event)"
-                placeholder="Barkod, stok kodu, ürün veya hata nedeni ara..."
+                placeholder="Barkod, stok, ürün veya hata ara"
               />
             </div>
             <span class="modal-toolbar-note">
@@ -4711,7 +4696,7 @@
                   *ngFor="let row of pagedBatchDetailItems(); trackBy: trackBatchDetailItem"
                   [class.is-issue-row]="row.isFailed"
                 >
-                  <td>
+                  <td data-label="Barkod">
                     <button
                       type="button"
                       class="barcode-copy-btn"
@@ -4722,16 +4707,16 @@
                       <i class="fa-regular fa-copy"></i>
                     </button>
                   </td>
-                  <td>
+                  <td data-label="Stok / Ürün">
                     <strong>{{ row.productName || row.stockCode }}</strong>
                     <small *ngIf="row.productName && row.stockCode !== '-'">{{ row.stockCode }}</small>
                   </td>
-                  <td class="numeric" *ngIf="batchDetailShowsPrice()">{{ row.priceText }}</td>
-                  <td class="numeric">{{ row.quantityText }}</td>
-                  <td>
+                  <td data-label="Fiyat" class="numeric" *ngIf="batchDetailShowsPrice()">{{ row.priceText }}</td>
+                  <td data-label="Stok" class="numeric">{{ row.quantityText }}</td>
+                  <td data-label="Durum">
                     <span class="modal-stage-pill" [attr.data-tone]="row.tone">{{ row.statusLabel }}</span>
                   </td>
-                  <td class="batch-reason-cell">
+                  <td class="batch-reason-cell" [attr.data-label]="row.errors.length ? 'Hata nedeni' : null">
                     <ng-container *ngIf="row.errors.length; else okReasonText">
                       <div *ngFor="let error of row.errors"><strong>{{ error.title }}</strong><p>{{ error.action }}</p>
                         <details><summary>Ham hata</summary>{{ error.rawMessage }}</details>
