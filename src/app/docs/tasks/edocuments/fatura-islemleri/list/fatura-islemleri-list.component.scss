@@ -1721,3 +1721,12 @@
   padding: 0.5rem 0.56rem;
   font-size: 0.84rem;
 }
+
+.viewing-pagination {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  padding-block: 0.5rem;
+  font-size: 0.82rem;
+}

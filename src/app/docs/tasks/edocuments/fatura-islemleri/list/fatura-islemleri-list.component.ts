@@ -911,7 +911,21 @@ export class FaturaIslemleriListComponent {
       });
   }
 
-  protected loadViewingList(keepSelection = false): void {
+  protected readonly viewingPageCount = computed(() => {
+    const result = this.viewingList();
+    return result?.pageSize ? Math.ceil(result.totalCount / result.pageSize) : 1;
+  });
+
+  private lastViewingQuery?: Parameters<FaturaIslemleriService['listInvoiceViewing']>[0];
+
+  protected changeViewingPage(page: number): void {
+    if (this.viewingListLoading() || this.viewingBulkPrintLoading() || !this.lastViewingQuery ||
+        page < 0 || page > this.viewingPageCount()) return;
+
+    this.loadViewingList(false, page);
+  }
+
+  protected loadViewingList(keepSelection = false, page?: number): void {
     if (!this.canViewList()) {
       this.feedback.set({
         tone: 'error',
@@ -921,7 +935,7 @@ export class FaturaIslemleriListComponent {
       return;
     }
 
-    if (this.viewingFilterForm.invalid) {
+    if (page === undefined && this.viewingFilterForm.invalid) {
       this.viewingFilterForm.markAllAsTouched();
       return;
     }
@@ -944,8 +958,9 @@ export class FaturaIslemleriListComponent {
     const requestId = ++this.viewingListRequestId;
     this.viewingListLoading.set(true);
 
-    this.viewingListSubscription = this.faturaIslemleriService
-      .listInvoiceViewing({
+    const query = page !== undefined && this.lastViewingQuery
+      ? this.lastViewingQuery
+      : {
         startDate: rawValue.startDate,
         endDate: rawValue.endDate,
         isProcessed: rawValue.processedState,
@@ -955,6 +970,15 @@ export class FaturaIslemleriListComponent {
         applyDateFilterWithSearch: hasSearch && this.isViewingDateRangeDifferentFromToday(rawValue.startDate, rawValue.endDate),
         checkMikroStatus: rawValue.checkMikroStatus,
         ...backendSearch
+      };
+    this.lastViewingQuery = query;
+
+    this.viewingListSubscription = this.faturaIslemleriService
+      .listInvoiceViewing({
+        ...query,
+        paginate: page !== 0,
+        page: page || 1,
+        pageSize: 200
       })
       .pipe(
         takeUntilDestroyed(this.destroyRef),

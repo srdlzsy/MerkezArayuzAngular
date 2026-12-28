@@ -50,6 +50,7 @@ export interface IInvoiceViewingListQueryApiDto {
   applyDateFilterWithSearch?: boolean | null;
   useDateFilterWithSearch?: boolean | null;
   checkMikroStatus?: boolean | null;
+  paginate?: boolean;
   page?: number | null;
   pageNumber?: number | null;
   pageSize?: number | null;

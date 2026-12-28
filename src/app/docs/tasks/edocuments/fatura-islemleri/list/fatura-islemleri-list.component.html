@@ -45,7 +45,7 @@
               <div class="sending-head-badges" *ngIf="viewingList() as response">
                 <span class="head-metric-pill is-primary">{{ filteredViewingCount() }} Kayıt</span>
                 <span class="head-metric-pill" *ngIf="response.totalCount !== filteredViewingCount()">
-                  Cache: {{ response.totalCount }}
+                  Tüm kayıtlar {{ response.totalCount }}
                 </span>
                 <span class="head-metric-pill">
                   Toplam: <strong>{{ filteredViewingTotalAmount() | number: '1.2-2' }} TL</strong>
@@ -348,6 +348,22 @@
               </button>
             </div>
           </div>
+
+          <ng-container *ngIf="viewingList() as result">
+            <nav class="viewing-pagination" *ngIf="viewingPageCount() > 1" aria-label="Gelen fatura sayfaları">
+              <button type="button" class="ghost-button compact-button"
+                [disabled]="result.pageNumber <= 1 || viewingListLoading() || viewingBulkPrintLoading()"
+                (click)="changeViewingPage(result.pageNumber - 1)">Önceki</button>
+              <strong aria-live="polite">Sayfa {{ result.pageNumber }} / {{ viewingPageCount() }}</strong>
+              <button type="button" class="ghost-button compact-button"
+                [disabled]="result.pageNumber >= viewingPageCount() || viewingListLoading() || viewingBulkPrintLoading()"
+                (click)="changeViewingPage(result.pageNumber + 1)">Sonraki</button>
+              <button type="button" class="secondary-button compact-button"
+                [disabled]="viewingListLoading() || viewingBulkPrintLoading()"
+                (click)="changeViewingPage(0)">Tümünü getir ({{ result.totalCount }})</button>
+              <small>Toplamlar, tablo filtreleri, sıralama ve seçimler bu sayfaya aittir.</small>
+            </nav>
+          </ng-container>
 
           <div class="empty-state" *ngIf="viewingListLoading()">
             <h4>Liste yükleniyor</h4>

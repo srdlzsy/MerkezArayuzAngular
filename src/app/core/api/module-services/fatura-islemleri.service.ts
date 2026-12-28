@@ -226,6 +226,7 @@ export class FaturaIslemleriService extends BaseApiService {
         applyDateFilterWithSearch:
           request.applyDateFilterWithSearch ?? request.useDateFilterWithSearch ?? undefined,
         checkMikroStatus: request.checkMikroStatus ? true : undefined,
+        paginate: request.paginate || undefined,
         page,
         PageNumber: page,
         PageSize: request.pageSize ?? undefined

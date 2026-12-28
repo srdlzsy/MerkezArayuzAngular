@@ -45,6 +45,23 @@ describe('FaturaIslemleriListComponent Mikro status preference', () => {
     expect(service.listInvoiceViewing.calls.mostRecent().args[0].checkMikroStatus).toBeTrue();
   });
 
+  it('pages the applied query, loads all on request and resets when filters are applied', () => {
+    service.listInvoiceViewing.and.returnValue(of({ totalCount: 425, pageNumber: 1, pageSize: 200, items: [] }));
+    const page = TestBed.createComponent(FaturaIslemleriListComponent).componentInstance;
+    const latest = () => service.listInvoiceViewing.calls.mostRecent().args[0];
+    expect(latest().paginate).toBeTrue();
+    expect(page['viewingPageCount']()).toBe(3);
+    page['viewingFilterForm'].controls.checkMikroStatus.setValue(false);
+    page['changeViewingPage'](2);
+    expect(latest().page).toBe(2);
+    expect(latest().checkMikroStatus).toBeTrue();
+    page['changeViewingPage'](0);
+    expect(latest().paginate).toBeFalse();
+    page['applyViewingFilters']();
+    expect(latest().page).toBe(1);
+    expect(latest().checkMikroStatus).toBeFalse();
+  });
+
   it('respects a manually disabled check when querying again', () => {
     const component = TestBed.createComponent(FaturaIslemleriListComponent).componentInstance;
     component['viewingFilterForm'].controls.checkMikroStatus.setValue(false);
