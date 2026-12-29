@@ -643,7 +643,30 @@ export interface DatabaseRollbackStatusDto {
   checkedAtUtc: string;
 }
 
+export interface TerminalDiagnosticsDto {
+  screenWidthPx?: number | null;
+  screenHeightPx?: number | null;
+  viewportWidthDp?: number | null;
+  viewportHeightDp?: number | null;
+  usableWidthDp?: number | null;
+  usableHeightDp?: number | null;
+  densityDpi?: number | null;
+  textScale?: number | null;
+  totalRamBytes?: number | null;
+  appCacheBytes?: number | null;
+  batteryPercent?: number | null;
+  isCharging?: boolean | null;
+  networkType?: string | null;
+  securityPatch?: string | null;
+  pendingOfflineCount?: number | null;
+  oldestPendingAtUtc?: string | null;
+  lastSuccessfulSyncAtUtc?: string | null;
+  lastUpdateErrorCode?: string | null;
+  lastUpdateErrorAtUtc?: string | null;
+}
+
 export interface TerminalInstallationListHttpRequest {
+  attention?: string | null;
   warehouseNo?: number | null;
   search?: string | null;
   appVersion?: string | null;
@@ -654,6 +677,8 @@ export interface TerminalInstallationListHttpRequest {
 }
 
 export interface TerminalInstallationDto {
+  diagnostics?: TerminalDiagnosticsDto | null;
+  diagnosticsMeasuredAtUtc?: string | null;
   totalStorageBytes?: number | null;
   availableStorageBytes?: number | null;
   allocatableStorageBytes?: number | null;
@@ -699,6 +724,12 @@ export interface TerminalWarehouseDistributionDto {
 }
 
 export interface TerminalInstallationSummaryDto {
+  diagnosedCount?: number;
+  lowStorageCount?: number;
+  updateErrorCount?: number;
+  pendingDeviceCount?: number;
+  pendingOfflineTotal?: number;
+  attentionCount?: number;
   generatedAtUtc: string;
   currentAppVersion: string | null;
   currentBuildNumber: number | null;
@@ -715,6 +746,10 @@ export interface TerminalInstallationSummaryDto {
 }
 
 export interface TerminalHeartbeatHttpRequest {
+  diagnostics?: TerminalDiagnosticsDto | null;
+  totalStorageBytes?: number | null;
+  availableStorageBytes?: number | null;
+  allocatableStorageBytes?: number | null;
   appVersion: string;
   buildNumber: number;
   manufacturer?: string | null;

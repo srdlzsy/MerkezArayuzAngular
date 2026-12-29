@@ -61,7 +61,14 @@
       </div>
     </header>
 
-    <!-- KPI Metric Cards Strip (Like Reference Style) -->
+    <nav class="device-tabs" aria-label="Terminal görünümleri">
+      @for (item of tabs; track item.id) {
+        <button type="button" class="pill-btn" [class.is-active]="tab === item.id"
+          [attr.aria-pressed]="tab === item.id" (click)="tab = item.id">{{ item.label }}</button>
+      }
+    </nav>
+
+    @if (tab === 'overview') {
     <section class="terminal-kpi-grid">
       <article class="kpi-card">
         <div class="kpi-icon kpi-icon-blue">
@@ -132,9 +139,20 @@
       </article>
     </section>
 
+    @if (summary(); as s) {
+      <section class="diagnostic-summary" aria-label="Son bildirime göre dikkat gereken cihazlar">
+        <button type="button" (click)="investigate('devices','any')"><strong>{{ s.attentionCount ?? '—' }}</strong>Kontrol edilecek cihaz</button>
+        <button type="button" (click)="investigate('storage','storage')"><strong>{{ s.lowStorageCount ?? '—' }}</strong>500 MiB altında</button>
+        <button type="button" (click)="investigate('storage','update')"><strong>{{ s.updateErrorCount ?? '—' }}</strong>APK hatası</button>
+        <button type="button" (click)="investigate('sync','pending')"><strong>{{ s.pendingDeviceCount ?? '—' }}</strong>Bekleyen evraklı cihaz · {{ s.pendingOfflineTotal ?? '—' }} evrak</button>
+      </section>
+      <p class="measure-note">Son bildirimlere göre {{ s.registeredInstallationCount }} cihazın {{ s.diagnosedCount ?? '—' }} tanesinden ek ölçüm alındı.
+        Ölçüm göndermeyen cihazlarda durum bilinmiyor. Bir cihaz birden fazla grupta olabilir.</p>
+    }
+    }
     <!-- Quick Filter Switchers & Filter Form -->
     <div class="filter-card">
-      <div class="filter-quick-bar">
+      <div class="filter-quick-bar" *ngIf="tab !== 'overview'">
         <div class="quick-group">
           <span class="quick-title">Sürüm Durumu:</span>
           <div class="pill-group">
@@ -228,6 +246,7 @@
           </select>
         </label>
 
+        @if (tab !== 'overview') {
         <label class="field-item field-search">
           <span class="field-label">Genel Arama</span>
           <div class="input-with-icon">
@@ -263,15 +282,27 @@
             <option [ngValue]="2147483648">2 GiB altında</option>
           </select>
         </label>
+        <label class="field-item">
+          <span class="field-label">Kontrol</span>
+          <select name="attention" [(ngModel)]="attention">
+            <option value="">Tüm durumlar</option>
+            <option value="any">Kontrol edilecekler</option>
+            <option value="storage">500 MiB altında</option>
+            <option value="update">APK hatası</option>
+            <option value="pending">Evrak bekliyor</option>
+          </select>
+        </label>
         <label class="field-item field-limit">
           <span class="field-label">Limit</span>
           <select name="take" [(ngModel)]="take">
             <option [ngValue]="50">50</option>
             <option [ngValue]="100">100</option>
             <option [ngValue]="200">200</option>
+            <option [ngValue]="1000">1000</option>
           </select>
         </label>
 
+        }
         <div class="filter-button-group">
           <button
             type="button"
@@ -296,7 +327,7 @@
     </div>
 
     <!-- Status Metadata Strip (Like Reference Style) -->
-    <div class="terminal-meta-strip">
+    <div class="terminal-meta-strip" *ngIf="tab !== 'overview'">
       <span class="meta-item">
         <strong>{{ installations().length }}</strong> kayıt listelendi
       </span>
@@ -330,13 +361,15 @@
     </article>
 
     <!-- Main Content Grid: Table + Detail Panel -->
-    <section class="content-grid terminal-main-grid">
+    @if (tab !== 'overview') {
+    <p class="measure-note">Son bildirim anındaki değerler gösterilir. @if (tab === 'sync') { Bekleyen evrak sayısına taslaklar dahil değildir. }</p>
+    <section class="content-grid terminal-main-grid" [class.full-list]="!selectedInstallation()">
       <!-- Installation Table Panel -->
       <section class="panel installation-panel">
         <div class="panel-head">
           <div class="panel-head-text">
             <span class="panel-kicker">Cihaz Yönetimi</span>
-            <h3>Terminal Kurulumları</h3>
+            <h3>{{ tab === 'devices' ? 'Terminal Kurulumları' : tab === 'screen' ? 'Donanım ve Ekran' : tab === 'storage' ? 'Depolama ve Güncelleme' : 'Senkronizasyon' }}</h3>
           </div>
           <span class="count-badge">{{ installations().length }} cihaz</span>
         </div>
@@ -348,11 +381,19 @@
                 <th>Durum</th>
                 <th>Depo</th>
                 <th>Cihaz Modeli</th>
+                @if (tab === 'screen') {
+                  <th>Ekran / Yoğunluk</th><th>Uygulama / Kullanılabilir</th><th>Yazı ölçeği</th><th>RAM / Güvenlik yaması</th>
+                } @else if (tab === 'sync') {
+                  <th>Bekleyen</th><th>En eski bekleyen</th><th>Son başarılı aktarım</th><th>Ağ / Pil</th>
+                } @else {
                 <th>Boş / Toplam Alan</th>
+                @if (tab === 'storage') { <th>Önbellek</th><th>Son APK hatası</th> }
                 <th>Sürüm / Build</th>
-                <th>Kullanıcı</th>
+                @if (tab === 'devices') { <th>Kullanıcı</th> }
+                }
+                @if (tab !== 'devices') { <th>Ölçüm zamanı</th> }
                 <th>Son Görülme</th>
-                <th>IP Adresi</th>
+                @if (tab === 'devices') { <th>IP Adresi</th> }
               </tr>
             </thead>
             <tbody>
@@ -405,6 +446,18 @@
                     </span>
                   </div>
                 </td>
+                @let d = installation.diagnostics;
+                @if (tab === 'screen') {
+                  <td>{{ dimensions(d?.screenWidthPx,d?.screenHeightPx,'px') }}<small class="table-subtext">{{ d?.densityDpi ? d?.densityDpi + ' dpi' : 'Bilinmiyor' }}</small></td>
+                  <td>{{ dimensions(d?.viewportWidthDp,d?.viewportHeightDp) }}<small class="table-subtext">{{ dimensions(d?.usableWidthDp,d?.usableHeightDp) }}</small></td>
+                  <td>{{ d?.textScale == null ? 'Bilinmiyor' : (d?.textScale | percent) }}</td>
+                  <td>{{ storageLabel(d?.totalRamBytes) }}<small class="table-subtext">{{ d?.securityPatch || 'Bilinmiyor' }}</small></td>
+                } @else if (tab === 'sync') {
+                  <td [class.storage-low]="d?.pendingOfflineCount">{{ d?.pendingOfflineCount ?? 'Bilinmiyor' }}</td>
+                  <td>{{ d?.pendingOfflineCount === 0 ? 'Yok' : d?.oldestPendingAtUtc ? formatDate(d?.oldestPendingAtUtc) : 'Bilinmiyor' }}</td>
+                  <td>{{ d?.lastSuccessfulSyncAtUtc ? formatDate(d?.lastSuccessfulSyncAtUtc) : 'Bilinmiyor' }}</td>
+                  <td>{{ networks[d?.networkType || ''] || 'Bilinmiyor' }}<small class="table-subtext">{{ battery(installation) }}</small></td>
+                } @else {
                 <td>
                   <div class="device-cell">
                     <strong [class.storage-low]="installation.availableStorageBytes != null && installation.availableStorageBytes < 524288000">
@@ -414,12 +467,18 @@
                     <small *ngIf="installation.storageMeasuredAtUtc">{{ formatDate(installation.storageMeasuredAtUtc) }}</small>
                   </div>
                 </td>
+                @if (tab === 'storage') {
+                  <td>{{ storageLabel(d?.appCacheBytes) }}</td>
+                  <td [class.storage-low]="d?.lastUpdateErrorCode">{{ updateErrors[d?.lastUpdateErrorCode || ''] || (d ? 'Hata bildirilmedi' : 'Bilinmiyor') }}
+                    <small class="table-subtext" *ngIf="d?.lastUpdateErrorAtUtc">{{ formatDate(d?.lastUpdateErrorAtUtc) }}</small></td>
+                }
                 <td>
                   <div class="version-cell">
                     <strong class="version-name">{{ installation.appVersion || '-' }}</strong>
                     <span class="build-tag">Build {{ installation.buildNumber }}</span>
                   </div>
                 </td>
+                @if (tab === 'devices') {
                 <td>
                   <div class="user-cell">
                     <span class="user-name">{{ installation.userFullName || installation.username || '-' }}</span>
@@ -428,10 +487,13 @@
                     </span>
                   </div>
                 </td>
+                }
+                }
+                @if (tab !== 'devices') { <td>{{ installation.diagnosticsMeasuredAtUtc ? formatDate(installation.diagnosticsMeasuredAtUtc) : 'Ölçüm yok' }}</td> }
                 <td [title]="formatDate(installation.lastSeenAtUtc)">
                   <span class="relative-time">{{ formatRelativeDate(installation.lastSeenAtUtc) }}</span>
                 </td>
-                <td>
+                <td *ngIf="tab === 'devices'">
                   <code class="ip-code">{{ installation.lastIpAddress || '-' }}</code>
                 </td>
               </tr>
@@ -449,7 +511,7 @@
       </section>
 
       <!-- Device Detail Panel -->
-      <aside class="panel detail-panel">
+      <aside class="panel detail-panel" *ngIf="selectedInstallation()">
         <div class="panel-head">
           <div class="panel-head-text">
             <span class="panel-kicker">Cihaz Bilgisi</span>
@@ -499,6 +561,18 @@
             <div class="spec-row"><dt>Önceki Depo</dt><dd>{{ getWarehouseLabel(selected.previousWarehouseNo) }}</dd></div>
             <div class="spec-row"><dt>Kullanıcı</dt><dd>{{ selected.userFullName || selected.username || '-' }}</dd></div>
             <div class="spec-row"><dt>Kullanıcı Kodu</dt><dd><code>{{ selected.username || '-' }}</code></dd></div>
+            @if (selected.diagnostics; as d) {
+              <div class="spec-row"><dt>Son ölçüm</dt><dd>{{ formatDate(selected.diagnosticsMeasuredAtUtc) }}</dd></div>
+              <div class="spec-row"><dt>Ekran</dt><dd>{{ dimensions(d.screenWidthPx,d.screenHeightPx,'px') }}</dd></div>
+              <div class="spec-row"><dt>Kullanılabilir</dt><dd>{{ dimensions(d.usableWidthDp,d.usableHeightDp) }}</dd></div>
+              <div class="spec-row"><dt>RAM</dt><dd>{{ storageLabel(d.totalRamBytes) }}</dd></div>
+              <div class="spec-row"><dt>Pil</dt><dd>{{ battery(selected) }}</dd></div>
+              <div class="spec-row"><dt>Ağ</dt><dd>{{ networks[d.networkType || ''] || 'Bilinmiyor' }}</dd></div>
+              <div class="spec-row"><dt>Önbellek</dt><dd>{{ storageLabel(d.appCacheBytes) }}</dd></div>
+              <div class="spec-row"><dt>Bekleyen evrak</dt><dd>{{ d.pendingOfflineCount ?? 'Bilinmiyor' }}</dd></div>
+              <div class="spec-row"><dt>Son aktarım</dt><dd>{{ formatDate(d.lastSuccessfulSyncAtUtc) }}</dd></div>
+              <div class="spec-row"><dt>APK hatası</dt><dd>{{ updateErrors[d.lastUpdateErrorCode || ''] || 'Bildirilmedi' }}</dd></div>
+            }
             <div class="spec-row"><dt>Boş alan</dt><dd>{{ storageLabel(selected.availableStorageBytes) }}</dd></div>
               <div class="spec-row"><dt>Toplam alan</dt><dd>{{ storageLabel(selected.totalStorageBytes) }}</dd></div>
               <div class="spec-row"><dt>Android’in ayırabileceği alan</dt><dd>{{ storageLabel(selected.allocatableStorageBytes) }}</dd></div>
@@ -543,6 +617,7 @@
     </section>
 
     <!-- Bottom Distribution Panels: Versions & Warehouses -->
+    } @else {
     <section class="split-grid distribution-grid">
       <!-- Version Distribution -->
       <section class="panel">
@@ -620,5 +695,6 @@
         </ng-template>
       </section>
     </section>
+    }
   </article>
 </section>

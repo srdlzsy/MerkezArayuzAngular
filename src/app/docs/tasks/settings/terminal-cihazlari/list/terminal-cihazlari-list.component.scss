@@ -365,7 +365,7 @@
 
 .terminal-filter-grid {
   display: grid;
-  grid-template-columns: minmax(180px, 1.2fr) minmax(220px, 1.6fr) minmax(160px, 1.1fr) 95px auto;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
   gap: 0.65rem;
   align-items: flex-end;
 }
@@ -1106,3 +1106,14 @@
 }
 
 .storage-low { color: #b42318; }
+
+.device-tabs { display:flex; gap:.4rem; overflow:auto; padding:.35rem 0; }
+.device-tabs button { white-space:nowrap; border:1px solid #cbd5e1; }
+.device-tabs button.is-active { color:white; background:#0f766e; }
+.diagnostic-summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:.65rem; }
+.diagnostic-summary button { background:white; border:1px solid #dbe3ed; border-radius:.75rem; text-align:left; color:#475569; padding:.8rem; font:inherit; cursor:pointer; }
+.diagnostic-summary button:hover { background:#f0fdfa; border-color:#0f766e; }
+.diagnostic-summary strong { display:block; font-size:1.35rem; color:#0f766e; }
+.measure-note { font-size:.82rem; color:#475569; margin:.25rem 0; }
+.terminal-main-grid.full-list { grid-template-columns:minmax(0,1fr); }
+.installation-table small.table-subtext { display:block; }

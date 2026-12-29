@@ -27,6 +27,7 @@ import {
   hasSettingsPermission
 } from '../../settings-task.helpers';
 
+type DeviceTab = 'overview' | 'devices' | 'screen' | 'storage' | 'sync';
 type VersionFilter = 'all' | 'current' | 'outdated';
 
 const TASK_ID = 'terminal-cihazlari';
@@ -57,6 +58,43 @@ export class TerminalCihazlariListComponent implements OnInit {
   protected appVersion = '';
   protected versionFilter: VersionFilter = 'all';
   protected activeWithinDays: number | null = null;
+  protected readonly tabs: { id: DeviceTab; label: string }[] = [
+    { id: 'overview', label: 'Genel Bakış' },
+    { id: 'devices', label: 'Cihazlar' },
+    { id: 'screen', label: 'Donanım ve Ekran' },
+    { id: 'storage', label: 'Depolama ve Güncelleme' },
+    { id: 'sync', label: 'Senkronizasyon' }
+  ];
+  protected tab: DeviceTab = 'overview';
+  protected attention = '';
+
+  protected investigate(tab: DeviceTab, attention: string, version = ''): void {
+    this.tab = tab;
+    this.attention = attention;
+    this.search = '';
+    this.appVersion = version;
+    this.activeWithinDays = this.storageLimit = null;
+    this.versionFilter = 'all';
+    this.applyFilters();
+  }
+
+  protected dimensions(width?: number | null, height?: number | null, unit = 'dp'): string {
+    return width && height ? width + ' × ' + height + ' ' + unit : 'Bilinmiyor';
+  }
+
+  protected battery(row: TerminalInstallationDto): string {
+    const d = row.diagnostics;
+    const level = d?.batteryPercent == null ? 'Bilinmiyor' : '%' + d.batteryPercent;
+    return level + (d?.isCharging == null ? '' : d.isCharging ? ' · Şarj oluyor' : ' · Şarj olmuyor');
+  }
+
+  protected readonly networks: Record<string, string> = {
+    wifi: 'Wi-Fi', cellular: 'Mobil veri', ethernet: 'Ethernet', vpn: 'VPN', offline: 'Çevrimdışı', other: 'Diğer'
+  };
+  protected readonly updateErrors: Record<string, string> = {
+    INSUFFICIENT_STORAGE: 'Alan yetersiz', INVALID_APK: 'Geçersiz APK', INVALID_URL: 'Geçersiz adres',
+    INSTALL_FAILED: 'Kurulum başlatılamadı', DOWNLOAD_FAILED: 'İndirme başarısız', UPDATE_FAILED: 'Güncelleme başarısız'
+  };
   protected storageLimit: number | null = null;
 
   protected storageLabel(bytes?: number | null): string {
@@ -143,6 +181,7 @@ export class TerminalCihazlariListComponent implements OnInit {
     this.appVersion = '';
     this.versionFilter = 'all';
     this.activeWithinDays = null;
+    this.attention = '';
     this.storageLimit = null;
     this.take = 100;
     this.selectedWarehouseNo = this.canUseAllWarehouses()
@@ -153,14 +192,13 @@ export class TerminalCihazlariListComponent implements OnInit {
 
   protected refresh(): void {
     if (!this.isLoading()) {
+      this.closeDetail();
       this.loadWorkspace(true);
     }
   }
 
   protected selectVersion(version: TerminalVersionDistributionDto): void {
-    this.appVersion = version.appVersion?.trim() || '';
-    this.versionFilter = 'all';
-    this.applyFilters();
+    this.investigate('devices', '', version.appVersion?.trim() || '');
   }
 
   protected selectWarehouse(warehouseNo: number): void {
@@ -169,15 +207,12 @@ export class TerminalCihazlariListComponent implements OnInit {
     }
 
     this.selectedWarehouseNo = warehouseNo;
-    this.applyFilters();
+    this.investigate('devices', '');
   }
 
   protected selectInstallation(installation: TerminalInstallationDto): void {
+    if (!this.canDetail() || this.isDetailLoading()) return;
     this.selectedInstallation.set(installation);
-
-    if (!this.canDetail() || this.isDetailLoading()) {
-      return;
-    }
 
     this.isDetailLoading.set(true);
     this.api
@@ -187,7 +222,9 @@ export class TerminalCihazlariListComponent implements OnInit {
         finalize(() => this.isDetailLoading.set(false))
       )
       .subscribe({
-        next: (detail: TerminalInstallationDto) => this.selectedInstallation.set(detail),
+        next: (detail: TerminalInstallationDto) => {
+          if (this.selectedInstallation()?.id === detail.id) this.selectedInstallation.set(detail);
+        },
         error: (error: unknown) =>
           this.showError(
             'Cihaz detayi alinamadi',
@@ -225,11 +262,11 @@ export class TerminalCihazlariListComponent implements OnInit {
 
   protected getVersionStatusLabel(value: boolean | null | undefined): string {
     if (value === true) {
-      return 'Guncel';
+      return 'Güncel';
     }
 
     if (value === false) {
-      return 'Eski surum';
+      return 'Eski sürüm';
     }
 
     return 'Bilinmiyor';
@@ -340,6 +377,7 @@ export class TerminalCihazlariListComponent implements OnInit {
         isCurrentVersion: this.resolveVersionFilter(),
         activeWithinDays: this.activeWithinDays,
         availableStorageBelowBytes: this.storageLimit,
+        attention: this.attention || null,
         take: this.take
       })
       .pipe(
