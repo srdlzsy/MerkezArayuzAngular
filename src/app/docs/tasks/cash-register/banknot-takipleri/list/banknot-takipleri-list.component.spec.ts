@@ -8,6 +8,7 @@ import { KasaIslemleriService } from '../../../../../core/api/module-services/ka
 import { DuzeltmeIslemleriService } from '../../../../../core/api/module-services/duzeltme-islemleri.service';
 import { AuthService } from '../../../../../core/auth/services/auth.service';
 import { ApiListTableComponent } from '../../../core/api-list-table/api-list-table.component';
+import { toExcelWallClockDate } from '../../../core/excel-export/excel-export.utils';
 import { BanknotTakipleriListComponent } from './banknot-takipleri-list.component';
 
 describe('BanknotTakipleriListComponent Excel export', () => {
@@ -91,5 +92,34 @@ describe('BanknotTakipleriListComponent Excel export', () => {
 
     expect(table().exportFileName()).toBe(originalName);
     expect(api.getBanknotTakipleri).toHaveBeenCalledTimes(1);
+  });
+
+  it('exports branch code and branch name as separate columns with numeric totals', () => {
+    const columns = table().exportColumns() ?? [];
+    const labels = columns.map((column) => column.label);
+
+    expect(labels).toContain('Şube Kodu');
+    expect(labels).toContain('Şube Adı');
+    expect(labels).not.toContain('Depo');
+
+    const codeCol = columns.find((column) => column.label === 'Şube Kodu');
+    const nameCol = columns.find((column) => column.label === 'Şube Adı');
+    const totalCol = columns.find((column) => column.label === 'Toplam (TL)');
+    expect(codeCol?.value).toBe('warehouseNo');
+    expect(codeCol?.type).toBe('number');
+    expect(typeof nameCol?.value === 'function' ? nameCol.value(tracks[0]) : null).toBe('MERKEZ');
+    expect(totalCol?.type).toBe('currency');
+  });
+
+  it('preserves exact calendar dates and wall-clock timestamps for Excel serial conversion', () => {
+    const isoDateOnly = toExcelWallClockDate('2026-12-15', true);
+    const isoMidnightLocal = toExcelWallClockDate('2026-12-15T00:00:00', true);
+    const isoNextDayMidnight = toExcelWallClockDate('2026-12-16T00:00:00', true);
+    const earlyMorningDateTime = toExcelWallClockDate('2026-12-15T00:30:00', false);
+
+    expect(isoDateOnly?.toISOString()).toBe('2026-12-15T00:00:00.000Z');
+    expect(isoMidnightLocal?.toISOString()).toBe('2026-12-15T00:00:00.000Z');
+    expect(isoNextDayMidnight?.toISOString()).toBe('2026-12-16T00:00:00.000Z');
+    expect(earlyMorningDateTime?.toISOString()).toBe('2026-12-15T00:30:00.000Z');
   });
 });

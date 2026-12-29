@@ -18,6 +18,7 @@ import { DOCS_PAGES } from '../../../../config/docs-pages.config';
 import { DocsContentPage } from '../../../../models/docs.models';
 import { ApiListTableComponent } from '../../../core/api-list-table/api-list-table.component';
 import { ApiListTableColumn } from '../../../core/api-list-table/api-list-table.types';
+import { ExcelExportColumn } from '../../../core/excel-export/excel-export.utils';
 import {
   currentUserHasPermission,
   currentUserCanUseAllWarehouses,
@@ -154,6 +155,19 @@ const BANKNOTE_TRACK_COLUMNS: readonly ApiListTableColumn<IFurpaBanknoteTrackApi
   }
 ];
 
+const BANKNOTE_TRACK_EXPORT_COLUMNS: readonly ExcelExportColumn<IFurpaBanknoteTrackApiDto>[] = [
+  { label: 'Tarih', value: 'banknoteTrackDate', type: 'date' },
+  { label: 'Şube Kodu', value: 'warehouseNo', type: 'number' },
+  { label: 'Şube Adı', value: (track) => track.warehouseName?.trim() ?? '', type: 'text' },
+  { label: 'Toplam (TL)', value: 'totalAmount', type: 'currency' },
+  { label: 'Teslim (TL)', value: 'deliveryTotalAmount', type: 'currency' },
+  { label: 'Fark (TL)', value: 'differenceAmount', type: 'currency' },
+  { label: 'Teslim Eden', value: 'deliverer', type: 'text' },
+  { label: 'Teslim Alan', value: 'receiver', type: 'text' },
+  { label: 'Kayıt Tarihi', value: 'createDate', type: 'datetime' },
+  { label: 'ID', value: 'banknoteTrackId', type: 'text' }
+];
+
 @Component({
   selector: 'app-banknot-takipleri-list',
   standalone: true,
@@ -164,6 +178,7 @@ const BANKNOTE_TRACK_COLUMNS: readonly ApiListTableColumn<IFurpaBanknoteTrackApi
 export class BanknotTakipleriListComponent {
   protected readonly page: DocsContentPage = DOCS_PAGES['banknot-takipleri'];
   protected readonly tableColumns = BANKNOTE_TRACK_COLUMNS;
+  protected readonly exportColumns = BANKNOTE_TRACK_EXPORT_COLUMNS;
   protected readonly filtersForm = new FormGroup({
     targetDate: new FormControl<string>(this.getToday(), {
       nonNullable: true,

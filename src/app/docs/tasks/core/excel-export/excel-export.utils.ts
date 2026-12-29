@@ -149,9 +149,9 @@ function buildExcelCell<Row extends object>(row: Row, column: ExcelExportColumn<
   }
 
   if (column.type === 'date' || column.type === 'datetime') {
-    const dateValue = value instanceof Date ? value : new Date(`${value}`);
+    const dateValue = toExcelWallClockDate(value, column.type === 'date');
 
-    if (!Number.isNaN(dateValue.getTime())) {
+    if (dateValue) {
       return {
         value: dateValue,
         type: Date,
@@ -161,11 +161,15 @@ function buildExcelCell<Row extends object>(row: Row, column: ExcelExportColumn<
   }
 
   if (value instanceof Date) {
-    return {
-      value,
-      type: Date,
-      format: column.format ?? 'dd.mm.yyyy hh:mm'
-    };
+    const dateValue = toExcelWallClockDate(value, false);
+
+    if (dateValue) {
+      return {
+        value: dateValue,
+        type: Date,
+        format: column.format ?? 'dd.mm.yyyy hh:mm'
+      };
+    }
   }
 
   if (typeof value === 'number') {
@@ -185,6 +189,99 @@ function buildExcelCell<Row extends object>(row: Row, column: ExcelExportColumn<
   }
 
   return `${value}`;
+}
+
+const ISO_LOCAL_DATE_PATTERN =
+  /^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3})\d*)?)?)?$/;
+const TR_LOCAL_DATE_PATTERN =
+  /^(\d{2})\.(\d{2})\.(\d{4})(?:\s+(\d{2}):(\d{2})(?::(\d{2}))?)?$/;
+
+/**
+ * `write-excel-file` converts Date values to Excel serial numbers directly from
+ * UTC milliseconds (`date.getTime() / day + epoch`). Shift wall-clock date/time
+ * components into UTC so local midnight values (e.g. UTC+3) never roll back by a day.
+ */
+export function toExcelWallClockDate(value: unknown, dateOnly: boolean): Date | null {
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) {
+      return null;
+    }
+
+    return dateOnly
+      ? new Date(Date.UTC(value.getFullYear(), value.getMonth(), value.getDate()))
+      : new Date(
+          Date.UTC(
+            value.getFullYear(),
+            value.getMonth(),
+            value.getDate(),
+            value.getHours(),
+            value.getMinutes(),
+            value.getSeconds(),
+            value.getMilliseconds()
+          )
+        );
+  }
+
+  const text = `${value ?? ''}`.trim();
+  if (!text) {
+    return null;
+  }
+
+  const isoMatch = ISO_LOCAL_DATE_PATTERN.exec(text);
+  if (isoMatch) {
+    return createValidatedUtcDate(
+      Number(isoMatch[1]),
+      Number(isoMatch[2]),
+      Number(isoMatch[3]),
+      dateOnly ? 0 : Number(isoMatch[4] ?? 0),
+      dateOnly ? 0 : Number(isoMatch[5] ?? 0),
+      dateOnly ? 0 : Number(isoMatch[6] ?? 0),
+      dateOnly ? 0 : Number((isoMatch[7] ?? '0').padEnd(3, '0'))
+    );
+  }
+
+  const trMatch = TR_LOCAL_DATE_PATTERN.exec(text);
+  if (trMatch) {
+    return createValidatedUtcDate(
+      Number(trMatch[3]),
+      Number(trMatch[2]),
+      Number(trMatch[1]),
+      dateOnly ? 0 : Number(trMatch[4] ?? 0),
+      dateOnly ? 0 : Number(trMatch[5] ?? 0),
+      dateOnly ? 0 : Number(trMatch[6] ?? 0),
+      0
+    );
+  }
+
+  const parsed = new Date(text);
+  if (Number.isNaN(parsed.getTime())) {
+    return null;
+  }
+
+  return toExcelWallClockDate(parsed, dateOnly);
+}
+
+function createValidatedUtcDate(
+  year: number,
+  month: number,
+  day: number,
+  hours: number,
+  minutes: number,
+  seconds: number,
+  milliseconds: number
+): Date | null {
+  const candidate = new Date(Date.UTC(year, month - 1, day, hours, minutes, seconds, milliseconds));
+
+  if (
+    Number.isNaN(candidate.getTime()) ||
+    candidate.getUTCFullYear() !== year ||
+    candidate.getUTCMonth() !== month - 1 ||
+    candidate.getUTCDate() !== day
+  ) {
+    return null;
+  }
+
+  return candidate;
 }
 
 function resolveColumnValue<Row extends object>(row: Row, column: ExcelExportColumn<Row>): unknown {
@@ -216,6 +313,9 @@ function getExcelCellDisplayValue(cell: Cell): string {
 
   if (isExcelCellObject(cell)) {
     const value = cell.value;
+    if (value instanceof Date) {
+      return typeof cell.format === 'string' && cell.format.trim() ? cell.format : 'dd.mm.yyyy hh:mm';
+    }
     return value === null || value === undefined ? '' : `${value}`;
   }
 
@@ -224,6 +324,7 @@ function getExcelCellDisplayValue(cell: Cell): string {
 
 function isExcelCellObject(value: unknown): value is Exclude<Cell, null | undefined> & {
   value?: unknown;
+  format?: unknown;
 } {
   return (
     typeof value === 'object' &&

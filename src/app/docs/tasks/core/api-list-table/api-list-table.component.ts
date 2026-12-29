@@ -45,6 +45,7 @@ export class ApiListTableComponent<Row extends object = object> {
   readonly compactPrint = input(true);
   readonly printOrientation = input<PrintOrientation>('auto');
   readonly showExport = input(false);
+  readonly exportColumns = input<readonly ExcelExportColumn<Row>[] | null>(null);
   readonly exportFileName = input('rapor');
   readonly exportSheetName = input('Rapor');
   readonly showSelection = input(false);
@@ -710,17 +711,19 @@ export class ApiListTableComponent<Row extends object = object> {
     this.exportErrorMessage.set(null);
 
     try {
-      const columns = this.columns();
-      const exportColumns: ExcelExportColumn<Row>[] = columns.map((column) => ({
-        label: column.label,
-        value: (row) => this.resolveCellValue(row, column),
-        type:
-          column.type === 'date'
-            ? 'datetime'
-            : column.type === 'date-only'
-              ? 'date'
-              : 'text'
-      }));
+      const customExportColumns = this.exportColumns();
+      const exportColumns: ExcelExportColumn<Row>[] = customExportColumns?.length
+        ? [...customExportColumns]
+        : this.columns().map((column) => ({
+            label: column.label,
+            value: (row) => this.resolveCellValue(row, column),
+            type:
+              column.type === 'date'
+                ? 'datetime'
+                : column.type === 'date-only'
+                  ? 'date'
+                  : 'text'
+          }));
 
       await exportRowsToExcel({
         fileName: this.exportFileName(),
