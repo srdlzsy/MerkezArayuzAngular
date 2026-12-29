@@ -57,6 +57,16 @@ export class TerminalCihazlariListComponent implements OnInit {
   protected appVersion = '';
   protected versionFilter: VersionFilter = 'all';
   protected activeWithinDays: number | null = null;
+  protected storageLimit: number | null = null;
+
+  protected storageLabel(bytes?: number | null): string {
+    if (bytes == null) return 'Ölçüm yok';
+    if (bytes === 0) return '0 B';
+    if (bytes < 1048576) return '< 1 MiB';
+    const gib = bytes >= 1073741824;
+    return (bytes / (gib ? 1073741824 : 1048576)).toLocaleString('tr-TR',
+      { maximumFractionDigits: gib ? 2 : 0 }) + (gib ? ' GiB' : ' MiB');
+  }
   protected take = 100;
 
   private readonly authService = inject(AuthService);
@@ -133,6 +143,7 @@ export class TerminalCihazlariListComponent implements OnInit {
     this.appVersion = '';
     this.versionFilter = 'all';
     this.activeWithinDays = null;
+    this.storageLimit = null;
     this.take = 100;
     this.selectedWarehouseNo = this.canUseAllWarehouses()
       ? null
@@ -328,6 +339,7 @@ export class TerminalCihazlariListComponent implements OnInit {
         appVersion: this.appVersion,
         isCurrentVersion: this.resolveVersionFilter(),
         activeWithinDays: this.activeWithinDays,
+        availableStorageBelowBytes: this.storageLimit,
         take: this.take
       })
       .pipe(

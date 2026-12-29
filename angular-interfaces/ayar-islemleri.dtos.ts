@@ -649,10 +649,15 @@ export interface TerminalInstallationListHttpRequest {
   appVersion?: string | null;
   isCurrentVersion?: boolean | null;
   activeWithinDays?: number | null;
+  availableStorageBelowBytes?: number | null;
   take?: number | null;
 }
 
 export interface TerminalInstallationDto {
+  totalStorageBytes?: number | null;
+  availableStorageBytes?: number | null;
+  allocatableStorageBytes?: number | null;
+  storageMeasuredAtUtc?: string | null;
   id: string;
   deviceId: string | null;
   appVersion: string | null;

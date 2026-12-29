@@ -254,6 +254,15 @@
           </select>
         </label>
 
+        <label class="field-item">
+          <span class="field-label">Boş depolama</span>
+          <select name="storageLimit" [(ngModel)]="storageLimit">
+            <option [ngValue]="null">Tüm cihazlar</option>
+            <option [ngValue]="524288000">500 MiB altında</option>
+            <option [ngValue]="1073741824">1 GiB altında</option>
+            <option [ngValue]="2147483648">2 GiB altında</option>
+          </select>
+        </label>
         <label class="field-item field-limit">
           <span class="field-label">Limit</span>
           <select name="take" [(ngModel)]="take">
@@ -339,6 +348,7 @@
                 <th>Durum</th>
                 <th>Depo</th>
                 <th>Cihaz Modeli</th>
+                <th>Boş / Toplam Alan</th>
                 <th>Sürüm / Build</th>
                 <th>Kullanıcı</th>
                 <th>Son Görülme</th>
@@ -393,6 +403,15 @@
                     <span class="device-id-mono" [title]="installation.deviceId || ''">
                       {{ installation.deviceId || '-' }}
                     </span>
+                  </div>
+                </td>
+                <td>
+                  <div class="device-cell">
+                    <strong [class.storage-low]="installation.availableStorageBytes != null && installation.availableStorageBytes < 524288000">
+                      {{ storageLabel(installation.availableStorageBytes) }}
+                    </strong>
+                    <small *ngIf="installation.totalStorageBytes != null">Toplam {{ storageLabel(installation.totalStorageBytes) }}</small>
+                    <small *ngIf="installation.storageMeasuredAtUtc">{{ formatDate(installation.storageMeasuredAtUtc) }}</small>
                   </div>
                 </td>
                 <td>
@@ -480,7 +499,11 @@
             <div class="spec-row"><dt>Önceki Depo</dt><dd>{{ getWarehouseLabel(selected.previousWarehouseNo) }}</dd></div>
             <div class="spec-row"><dt>Kullanıcı</dt><dd>{{ selected.userFullName || selected.username || '-' }}</dd></div>
             <div class="spec-row"><dt>Kullanıcı Kodu</dt><dd><code>{{ selected.username || '-' }}</code></dd></div>
-            <div class="spec-row"><dt>Android Sürümü</dt><dd>{{ selected.androidVersion || '-' }} / SDK {{ selected.androidSdk ?? '-' }}</dd></div>
+            <div class="spec-row"><dt>Boş alan</dt><dd>{{ storageLabel(selected.availableStorageBytes) }}</dd></div>
+              <div class="spec-row"><dt>Toplam alan</dt><dd>{{ storageLabel(selected.totalStorageBytes) }}</dd></div>
+              <div class="spec-row"><dt>Android’in ayırabileceği alan</dt><dd>{{ storageLabel(selected.allocatableStorageBytes) }}</dd></div>
+              <div class="spec-row"><dt>Son alan ölçümü</dt><dd>{{ selected.storageMeasuredAtUtc ? formatDate(selected.storageMeasuredAtUtc) : 'Ölçüm yok' }}</dd></div>
+              <div class="spec-row"><dt>Android Sürümü</dt><dd>{{ selected.androidVersion || '-' }} / SDK {{ selected.androidSdk ?? '-' }}</dd></div>
             <div class="spec-row"><dt>Desteklenen ABI</dt><dd>{{ selected.supportedAbis?.join(', ') || '-' }}</dd></div>
             <div class="spec-row"><dt>İlk Görülme</dt><dd>{{ formatDate(selected.firstSeenAtUtc) }}</dd></div>
             <div class="spec-row"><dt>Son Görülme</dt><dd>{{ formatDate(selected.lastSeenAtUtc) }}</dd></div>

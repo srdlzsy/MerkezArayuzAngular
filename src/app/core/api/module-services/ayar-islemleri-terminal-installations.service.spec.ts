@@ -67,6 +67,7 @@ describe('AyarIslemleriService terminal installations', () => {
         appVersion: ' 1.1.89 ',
         isCurrentVersion: false,
         activeWithinDays: 7,
+        availableStorageBelowBytes: 4294967296,
         take: 200
       })
       .subscribe();
@@ -80,6 +81,7 @@ describe('AyarIslemleriService terminal installations', () => {
     expect(request.request.params.get('appVersion')).toBe('1.1.89');
     expect(request.request.params.get('isCurrentVersion')).toBe('false');
     expect(request.request.params.get('activeWithinDays')).toBe('7');
+    expect(request.request.params.get('availableStorageBelowBytes')).toBe('4294967296');
     expect(request.request.params.get('take')).toBe('200');
     request.flush([]);
   });

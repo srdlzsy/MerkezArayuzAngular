@@ -357,6 +357,7 @@ export class AyarIslemleriService extends BaseApiService {
       appVersion: request.appVersion?.trim() || undefined,
       isCurrentVersion: request.isCurrentVersion ?? undefined,
       activeWithinDays: request.activeWithinDays ?? undefined,
+      availableStorageBelowBytes: request.availableStorageBelowBytes ?? undefined,
       take: request.take ?? 100,
     });
   }
