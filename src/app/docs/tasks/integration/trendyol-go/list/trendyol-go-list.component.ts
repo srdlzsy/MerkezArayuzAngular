@@ -593,6 +593,10 @@ export class TrendyolGoListComponent {
     const id = this.batchDetailBatchId();
     return id ? (this.priceStockBatchResults()[id] ?? null) : null;
   });
+  protected readonly batchDetailSummaryOnly = computed(() => {
+    const result = this.batchDetailResult();
+    return this.isRecord(result) && result['detailAvailable'] === false;
+  });
   protected readonly batchDetailSummary = computed(() => {
     const res = this.batchDetailResult();
     return res ? this.getBatchSummary(res) : null;

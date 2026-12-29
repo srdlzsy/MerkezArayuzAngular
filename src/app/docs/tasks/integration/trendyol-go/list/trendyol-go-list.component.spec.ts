@@ -59,6 +59,25 @@ describe('TrendyolGoListComponent scope and navigation', () => {
     return { fixture, component: fixture.componentInstance as any };
   }
 
+  it('shows stored totals without offering item filters when the upstream detail expired', () => {
+    const { component, fixture } = create();
+    component.canViewWorkflows = () => true;
+    service.getTrendyolGoProductBatchRequest.and.returnValue(of({
+      status: 'COMPLETED', detailAvailable: false, items: [],
+      reporting: { source: 'stored_summary', itemCount: 954, succeededItemCount: 951,
+        failedItemCount: 3, pendingItemCount: 0, groups: [] }
+    }));
+    component.openBatchDetailModal('expired', { kind: 'PriceStock' });
+    fixture.detectChanges();
+    const modal = fixture.nativeElement.querySelector('.batch-detail-modal') as HTMLElement;
+    expect(modal.textContent).toContain('Kayıtlı paket özeti');
+    expect(modal.textContent).toContain('951');
+    expect(modal.textContent).toContain('Kısmi Tamamlandı (3 Hata)');
+    expect(modal.querySelectorAll('button.modal-kpi-card:disabled').length).toBe(4);
+    expect(service.lookupTrendyolGoProductsByBarcodes).not.toHaveBeenCalled();
+    fixture.destroy();
+  });
+
   it('keeps pending rows out of successful filters and paginates deterministically', () => {
     const { component, fixture } = create();
     component.batchDetailBatchId.set('batch');

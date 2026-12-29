@@ -4665,6 +4665,7 @@
         <ng-container *ngIf="batchDetailResult() as result">
           <div class="dispatch-modal-kpis batch-detail-kpis" *ngIf="batchDetailSummary() as summary">
             <button
+              [disabled]="batchDetailSummaryOnly()"
               type="button"
               class="modal-kpi-card"
               [class.is-active]="batchDetailFilter() === 'all'"
@@ -4674,6 +4675,7 @@
               <strong>{{ summary.itemCount }}</strong>
             </button>
             <button
+              [disabled]="batchDetailSummaryOnly()"
               type="button"
               class="modal-kpi-card is-success"
               [class.is-active]="batchDetailFilter() === 'succeeded'"
@@ -4683,6 +4685,7 @@
               <strong>{{ summary.successCountKnown ? summary.successItemCount : '-' }}</strong>
             </button>
             <button
+              [disabled]="batchDetailSummaryOnly()"
               type="button"
               class="modal-kpi-card is-danger"
               [class.is-active]="batchDetailFilter() === 'failed'"
@@ -4691,7 +4694,7 @@
               <span>Hatalı</span>
               <strong>{{ summary.failedCountKnown ? summary.failedItemCount : '-' }}</strong>
             </button>
-            <button type="button" class="modal-kpi-card is-info" [class.is-active]="batchDetailFilter() === 'pending'" (click)="batchDetailFilter.set('pending'); batchDetailErrorCategory.set('all'); batchDetailPage.set(0)">
+            <button [disabled]="batchDetailSummaryOnly()" type="button" class="modal-kpi-card is-info" [class.is-active]="batchDetailFilter() === 'pending'" (click)="batchDetailFilter.set('pending'); batchDetailErrorCategory.set('all'); batchDetailPage.set(0)">
               <span>Bekleyen / Doğrulanmayan</span><strong>{{ summary.pendingCountKnown ? summary.pendingItemCount : '-' }}</strong>
             </button>
             <div class="modal-kpi-card is-static">
@@ -4818,7 +4821,11 @@
             <div class="modal-empty-state" *ngIf="!batchDetailLoading()">
               <i class="fa-solid fa-circle-info"></i>
               <strong>
-                {{ batchDetailAllItems().length ? 'Seçilen filtrede satır bulunamadı.' : 'Trendyol Go yanıtında satır listesi dönmedi.' }}
+                @if (batchDetailSummaryOnly()) {
+                  Kayıtlı paket özeti gösteriliyor. Trendyol bu paketin ürün satırlarını artık paylaşmıyor.
+                } @else {
+                  {{ batchDetailAllItems().length ? 'Seçilen filtrede satır bulunamadı.' : 'Trendyol Go yanıtında satır listesi dönmedi.' }}
+                }
               </strong>
             </div>
           </ng-template>
