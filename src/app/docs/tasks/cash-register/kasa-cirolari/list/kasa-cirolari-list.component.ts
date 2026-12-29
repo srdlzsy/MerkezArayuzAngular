@@ -235,7 +235,8 @@ const CASH_TURNOVER_LIST_COLUMNS: readonly ApiListTableColumn<CashTurnoverListIt
   imports: [CommonModule, ApiListTableComponent],
   templateUrl: './kasa-cirolari-list.component.html',
   styleUrl: './kasa-cirolari-list.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:keydown.escape)': 'handleEscapeKey()' }
 })
 export class KasaCirolariListComponent
   extends ApiTaskListPageBase<CashTurnoverListItemDto, CashTurnoverDetailDialogData>
@@ -894,6 +895,13 @@ export class KasaCirolariListComponent
 
   protected closeBranchInspector(): void {
     this.inspectedBranchNo.set(null);
+  }
+
+  protected handleEscapeKey(): void {
+    if (typeof document !== 'undefined' && document.querySelector('.cdk-overlay-pane')) {
+      return;
+    }
+    this.closeBranchInspector();
   }
 
   protected drillToBranchShifts(branchNo: number): void {

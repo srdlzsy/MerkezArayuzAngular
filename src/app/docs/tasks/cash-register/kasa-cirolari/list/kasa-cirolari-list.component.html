@@ -1370,11 +1370,11 @@
     </section>
   </div>
 
-  <!-- Sağdan Açılan Şube Hızlı İnceleme Paneli (Drawer) -->
+  <!-- Ortada Açılan Şube Detay Modalı -->
   @if (inspectedBranch(); as branch) {
     @let freshness = getBranchFreshness(branch);
     <div class="inspector-backdrop" (click)="closeBranchInspector()">
-      <aside
+      <div
         class="inspector-drawer"
         role="dialog"
         aria-modal="true"
@@ -1417,56 +1417,58 @@
             </div>
           </div>
 
-          <div class="inspector-section">
-            <h4>Ödeme &amp; Kart Kırılımı</h4>
-            <div class="inspector-list">
-              <div><span>Nakit</span><strong>{{ branch.cashTotal | number: '1.2-2' }} TL</strong></div>
-              <div><span>Kredi Kartı</span><strong>{{ branch.creditTotal | number: '1.2-2' }} TL</strong></div>
-              <div><span>Yemek Çeki / Hediye Kartı</span><strong>{{ branch.giftCardTotal | number: '1.2-2' }} TL</strong></div>
-              <div><span>Vadeli / Online Satış ({{ branch.futuresSalesCount }})</span><strong>{{ branch.futuresSalesTotal | number: '1.2-2' }} TL</strong></div>
-              <div><span>{{ adjustmentLabel() }} ({{ branch.expenseNoteCount }})</span><strong>{{ branch.expenseNoteTotal | number: '1.2-2' }} TL</strong></div>
-              <div><span>Furpara Kartlı Müşteri</span><strong>{{ branch.furparaCardCustomerCount | number: '1.0-0' }} ({{ formatPercent(getBranchFurparaRate(branch)) }})</strong></div>
-              <div><span>İndirim Kartlı Müşteri</span><strong>{{ branch.discountCardCustomerCount | number: '1.0-0' }}</strong></div>
-              <div><span>Mutabakat Farkı</span><strong [class.kpi-warn]="branchHasGap(branch)">{{ getBranchGap(branch) | number: '1.2-2' }} TL</strong></div>
-            </div>
-          </div>
-
-          <div class="inspector-section">
-            <div class="inspector-section-head">
-              <h4>Kasiyer Vardiyaları ({{ inspectedBranchShifts().length }})</h4>
-              <button
-                type="button"
-                class="link-action"
-                (click)="drillToBranchShifts(branch.branchNo)"
-              >
-                Sekmede Aç →
-              </button>
-            </div>
-            @if (inspectedBranchShifts().length === 0) {
-              <p class="card-status-msg">Bu şube için listelenmiş vardiya satırı bulunamadı.</p>
-            } @else {
-              <div class="inspector-shifts">
-                @for (shift of inspectedBranchShifts().slice(0, 12); track getTrackId($index, shift)) {
-                  <button
-                    type="button"
-                    class="inspector-shift-row"
-                    (click)="openDetail(shift)"
-                  >
-                    <div>
-                      <strong>{{ shift.cashierName || shift.cashierCode || 'Kasiyer' }}</strong>
-                      <span>Vardiya {{ shift.shiftNo }} · {{ shift.businessDate | slice: 0 : 10 }}</span>
-                    </div>
-                    <div class="inspector-shift-right">
-                      <strong>{{ shift.netCollectionAmount | number: '1.2-2' }} TL</strong>
-                      <span>Banka Detayı →</span>
-                    </div>
-                  </button>
-                }
+          <div class="inspector-columns">
+            <div class="inspector-section">
+              <h4>Ödeme &amp; Kart Kırılımı</h4>
+              <div class="inspector-list">
+                <div><span>Nakit</span><strong>{{ branch.cashTotal | number: '1.2-2' }} TL</strong></div>
+                <div><span>Kredi Kartı</span><strong>{{ branch.creditTotal | number: '1.2-2' }} TL</strong></div>
+                <div><span>Yemek Çeki / Hediye Kartı</span><strong>{{ branch.giftCardTotal | number: '1.2-2' }} TL</strong></div>
+                <div><span>Vadeli / Online Satış ({{ branch.futuresSalesCount }})</span><strong>{{ branch.futuresSalesTotal | number: '1.2-2' }} TL</strong></div>
+                <div><span>{{ adjustmentLabel() }} ({{ branch.expenseNoteCount }})</span><strong>{{ branch.expenseNoteTotal | number: '1.2-2' }} TL</strong></div>
+                <div><span>Furpara Kartlı Müşteri</span><strong>{{ branch.furparaCardCustomerCount | number: '1.0-0' }} ({{ formatPercent(getBranchFurparaRate(branch)) }})</strong></div>
+                <div><span>İndirim Kartlı Müşteri</span><strong>{{ branch.discountCardCustomerCount | number: '1.0-0' }}</strong></div>
+                <div><span>Mutabakat Farkı</span><strong [class.kpi-warn]="branchHasGap(branch)">{{ getBranchGap(branch) | number: '1.2-2' }} TL</strong></div>
               </div>
-            }
+            </div>
+
+            <div class="inspector-section">
+              <div class="inspector-section-head">
+                <h4>Kasiyer Vardiyaları ({{ inspectedBranchShifts().length }})</h4>
+                <button
+                  type="button"
+                  class="link-action"
+                  (click)="drillToBranchShifts(branch.branchNo)"
+                >
+                  Sekmede Aç →
+                </button>
+              </div>
+              @if (inspectedBranchShifts().length === 0) {
+                <p class="card-status-msg">Bu şube için listelenmiş vardiya satırı bulunamadı.</p>
+              } @else {
+                <div class="inspector-shifts">
+                  @for (shift of inspectedBranchShifts().slice(0, 12); track getTrackId($index, shift)) {
+                    <button
+                      type="button"
+                      class="inspector-shift-row"
+                      (click)="openDetail(shift)"
+                    >
+                      <div>
+                        <strong>{{ shift.cashierName || shift.cashierCode || 'Kasiyer' }}</strong>
+                        <span>Vardiya {{ shift.shiftNo }} · {{ shift.businessDate | slice: 0 : 10 }}</span>
+                      </div>
+                      <div class="inspector-shift-right">
+                        <strong>{{ shift.netCollectionAmount | number: '1.2-2' }} TL</strong>
+                        <span>Banka Detayı →</span>
+                      </div>
+                    </button>
+                  }
+                </div>
+              }
+            </div>
           </div>
         </div>
-      </aside>
+      </div>
     </div>
   }
 </section>
