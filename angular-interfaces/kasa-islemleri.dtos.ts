@@ -123,7 +123,15 @@ export interface CashTurnoverDetailDto {
   payments: CashTurnoverPaymentItemDto[];
 }
 
+export interface CashTurnoverTrendDto {
+  period: string;
+  amount: number;
+  receiptCount: number;
+}
+
 export interface CashTurnoverOverviewBranchDto {
+  paymentMethods?: YeniKasaPaymentMethodItemDto[];
+  trend?: CashTurnoverTrendDto[];
   region: string;
   branchNo: number;
   branchName: string;
@@ -147,6 +155,10 @@ export interface CashTurnoverOverviewBranchDto {
 }
 
 export interface CashTurnoverOverviewDto {
+  paymentMethods?: YeniKasaPaymentMethodItemDto[];
+  missingBranches?: KasaCiroBranchDto[];
+  hourlyTotals?: CashTurnoverTrendDto[];
+  dailyTotals?: CashTurnoverTrendDto[];
   dailyTotal: number;
   dailyCashPayment: number;
   dailyCreditCardPayment: number;

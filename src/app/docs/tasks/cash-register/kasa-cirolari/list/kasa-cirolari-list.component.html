@@ -1,649 +1,1472 @@
-<section class="task-page" *ngIf="page as current">
-  <article class="cash-workspace">
-    <header class="cash-header">
-      <div class="title-block">
-        <span class="section-kicker">Kasa İşlemleri</span>
-        <h2>{{ current.title }}</h2>
-      </div>
-
-      <div class="source-tabs" aria-label="Kasa kaynagi">
-        <button
-          type="button"
-          class="source-tab"
-          [class.is-active]="selectedSource() === 'new'"
-          (click)="selectSource('new')"
-        >
-          Yeni
-          <span>{{ getSourcePillCount('new') }}</span>
-        </button>
-        <button
-          type="button"
-          class="source-tab"
-          [class.is-active]="selectedSource() === 'old'"
-          (click)="selectSource('old')"
-        >
-          Eski
-          <span>{{ getSourcePillCount('old') }}</span>
-        </button>
-        <button
-          type="button"
-          class="source-tab"
-          [class.is-active]="selectedSource() === 'total'"
-          (click)="selectSource('total')"
-        >
-          Toplam
-          <span>{{ getSourcePillCount('total') }}</span>
-        </button>
-      </div>
-
-      <div class="filters-grid" aria-label="Tarih filtreleri">
-        <label class="field">
-          <span>Başlangıç</span>
-          <input
-            type="date"
-            [value]="startDate()"
-            (input)="updateStartDate($any($event.target).value ?? '')"
-          />
-        </label>
-
-        <label class="field">
-          <span>Bitiş</span>
-          <input
-            type="date"
-            [value]="endDate()"
-            (input)="updateEndDate($any($event.target).value ?? '')"
-          />
-        </label>
-
-        <label class="field" *ngIf="isAdminUser(); else lockedWarehouse">
-          <span>Depo No</span>
-          <input
-            type="number"
-            min="1"
-            inputmode="numeric"
-            [value]="adminWarehouseNo()"
-            placeholder="Tümü"
-            (input)="updateAdminWarehouseNo($any($event.target).value ?? '')"
-          />
-        </label>
-
-        <ng-template #lockedWarehouse>
-          <div class="warehouse-chip" title="Kullanici deposu">
-            <span>Depo</span>
-            <strong>{{ selectedWarehouseLabel() }}</strong>
+<section class="task-page cash-page">
+  <div class="cash-workspace">
+    <!-- Üst Komuta Şeridi -->
+    <header class="command-header">
+      <div class="command-top-row">
+        <div class="title-block">
+          <div class="title-line">
+            <span class="section-kicker">Kasa İşlemleri · Ciro Komuta Merkezi</span>
+            @if (lastUpdatedTime()) {
+              <span class="live-stamp" [class.is-auto]="autoRefreshEnabled()">
+                <span class="live-dot" aria-hidden="true"></span>
+                Güncellendi {{ lastUpdatedTime() }}
+              </span>
+            }
           </div>
-        </ng-template>
+          <h2>{{ page.title }}</h2>
+          <p class="subtitle-text">
+            {{ selectedSourceLabel() }} · {{ overviewScopeLabel() }} · {{ selectedDateRangeLabel() }}
+          </p>
+        </div>
 
-        <button
-          type="button"
-          class="task-action task-action-primary"
-          (click)="loadRows()"
-          [disabled]="isLoading()"
-        >
-          {{ isLoading() ? 'Yükleniyor...' : 'Listele' }}
-        </button>
+        <div class="command-controls">
+          <div class="source-tabs" role="tablist" aria-label="Kasa ciro kaynağı">
+            <button
+              type="button"
+              role="tab"
+              class="source-tab"
+              [class.is-active]="selectedSource() === 'new'"
+              [attr.aria-selected]="selectedSource() === 'new'"
+              (click)="selectSource('new')"
+            >
+              Yeni Kasa
+              <span>{{ getSourcePillCount('new') }}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="source-tab"
+              [class.is-active]="selectedSource() === 'old'"
+              [attr.aria-selected]="selectedSource() === 'old'"
+              (click)="selectSource('old')"
+            >
+              Eski Kasa
+              <span>{{ getSourcePillCount('old') }}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="source-tab"
+              [class.is-active]="selectedSource() === 'total'"
+              [attr.aria-selected]="selectedSource() === 'total'"
+              (click)="selectSource('total')"
+            >
+              Toplam
+              <span>{{ getSourcePillCount('total') }}</span>
+            </button>
+          </div>
+
+          @if (isAdminUser()) {
+            <div class="scope-switch" role="group" aria-label="Özet kapsamı">
+              <button
+                type="button"
+                class="scope-pill"
+                [class.is-active]="overviewScope() === 'all'"
+                (click)="selectOverviewScope('all')"
+              >
+                Tüm Şubeler
+              </button>
+              <button
+                type="button"
+                class="scope-pill"
+                [class.is-active]="overviewScope() === 'current'"
+                (click)="selectOverviewScope('current')"
+              >
+                Kendi Şubem
+              </button>
+            </div>
+          }
+
+          <div class="header-actions">
+            <button
+              type="button"
+              class="task-action task-action-ghost"
+              [class.is-active]="autoRefreshEnabled()"
+              (click)="toggleAutoRefresh()"
+              title="60 saniyede bir otomatik yenile"
+            >
+              <i class="fa-solid fa-rotate" [class.fa-spin]="autoRefreshEnabled() && overviewLoading()"></i>
+              {{ autoRefreshEnabled() ? 'Oto: Açık' : 'Oto Yenile' }}
+            </button>
+
+            <button
+              type="button"
+              class="task-action task-action-secondary"
+              [disabled]="!overview()?.subeCirolari?.length || overviewLoading() || overviewExporting()"
+              (click)="exportOverview()"
+            >
+              <i class="fa-solid fa-file-excel"></i>
+              {{ overviewExporting() ? 'Hazırlanıyor...' : 'Excel Raporu' }}
+            </button>
+
+            <button
+              type="button"
+              class="task-action task-action-primary"
+              [disabled]="isLoading() || overviewLoading()"
+              (click)="loadRows()"
+            >
+              <i class="fa-solid fa-arrows-rotate"></i>
+              {{ isLoading() || overviewLoading() ? 'Yükleniyor...' : 'Yenile' }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hızlı Tarih, Şube ve Kıyaslama Şeridi -->
+      <div class="filter-bar">
+        <div class="preset-group" role="group" aria-label="Hızlı tarih seçimi">
+          @for (preset of datePresetOptions; track preset.key) {
+            <button
+              type="button"
+              class="preset-pill"
+              [class.is-active]="activeDatePreset() === preset.key"
+              (click)="selectDatePreset(preset.key)"
+            >
+              {{ preset.label }}
+            </button>
+          }
+        </div>
+
+        <div class="filter-inputs">
+          <label class="inline-field">
+            <span>Başlangıç</span>
+            <input
+              type="date"
+              [value]="startDate()"
+              (input)="updateStartDate($any($event.target).value)"
+            />
+          </label>
+
+          <label class="inline-field">
+            <span>Bitiş</span>
+            <input
+              type="date"
+              [value]="endDate()"
+              (input)="updateEndDate($any($event.target).value)"
+            />
+          </label>
+
+          @if (isAdminUser()) {
+            <label class="inline-field inline-field-wide">
+              <span>Şube Filtresi</span>
+              <select
+                [value]="adminWarehouseNo()"
+                (change)="selectWarehouseDropdown($any($event.target).value)"
+              >
+                <option value="">Tüm Şubeler</option>
+                @for (branch of branchSelectOptions(); track branch.branchNo) {
+                  <option [value]="branch.branchNo">{{ branch.label }}</option>
+                }
+              </select>
+            </label>
+          } @else {
+            <div class="warehouse-chip" [title]="currentWarehouseLabel()">
+              <span>Aktif Şube</span>
+              <strong>{{ currentWarehouseLabel() }}</strong>
+            </div>
+          }
+
+          <label class="inline-field">
+            <span>Dönem Kıyasla</span>
+            <select
+              [value]="comparisonMode()"
+              (change)="setComparisonMode($any($event.target).value)"
+            >
+              <option value="none">Kapalı</option>
+              <option value="previous">Önceki Dönem</option>
+              <option value="lastWeek">Geçen Hafta</option>
+            </select>
+          </label>
+        </div>
       </div>
     </header>
 
-    <section class="overview-block">
-      <div class="overview-toggle-row">
-        <div class="title-block">
-          <span class="section-kicker">Ciro analizi</span>
-          <h3>Genel, bölge ve şube özeti</h3>
-        </div>
+    @if (excelExportErrorMessage()) {
+      <div class="state-card state-card-error" role="alert">
+        <h3>Excel çıktısı oluşturulamadı</h3>
+        <p>{{ excelExportErrorMessage() }}</p>
+      </div>
+    }
 
-        <div class="overview-actions">
-          <div class="scope-switch" *ngIf="overviewPanelOpen() && isAdminUser()">
+    @if (overviewPendingChanges() && !overviewLoading() && overviewPanelOpen()) {
+      <div class="state-card state-card-info" role="status">
+        <div>
+          <h3>Tarih veya kapsam değişti</h3>
+          <p>Güncel verileri getirmek için <strong>Yenile</strong> butonuna tıklayın.</p>
+        </div>
+        <button type="button" class="task-action task-action-primary" (click)="loadRows()">
+          Verileri Getir
+        </button>
+      </div>
+    }
+
+    <!-- Yönetici Özeti & Görsel Analitik Bloğu -->
+    <section class="overview-block" aria-label="Ciro analizi ve yönetici özeti">
+      <div class="overview-bar">
+        <div class="overview-bar-left">
+          <span class="section-kicker">Yönetici Özeti</span>
+          @if (branchFilters().region) {
             <button
               type="button"
-              class="scope-pill"
-              [class.is-active]="overviewScope() === 'all'"
-              (click)="selectOverviewScope('all')"
+              class="active-filter-chip"
+              (click)="updateBranchFilter({ region: '' })"
             >
-              Tüm Şubeler
+              Bölge: {{ branchFilters().region }}
+              <span aria-hidden="true">×</span>
             </button>
-            <button
-              type="button"
-              class="scope-pill"
-              *ngIf="selectedBranchNo()"
-              [class.is-active]="overviewScope() === 'current'"
-              (click)="selectOverviewScope('current')"
-            >
-              {{ selectedBranchLabel() }}
-            </button>
-          </div>
-
-          <button
-            type="button"
-            class="task-action task-action-secondary"
-            (click)="toggleOverviewPanel()"
-            [attr.aria-expanded]="overviewPanelOpen()"
-          >
-            <i class="fa-solid" [class.fa-chevron-up]="overviewPanelOpen()" [class.fa-chevron-down]="!overviewPanelOpen()"></i>
-            {{ overviewPanelOpen() ? 'Analizi kapat' : 'Analizi aç' }}
-          </button>
-
-          <app-excel-export-button
-            *ngIf="overviewPanelOpen()"
-            [disabled]="overviewLoading() || !branchOverviewCount()"
-            [exporting]="overviewExporting()"
-            [summary]="branchOverviewCount() + ' şube'"
-            (exportRequested)="exportOverview()"
-          ></app-excel-export-button>
+          }
+          @if (comparisonRange(); as compRange) {
+            <span class="compare-badge">
+              Kıyas: {{ compRange.label }} ({{ formatTurkishDate(compRange.startDate) }}
+              @if (compRange.startDate !== compRange.endDate) {
+                – {{ formatTurkishDate(compRange.endDate) }}
+              }
+              )
+              @if (comparisonLoading()) {
+                · yükleniyor...
+              }
+            </span>
+          }
         </div>
+        <button
+          type="button"
+          class="overview-collapse-btn"
+          (click)="toggleOverviewPanel()"
+        >
+          {{ overviewPanelOpen() ? 'Özeti Gizle' : 'Özeti Aç' }}
+        </button>
       </div>
 
-      <ng-container *ngIf="overviewPanelOpen()">
-        <article class="state-card" *ngIf="overviewLoading()">
-          <h3><i class="fa-solid fa-spinner fa-spin"></i> Şube özeti yükleniyor...</h3>
-        </article>
-
-        <article class="state-card" *ngIf="!overviewLoading() && overviewPendingChanges()">
-          Tarih veya depo değişti. Özeti güncellemek için Listele’ye basın.
-        </article>
-        <article class="state-card state-card-error" *ngIf="!overviewPendingChanges() && overviewError() as currentOverviewError">
-          <h3>Özet yüklenemedi</h3>
-          <p>{{ currentOverviewError }}</p>
-        </article>
-
-        <ng-container *ngIf="!overviewLoading() && !overviewError() && overview() as currentOverview">
-          <div class="analysis-meta">
-            <strong>{{ overviewScopeLabel() }} · {{ selectedSourceLabel() }} · {{ selectedDateRangeLabel() }}</strong>
-            <span aria-live="polite">{{ branchOverviewCount() }} / {{ availableBranchCount() }} şube · {{ regionRows().length }} bölge</span>
+      @if (overviewPanelOpen()) {
+        @if (overviewError()) {
+          <div class="state-card state-card-error" role="alert">
+            <h3>Ciro özeti getirilemedi</h3>
+            <p>{{ overviewError() }}</p>
           </div>
-          <div class="analysis-filters" role="group" aria-label="Şube özeti filtreleri">
-            <label class="field">
-              <span>Bölge</span>
-              <select [value]="branchFilters().region" (change)="updateBranchFilter({ region: $any($event.target).value })">
-                <option value="">Tüm bölgeler</option>
-                <option *ngIf="branchFilters().region && !regions().includes(branchFilters().region)"
-                  [value]="branchFilters().region" [selected]="true">{{ branchFilters().region }} (kayıt yok)</option>
-                <option *ngFor="let region of regions()" [value]="region"
-                  [selected]="region === branchFilters().region">{{ region }}</option>
-              </select>
-            </label>
-            <label class="field">
-              <span>Şube ara</span>
-              <input type="search" placeholder="Şube adı veya no" [value]="branchFilters().search"
-                (input)="updateBranchFilter({ search: $any($event.target).value })" />
-            </label>
-            <label class="field">
-              <span>Durum</span>
-              <select [value]="branchFilters().status" (change)="updateBranchFilter({ status: $any($event.target).value })">
-                <option *ngFor="let option of statusOptions" [value]="option.value" [selected]="branchFilters().status === option.value">{{ option.label }}</option>
-              </select>
-            </label>
-            <label class="field">
-              <span>Min. brüt ciro (TL)</span>
-              <input #minSales type="number" step="0.01" placeholder="Alt sınır" [value]="branchFilters().minimum ?? ''"
-                (input)="setAmount('minimum', minSales)" />
-            </label>
-            <label class="field">
-              <span>Maks. brüt ciro (TL)</span>
-              <input #maxSales type="number" step="0.01" placeholder="Üst sınır" [value]="branchFilters().maximum ?? ''"
-                (input)="setAmount('maximum', maxSales)" />
-            </label>
-            <button type="button" class="task-action task-action-secondary" (click)="resetBranchFilters()">
-              <i class="fa-solid fa-rotate-left"></i> Sıfırla
-            </button>
+        } @else if (overviewLoading() && !overview()) {
+          <div class="skeleton-kpi-grid" aria-busy="true">
+            <div class="skeleton-card"></div>
+            <div class="skeleton-card"></div>
+            <div class="skeleton-card"></div>
+            <div class="skeleton-card"></div>
+            <div class="skeleton-card"></div>
+          </div>
+        } @else if (overview(); as currentOverview) {
+          <!-- 5 Ana Yönetici KPI Kartı -->
+          <div class="hero-kpi-grid">
+            <!-- 1. Toplam Ciro -->
+            <article class="kpi-card kpi-card-hero">
+              <div class="kpi-head">
+                <span>Toplam Ciro (Brüt)</span>
+                @if (salesDelta(); as delta) {
+                  <span
+                    class="delta-pill"
+                    [class.is-up]="delta.direction === 'up'"
+                    [class.is-down]="delta.direction === 'down'"
+                  >
+                    {{ delta.direction === 'up' ? '▲' : delta.direction === 'down' ? '▼' : '•' }}
+                    {{ formatDeltaLabel(delta) }}
+                  </span>
+                }
+              </div>
+              <strong class="kpi-value">
+                {{ getDailyGrossSalesTotal(currentOverview) | number: '1.2-2' }} <small>TL</small>
+              </strong>
+              <div class="kpi-foot">
+                <span>Tahsilat: <b>{{ getDailyCollectionTotal(currentOverview) | number: '1.2-2' }} TL</b></span>
+                @if (overviewReconciliationGap() !== 0) {
+                  <span class="kpi-warn">
+                    Fark: {{ overviewReconciliationGap() | number: '1.2-2' }} TL
+                  </span>
+                } @else {
+                  <span class="kpi-ok">Mutabakat tam</span>
+                }
+              </div>
+            </article>
+
+            <!-- 2. Müşteri & Ortalama Sepet -->
+            <article class="kpi-card">
+              <div class="kpi-head">
+                <span>Müşteri &amp; Ort. Sepet</span>
+                @if (customerDelta(); as delta) {
+                  <span
+                    class="delta-pill"
+                    [class.is-up]="delta.direction === 'up'"
+                    [class.is-down]="delta.direction === 'down'"
+                  >
+                    {{ delta.direction === 'up' ? '▲' : delta.direction === 'down' ? '▼' : '•' }}
+                    {{ formatDeltaLabel(delta) }}
+                  </span>
+                }
+              </div>
+              <strong class="kpi-value">
+                {{ currentOverview.dailyCustomerCount | number: '1.0-0' }} <small>Müşteri</small>
+              </strong>
+              <div class="kpi-foot">
+                <span>Ort. Sepet: <b>{{ currentOverview.averageBasketAmount | number: '1.2-2' }} TL</b></span>
+                @if (basketDelta(); as bDelta) {
+                  <span
+                    class="delta-mini"
+                    [class.is-up]="bDelta.direction === 'up'"
+                    [class.is-down]="bDelta.direction === 'down'"
+                  >
+                    {{ formatDeltaLabel(bDelta) }}
+                  </span>
+                }
+              </div>
+            </article>
+
+            <!-- 3. Kartlı Müşteri & Sadakat -->
+            <article class="kpi-card">
+              <div class="kpi-head">
+                <span>Furpara &amp; İndirim Kart</span>
+                @if (furparaShare() > 0) {
+                  <span class="kpi-badge kpi-badge-violet">{{ formatPercent(furparaShare()) }}</span>
+                }
+              </div>
+              <strong class="kpi-value">
+                {{ currentOverview.dailyFurparaCardCustomerCount | number: '1.0-0' }}
+                <small>Furpara</small>
+              </strong>
+              <div class="kpi-foot">
+                @if (showLoyaltyEmptyHint()) {
+                  <span class="kpi-muted-note">Yeni kasada kart kırılımı API'de henüz kapalı</span>
+                } @else {
+                  <span>İndirim Kart: <b>{{ currentOverview.dailyDiscountCardCustomerCount | number: '1.0-0' }}</b> ({{ formatPercent(discountCardShare()) }})</span>
+                }
+              </div>
+            </article>
+
+            <!-- 4. Tahsilat Sağlığı & Yemek Çeki -->
+            <article class="kpi-card">
+              <div class="kpi-head">
+                <span>Tahsilat &amp; Yan Kanallar</span>
+                <span
+                  class="kpi-badge"
+                  [class.kpi-badge-ok]="overviewCollectionRate() >= 99"
+                  [class.kpi-badge-warn]="overviewCollectionRate() < 99"
+                >
+                  {{ formatPercent(overviewCollectionRate()) }}
+                </span>
+              </div>
+              <strong class="kpi-value">
+                {{ currentOverview.dailyGiftCardPayment | number: '1.2-2' }} <small>TL Çek</small>
+              </strong>
+              <div class="kpi-foot">
+                <span>{{ adjustmentLabel() }}: <b>{{ currentOverview.dailyExpenseNoteTotal | number: '1.2-2' }} TL</b> ({{ currentOverview.dailyExpenseNoteCount }})</span>
+              </div>
+            </article>
+
+            <!-- 5. Şube Kapsama & Canlılık -->
+            <article
+              class="kpi-card kpi-card-interactive"
+              [class.kpi-card-alert]="totalAlertCount() > 0"
+              (click)="selectWorkspaceTab(totalAlertCount() > 0 ? 'alerts' : 'branches')"
+            >
+              <div class="kpi-head">
+                <span>Şube Kapsama Durumu</span>
+                @if (totalAlertCount() > 0) {
+                  <span class="kpi-badge kpi-badge-danger">{{ totalAlertCount() }} Uyarı</span>
+                } @else {
+                  <span class="kpi-badge kpi-badge-ok">Sorunsuz</span>
+                }
+              </div>
+              <strong class="kpi-value">
+                {{ branchOverviewCount() }}
+                @if (branchCatalog().length > 0 && overviewScope() === 'all' && !branchFilters().region) {
+                  <small>/ {{ branchCatalog().length }} Şube</small>
+                } @else {
+                  <small>Aktif Şube</small>
+                }
+              </strong>
+              <div class="kpi-foot">
+                @if (missingBranches().length > 0) {
+                  <span class="kpi-danger">{{ missingBranches().length }} şubeden ciro gelmedi</span>
+                } @else if (getDailyPaymentDataMissingBranchCount(currentOverview) > 0) {
+                  <span class="kpi-warn">{{ getDailyPaymentDataMissingBranchCount(currentOverview) }} şubede ödeme eksik</span>
+                } @else {
+                  <span class="kpi-ok">Tüm şubeler eksiksiz</span>
+                }
+              </div>
+            </article>
           </div>
 
-          <ng-container *ngIf="branchOverviewCount() > 0">
-            <div class="branch-summary-dashboard">
-              <div class="summary-strip">
-                <article class="summary-item summary-item-highlight">
-                  <span>Brüt Satış</span>
-                  <strong>{{ getDailyGrossSalesTotal(currentOverview) | number:'1.2-2' }} TL</strong>
-                </article>
-                <article class="summary-item">
-                  <span>Net Tahsilat</span>
-                  <strong>{{ getDailyCollectionTotal(currentOverview) | number:'1.2-2' }} TL</strong>
-                </article>
-                <article class="summary-item">
-                  <span>Mutabakat</span>
-                  <strong>{{ getDailyComparisonTotal(currentOverview) | number:'1.2-2' }} TL</strong>
-                </article>
-                <article class="summary-item">
-                  <span>Müşteri Sayısı</span>
-                  <strong>{{ currentOverview.dailyCustomerCount | number }}</strong>
-                </article>
-                <article class="summary-item">
-                  <span>Ortalama Sepet</span>
-                  <strong>{{ currentOverview.averageBasketAmount | number:'1.2-2' }} TL</strong>
-                </article>
+          <!-- Akıllı Yönetici İçgörü Şeridi -->
+          @if (executiveInsights().length > 0) {
+            <div class="insights-strip" aria-label="Öne çıkan içgörüler">
+              @for (insight of executiveInsights(); track insight.key) {
+                <button
+                  type="button"
+                  class="insight-pill"
+                  [class]="'insight-pill tone-' + insight.tone"
+                  (click)="handleInsightClick(insight)"
+                >
+                  <span class="insight-kicker">{{ insight.kicker }}</span>
+                  <div class="insight-main">
+                    <strong>{{ insight.title }}</strong>
+                    <span class="insight-metric">{{ insight.metric }}</span>
+                  </div>
+                  <span class="insight-helper">{{ insight.helper }}</span>
+                </button>
+              }
+            </div>
+          }
+
+          @if (trend().length) {
+            <details class="turnover-trend">
+              <summary>{{ startDate() === endDate() ? 'Saatlik' : 'Günlük' }} brüt ciro · Satış olan dönemler</summary>
+              <div class="trend-bars">
+                @for (point of trend(); track point.period) {
+                  <div>
+                    <strong>{{ point.amount | number: '1.2-2' }} TL</strong>
+                    <small>{{ point.receipts | number }} fiş</small>
+                    <div class="trend-scale"><i [style.height.%]="point.height"></i></div>
+                    <span>{{ point.label }}</span>
+                  </div>
+                }
+              </div>
+            </details>
+          }
+
+          <!-- Görsel Analitik Grid: Sol Ödeme Grafiği + Sağ Bölge Performansı -->
+          <div class="analytics-grid">
+            <!-- SOL KART: İnteraktif SVG Donut & Ödeme Yöntemleri -->
+            <section class="analytics-card">
+              <div class="card-head">
+                <div>
+                  <span class="section-kicker">Tahsilat Kırılımı</span>
+                  <h3>Ödeme Kanalı Dağılımı</h3>
+                </div>
+                @if (selectedSource() !== 'old') {
+                  <div class="mini-switch" role="group" aria-label="Ödeme görünümü">
+                    <button
+                      type="button"
+                      [class.is-active]="paymentCardMode() === 'donut'"
+                      (click)="setPaymentCardMode('donut')"
+                    >
+                      Ana Dağılım
+                    </button>
+                    <button
+                      type="button"
+                      [class.is-active]="paymentCardMode() === 'methods'"
+                      (click)="setPaymentCardMode('methods')"
+                    >
+                      {{ selectedSource() === 'total' ? 'Yeni kasa ödeme tipleri' : 'Tüm Ödeme Tipleri' }}
+                    </button>
+                  </div>
+                }
               </div>
 
-              <!-- Nakit & Kredi Oran Çubuğu -->
-              <div class="payment-ratio-bar-wrap">
-                <div class="ratio-labels">
-                  <span class="ratio-label-cash">
-                    <i class="fa-solid fa-money-bill-wave"></i> Nakit: <strong>{{ currentOverview.dailyCashPayment | number:'1.2-2' }} TL</strong> (%{{ overviewCashRate() | number:'1.0-0' }})
-                  </span>
-                  <span class="ratio-label-credit">
-                    <i class="fa-solid fa-credit-card"></i> Kredi Kartı: <strong>{{ currentOverview.dailyCreditCardPayment | number:'1.2-2' }} TL</strong> (%{{ overviewCreditRate() | number:'1.0-0' }})
-                  </span>
+              @if (paymentCardMode() === 'donut') {
+                <div class="donut-layout">
+                  <div class="donut-stage">
+                    <svg viewBox="0 0 152 152" class="donut-svg" role="img" aria-label="Ödeme dağılımı grafiği">
+                      <circle
+                        cx="76"
+                        cy="76"
+                        [attr.r]="donutRadius"
+                        fill="none"
+                        stroke="#e6eeec"
+                        stroke-width="18"
+                      />
+                      @for (seg of donutSegments(); track seg.key) {
+                        @if (seg.amount > 0) {
+                          <circle
+                            cx="76"
+                            cy="76"
+                            [attr.r]="donutRadius"
+                            fill="none"
+                            [attr.stroke]="seg.color"
+                            [attr.stroke-width]="hoveredDonutKey() === seg.key ? 22 : 18"
+                            [attr.stroke-dasharray]="seg.strokeDasharray"
+                            [attr.stroke-dashoffset]="seg.strokeDashoffset"
+                            transform="rotate(-90 76 76)"
+                            class="donut-arc"
+                            [class.is-dimmed]="hoveredDonutKey() !== null && hoveredDonutKey() !== seg.key"
+                            (mouseenter)="setHoveredDonut(seg.key)"
+                            (mouseleave)="setHoveredDonut(null)"
+                          />
+                        }
+                      }
+                    </svg>
+                    <div class="donut-center">
+                      @if (hoveredDonutSegment(); as hovered) {
+                        <span class="donut-center-label">{{ hovered.shortLabel }}</span>
+                        <strong class="donut-center-value">{{ formatPercent(hovered.share) }}</strong>
+                        <span class="donut-center-sub">{{ hovered.amount | number: '1.0-0' }} TL</span>
+                      } @else {
+                        <span class="donut-center-label">Ödeme toplamı</span>
+                        <strong class="donut-center-value">
+                          {{ distributionTotal() | number: '1.0-0' }}
+                        </strong>
+                        <span class="donut-center-sub">TL</span>
+                      }
+                    </div>
+                  </div>
+
+                  <div class="donut-legend">
+                    @for (seg of donutSegments(); track seg.key) {
+                      <div
+                        class="legend-row"
+                        [class.is-highlighted]="hoveredDonutKey() === seg.key"
+                        (mouseenter)="setHoveredDonut(seg.key)"
+                        (mouseleave)="setHoveredDonut(null)"
+                      >
+                        <div class="legend-title">
+                          <span class="legend-dot" [style.background]="seg.color"></span>
+                          <span>{{ seg.label }}</span>
+                        </div>
+                        <div class="legend-values">
+                          <strong>{{ seg.amount | number: '1.2-2' }} TL</strong>
+                          <span class="legend-pct">{{ formatPercent(seg.share) }}</span>
+                        </div>
+                      </div>
+                    }
+
+                    <div class="expense-callout">
+                      <div>
+                        <span class="expense-label">{{ adjustmentLabel() }}</span>
+                        <small>{{ currentOverview.dailyExpenseNoteCount | number: '1.0-0' }} işlem · ciro payı {{ formatPercent(expenseNoteShare()) }}</small>
+                      </div>
+                      <strong>{{ currentOverview.dailyExpenseNoteTotal | number: '1.2-2' }} TL</strong>
+                    </div>
+                  </div>
                 </div>
-                <div class="ratio-progress-bar">
-                  <div class="bar-segment bar-cash" [style.width.%]="overviewCashRate()"></div>
-                  <div class="bar-segment bar-credit" [style.width.%]="overviewCreditRate()"></div>
+              } @else {
+                @if (paymentMethodsLoading()) {
+                  <p class="card-status-msg">Tüm POS ödeme yöntemleri getiriliyor...</p>
+                } @else if (paymentMethodRows().length === 0) {
+                  <p class="card-status-msg">Seçilen dönem için detaylı POS ödeme yöntemi bulunamadı.</p>
+                } @else {
+                  <div class="methods-breakdown-list">
+                    @for (method of paymentMethodRows().slice(0, 10); track method.key) {
+                      <div class="method-bar-row">
+                        <div class="method-bar-meta">
+                          <div class="method-name-wrap">
+                            <span class="legend-dot" [style.background]="method.color"></span>
+                            <strong>{{ method.name }}</strong>
+                            <span class="method-cat-badge">{{ method.categoryLabel }}</span>
+                          </div>
+                          <div class="method-val-wrap">
+                            <strong>{{ method.amount | number: '1.2-2' }} TL</strong>
+                            <span>{{ formatPercent(method.share) }} · {{ method.receiptCount }} fiş</span>
+                          </div>
+                        </div>
+                        <div class="method-progress-track">
+                          <div
+                            class="method-progress-fill"
+                            [style.width.%]="method.share > 0 ? (method.share < 2 ? 2 : method.share) : 0"
+                            [style.background]="method.color"
+                          ></div>
+                        </div>
+                      </div>
+                    }
+                    @if (paymentMethodRows().length > 10) {
+                      <button
+                        type="button"
+                        class="link-action"
+                        (click)="selectWorkspaceTab('pos')"
+                      >
+                        Tüm {{ paymentMethodRows().length }} ödeme yöntemini POS Analizi sekmesinde gör →
+                      </button>
+                    }
+                  </div>
+                }
+              }
+            </section>
+
+            <!-- SAĞ KART: Bölge Performansı -->
+            <section class="analytics-card">
+              <div class="card-head">
+                <div>
+                  <span class="section-kicker">Bölgesel Dağılım</span>
+                  <h3>Bölge Performansı ({{ regionRows().length }} Bölge)</h3>
                 </div>
+                <div class="card-head-actions">
+                  @if (branchFilters().region) {
+                    <button
+                      type="button"
+                      class="clear-chip-btn"
+                      (click)="updateBranchFilter({ region: '' })"
+                    >
+                      Tüm Bölgeler
+                    </button>
+                  }
+                  <div class="mini-switch" role="group" aria-label="Bölge görünümü">
+                    <button
+                      type="button"
+                      [class.is-active]="regionDisplayMode() === 'cards'"
+                      (click)="setRegionDisplayMode('cards')"
+                    >
+                      Kartlar
+                    </button>
+                    <button
+                      type="button"
+                      [class.is-active]="regionDisplayMode() === 'table'"
+                      (click)="setRegionDisplayMode('table')"
+                    >
+                      Tablo
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              @if (regionRows().length === 0) {
+                <p class="card-status-msg">Bölge dağılımı için ciro kaydı bulunmuyor.</p>
+              } @else if (regionDisplayMode() === 'cards') {
+                <div class="region-cards-grid">
+                  @for (region of regionRows(); track region.region) {
+                    <button
+                      type="button"
+                      class="region-card region-link"
+                      [class.is-active]="branchFilters().region === region.region"
+                      (click)="toggleRegionFilter(region.region)"
+                    >
+                      <div class="region-card-top">
+                        <strong>{{ region.region }}</strong>
+                        <span class="region-branch-badge">{{ region.branchCount }} şube</span>
+                      </div>
+                      <div class="region-card-amount">
+                        {{ region.dailyTotal | number: '1.2-2' }} <small>TL</small>
+                      </div>
+                      <div class="region-share-track">
+                        <div
+                          class="region-share-fill"
+                          [style.width.%]="region.share ?? 0"
+                        ></div>
+                      </div>
+                      <div class="region-card-foot">
+                        <span>Pay: <b>{{ region.share === null ? '—' : formatPercent(region.share) }}</b></span>
+                        <span>Sepet: <b>{{ region.averageBasketAmount | number: '1.0-0' }} TL</b></span>
+                        @if (region.dailyPaymentDataMissingBranchCount) {
+                          <span class="region-missing-dot" title="Ödeme verisi eksik şube var">
+                            ! {{ region.dailyPaymentDataMissingBranchCount }}
+                          </span>
+                        }
+                      </div>
+                    </button>
+                  }
+                </div>
+              } @else {
+                <div class="branch-table-wrap region-table-wrap">
+                  <table class="branch-table region-table">
+                    <thead>
+                      <tr>
+                        <th>Bölge</th>
+                        <th class="num">Şube</th>
+                        <th class="num">Brüt Satış</th>
+                        <th class="num">Pay</th>
+                        <th class="num">Müşteri</th>
+                        <th class="num">Ort. Sepet</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (region of regionRows(); track region.region) {
+                        <tr [class.is-selected-row]="branchFilters().region === region.region">
+                          <td>
+                            <button
+                              type="button"
+                              class="region-table-btn region-link"
+                              (click)="toggleRegionFilter(region.region)"
+                            >
+                              {{ region.region }}
+                            </button>
+                          </td>
+                          <td class="num">{{ region.branchCount }}</td>
+                          <td class="num strong-cell">{{ region.dailyTotal | number: '1.2-2' }} TL</td>
+                          <td class="num">{{ region.share === null ? '—' : formatPercent(region.share) }}</td>
+                          <td class="num">{{ region.dailyCustomerCount | number: '1.0-0' }}</td>
+                          <td class="num">{{ region.averageBasketAmount | number: '1.2-2' }} TL</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </section>
+          </div>
+        } @else {
+          <div class="state-card">
+            <h3>Özet verisi yok</h3>
+            <p>Seçilen dönem ve kapsam için şube ciro kaydı dönmedi.</p>
+          </div>
+        }
+      }
+    </section>
+
+    <!-- Alt Sekmeli Çalışma Alanı (Tekilleştirilmiş 4 Sekme) -->
+    <section class="workspace-card" aria-label="Detaylı analiz sekmeleri">
+      <div class="workspace-tabs" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          class="workspace-tab"
+          [class.is-active]="activeWorkspaceTab() === 'branches'"
+          [attr.aria-selected]="activeWorkspaceTab() === 'branches'"
+          (click)="selectWorkspaceTab('branches')"
+        >
+          Şube Performansı
+          <span class="tab-count">{{ branchOverviewCount() }}</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          class="workspace-tab"
+          [class.is-active]="activeWorkspaceTab() === 'alerts'"
+          [class.has-alert]="totalAlertCount() > 0"
+          [attr.aria-selected]="activeWorkspaceTab() === 'alerts'"
+          (click)="selectWorkspaceTab('alerts')"
+        >
+          Gelmeyen &amp; Riskli
+          <span class="tab-count" [class.tab-count-alert]="totalAlertCount() > 0">
+            {{ totalAlertCount() }}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          class="workspace-tab"
+          [class.is-active]="activeWorkspaceTab() === 'shifts'"
+          [attr.aria-selected]="activeWorkspaceTab() === 'shifts'"
+          (click)="selectWorkspaceTab('shifts')"
+        >
+          Vardiya &amp; Kasiyerler
+          <span class="tab-count">{{ filteredShiftRows().length }}</span>
+        </button>
+
+        @if (selectedSource() !== 'old') {
+          <button
+            type="button"
+            role="tab"
+            class="workspace-tab"
+            [class.is-active]="activeWorkspaceTab() === 'pos'"
+            [attr.aria-selected]="activeWorkspaceTab() === 'pos'"
+            (click)="selectWorkspaceTab('pos')"
+          >
+            POS &amp; Ödeme Analizi
+            @if (posAnomalies().length > 0) {
+              <span class="tab-count tab-count-alert">{{ posAnomalies().length }}</span>
+            }
+          </button>
+        }
+      </div>
+
+      <!-- SEKME 1: ŞUBE PERFORMANSI -->
+      @if (activeWorkspaceTab() === 'branches') {
+        <div class="tab-panel">
+          <div class="analysis-filters">
+            <label class="filter-field filter-field-search">
+              <span>Şube Ara</span>
+              <input
+                type="search"
+                placeholder="Kod, şube adı veya bölge..."
+                [value]="branchFilters().search"
+                (input)="updateBranchFilter({ search: $any($event.target).value })"
+              />
+            </label>
+
+            <label class="filter-field">
+              <span>Bölge</span>
+              <select
+                [value]="branchFilters().region"
+                (change)="updateBranchFilter({ region: $any($event.target).value })"
+              >
+                <option value="" [selected]="!branchFilters().region">Tüm bölgeler</option>
+                @for (region of regionSelectOptions(); track region) {
+                  <option [value]="region" [selected]="region === branchFilters().region">{{ region }}</option>
+                }
+              </select>
+            </label>
+
+            <label class="filter-field">
+              <span>Durum</span>
+              <select
+                [value]="branchFilters().status"
+                (change)="updateBranchFilter({ status: $any($event.target).value })"
+              >
+                @for (option of statusOptions; track option.value) {
+                  <option [value]="option.value">{{ option.label }}</option>
+                }
+              </select>
+            </label>
+
+            <label class="filter-field filter-field-amount">
+              <span>Min (TL)</span>
+              <input
+                type="number"
+                min="0"
+                step="100"
+                placeholder="0"
+                [value]="branchFilters().minimum ?? ''"
+                (input)="setAmount('minimum', $any($event.target))"
+              />
+            </label>
+
+            <label class="filter-field filter-field-amount">
+              <span>Max (TL)</span>
+              <input
+                type="number"
+                min="0"
+                step="100"
+                placeholder="Sınırsız"
+                [value]="branchFilters().maximum ?? ''"
+                (input)="setAmount('maximum', $any($event.target))"
+              />
+            </label>
+
+            @if (hasActiveBranchFilters()) {
+              <button
+                type="button"
+                class="task-action task-action-ghost filter-reset-btn"
+                (click)="resetBranchFilters()"
+              >
+                Temizle
+              </button>
+            }
+          </div>
+
+          @if (invalidAmounts()) {
+            <div class="state-card state-card-warning">
+              <p>Alt ciro sınırı üst sınırdan büyük olamaz.</p>
+            </div>
+          }
+
+          @if (overviewLoading() && !branchOverviewCount()) {
+            <div class="empty-panel">Şube performans verileri yükleniyor...</div>
+          } @else if (branchOverviewCount() === 0) {
+            <div class="empty-panel">
+              <p>Seçilen filtrelere uygun şube bulunamadı.</p>
+              @if (hasActiveBranchFilters()) {
+                <button type="button" class="task-action task-action-secondary" (click)="resetBranchFilters()">
+                  Filtreleri Sıfırla
+                </button>
+              }
+            </div>
+          } @else {
+            <!-- Masaüstü Şube Tablosu -->
+            <div class="branch-table-wrap desktop-only-table">
+              <table class="branch-table">
+                <thead>
+                  <tr>
+                    <th class="col-rank">#</th>
+                    <th class="sortable" (click)="toggleBranchSort('name')">
+                      Şube &amp; Bölge
+                      <span class="sort-arrow">{{ branchSortField() === 'name' ? (branchSortDirection() === 'asc' ? '▲' : '▼') : '⇅' }}</span>
+                    </th>
+                    <th class="num sortable" (click)="toggleBranchSort('customer')">
+                      Müşteri
+                      <span class="sort-arrow">{{ branchSortField() === 'customer' ? (branchSortDirection() === 'asc' ? '▲' : '▼') : '⇅' }}</span>
+                    </th>
+                    <th class="num sortable" (click)="toggleBranchSort('basket')">
+                      Ort. Sepet
+                      <span class="sort-arrow">{{ branchSortField() === 'basket' ? (branchSortDirection() === 'asc' ? '▲' : '▼') : '⇅' }}</span>
+                    </th>
+                    <th class="sortable" (click)="toggleBranchSort('credit')">
+                      Ödeme dağılımı
+                    </th>
+                    <th>Son Fiş</th>
+                    <th>Durum</th>
+                    <th class="num sortable" (click)="toggleBranchSort('sales')">
+                      Toplam Ciro
+                      <span class="sort-arrow">{{ branchSortField() === 'sales' ? (branchSortDirection() === 'asc' ? '▲' : '▼') : '⇅' }}</span>
+                    </th>
+                    <th class="col-action">Detay</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (branch of branchOverviewRows(); track trackByBranch($index, branch)) {
+                    @let mix = getBranchPaymentMix(branch);
+                    @let freshness = getBranchFreshness(branch);
+                    @let bDelta = getBranchDelta(branch.branchNo);
+                    <tr
+                      class="clickable-row"
+                      [class.is-inspected]="inspectedBranchNo() === branch.branchNo"
+                      (click)="openBranchInspector(branch)"
+                    >
+                      <td class="col-rank">{{ $index + 1 }}</td>
+                      <td>
+                        <div class="branch-cell">
+                          <strong>{{ branch.branchName }}</strong>
+                          <span class="branch-sub">
+                            #{{ branch.branchNo }} · {{ regionName(branch) }}
+                          </span>
+                        </div>
+                      </td>
+                      <td class="num">
+                        <div class="metric-stack">
+                          <strong>{{ branch.customerCount | number: '1.0-0' }}</strong>
+                          @if (branch.furparaCardCustomerCount > 0) {
+                            <small class="furpara-tag">
+                              Furpara {{ formatPercent(getBranchFurparaRate(branch)) }}
+                            </small>
+                          }
+                        </div>
+                      </td>
+                      <td class="num">
+                        <strong>{{ branch.averageBasketAmount | number: '1.2-2' }} TL</strong>
+                      </td>
+                      <td>
+                        <div class="mix-cell">
+                          <div class="mix-bar" aria-hidden="true">
+                            <span class="mix-seg mix-credit" [style.width.%]="mix.creditPercent"></span>
+                            <span class="mix-seg mix-cash" [style.width.%]="mix.cashPercent"></span>
+                            <span class="mix-seg mix-gift" [style.width.%]="mix.giftPercent"></span>
+                            <span class="mix-seg mix-other" title="Mağaza kartı, diğer ve tanımsız" [style.width.%]="mix.otherPercent"></span>
+                          <span class="mix-seg mix-futures" [style.width.%]="mix.futuresPercent"></span>
+                          </div>
+                          <div class="mix-numbers">
+                            <span title="Nakit">N: {{ branch.cashTotal | number: '1.0-0' }}</span>
+                            <span title="Kredi Kartı">KK: {{ branch.creditTotal | number: '1.0-0' }}</span>
+                            @if (branch.giftCardTotal > 0) {
+                              <span title="Yemek Çeki">Çek: {{ branch.giftCardTotal | number: '1.0-0' }}</span>
+                            }
+                          </div>
+                        </div>
+                      </td>
+                      <td>
+                        <div class="freshness-cell" [class]="'tone-' + freshness.tone">
+                          <span class="freshness-dot"></span>
+                          <div>
+                            <strong>{{ freshness.timeText }}</strong>
+                            <small>{{ freshness.helperText }}</small>
+                          </div>
+                        </div>
+                      </td>
+                      <td>
+                        @if (branch.paymentDataMissing) {
+                          <span class="status-pill status-danger">Ödeme Eksik</span>
+                        } @else if (branchHasGap(branch)) {
+                          <span class="status-pill status-warn" [title]="'Fark: ' + (getBranchGap(branch) | number: '1.2-2') + ' TL'">
+                            Fark {{ getBranchGap(branch) | number: '1.0-0' }} TL
+                          </span>
+                        } @else {
+                          <span class="status-pill status-ok">Tam</span>
+                        }
+                      </td>
+                      <td class="num">
+                        <div class="sales-cell">
+                          <strong>{{ getBranchGrossSalesTotal(branch) | number: '1.2-2' }} TL</strong>
+                          <div class="sales-sub-row">
+                            <span class="share-label">{{ formatPercent(getBranchSharePercent(branch)) }}</span>
+                            @if (bDelta) {
+                              <span
+                                class="delta-mini"
+                                [class.is-up]="bDelta.sales.direction === 'up'"
+                                [class.is-down]="bDelta.sales.direction === 'down'"
+                              >
+                                {{ formatDeltaLabel(bDelta.sales) }}
+                              </span>
+                            }
+                          </div>
+                        </div>
+                      </td>
+                      <td class="col-action">
+                        <button
+                          type="button"
+                          class="row-inspect-btn"
+                          (click)="$event.stopPropagation(); openBranchInspector(branch)"
+                        >
+                          İncele
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Mobil Açılır Şube Kartları -->
+            <div class="mobile-branch-list">
+              @for (branch of branchOverviewRows(); track trackByBranch($index, branch)) {
+                @let expanded = expandedMobileBranchNo() === branch.branchNo;
+                <article class="mobile-branch-card" [class.is-expanded]="expanded">
+                  <button
+                    type="button"
+                    class="mobile-branch-head"
+                    (click)="toggleMobileBranchCard(branch.branchNo)"
+                  >
+                    <div>
+                      <strong>{{ branch.branchName }}</strong>
+                      <span>#{{ branch.branchNo }} · {{ regionName(branch) }} · {{ branch.customerCount }} müşteri</span>
+                    </div>
+                    <div class="mobile-branch-right">
+                      <strong>{{ getBranchGrossSalesTotal(branch) | number: '1.2-2' }} TL</strong>
+                      <span>{{ expanded ? '▲' : '▼' }}</span>
+                    </div>
+                  </button>
+                  @if (expanded) {
+                    <div class="mobile-branch-body">
+                      <div class="mobile-kv-grid">
+                        <div><span>Nakit</span><b>{{ branch.cashTotal | number: '1.2-2' }} TL</b></div>
+                        <div><span>Kredi Kartı</span><b>{{ branch.creditTotal | number: '1.2-2' }} TL</b></div>
+                        <div><span>Yemek Çeki</span><b>{{ branch.giftCardTotal | number: '1.2-2' }} TL</b></div>
+                        <div><span>Ort. Sepet</span><b>{{ branch.averageBasketAmount | number: '1.2-2' }} TL</b></div>
+                        <div><span>Son Fiş</span><b>{{ branch.lastBillTime || '—' }}</b></div>
+                        <div><span>{{ adjustmentLabel() }}</span><b>{{ branch.expenseNoteTotal | number: '1.2-2' }} TL</b></div>
+                      </div>
+                      <div class="mobile-card-actions">
+                        <button
+                          type="button"
+                          class="task-action task-action-secondary"
+                          (click)="openBranchInspector(branch)"
+                        >
+                          Şube Detayı
+                        </button>
+                        <button
+                          type="button"
+                          class="task-action task-action-primary"
+                          (click)="drillToBranchShifts(branch.branchNo)"
+                        >
+                          Vardiyaları Gör
+                        </button>
+                      </div>
+                    </div>
+                  }
+                </article>
+              }
+            </div>
+          }
+        </div>
+      }
+
+      <!-- SEKME 2: GELMEYEN & RİSKLİ ŞUBELER -->
+      @if (activeWorkspaceTab() === 'alerts') {
+        <div class="tab-panel alerts-panel">
+          @if (totalAlertCount() === 0) {
+            <div class="empty-panel empty-panel-ok">
+              <i class="fa-solid fa-circle-check"></i>
+              <h4>Tüm şubeler eksiksiz ve güncel</h4>
+              <p>Seçilen dönem ve kapsamda cirosu gelmeyen, ödeme verisi eksik veya mutabakat farklı şube bulunmuyor.</p>
+            </div>
+          } @else {
+            @if (missingBranches().length > 0) {
+              <div class="alert-section">
+                <div class="alert-section-head">
+                  <h4>Cirosu Gelmeyen Şubeler ({{ missingBranches().length }})</h4>
+                  <span>Aktif şube listesinde olup seçilen aralıkta cirosu oluşmayan şubeler</span>
+                </div>
+                <div class="missing-grid">
+                  @for (item of missingBranches(); track item.branchNo) {
+                    <div class="missing-card">
+                      <div>
+                        <strong>{{ item.branchName }}</strong>
+                        <span>#{{ item.branchNo }} · {{ item.region }}</span>
+                      </div>
+                      <span class="status-pill status-danger">
+                        {{ item.reason === 'zero-sales' ? 'Sıfır Ciro' : 'Veri Gelmedi' }}
+                      </span>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+
+            @if (riskyBranches().length > 0) {
+              <div class="alert-section">
+                <div class="alert-section-head">
+                  <h4>Ödeme Verisi Eksik veya Mutabakat Farklı Şubeler ({{ riskyBranches().length }})</h4>
+                  <span>Brüt satış ile tahsilat/mutabakat toplamı ayrışan şubeler</span>
+                </div>
+                <div class="branch-table-wrap">
+                  <table class="branch-table">
+                    <thead>
+                      <tr>
+                        <th>Şube</th>
+                        <th class="num">Brüt Satış</th>
+                        <th class="num">Mutabakat</th>
+                        <th class="num">Fark</th>
+                        <th>Durum</th>
+                        <th class="col-action">İşlem</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (branch of riskyBranches(); track branch.branchNo) {
+                        <tr>
+                          <td>
+                            <strong>{{ branch.branchName }}</strong>
+                            <span class="branch-sub">#{{ branch.branchNo }} · {{ regionName(branch) }}</span>
+                          </td>
+                          <td class="num">{{ getBranchGrossSalesTotal(branch) | number: '1.2-2' }} TL</td>
+                          <td class="num">{{ getBranchComparisonTotal(branch) | number: '1.2-2' }} TL</td>
+                          <td class="num strong-cell">{{ getBranchGap(branch) | number: '1.2-2' }} TL</td>
+                          <td>
+                            @if (branch.paymentDataMissing) {
+                              <span class="status-pill status-danger">Ödeme Eksik</span>
+                            } @else {
+                              <span class="status-pill status-warn">Farklı</span>
+                            }
+                          </td>
+                          <td class="col-action">
+                            <button
+                              type="button"
+                              class="row-inspect-btn"
+                              (click)="openBranchInspector(branch)"
+                            >
+                              İncele
+                            </button>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            }
+
+            @if (staleBranches().length > 0) {
+              <div class="alert-section">
+                <div class="alert-section-head">
+                  <h4>Fiş Akışı Geciken Şubeler ({{ staleBranches().length }})</h4>
+                  <span>Bugün 2,5 saatten uzun süredir yeni fiş gelmeyen şubeler</span>
+                </div>
+                <div class="missing-grid">
+                  @for (item of staleBranches(); track item.branch.branchNo) {
+                    <button
+                      type="button"
+                      class="missing-card missing-card-clickable"
+                      (click)="openBranchInspector(item.branch)"
+                    >
+                      <div>
+                        <strong>{{ item.branch.branchName }}</strong>
+                        <span>#{{ item.branch.branchNo }} · Son fiş {{ item.freshness.timeText }}</span>
+                      </div>
+                      <span class="status-pill status-warn">{{ item.freshness.helperText }}</span>
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          }
+        </div>
+      }
+
+      <!-- SEKME 3: VARDİYA & KASİYERLER -->
+      @if (activeWorkspaceTab() === 'shifts') {
+        <div class="tab-panel">
+          <div class="shifts-toolbar">
+            <div class="shifts-kpis">
+              <div class="mini-kpi">
+                <span>Vardiya / Kayıt</span>
+                <strong>{{ filteredShiftRows().length }}</strong>
+              </div>
+              <div class="mini-kpi">
+                <span>Brüt Satış</span>
+                <strong>{{ totalSalesAmount() | number: '1.2-2' }} TL</strong>
+              </div>
+              <div class="mini-kpi">
+                <span>Net Tahsilat</span>
+                <strong>{{ totalNetCollection() | number: '1.2-2' }} TL</strong>
+              </div>
+              <div class="mini-kpi">
+                <span>Komisyon</span>
+                <strong>{{ totalCommissionAmount() | number: '1.2-2' }} TL</strong>
               </div>
             </div>
 
-            <article
-              class="state-card state-card-warning"
-              *ngIf="getDailyPaymentDataMissingBranchCount(currentOverview) > 0"
-            >
-              <h3><i class="fa-solid fa-triangle-exclamation"></i> Ödeme Verisi Eksik</h3>
-              <p>
-                {{ getDailyPaymentDataMissingBranchCount(currentOverview) }} şubede satış kaydı bulunmakta fakat yeni kasa ödeme satırı bulunamadı.
-              </p>
-            </article>
+            <div class="shifts-actions">
+              @if (shiftDrillBranchNo() !== null) {
+                <button
+                  type="button"
+                  class="active-filter-chip"
+                  (click)="clearShiftDrill()"
+                >
+                  Şube #{{ shiftDrillBranchNo() }} filtrelendi ×
+                </button>
+              }
+            </div>
+          </div>
 
-            <section class="region-section" *ngIf="regions().length > 1">
-              <div class="analysis-meta">
-                <h4>Bölge karşılaştırması</h4>
-                <button *ngIf="branchFilters().region" type="button" class="sort-chip"
-                  (click)="updateBranchFilter({ region: '' })">Tüm bölgelere dön</button>
-                <span *ngIf="!branchFilters().region">Şubeleri görmek için bölgeyi seçin</span>
-              </div>
-              <div class="branch-table-wrap" tabindex="0" role="region" aria-label="Bölge toplamları">
-                <table class="branch-table region-table">
+          @if (errorMessage()) {
+            <div class="state-card state-card-error" role="alert">
+              <h3>Vardiya kayıtları alınamadı</h3>
+              <p>{{ errorMessage() }}</p>
+            </div>
+          } @else if (isLoading()) {
+            <div class="empty-panel">{{ getLoadingMessage() }}</div>
+          } @else if (!sortedRows().length) {
+            <div class="empty-panel">{{ getEmptyMessage() }}</div>
+          } @else {
+            <app-api-list-table
+              [rows]="sortedRows()"
+              [columns]="tableColumns"
+              [fitToWidth]="true"
+              [filterPlaceholder]="getTableFilterPlaceholder()"
+              [showExport]="true"
+              [exportFileName]="getListExportFileName()"
+              [exportSheetName]="selectedSourceLabel()"
+              [printTitle]="selectedSourceLabel()"
+              [printSubtitle]="getListExportFileName()"
+              (rowAction)="openDetail($event)"
+            />
+          }
+        </div>
+      }
+
+      <!-- SEKME 4: POS & ÖDEME ANALİZİ (Yeni Kasa Analizleri) -->
+      @if (activeWorkspaceTab() === 'pos' && selectedSource() !== 'old') {
+        <div class="tab-panel">
+          <div class="pos-subtabs">
+            <button
+              type="button"
+              class="preset-pill"
+              [class.is-active]="activePosSubTab() === 'methods'"
+              (click)="selectPosSubTab('methods')"
+            >
+              Ödeme Yöntemleri ({{ paymentMethodRows().length }})
+            </button>
+            <button
+              type="button"
+              class="preset-pill"
+              [class.is-active]="activePosSubTab() === 'registers'"
+              (click)="selectPosSubTab('registers')"
+            >
+              Fiziksel Kasalar ({{ posRegisters().length }})
+            </button>
+            <button
+              type="button"
+              class="preset-pill"
+              [class.is-active]="activePosSubTab() === 'anomalies'"
+              (click)="selectPosSubTab('anomalies')"
+            >
+              Anomaliler ({{ posAnomalies().length }})
+            </button>
+          </div>
+
+          @if (selectedSource() === 'total') {
+            <p class="card-status-msg">POS ayrıntıları yalnızca yeni kasa kayıtlarını kapsar.</p>
+          }
+          @if (activePosSubTab() !== 'methods' && posError()) {
+            <div class="empty-panel" role="alert">{{ posError() }}</div>
+          } @else if (paymentMethodsLoading() || (activePosSubTab() !== 'methods' && posAnalyticsLoading())) {
+            <div class="empty-panel">Yeni kasa analiz verileri yükleniyor...</div>
+          } @else if (activePosSubTab() === 'methods') {
+            @if (paymentMethodRows().length === 0) {
+              <div class="empty-panel">Seçilen dönem için POS ödeme yöntemi verisi bulunamadı.</div>
+            } @else {
+              <div class="branch-table-wrap">
+                <table class="branch-table">
                   <thead>
                     <tr>
-                      <th>Bölge</th><th>Şube</th><th>Brüt satış (TL)</th><th>Ciro payı</th>
-                      <th>Tahsilat (TL)</th><th>Mutabakat (TL)</th><th>Müşteri</th><th>Ort. sepet (TL)</th><th>Ödeme eksik</th>
+                      <th>Ödeme Yöntemi</th>
+                      <th>Kategori</th>
+                      <th class="num">Fiş Adedi</th>
+                      <th class="num">Satır</th>
+                      <th class="num">Pay</th>
+                      <th class="num">Tutar</th>
                     </tr>
                   </thead>
                   <tbody>
-                    <tr *ngFor="let row of regionRows()">
-                      <td><button type="button" class="region-link" (click)="updateBranchFilter({ region: row.region })">
-                        {{ row.region }} <i class="fa-solid fa-angle-right"></i>
-                      </button></td>
-                      <td>{{ row.branchCount }}</td>
-                      <td class="cell-highlight"><strong>{{ row.dailyTotal | number:'1.2-2' }}</strong></td>
-                      <td>
-                        <div class="region-share" *ngIf="row.share !== null; else noShare">
-                          <progress [value]="row.share" max="100" aria-hidden="true"></progress>
-                          %{{ row.share | number:'1.1-1' }}
-                        </div>
-                        <ng-template #noShare>—</ng-template>
-                      </td>
-                      <td>{{ row.dailyCollectionTotal | number:'1.2-2' }}</td>
-                      <td>{{ row.dailyComparisonTotal | number:'1.2-2' }}</td>
-                      <td>{{ row.dailyCustomerCount | number }}</td>
-                      <td>{{ row.averageBasketAmount | number:'1.2-2' }}</td>
-                      <td [class.table-warning]="row.dailyPaymentDataMissingBranchCount">{{ row.dailyPaymentDataMissingBranchCount }}</td>
-                    </tr>
+                    @for (m of paymentMethodRows(); track m.key) {
+                      <tr>
+                        <td>
+                          <div class="method-name-wrap">
+                            <span class="legend-dot" [style.background]="m.color"></span>
+                            <strong>{{ m.name }}</strong>
+                            <span class="branch-sub">Kod: {{ m.code }}</span>
+                          </div>
+                        </td>
+                        <td>
+                          <span class="method-cat-badge">{{ m.categoryLabel }}</span>
+                        </td>
+                        <td class="num">{{ m.receiptCount | number: '1.0-0' }}</td>
+                        <td class="num">{{ m.lineCount | number: '1.0-0' }}</td>
+                        <td class="num">{{ formatPercent(m.share) }}</td>
+                        <td class="num strong-cell">{{ m.amount | number: '1.2-2' }} TL</td>
+                      </tr>
+                    }
                   </tbody>
                 </table>
               </div>
-            </section>
-          </ng-container>
-          <div class="branch-controls-row" *ngIf="branchOverviewCount()">
-            <div class="sort-toolbar">
-              <span class="sort-label"><i class="fa-solid fa-sort"></i> Şubeleri Sırala:</span>
+            }
+          } @else if (activePosSubTab() === 'registers') {
+            @if (posRegisters().length === 0) {
+              <div class="empty-panel">Seçilen dönem için kasa özeti kaydı bulunamadı.</div>
+            } @else {
+              <div class="branch-table-wrap">
+                <table class="branch-table">
+                  <thead>
+                    <tr>
+                      <th>Şube / Kasa</th>
+                      <th class="num">Fiş</th>
+                      <th class="num">Nakit</th>
+                      <th class="num">Kredi Kartı</th>
+                      <th class="num">Yemek Çeki</th>
+                      <th class="num">Online / Mağaza</th>
+                      <th class="num">Satış</th>
+                      <th class="num">Fark</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (reg of posRegisters(); track reg.warehouseNo + '-' + reg.cashRegisterNo + '-' + reg.businessDate) {
+                      <tr>
+                        <td>
+                          <strong>{{ reg.warehouseName }} ({{ reg.warehouseNo }})</strong>
+                          <span class="branch-sub">Kasa {{ reg.cashRegisterNo }} · {{ reg.cashierCount }} kasiyer</span>
+                        </td>
+                        <td class="num">{{ reg.receiptCount | number: '1.0-0' }}</td>
+                        <td class="num">{{ reg.cashTotal | number: '1.2-2' }} TL</td>
+                        <td class="num">{{ reg.creditCardTotal | number: '1.2-2' }} TL</td>
+                        <td class="num">{{ reg.giftCardTotal | number: '1.2-2' }} TL</td>
+                        <td class="num">{{ (reg.onlineTotal + reg.storeCardTotal) | number: '1.2-2' }} TL</td>
+                        <td class="num strong-cell">{{ reg.saleTotal | number: '1.2-2' }} TL</td>
+                        <td class="num">
+                          <span [class.kpi-warn]="reg.difference !== 0">
+                            {{ reg.difference | number: '1.2-2' }} TL
+                          </span>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          } @else {
+            @if (posAnomalies().length === 0) {
+              <div class="empty-panel empty-panel-ok">
+                <i class="fa-solid fa-circle-check"></i>
+                <h4>Anomali tespit edilmedi</h4>
+                <p>Seçilen aralıkta fiş veya tahsilat anomalisi bulunmuyor.</p>
+              </div>
+            } @else {
+              <div class="branch-table-wrap">
+                <table class="branch-table">
+                  <thead>
+                    <tr>
+                      <th>Önem</th>
+                      <th>Şube / Kasa</th>
+                      <th>Fiş No</th>
+                      <th class="num">Satış</th>
+                      <th class="num">Ödeme</th>
+                      <th class="num">Fark</th>
+                      <th>Açıklama</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (item of posAnomalies(); track item.uuid + '-' + item.type) {
+                      <tr>
+                        <td>
+                          <span class="status-pill status-danger">{{ item.severity || item.type }}</span>
+                        </td>
+                        <td>
+                          <strong>{{ item.warehouseName }} ({{ item.warehouseNo }})</strong>
+                          <span class="branch-sub">Kasa {{ item.cashRegisterNo }} · {{ item.cashierCode }}</span>
+                        </td>
+                        <td>{{ item.receiptNumber || '—' }}</td>
+                        <td class="num">{{ item.saleTotal | number: '1.2-2' }} TL</td>
+                        <td class="num">{{ item.paymentTotal | number: '1.2-2' }} TL</td>
+                        <td class="num strong-cell">{{ item.difference | number: '1.2-2' }} TL</td>
+                        <td>{{ item.description }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          }
+        </div>
+      }
+    </section>
+  </div>
+
+  <!-- Sağdan Açılan Şube Hızlı İnceleme Paneli (Drawer) -->
+  @if (inspectedBranch(); as branch) {
+    @let freshness = getBranchFreshness(branch);
+    <div class="inspector-backdrop" (click)="closeBranchInspector()">
+      <aside
+        class="inspector-drawer"
+        role="dialog"
+        aria-modal="true"
+        [attr.aria-label]="branch.branchName + ' şube detayı'"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="inspector-header">
+          <div>
+            <span class="section-kicker">#{{ branch.branchNo }} · {{ regionName(branch) }}</span>
+            <h3>{{ branch.branchName }}</h3>
+            <p>Son fiş: {{ freshness.timeText }} ({{ freshness.helperText }})</p>
+          </div>
+          <button
+            type="button"
+            class="inspector-close"
+            aria-label="Kapat"
+            (click)="closeBranchInspector()"
+          >
+            ×
+          </button>
+        </div>
+
+        <div class="inspector-body">
+          <div class="inspector-kpi-grid">
+            <div class="inspector-kpi is-hero">
+              <span>Brüt Satış</span>
+              <strong>{{ getBranchGrossSalesTotal(branch) | number: '1.2-2' }} TL</strong>
+            </div>
+            <div class="inspector-kpi">
+              <span>Net Tahsilat</span>
+              <strong>{{ getBranchCollectionTotal(branch) | number: '1.2-2' }} TL</strong>
+            </div>
+            <div class="inspector-kpi">
+              <span>Müşteri</span>
+              <strong>{{ branch.customerCount | number: '1.0-0' }}</strong>
+            </div>
+            <div class="inspector-kpi">
+              <span>Ort. Sepet</span>
+              <strong>{{ branch.averageBasketAmount | number: '1.2-2' }} TL</strong>
+            </div>
+          </div>
+
+          <div class="inspector-section">
+            <h4>Ödeme &amp; Kart Kırılımı</h4>
+            <div class="inspector-list">
+              <div><span>Nakit</span><strong>{{ branch.cashTotal | number: '1.2-2' }} TL</strong></div>
+              <div><span>Kredi Kartı</span><strong>{{ branch.creditTotal | number: '1.2-2' }} TL</strong></div>
+              <div><span>Yemek Çeki / Hediye Kartı</span><strong>{{ branch.giftCardTotal | number: '1.2-2' }} TL</strong></div>
+              <div><span>Vadeli / Online Satış ({{ branch.futuresSalesCount }})</span><strong>{{ branch.futuresSalesTotal | number: '1.2-2' }} TL</strong></div>
+              <div><span>{{ adjustmentLabel() }} ({{ branch.expenseNoteCount }})</span><strong>{{ branch.expenseNoteTotal | number: '1.2-2' }} TL</strong></div>
+              <div><span>Furpara Kartlı Müşteri</span><strong>{{ branch.furparaCardCustomerCount | number: '1.0-0' }} ({{ formatPercent(getBranchFurparaRate(branch)) }})</strong></div>
+              <div><span>İndirim Kartlı Müşteri</span><strong>{{ branch.discountCardCustomerCount | number: '1.0-0' }}</strong></div>
+              <div><span>Mutabakat Farkı</span><strong [class.kpi-warn]="branchHasGap(branch)">{{ getBranchGap(branch) | number: '1.2-2' }} TL</strong></div>
+            </div>
+          </div>
+
+          <div class="inspector-section">
+            <div class="inspector-section-head">
+              <h4>Kasiyer Vardiyaları ({{ inspectedBranchShifts().length }})</h4>
               <button
                 type="button"
-                class="sort-chip"
-                [class.is-active]="branchSortField() === 'sales'"
-                (click)="toggleBranchSort('sales')"
+                class="link-action"
+                (click)="drillToBranchShifts(branch.branchNo)"
               >
-                Ciro
-                <i class="fa-solid" [class.fa-arrow-down]="branchSortField() === 'sales' && branchSortDirection() === 'desc'" [class.fa-arrow-up]="branchSortField() === 'sales' && branchSortDirection() === 'asc'"></i>
-              </button>
-              <button
-                type="button"
-                class="sort-chip"
-                [class.is-active]="branchSortField() === 'collection'"
-                (click)="toggleBranchSort('collection')"
-              >
-                Tahsilat
-                <i class="fa-solid" [class.fa-arrow-down]="branchSortField() === 'collection' && branchSortDirection() === 'desc'" [class.fa-arrow-up]="branchSortField() === 'collection' && branchSortDirection() === 'asc'"></i>
-              </button>
-              <button
-                type="button"
-                class="sort-chip"
-                [class.is-active]="branchSortField() === 'customer'"
-                (click)="toggleBranchSort('customer')"
-              >
-                Müşteri
-                <i class="fa-solid" [class.fa-arrow-down]="branchSortField() === 'customer' && branchSortDirection() === 'desc'" [class.fa-arrow-up]="branchSortField() === 'customer' && branchSortDirection() === 'asc'"></i>
-              </button>
-              <button
-                type="button"
-                class="sort-chip"
-                [class.is-active]="branchSortField() === 'basket'"
-                (click)="toggleBranchSort('basket')"
-              >
-                Sepet
-                <i class="fa-solid" [class.fa-arrow-down]="branchSortField() === 'basket' && branchSortDirection() === 'desc'" [class.fa-arrow-up]="branchSortField() === 'basket' && branchSortDirection() === 'asc'"></i>
-              </button>
-              <button
-                type="button"
-                class="sort-chip"
-                [class.is-active]="branchSortField() === 'name'"
-                (click)="toggleBranchSort('name')"
-              >
-                Şube Adı
-                <i class="fa-solid" [class.fa-arrow-down]="branchSortField() === 'name' && branchSortDirection() === 'desc'" [class.fa-arrow-up]="branchSortField() === 'name' && branchSortDirection() === 'asc'"></i>
+                Sekmede Aç →
               </button>
             </div>
-
-            <div class="view-mode-toggle">
-              <button
-                type="button"
-                class="view-mode-btn"
-                [class.is-active]="branchViewMode() === 'table'"
-                (click)="setBranchViewMode('table')"
-                title="Tablo Görünümü"
-              >
-                <i class="fa-solid fa-table-list"></i> Tablo
-              </button>
-              <button
-                type="button"
-                class="view-mode-btn"
-                [class.is-active]="branchViewMode() === 'cards'"
-                (click)="setBranchViewMode('cards')"
-                title="Kart Görünümü"
-              >
-                <i class="fa-solid fa-grip"></i> Kartlar
-              </button>
-            </div>
-          </div>
-
-          <!-- 1. Şube Kartları Görünümü (Mobil & Kart Tercihi) -->
-          <div class="branch-cards-grid" *ngIf="branchViewMode() === 'cards' && sortedBranchOverviewRows().length">
-            <article class="branch-card" *ngFor="let branch of sortedBranchOverviewRows(); trackBy: trackByBranch">
-              <div class="branch-card-head">
-                <div>
-                  <span class="branch-card-badge">{{ regionName(branch) }}</span>
-                  <h4 class="branch-card-title">{{ branch.branchName }}</h4>
-                  <small class="branch-card-no">Şube No: {{ branch.branchNo }}</small>
-                </div>
-                <div class="branch-card-time" *ngIf="branch.lastBillTime">
-                  <i class="fa-regular fa-clock"></i> {{ branch.lastBillTime }}
-                </div>
+            @if (inspectedBranchShifts().length === 0) {
+              <p class="card-status-msg">Bu şube için listelenmiş vardiya satırı bulunamadı.</p>
+            } @else {
+              <div class="inspector-shifts">
+                @for (shift of inspectedBranchShifts().slice(0, 12); track getTrackId($index, shift)) {
+                  <button
+                    type="button"
+                    class="inspector-shift-row"
+                    (click)="openDetail(shift)"
+                  >
+                    <div>
+                      <strong>{{ shift.cashierName || shift.cashierCode || 'Kasiyer' }}</strong>
+                      <span>Vardiya {{ shift.shiftNo }} · {{ shift.businessDate | slice: 0 : 10 }}</span>
+                    </div>
+                    <div class="inspector-shift-right">
+                      <strong>{{ shift.netCollectionAmount | number: '1.2-2' }} TL</strong>
+                      <span>Banka Detayı →</span>
+                    </div>
+                  </button>
+                }
               </div>
-
-              <div class="branch-card-body">
-                <div class="card-metric-primary">
-                  <span class="card-label">Brüt Satış</span>
-                  <strong class="card-val">{{ getBranchGrossSalesTotal(branch) | number:'1.2-2' }} TL</strong>
-                </div>
-
-                <div class="card-metric-secondary">
-                  <div>
-                    <span class="card-sub-label">Tahsilat:</span>
-                    <strong>{{ getBranchCollectionTotal(branch) | number:'1.2-2' }} TL</strong>
-                  </div>
-                  <div>
-                    <span class="card-sub-label">Mutabakat:</span>
-                    <strong [class.text-danger]="branch.paymentDataMissing">{{ getBranchComparisonTotal(branch) | number:'1.2-2' }} TL</strong>
-                  </div>
-                </div>
-
-                <div class="card-metric-grid">
-                  <div class="mini-kpi">
-                    <span>Müşteri</span>
-                    <strong>{{ branch.customerCount | number }}</strong>
-                  </div>
-                  <div class="mini-kpi">
-                    <span>Sepet</span>
-                    <strong>{{ branch.averageBasketAmount | number:'1.2-2' }} TL</strong>
-                  </div>
-                  <div class="mini-kpi">
-                    <span>Nakit</span>
-                    <strong>{{ branch.cashTotal | number:'1.0-0' }} TL</strong>
-                  </div>
-                  <div class="mini-kpi">
-                    <span>Kredi</span>
-                    <strong>{{ branch.creditTotal | number:'1.0-0' }} TL</strong>
-                  </div>
-                </div>
-
-                <div class="branch-card-alert" *ngIf="branch.paymentDataMissing">
-                  <i class="fa-solid fa-triangle-exclamation"></i> Ödeme verisi eksik
-                </div>
-              </div>
-            </article>
+            }
           </div>
-
-          <!-- 2. Şube Tablosu Görünümü (Masaüstü Tablo) -->
-          <div class="branch-table-wrap" *ngIf="branchViewMode() === 'table' && sortedBranchOverviewRows().length; else emptyOverview">
-            <table class="branch-table">
-              <thead>
-                <tr>
-                  <th (click)="toggleBranchSort('name')" class="sortable-th">
-                    Şube <i class="fa-solid fa-sort"></i>
-                  </th>
-                  <th>Bölge</th>
-                  <th class="align-right sortable-th" (click)="toggleBranchSort('customer')">
-                    Müşteri <i class="fa-solid fa-sort"></i>
-                  </th>
-                  <th>Son Fiş</th>
-                  <th class="align-right sortable-th" (click)="toggleBranchSort('cash')">
-                    Nakit <i class="fa-solid fa-sort"></i>
-                  </th>
-                  <th class="align-right sortable-th" (click)="toggleBranchSort('credit')">
-                    Kredi <i class="fa-solid fa-sort"></i>
-                  </th>
-                  <th class="align-right sortable-th" (click)="toggleBranchSort('collection')">
-                    Tahsilat <i class="fa-solid fa-sort"></i>
-                  </th>
-                  <th class="align-right sortable-th" (click)="toggleBranchSort('sales')">
-                    Brüt Satış <i class="fa-solid fa-sort"></i>
-                  </th>
-                  <th class="align-right sortable-th" (click)="toggleBranchSort('comparison')">
-                    Mutabakat <i class="fa-solid fa-sort"></i>
-                  </th>
-                  <th class="align-right">Veresiye</th>
-                  <th class="align-right sortable-th" (click)="toggleBranchSort('basket')">
-                    Ort. Sepet <i class="fa-solid fa-sort"></i>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr *ngFor="let branch of sortedBranchOverviewRows(); trackBy: trackByBranch">
-                  <td>
-                    <strong>{{ branch.branchName }}</strong>
-                    <div class="table-meta">Şube No: {{ branch.branchNo }}</div>
-                  </td>
-                  <td><span class="region-chip">{{ regionName(branch) }}</span></td>
-                  <td class="align-right font-medium">{{ branch.customerCount | number }}</td>
-                  <td><span class="time-chip">{{ branch.lastBillTime || '-' }}</span></td>
-                  <td class="align-right text-success">{{ branch.cashTotal | number:'1.2-2' }}</td>
-                  <td class="align-right text-blue">{{ branch.creditTotal | number:'1.2-2' }}</td>
-                  <td class="align-right font-medium">{{ getBranchCollectionTotal(branch) | number:'1.2-2' }}</td>
-                  <td class="align-right font-bold cell-highlight">{{ getBranchGrossSalesTotal(branch) | number:'1.2-2' }}</td>
-                  <td class="align-right cell-strong">
-                    {{ getBranchComparisonTotal(branch) | number:'1.2-2' }}
-                    <div class="table-warning" *ngIf="branch.paymentDataMissing">Ödeme verisi eksik</div>
-                  </td>
-                  <td class="align-right">{{ branch.futuresSalesTotal | number:'1.2-2' }}</td>
-                  <td class="align-right font-medium">{{ branch.averageBasketAmount | number:'1.2-2' }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <ng-template #emptyOverview>
-            <article class="state-card empty-state" *ngIf="!sortedBranchOverviewRows().length">
-              <h3 *ngIf="invalidAmounts()">Alt ciro sınırı üst sınırdan yüksek olamaz.</h3>
-              <h3 *ngIf="!invalidAmounts()">{{ availableBranchCount() ? 'Bu filtrelerle eşleşen şube yok.' : 'Bu kapsamda kayıt bulunamadı.' }}</h3>
-            </article>
-          </ng-template>
-        </ng-container>
-      </ng-container>
-    </section>
-
-    <div *ngIf="overviewPanelOpen()" class="analysis-meta list-heading">
-      <h3>Kasiyer ve vardiya kayıtları</h3>
-      <span>Üstteki bölge ve şube filtreleri yalnızca özete uygulanır.</span>
+        </div>
+      </aside>
     </div>
-    <!-- Dashboard KPI Grid -->
-    <section class="kpi-dashboard-grid" aria-label="Kasa ciro dashboard ozeti">
-      <article class="kpi-card kpi-card-collection">
-        <div class="kpi-card-header">
-          <span class="kpi-title"><i class="fa-solid fa-wallet"></i> Net Tahsilat</span>
-          <span class="kpi-badge kpi-badge-teal">%{{ collectionRate() | number:'1.1-1' }} Tahsilat</span>
-        </div>
-        <strong class="kpi-main-val">{{ totalNetCollection() | number:'1.2-2' }} <small>TL</small></strong>
-        <div class="kpi-footer">
-          <span>Kayıt: <strong>{{ totalCount() }}</strong></span>
-          <span>Ödeme Satırı: <strong>{{ totalPaymentLineCount() }}</strong></span>
-        </div>
-      </article>
-
-      <article class="kpi-card kpi-card-sales">
-        <div class="kpi-card-header">
-          <span class="kpi-title"><i class="fa-solid fa-chart-line"></i> Brüt Satış Cirosu</span>
-          <span class="kpi-badge kpi-badge-blue">Ort. {{ averageNetCollection() | number:'1.0-0' }} TL</span>
-        </div>
-        <strong class="kpi-main-val">{{ totalSalesAmount() | number:'1.2-2' }} <small>TL</small></strong>
-        <div class="kpi-footer">
-          <span>Kayıt başına net tahsilat <strong>{{ averageNetCollection() | number:'1.2-2' }} TL</strong></span>
-        </div>
-      </article>
-
-      <article class="kpi-card kpi-card-comparison" [class.kpi-card-warn]="salesCollectionGap() !== 0">
-        <div class="kpi-card-header">
-          <span class="kpi-title"><i class="fa-solid fa-scale-balanced"></i> Mutabakat Toplamı</span>
-          <span *ngIf="salesCollectionGap() !== 0" class="kpi-badge kpi-badge-amber">
-            <i class="fa-solid fa-triangle-exclamation"></i> Fark Var
-          </span>
-          <span *ngIf="salesCollectionGap() === 0" class="kpi-badge kpi-badge-green">
-            <i class="fa-solid fa-check"></i> Mutabık
-          </span>
-        </div>
-        <strong class="kpi-main-val">{{ totalComparisonAmount() | number:'1.2-2' }} <small>TL</small></strong>
-        <div class="kpi-footer">
-          <span *ngIf="salesCollectionGap() !== 0" class="text-warn">
-            Satış/Net Farkı: <strong>{{ salesCollectionGap() | number:'1.2-2' }} TL</strong>
-          </span>
-          <span *ngIf="salesCollectionGap() === 0" class="text-success">
-            Brüt satış ile net tahsilat eşit
-          </span>
-        </div>
-      </article>
-
-      <article class="kpi-card kpi-card-source">
-        <div class="kpi-card-header">
-          <span class="kpi-title"><i class="fa-solid fa-cash-register"></i> Kasa Kaynak Durumu</span>
-          <span class="kpi-badge kpi-badge-purple">{{ selectedSourceLabel() }}</span>
-        </div>
-        <strong class="kpi-main-val">{{ sourceDistributionLabel() }}</strong>
-        <div class="kpi-footer">
-          <span *ngIf="paymentDataMissingCount()" class="text-danger">
-            <i class="fa-solid fa-circle-exclamation"></i> <strong>{{ paymentDataMissingCount() }}</strong> ödeme verisi eksik
-          </span>
-          <span *ngIf="!paymentDataMissingCount()" class="text-success">
-            <i class="fa-solid fa-shield-halved"></i> Eksik ödeme uyarısı yok
-          </span>
-        </div>
-      </article>
-    </section>
-
-    <!-- Hızlı Sıralama Araç Çubuğu -->
-    <div class="dashboard-controls-bar">
-      <div class="sort-toolbar">
-        <span class="sort-label"><i class="fa-solid fa-arrow-down-wide-short"></i> Sırala:</span>
-        <button
-          type="button"
-          class="sort-chip"
-          [class.is-active]="sortField() === 'collection'"
-          (click)="toggleSort('collection')"
-        >
-          Net Tahsilat
-          <i class="fa-solid" [class.fa-arrow-down]="sortField() === 'collection' && sortDirection() === 'desc'" [class.fa-arrow-up]="sortField() === 'collection' && sortDirection() === 'asc'"></i>
-        </button>
-        <button
-          type="button"
-          class="sort-chip"
-          [class.is-active]="sortField() === 'sales'"
-          (click)="toggleSort('sales')"
-        >
-          Brüt Satış
-          <i class="fa-solid" [class.fa-arrow-down]="sortField() === 'sales' && sortDirection() === 'desc'" [class.fa-arrow-up]="sortField() === 'sales' && sortDirection() === 'asc'"></i>
-        </button>
-        <button
-          type="button"
-          class="sort-chip"
-          [class.is-active]="sortField() === 'comparison'"
-          (click)="toggleSort('comparison')"
-        >
-          Mutabakat
-          <i class="fa-solid" [class.fa-arrow-down]="sortField() === 'comparison' && sortDirection() === 'desc'" [class.fa-arrow-up]="sortField() === 'comparison' && sortDirection() === 'asc'"></i>
-        </button>
-        <button
-          type="button"
-          class="sort-chip"
-          [class.is-active]="sortField() === 'gap'"
-          (click)="toggleSort('gap')"
-        >
-          Fark
-          <i class="fa-solid" [class.fa-arrow-down]="sortField() === 'gap' && sortDirection() === 'desc'" [class.fa-arrow-up]="sortField() === 'gap' && sortDirection() === 'asc'"></i>
-        </button>
-        <button
-          type="button"
-          class="sort-chip"
-          [class.is-active]="sortField() === 'date'"
-          (click)="toggleSort('date')"
-        >
-          Tarih
-          <i class="fa-solid" [class.fa-arrow-down]="sortField() === 'date' && sortDirection() === 'desc'" [class.fa-arrow-up]="sortField() === 'date' && sortDirection() === 'asc'"></i>
-        </button>
-        <button
-          type="button"
-          class="sort-chip"
-          [class.is-active]="sortField() === 'warehouse'"
-          (click)="toggleSort('warehouse')"
-        >
-          Depo No
-          <i class="fa-solid" [class.fa-arrow-down]="sortField() === 'warehouse' && sortDirection() === 'desc'" [class.fa-arrow-up]="sortField() === 'warehouse' && sortDirection() === 'asc'"></i>
-        </button>
-      </div>
-
-      <div class="context-cluster">
-        <span class="info-pill">{{ sortedRows().length }} Kayıt</span>
-        <span class="info-pill">{{ totalPaymentLineCount() }} Ödeme</span>
-        <span class="info-pill info-pill-warn" *ngIf="salesCollectionGap() !== 0">
-          {{ salesCollectionGap() | number:'1.2-2' }} TL Fark
-        </span>
-      </div>
-    </div>
-
-    <article class="state-card state-card-error" *ngIf="errorMessage() as currentError">
-      <h3>{{ getErrorTitle() }}</h3>
-      <p>{{ currentError }}</p>
-    </article>
-
-    <article class="state-card state-card-error" *ngIf="excelExportErrorMessage() as exportError">
-      <h3>Excel Aktarimi Basarisiz</h3>
-      <p>{{ exportError }}</p>
-    </article>
-
-    <article class="state-card" *ngIf="isLoading()">
-      <h3>{{ getLoadingTitle() }}</h3>
-    </article>
-
-    <div class="table-shell" *ngIf="!isLoading() && rows().length">
-      <app-api-list-table
-        [rows]="sortedRows()"
-        [columns]="tableColumns"
-        [fitToWidth]="true"
-        [filterPlaceholder]="getTableFilterPlaceholder()"
-        [showExport]="true"
-        [exportFileName]="getListExportFileName()"
-        [exportSheetName]="selectedSourceLabel()"
-        [printTitle]="selectedSourceLabel()"
-        [printSubtitle]="getListExportFileName()"
-        (rowAction)="openDetail($event)"
-      ></app-api-list-table>
-    </div>
-
-    <article class="state-card empty-state" *ngIf="!isLoading() && !errorMessage() && !rows().length">
-      <h3>{{ getEmptyTitle() }}</h3>
-    </article>
-  </article>
+  }
 </section>
