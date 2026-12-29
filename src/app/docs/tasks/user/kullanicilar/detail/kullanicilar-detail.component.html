@@ -1,284 +1,432 @@
-<section class="detail-page" *ngIf="page as current">
-  <header class="hero">
-    <div class="hero-copy">
-      <p class="eyebrow">
-        {{
-          mode === 'users'
-            ? 'KULLANICI DETAYI'
-            : mode === 'roles'
-              ? 'ROL VE YETKI YONETIMI'
-              : 'YETKI DETAYI'
-        }}
-      </p>
-      <h2>{{ current.title }}</h2>
+<section class="detail-page" *ngIf="page">
+  <header class="command-header">
+    <div class="title-block">
+      <span class="section-kicker">Kullanıcı İşlemleri · Düzenleme</span>
+      <h2>{{ getPageTitle() }}</h2>
       <p class="subtitle" *ngIf="mode === 'users'">
-        Kullanici bilgileri ve rol atamasi ayni ekrandan yonetilir.
+        Kullanıcı bilgilerini, şube atamasını, genel ve web/terminal rollerini tek ekrandan yönetin.
       </p>
       <p class="subtitle" *ngIf="mode === 'roles'">
-        Rol bilgisi, aktiflik durumu ve yetki secimleri ayni ekrandan guncellenir.
+        Rol bilgilerini ve modül/menü/aksiyon yetki ağacını kolayca güncelleyin.
       </p>
       <p class="subtitle" *ngIf="mode === 'permissions'">
-        Yetki bilgisi ve katalogtaki yeri ayni ekranda gorulur.
+        Yetki kaydını düzenleyin ve menü kataloğundaki yerini görün.
       </p>
     </div>
 
-    <div class="hero-actions">
-      <button type="button" class="ghost-button" (click)="goBack()">Listeye Don</button>
-      <button type="button" class="ghost-button" (click)="loadWorkspace()" [disabled]="loading()">
-        {{ loading() ? 'Yukleniyor...' : 'Veriyi Yenile' }}
+    <div class="header-actions">
+      <button type="button" class="action-btn action-ghost" (click)="goBack()">
+        <i class="fa-solid fa-arrow-left"></i>
+        Listeye Dön
+      </button>
+      <button type="button" class="action-btn action-ghost" (click)="openCreate()">
+        <i class="fa-solid fa-plus"></i>
+        Yeni Ekle
+      </button>
+      <button type="button" class="action-btn action-ghost" (click)="loadWorkspace()" [disabled]="loading()">
+        <i class="fa-solid fa-arrows-rotate" [class.fa-spin]="loading()"></i>
+        {{ loading() ? 'Yükleniyor...' : 'Yenile' }}
       </button>
     </div>
   </header>
 
   <section class="workspace">
+    <!-- Sol Seçim Listesi -->
     <aside class="entity-panel">
-      <div class="panel-header">
-        <div class="panel-head">
-          <p class="eyebrow small">
-            {{
-              mode === 'users' ? 'KULLANICILAR' : mode === 'roles' ? 'ROLLER' : 'YETKILER'
-            }}
-          </p>
-          <h3>
-            {{ mode === 'users' ? 'Kullanici Listesi' : mode === 'roles' ? 'Rol Listesi' : 'Yetki Listesi' }}
-          </h3>
-        </div>
+      <div class="sidebar-head">
+        <h3>
+          {{ mode === 'users' ? 'Kullanıcılar' : mode === 'roles' ? 'Roller' : 'Yetkiler' }}
+        </h3>
+        <span class="count-chip">
+          {{
+            mode === 'users'
+              ? filteredUsers().length
+              : mode === 'roles'
+                ? filteredRoles().length
+                : filteredPermissions().length
+          }}
+        </span>
       </div>
 
-      <label class="search-field">
-        <span>Ara</span>
+      <div class="search-box">
+        <i class="fa-solid fa-magnifying-glass"></i>
         <input
           type="search"
           [value]="entitySearch()"
           (input)="setEntitySearch($event)"
           [placeholder]="
             mode === 'users'
-              ? 'Kullanici veya depo ara'
+              ? 'Kullanıcı veya şube ara...'
               : mode === 'roles'
-                ? 'Rol veya aciklama ara'
-                : 'Kod, modul veya menu ara'
+                ? 'Rol adı veya açıklama ara...'
+                : 'Kod, modül veya menü ara...'
           "
         />
-      </label>
+      </div>
 
-      <div class="feedback feedback-error" *ngIf="error()">{{ error() }}</div>
-      <div class="loader-state" *ngIf="loading()">Liste yukleniyor...</div>
+      <div class="mini-filter-row" *ngIf="mode !== 'permissions'">
+        <button
+          type="button"
+          [class.is-active]="entityStatusFilter() === 'all'"
+          (click)="setEntityStatusFilter('all')"
+        >
+          Tümü
+        </button>
+        <button
+          type="button"
+          [class.is-active]="entityStatusFilter() === 'active'"
+          (click)="setEntityStatusFilter('active')"
+        >
+          Aktif
+        </button>
+        <button
+          type="button"
+          [class.is-active]="entityStatusFilter() === 'passive'"
+          (click)="setEntityStatusFilter('passive')"
+        >
+          Pasif
+        </button>
+      </div>
+
+      <div class="feedback feedback-error" *ngIf="error()" role="alert">{{ error() }}</div>
+      <div class="loader-inline" *ngIf="loading()">
+        <i class="fa-solid fa-spinner fa-spin"></i>
+        Liste yükleniyor...
+      </div>
 
       <div class="entity-list" *ngIf="mode === 'users'">
         <button
           type="button"
-          class="entity-chip"
+          class="entity-item"
           *ngFor="let user of filteredUsers(); trackBy: trackByUser"
-          [class.active]="user.id === activeUserId()"
+          [class.is-active]="user.id === activeUserId()"
           (click)="selectUser(user.id)"
         >
-          <strong>{{ getUserDisplayName(user) }}</strong>
-          <small>{{ user.username }}</small>
-          <small>{{ user.warehouseName || user.warehouseNo || '-' }}</small>
+          <span class="status-dot" [class.is-ok]="user.isActive"></span>
+          <div class="entity-copy">
+            <strong>{{ getUserDisplayName(user) }}</strong>
+            <small>@{{ user.username }} · {{ user.warehouseName || user.warehouseNo || '-' }}</small>
+          </div>
+          <span class="mini-badge">{{ user.roles.length }}</span>
         </button>
       </div>
 
       <div class="entity-list" *ngIf="mode === 'roles'">
         <button
           type="button"
-          class="entity-chip"
+          class="entity-item"
           *ngFor="let role of filteredRoles(); trackBy: trackByRole"
-          [class.active]="role.id === activeRoleId()"
+          [class.is-active]="role.id === activeRoleId()"
           (click)="selectRole(role.id)"
         >
-          <strong>{{ role.name || 'Adsiz Rol' }}</strong>
-          <small>{{ role.id }}</small>
-          <small>{{ role.permissions.length }} yetki</small>
+          <span class="status-dot" [class.is-ok]="role.isActive"></span>
+          <div class="entity-copy">
+            <strong>{{ role.name || 'Adsız Rol' }}</strong>
+            <small>{{ role.description || (role.permissions.length + ' yetki') }}</small>
+          </div>
+          <span class="mini-badge">{{ role.permissions.length }}</span>
         </button>
       </div>
 
       <div class="entity-list" *ngIf="mode === 'permissions'">
         <button
           type="button"
-          class="entity-chip"
+          class="entity-item"
           *ngFor="let permission of filteredPermissions(); trackBy: trackByPermission"
-          [class.active]="permission.id === activePermissionId()"
+          [class.is-active]="permission.id === activePermissionId()"
           (click)="selectPermission(permission.id)"
         >
-          <strong>{{ permission.code }}</strong>
-          <small>{{ permission.name }}</small>
-          <small>{{ permission.moduleName }} / {{ permission.menuName }}</small>
+          <div class="entity-copy">
+            <strong>{{ permission.name }}</strong>
+            <small>{{ permission.moduleName }} / {{ permission.menuName }}</small>
+            <code class="mini-code">{{ permission.code }}</code>
+          </div>
         </button>
       </div>
     </aside>
 
+    <!-- Sağ Düzenleme Alanı -->
     <section class="editor-panel">
-      <div class="feedback feedback-error" *ngIf="saveError()">{{ saveError() }}</div>
-      <div class="feedback feedback-success" *ngIf="saveSuccess()">{{ saveSuccess() }}</div>
+      <div class="feedback feedback-error" *ngIf="saveError()" role="alert">{{ saveError() }}</div>
+      <div class="feedback feedback-success" *ngIf="saveSuccess()" role="status">{{ saveSuccess() }}</div>
 
+      <!-- KULLANICI DÜZENLEME -->
       <ng-container *ngIf="mode === 'users'">
         <ng-container *ngIf="selectedUser() as user; else noSelection">
-          <div class="editor-hero">
+          <div class="editor-card editor-hero-card">
             <div class="editor-head">
-              <div>
-                <p class="eyebrow small">SECILI KULLANICI</p>
-                <h3>{{ getUserDisplayName(user) }}</h3>
-                <p class="editor-meta">{{ user.username }} · {{ user.email }}</p>
+              <div class="user-hero-copy">
+                <span class="hero-avatar" [class.is-passive]="!user.isActive">{{ getUserInitials(user) }}</span>
+                <div>
+                  <div class="hero-title-row">
+                    <h3>{{ getUserDisplayName(user) }}</h3>
+                    <span class="status-pill" [class.is-active]="user.isActive">
+                      {{ user.isActive ? 'Aktif' : 'Pasif' }}
+                    </span>
+                  </div>
+                  <p class="editor-meta">
+                    @{{ user.username }} · {{ user.email }} ·
+                    {{ user.roles.length }} rol · {{ user.permissions.length }} yetki
+                  </p>
+                </div>
               </div>
 
-              <button type="button" class="primary-button" (click)="save()" [disabled]="saving()">
-                {{ saving() ? 'Kaydediliyor...' : 'Kullaniciyi Guncelle' }}
+              <button type="button" class="action-btn action-primary" (click)="save()" [disabled]="saving()">
+                <i class="fa-solid" [class.fa-spinner]="saving()" [class.fa-spin]="saving()" [class.fa-floppy-disk]="!saving()"></i>
+                {{ saving() ? 'Kaydediliyor...' : 'Kullanıcıyı Kaydet' }}
               </button>
-            </div>
-
-            <div class="summary-grid">
-              <article class="summary-card">
-                <strong>{{ user.roles.length }}</strong>
-                <span>Rol</span>
-              </article>
-              <article class="summary-card">
-                <strong>{{ user.permissions.length }}</strong>
-                <span>Yetki</span>
-              </article>
-              <article class="summary-card">
-                <strong>{{ user.modules.length }}</strong>
-                <span>Modul</span>
-              </article>
             </div>
           </div>
 
-          <form class="form-card" [formGroup]="userForm">
+          <form class="editor-card" [formGroup]="userForm">
+            <h4 class="card-title">Temel Bilgiler ve Şube</h4>
+
             <div class="form-grid">
               <label class="field">
-                <span>Kullanici Adi</span>
+                <span>Kullanıcı Adı *</span>
                 <input type="text" formControlName="username" />
               </label>
 
               <label class="field">
-                <span>E-Posta</span>
+                <span>E-Posta *</span>
                 <input type="email" formControlName="email" />
               </label>
 
-              <label class="field checkbox-field">
-                <span>Durum</span>
-                <label class="checkbox-row">
+              <div class="field">
+                <span>Hesap Durumu</span>
+                <label class="switch-card">
                   <input type="checkbox" formControlName="isActive" />
-                  <span>Kullanici aktif</span>
+                  <span>{{ userControls.isActive.value ? 'Kullanıcı aktif' : 'Kullanıcı pasif' }}</span>
                 </label>
-              </label>
+              </div>
 
               <label class="field">
-                <span>Ad</span>
+                <span>Ad *</span>
                 <input type="text" formControlName="firstName" />
               </label>
 
               <label class="field">
-                <span>Soyad</span>
+                <span>Soyad *</span>
                 <input type="text" formControlName="lastName" />
               </label>
 
               <label class="field">
-                <span>Depo No</span>
-                <input type="text" formControlName="warehouseNo" />
-              </label>
-
-              <label class="field field-wide">
-                <span>Depo Ismi</span>
-                <input type="text" formControlName="warehouseName" />
-              </label>
-
-              <label class="field field-wide">
-                <span>Yeni Sifre</span>
-                <input type="password" formControlName="newPassword" autocomplete="new-password" placeholder="Bos birakilirsa degismez" />
-                <small class="field-hint" *ngIf="userControls.newPassword.invalid && userControls.newPassword.touched">
-                  En az 6 karakter olmali.
+                <span>Yeni Şifre</span>
+                <div class="password-wrap">
+                  <input
+                    [type]="showPassword() ? 'text' : 'password'"
+                    formControlName="newPassword"
+                    autocomplete="new-password"
+                    placeholder="Boş bırakılırsa değişmez"
+                  />
+                  <button
+                    type="button"
+                    class="icon-toggle"
+                    (click)="togglePasswordVisibility()"
+                    [attr.aria-label]="showPassword() ? 'Şifreyi gizle' : 'Şifreyi göster'"
+                  >
+                    <i class="fa-solid" [class.fa-eye]="!showPassword()" [class.fa-eye-slash]="showPassword()"></i>
+                  </button>
+                </div>
+                <small class="field-error" *ngIf="userControls.newPassword.invalid && userControls.newPassword.touched">
+                  En az 6 karakter olmalı.
                 </small>
               </label>
 
-              <label class="field field-wide">
-                <span>Genel / Teknik Roller</span>
-                <select multiple class="role-select" (change)="onUserRoleSelectionChange($event)">
-                  <option
-                    *ngFor="let role of roles(); trackBy: trackByRole"
-                    [selected]="isRoleAssigned(role.id)"
-                    [value]="role.id"
+              <!-- Şube Seçici -->
+              <div class="warehouse-inline field-wide" *ngIf="availableWarehouses().length > 0">
+                <div class="warehouse-inline-row">
+                  <input
+                    type="search"
+                    [value]="warehouseQuery()"
+                    (input)="setWarehouseQuery($event)"
+                    (focus)="warehousePickerOpen.set(true)"
+                    placeholder="Hızlı şube değiştir (no veya ad yazın)..."
+                  />
+                  <button type="button" class="action-btn action-ghost btn-sm" (click)="toggleWarehousePicker()">
+                    {{ warehousePickerOpen() ? 'Kapat' : 'Şube Seç (' + availableWarehouses().length + ')' }}
+                  </button>
+                </div>
+
+                <div class="warehouse-dropdown" *ngIf="warehousePickerOpen()">
+                  <button
+                    type="button"
+                    class="warehouse-option"
+                    *ngFor="let wh of filteredWarehouses(); trackBy: trackByWarehouse"
+                    [class.is-selected]="userControls.warehouseNo.value.trim() === '' + wh.warehouseNo"
+                    (click)="selectWarehouse(wh)"
                   >
-                    {{ role.name }}
-                  </option>
-                </select>
+                    <strong>{{ wh.warehouseNo }} - {{ wh.warehouseName }}</strong>
+                  </button>
+                </div>
+              </div>
+
+              <label class="field">
+                <span>Depo No *</span>
+                <input type="text" formControlName="warehouseNo" />
+              </label>
+
+              <label class="field field-span-2">
+                <span>Depo İsmi *</span>
+                <input type="text" formControlName="warehouseName" />
               </label>
             </div>
           </form>
 
-          <section class="form-card client-role-card">
-            <div class="client-role-heading">
+          <!-- Genel Roller (Tek Tıkla Seçim) -->
+          <section class="editor-card">
+            <div class="card-head">
               <div>
-                <p class="eyebrow small">ISTEMCI YETKI PROFILLERI</p>
-                <h4>Web ve Terminal Rolleri</h4>
+                <h4 class="card-title">Genel / Teknik Roller</h4>
+                <p class="muted-note">Tek tıkla rol ekleyip çıkarın, ardından "Kullanıcıyı Kaydet" butonuna basın.</p>
               </div>
-              <span class="loader-inline" *ngIf="clientRolesLoading()">Yukleniyor...</span>
+              <span class="selected-pill">{{ userControls.roleIds.value.length }} rol seçili</span>
             </div>
 
-            <div class="feedback feedback-error" *ngIf="clientRoleError()">{{ clientRoleError() }}</div>
-            <div class="feedback feedback-success" *ngIf="clientRoleSuccess()">{{ clientRoleSuccess() }}</div>
+            <div class="role-card-grid">
+              <button
+                type="button"
+                class="role-toggle-card"
+                *ngFor="let role of roles(); trackBy: trackByRole"
+                [class.is-selected]="isRoleAssigned(role.id)"
+                [class.is-passive]="!role.isActive"
+                (click)="toggleUserRole(role.id)"
+              >
+                <span class="role-check">
+                  <i class="fa-solid" [class.fa-check]="isRoleAssigned(role.id)"></i>
+                </span>
+                <div class="role-copy">
+                  <strong>{{ role.name }}</strong>
+                  <small>{{ role.permissions.length }} yetki</small>
+                </div>
+                <span class="passive-tag" *ngIf="!role.isActive">Pasif</span>
+              </button>
+            </div>
+          </section>
 
-            <div class="client-role-grid" [formGroup]="clientRoleForm">
+          <!-- İstemci Rolleri (Web & Terminal — Tek Tıkla Seçim) -->
+          <section class="editor-card">
+            <div class="card-head">
+              <div>
+                <span class="section-kicker">İstemci Yetki Profilleri</span>
+                <h4 class="card-title">Web ve Terminal Rolleri</h4>
+              </div>
+              <span class="loader-inline" *ngIf="clientRolesLoading()">
+                <i class="fa-solid fa-spinner fa-spin"></i> Yükleniyor...
+              </span>
+            </div>
+
+            <div class="feedback feedback-error" *ngIf="clientRoleError()" role="alert">{{ clientRoleError() }}</div>
+            <div class="feedback feedback-success" *ngIf="clientRoleSuccess()" role="status">{{ clientRoleSuccess() }}</div>
+
+            <div class="client-role-grid">
               <div class="client-role-column">
-                <label class="field">
-                  <span>Web Rolleri</span>
-                  <select multiple class="role-select" formControlName="web" [attr.aria-busy]="clientRolesLoading()">
-                    <option *ngFor="let role of activeClientRoles(); trackBy: trackByRole" [value]="role.id">
-                      {{ role.name }}
-                    </option>
-                  </select>
-                </label>
-                <small class="field-hint" *ngIf="clientRoleControls.web.touched && clientRoleControls.web.invalid">
-                  En az bir aktif rol secin.
-                </small>
-                <button
-                  type="button"
-                  class="primary-button"
-                  (click)="saveClientRoles('web')"
-                  [disabled]="clientRolesLoading() || !!clientRoleSaving()"
-                >
-                  {{ clientRoleSaving() === 'web' ? 'Kaydediliyor...' : 'Web Rollerini Kaydet' }}
-                </button>
+                <div class="client-col-head">
+                  <div>
+                    <strong><i class="fa-solid fa-desktop"></i> Web Rolleri</strong>
+                    <span class="mini-badge">{{ clientRoleControls.web.value.length }}</span>
+                  </div>
+                  <button
+                    type="button"
+                    class="mini-btn"
+                    (click)="copyGeneralRolesToClient('web')"
+                    title="Yukarıdaki genel rolleri Web'e kopyala"
+                  >
+                    Genelden Kopyala
+                  </button>
+                </div>
+
+                <div class="client-chip-list">
+                  <button
+                    type="button"
+                    class="role-chip-btn"
+                    *ngFor="let role of activeClientRoles(); trackBy: trackByRole"
+                    [class.is-selected]="isClientRoleAssigned('web', role.id)"
+                    (click)="toggleClientRole('web', role.id)"
+                  >
+                    <i class="fa-solid" [class.fa-check]="isClientRoleAssigned('web', role.id)" [class.fa-plus]="!isClientRoleAssigned('web', role.id)"></i>
+                    {{ role.name }}
+                  </button>
+                </div>
+
+                <div class="client-col-foot">
+                  <span class="dirty-dot" *ngIf="hasUnsavedClientRoles('web')">Kaydedilmemiş değişiklik</span>
+                  <button
+                    type="button"
+                    class="action-btn action-primary btn-sm"
+                    (click)="saveClientRoles('web')"
+                    [disabled]="clientRolesLoading() || !!clientRoleSaving()"
+                  >
+                    {{ clientRoleSaving() === 'web' ? 'Kaydediliyor...' : 'Web Rollerini Kaydet' }}
+                  </button>
+                </div>
               </div>
 
               <div class="client-role-column">
-                <label class="field">
-                  <span>Terminal Rolleri</span>
-                  <select multiple class="role-select" formControlName="terminal" [attr.aria-busy]="clientRolesLoading()">
-                    <option *ngFor="let role of activeClientRoles(); trackBy: trackByRole" [value]="role.id">
-                      {{ role.name }}
-                    </option>
-                  </select>
-                </label>
-                <small class="field-hint" *ngIf="clientRoleControls.terminal.touched && clientRoleControls.terminal.invalid">
-                  En az bir aktif rol secin.
-                </small>
-                <button
-                  type="button"
-                  class="primary-button"
-                  (click)="saveClientRoles('terminal')"
-                  [disabled]="clientRolesLoading() || !!clientRoleSaving()"
-                >
-                  {{ clientRoleSaving() === 'terminal' ? 'Kaydediliyor...' : 'Terminal Rollerini Kaydet' }}
-                </button>
+                <div class="client-col-head">
+                  <div>
+                    <strong><i class="fa-solid fa-mobile-screen-button"></i> Terminal Rolleri</strong>
+                    <span class="mini-badge">{{ clientRoleControls.terminal.value.length }}</span>
+                  </div>
+                  <button
+                    type="button"
+                    class="mini-btn"
+                    (click)="copyGeneralRolesToClient('terminal')"
+                    title="Yukarıdaki genel rolleri Terminale kopyala"
+                  >
+                    Genelden Kopyala
+                  </button>
+                </div>
+
+                <div class="client-chip-list">
+                  <button
+                    type="button"
+                    class="role-chip-btn"
+                    *ngFor="let role of activeClientRoles(); trackBy: trackByRole"
+                    [class.is-selected]="isClientRoleAssigned('terminal', role.id)"
+                    (click)="toggleClientRole('terminal', role.id)"
+                  >
+                    <i class="fa-solid" [class.fa-check]="isClientRoleAssigned('terminal', role.id)" [class.fa-plus]="!isClientRoleAssigned('terminal', role.id)"></i>
+                    {{ role.name }}
+                  </button>
+                </div>
+
+                <div class="client-col-foot">
+                  <span class="dirty-dot" *ngIf="hasUnsavedClientRoles('terminal')">Kaydedilmemiş değişiklik</span>
+                  <button
+                    type="button"
+                    class="action-btn action-primary btn-sm"
+                    (click)="saveClientRoles('terminal')"
+                    [disabled]="clientRolesLoading() || !!clientRoleSaving()"
+                  >
+                    {{ clientRoleSaving() === 'terminal' ? 'Kaydediliyor...' : 'Terminal Rollerini Kaydet' }}
+                  </button>
+                </div>
               </div>
             </div>
           </section>
 
-          <section class="catalog-card" *ngIf="getVisibleCatalogModules().length > 0">
-            <div class="catalog-head">
+          <!-- Kullanıcının Etkin Yetki Özeti (Açılır / Kapanır) -->
+          <section class="editor-card" *ngIf="getVisibleCatalogModules().length > 0">
+            <div class="card-head">
               <div>
-                <p class="eyebrow small">YETKI AGACI</p>
-                <h4>Kullanicinin Modul ve Menu Erisimi</h4>
+                <h4 class="card-title">Etkin Modül ve Menü Erişimi</h4>
+                <p class="muted-note">
+                  {{ getVisibleCatalogModules().length }} modül · {{ user.permissions.length }} etkin yetki
+                </p>
               </div>
+              <button type="button" class="action-btn action-ghost btn-sm" (click)="toggleUserAccessTree()">
+                {{ userAccessTreeOpen() ? 'Gizle' : 'Erişimleri İncele' }}
+              </button>
             </div>
 
-            <div class="catalog-list">
+            <div class="catalog-grid" *ngIf="userAccessTreeOpen()">
               <article class="catalog-module" *ngFor="let module of getVisibleCatalogModules()">
                 <h5>{{ module.name || module.code }}</h5>
                 <div class="catalog-menu" *ngFor="let menu of module.menus">
                   <strong>{{ menu.name || menu.code }}</strong>
-                  <div class="catalog-actions">
-                    <span class="permission-chip read-only" *ngFor="let action of menu.actions">
+                  <div class="chip-wrap">
+                    <span class="readonly-chip" *ngFor="let action of menu.actions">
                       {{ action.name || action.code }}
                     </span>
                   </div>
@@ -289,133 +437,165 @@
         </ng-container>
       </ng-container>
 
+      <!-- ROL & YETKİ AĞACI DÜZENLEME -->
       <ng-container *ngIf="mode === 'roles'">
         <ng-container *ngIf="selectedRole() as role; else noSelection">
-          <div class="editor-hero">
+          <div class="editor-card editor-hero-card">
             <div class="editor-head">
               <div>
-                <p class="eyebrow small">SECILI ROL</p>
-                <h3>{{ role.name || 'Adsiz Rol' }}</h3>
-                <p class="editor-meta">{{ role.id }}</p>
+                <div class="hero-title-row">
+                  <h3>{{ role.name || 'Adsız Rol' }}</h3>
+                  <span class="status-pill" [class.is-active]="role.isActive">
+                    {{ role.isActive ? 'Aktif' : 'Pasif' }}
+                  </span>
+                </div>
+                <p class="editor-meta">
+                  <strong>{{ countSelectedRolePermissions() }}</strong> / {{ countCatalogActions(permissionCatalog()) }} yetki seçili ·
+                  {{ countCatalogMenus(permissionCatalog()) }} menü
+                </p>
               </div>
 
-              <button type="button" class="primary-button" (click)="save()" [disabled]="saving()">
-                {{ saving() ? 'Kaydediliyor...' : 'Rolu Kaydet' }}
+              <button type="button" class="action-btn action-primary" (click)="save()" [disabled]="saving()">
+                <i class="fa-solid" [class.fa-spinner]="saving()" [class.fa-spin]="saving()" [class.fa-floppy-disk]="!saving()"></i>
+                {{ saving() ? 'Kaydediliyor...' : 'Rolü ve Yetkileri Kaydet' }}
               </button>
-            </div>
-
-            <div class="summary-grid">
-              <article class="summary-card">
-                <strong>{{ countSelectedRolePermissions() }}</strong>
-                <span>Secili yetki</span>
-              </article>
-              <article class="summary-card">
-                <strong>{{ countCatalogMenus(permissionCatalog()) }}</strong>
-                <span>Menu</span>
-              </article>
-              <article class="summary-card">
-                <strong>{{ countCatalogActions(permissionCatalog()) }}</strong>
-                <span>Aksiyon</span>
-              </article>
             </div>
           </div>
 
-          <form class="form-card" [formGroup]="roleForm">
-            <div class="form-grid compact-grid">
+          <form class="editor-card" [formGroup]="roleForm">
+            <div class="form-grid two-col">
               <label class="field">
-                <span>Rol Adi</span>
-                <input type="text" formControlName="name" />
+                <span>Rol Adı *</span>
+                <input type="text" formControlName="name" maxlength="100" />
               </label>
 
-              <label class="field checkbox-field">
-                <span>Durum</span>
-                <label class="checkbox-row">
+              <div class="field">
+                <span>Rol Durumu</span>
+                <label class="switch-card">
                   <input type="checkbox" formControlName="isActive" />
-                  <span>Rol aktif</span>
+                  <span>{{ roleControls.isActive.value ? 'Rol aktif' : 'Rol pasif' }}</span>
                 </label>
-              </label>
+              </div>
 
               <label class="field field-wide">
-                <span>Aciklama</span>
-                <textarea formControlName="description" rows="4"></textarea>
+                <span class="label-with-counter">
+                  <span>Açıklama</span>
+                  <small>{{ roleControls.description.value.length }} / 250</small>
+                </span>
+                <textarea formControlName="description" maxlength="250" rows="2"></textarea>
               </label>
             </div>
           </form>
 
-          <section class="catalog-card">
-            <div class="catalog-head">
+          <section class="editor-card">
+            <div class="tree-toolbar">
               <div>
-                <p class="eyebrow small">YETKI AGACI</p>
-                <h4>Modul, Menu ve Aksiyonlar</h4>
+                <h4 class="card-title">Yetki Ağacı (Modül · Menü · Aksiyon)</h4>
+                <p class="muted-note">Modül başlığına tıklayarak daraltıp genişletebilirsiniz.</p>
               </div>
 
-              <div class="catalog-actions-toolbar">
-                <label class="search-field inline-search">
-                  <span>Filtre</span>
+              <div class="tree-tools">
+                <div class="search-box compact-search">
+                  <i class="fa-solid fa-magnifying-glass"></i>
                   <input
                     type="search"
                     [value]="detailSearch()"
                     (input)="setDetailSearch($event)"
-                    placeholder="Aksiyon, menu veya modul ara"
+                    placeholder="Modül, menü veya yetki ara..."
                   />
-                </label>
+                </div>
 
-                <button type="button" class="tool-button" (click)="toggleSelectedOnly()">
-                  {{ showSelectedOnly() ? 'Tumunu Goster' : 'Secilileri Goster' }}
+                <button
+                  type="button"
+                  class="mini-btn"
+                  [class.is-active]="showSelectedOnly()"
+                  (click)="toggleSelectedOnly()"
+                >
+                  {{ showSelectedOnly() ? 'Tümünü Göster' : 'Sadece Seçililer' }}
+                </button>
+
+                <button type="button" class="mini-btn" (click)="toggleAllModulesCollapse()">
+                  {{ allModulesCollapsed() ? 'Tümünü Aç' : 'Tümünü Kapat' }}
+                </button>
+
+                <button type="button" class="mini-btn" (click)="selectAllVisiblePermissions(true)">
+                  Görünenleri Seç
+                </button>
+
+                <button type="button" class="mini-btn" (click)="selectAllVisiblePermissions(false)">
+                  Temizle
                 </button>
               </div>
             </div>
 
-            <div class="empty-state compact" *ngIf="visibleRolePermissionModules().length === 0">
-              <h3>Goruntulenecek yetki bulunamadi</h3>
-              <p>Aramayi temizleyebilir veya filtreyi kapatabilirsin.</p>
+            <div class="empty-box" *ngIf="visibleRolePermissionModules().length === 0">
+              <h4>Görüntülenecek yetki bulunamadı</h4>
+              <p>Arama metnini veya "Sadece Seçililer" filtresini kapatarak tüm yetkileri görebilirsiniz.</p>
             </div>
 
-            <div class="responsibility-list" *ngIf="visibleRolePermissionModules().length > 0">
-              <article class="responsibility-card" *ngFor="let moduleView of visibleRolePermissionModules(); trackBy: trackByModule">
-                <div class="responsibility-top">
-                  <label class="toggle-row level-one">
+            <div class="module-accordion" *ngIf="visibleRolePermissionModules().length > 0">
+              <article
+                class="module-card"
+                *ngFor="let moduleView of visibleRolePermissionModules(); trackBy: trackByModule"
+                [class.has-selection]="moduleView.module.selectedCount > 0"
+              >
+                <div class="module-head">
+                  <label class="module-check-row">
                     <input
                       type="checkbox"
                       [checked]="moduleView.module.selected"
-                      (change)="toggleModule(moduleView.module, ($any($event.target).checked))"
+                      [indeterminate]="moduleView.module.indeterminate"
+                      (change)="toggleModule(moduleView.module, $any($event.target).checked)"
                     />
-                    <span class="toggle-copy">
-                      <strong>{{ moduleView.module.label }}</strong>
-                      <small>{{ moduleView.menus.length }} gorunen menu</small>
-                    </span>
+                    <strong>{{ moduleView.module.label }}</strong>
                   </label>
+
+                  <button
+                    type="button"
+                    class="module-expand-btn"
+                    (click)="toggleModuleCollapse(moduleView.module.code)"
+                  >
+                    <span class="module-counter" [class.has-count]="moduleView.module.selectedCount > 0">
+                      {{ moduleView.module.selectedCount }} / {{ moduleView.module.totalCount }}
+                    </span>
+                    <i
+                      class="fa-solid"
+                      [class.fa-chevron-down]="isModuleCollapsed(moduleView.module.code)"
+                      [class.fa-chevron-up]="!isModuleCollapsed(moduleView.module.code)"
+                    ></i>
+                  </button>
                 </div>
 
-                <div class="task-list">
-                  <article class="task-card" *ngFor="let menuView of moduleView.menus; trackBy: trackByMenu">
-                    <label class="toggle-row level-two">
+                <div class="menu-list" *ngIf="!isModuleCollapsed(moduleView.module.code)">
+                  <article class="menu-row" *ngFor="let menuView of moduleView.menus; trackBy: trackByMenu">
+                    <label class="menu-check-row">
                       <input
                         type="checkbox"
                         [checked]="menuView.menu.selected"
-                        (change)="toggleMenu(moduleView.module, menuView.menu, ($any($event.target).checked))"
+                        [indeterminate]="menuView.menu.indeterminate"
+                        (change)="toggleMenu(moduleView.module, menuView.menu, $any($event.target).checked)"
                       />
-                      <span class="toggle-copy">
+                      <span>
                         <strong>{{ menuView.menu.label }}</strong>
-                        <small>{{ menuView.actions.length }} action</small>
+                        <small>{{ menuView.menu.selectedCount }} / {{ menuView.menu.actions.length }}</small>
                       </span>
                     </label>
 
-                    <div class="permission-list">
+                    <div class="action-chips">
                       <label
-                        class="permission-chip"
+                        class="perm-chip"
                         *ngFor="let action of menuView.actions; trackBy: trackByAction"
-                        [class.active]="action.selected"
-                        [class.disabled]="action.disabled"
+                        [class.is-active]="action.selected"
+                        [class.is-disabled]="action.disabled"
+                        [title]="action.code + (action.description ? ' — ' + action.description : '')"
                       >
                         <input
                           type="checkbox"
                           [checked]="action.selected"
                           [disabled]="action.disabled"
-                          (change)="toggleAction(moduleView.module, menuView.menu, action, ($any($event.target).checked))"
+                          (change)="toggleAction(moduleView.module, menuView.menu, action, $any($event.target).checked)"
                         />
                         <span>{{ action.label }}</span>
-                        <small>{{ action.code }}</small>
                       </label>
                     </div>
                   </article>
@@ -426,74 +606,60 @@
         </ng-container>
       </ng-container>
 
+      <!-- YETKİ DÜZENLEME -->
       <ng-container *ngIf="mode === 'permissions'">
         <ng-container *ngIf="selectedPermission() as permission; else noSelection">
-          <div class="editor-hero">
+          <div class="editor-card editor-hero-card">
             <div class="editor-head">
               <div>
-                <p class="eyebrow small">SECILI YETKI</p>
                 <h3>{{ permission.name }}</h3>
-                <p class="editor-meta">{{ permission.code }}</p>
+                <p class="editor-meta">
+                  <code>{{ permission.code }}</code> ·
+                  {{ permission.moduleName }} / {{ permission.menuName }} / {{ permission.actionName }}
+                </p>
               </div>
 
-              <button type="button" class="primary-button" (click)="save()" [disabled]="saving()">
+              <button type="button" class="action-btn action-primary" (click)="save()" [disabled]="saving()">
+                <i class="fa-solid" [class.fa-spinner]="saving()" [class.fa-spin]="saving()" [class.fa-floppy-disk]="!saving()"></i>
                 {{ saving() ? 'Kaydediliyor...' : 'Yetkiyi Kaydet' }}
               </button>
             </div>
-
-            <div class="summary-grid">
-              <article class="summary-card">
-                <strong>{{ permission.moduleName }}</strong>
-                <span>Modul</span>
-              </article>
-              <article class="summary-card">
-                <strong>{{ permission.menuName }}</strong>
-                <span>Menu</span>
-              </article>
-              <article class="summary-card">
-                <strong>{{ permission.actionName }}</strong>
-                <span>Aksiyon</span>
-              </article>
-            </div>
           </div>
 
-          <form class="form-card" [formGroup]="permissionForm">
-            <div class="form-grid compact-grid">
+          <form class="editor-card" [formGroup]="permissionForm">
+            <div class="form-grid two-col">
               <label class="field">
-                <span>Kod</span>
-                <input type="text" formControlName="code" />
+                <span>Yetki Kodu *</span>
+                <input type="text" formControlName="code" maxlength="100" />
               </label>
 
               <label class="field">
-                <span>Ad</span>
-                <input type="text" formControlName="name" />
+                <span>Yetki Adı *</span>
+                <input type="text" formControlName="name" maxlength="100" />
               </label>
 
               <label class="field field-wide">
-                <span>Aciklama</span>
-                <textarea formControlName="description" rows="4"></textarea>
+                <span class="label-with-counter">
+                  <span>Açıklama</span>
+                  <small>{{ permissionControls.description.value.length }} / 250</small>
+                </span>
+                <textarea formControlName="description" maxlength="250" rows="3"></textarea>
               </label>
             </div>
           </form>
 
-          <section class="catalog-card" *ngIf="getVisibleCatalogModules().length > 0">
-            <div class="catalog-head">
-              <div>
-                <p class="eyebrow small">KATALOG</p>
-                <h4>Yetkinin Gectigi Yer</h4>
-              </div>
-            </div>
-
-            <div class="catalog-list">
+          <section class="editor-card" *ngIf="getVisibleCatalogModules().length > 0">
+            <h4 class="card-title">Katalog Konumu</h4>
+            <div class="catalog-grid">
               <article class="catalog-module" *ngFor="let module of getVisibleCatalogModules()">
                 <h5>{{ module.name || module.code }}</h5>
                 <div class="catalog-menu" *ngFor="let menu of module.menus">
                   <strong>{{ menu.name || menu.code }}</strong>
-                  <div class="catalog-actions">
+                  <div class="chip-wrap">
                     <span
-                      class="permission-chip read-only"
+                      class="readonly-chip"
                       *ngFor="let action of menu.actions"
-                      [class.active]="isCatalogActionHighlighted(action.permissionCode)"
+                      [class.is-highlighted]="isCatalogActionHighlighted(action.permissionCode)"
                     >
                       {{ action.name || action.code }}
                     </span>
@@ -506,9 +672,9 @@
       </ng-container>
 
       <ng-template #noSelection>
-        <section class="empty-state">
-          <h3>Kayit secimi bekleniyor</h3>
-          <p>Soldaki listeden bir kayit secerek detay ekranini acabilirsin.</p>
+        <section class="empty-box">
+          <h4>Kayıt seçimi bekleniyor</h4>
+          <p>Soldaki listeden bir kayıt seçerek düzenlemeye başlayabilirsiniz.</p>
         </section>
       </ng-template>
     </section>

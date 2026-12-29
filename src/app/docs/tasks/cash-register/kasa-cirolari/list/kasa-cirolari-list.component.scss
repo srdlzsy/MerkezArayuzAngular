@@ -209,7 +209,7 @@ h2, h3, h4, p { margin: 0; }
 .sales-sub-row { display: flex; align-items: center; gap: 0.3rem; }
 .share-label { color: var(--m); font-size: 0.72rem; font-weight: 700; }
 
-.mix-cell { display: grid; gap: 0.2rem; min-width: 162px; }
+.mix-cell { display: grid; gap: 0.2rem; min-width: 220px; }
 .mix-bar { display: flex; height: 7px; border-radius: 999px; overflow: hidden; background: #edf2f1; }
 .mix-seg { height: 100%; }
 .mix-credit { background: var(--bl); }

@@ -5,8 +5,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import type {
-  IFurpaPermissionListItemApiDto,
   IFurpaAuthResponseApiDto,
+  IFurpaPermissionListItemApiDto,
   IFurpaRegisterRequestApiDto,
   IFurpaRoleApiDto,
   IFurpaSavePermissionRequestApiDto,
@@ -44,20 +44,38 @@ export class KullanicilarCreateComponent implements OnInit {
   protected readonly page: DocsContentPage =
     DOCS_PAGES[this.pageId] ?? DOCS_PAGES['kullanicilar'];
   protected readonly mode: UserAdminPageMode = this.resolveMode(this.pageId);
+
   protected readonly availableRoles = signal<IFurpaRoleApiDto[]>([]);
+  protected readonly roleQuery = signal('');
+  protected readonly showPassword = signal(false);
+
   protected readonly availableWarehouses = signal<WarehouseLookupItemDto[]>([]);
   protected readonly searchedWarehouses = signal<WarehouseLookupItemDto[] | null>(null);
   protected readonly warehouseQuery = signal('');
   protected readonly warehouseListOpen = signal(false);
   protected readonly warehouseLoading = signal(false);
   protected readonly warehouseError = signal('');
+
   protected readonly permissions = signal<IFurpaPermissionListItemApiDto[]>([]);
   protected readonly loadingDependencies = signal(false);
   protected readonly dependencyError = signal('');
   protected readonly submitting = signal(false);
   protected readonly submitError = signal('');
   protected readonly submitSuccess = signal('');
+  protected readonly createdEntityId = signal<string | null>(null);
   protected readonly pageHeading = computed(() => this.resolvePageHeading());
+
+  protected readonly filteredRoles = computed(() => {
+    const query = this.roleQuery().trim().toLocaleLowerCase('tr-TR');
+    const roles = this.availableRoles();
+    if (!query) return roles;
+    return roles.filter(
+      (role) =>
+        (role.name ?? '').toLocaleLowerCase('tr-TR').includes(query) ||
+        (role.description ?? '').toLocaleLowerCase('tr-TR').includes(query)
+    );
+  });
+
   protected readonly filteredWarehouses = computed(() => {
     const query = this.warehouseQuery().trim().toLocaleLowerCase('tr-TR');
     const source = this.searchedWarehouses() ?? this.availableWarehouses();
@@ -75,34 +93,58 @@ export class KullanicilarCreateComponent implements OnInit {
   });
 
   protected readonly userControls = {
-    username: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    username: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(50)]
+    }),
     email: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.email]
+      validators: [Validators.required, Validators.email, Validators.maxLength(200)]
     }),
     password: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.minLength(6)]
+      validators: [Validators.required, Validators.minLength(6), Validators.maxLength(200)]
     }),
-    firstName: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    lastName: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    warehouseNo: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    warehouseName: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    firstName: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(100)]
+    }),
+    lastName: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(100)]
+    }),
+    warehouseNo: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(50)]
+    }),
+    warehouseName: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(150)]
+    }),
     roleIds: new FormControl<string[]>([], { nonNullable: true })
   };
   protected readonly userForm = new FormGroup(this.userControls);
 
   protected readonly roleControls = {
-    name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    description: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(50)] }),
+    name: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(100)]
+    }),
+    description: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(250)] }),
     isActive: new FormControl(true, { nonNullable: true })
   };
   protected readonly roleForm = new FormGroup(this.roleControls);
 
   protected readonly permissionControls = {
-    code: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    description: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(50)] })
+    code: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(100)]
+    }),
+    name: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(100)]
+    }),
+    description: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(250)] })
   };
   protected readonly permissionForm = new FormGroup(this.permissionControls);
 
@@ -124,19 +166,25 @@ export class KullanicilarCreateComponent implements OnInit {
 
     if (activeForm.invalid) {
       activeForm.markAllAsTouched();
+      this.submitError.set('Lütfen zorunlu alanları eksiksiz ve geçerli doldurun.');
       return;
     }
 
     this.submitError.set('');
     this.submitSuccess.set('');
+    this.createdEntityId.set(null);
     this.submitting.set(true);
 
     const request$ =
       this.mode === 'users'
         ? this.createUser()
         : this.mode === 'roles'
-          ? this.kullaniciIslemleriService.createRole(this.buildRoleRequest())
-          : this.kullaniciIslemleriService.createPermission(this.buildPermissionRequest());
+          ? this.kullaniciIslemleriService.createRole(this.buildRoleRequest()).pipe(
+              map((role: IFurpaRoleApiDto) => role?.id ?? null)
+            )
+          : this.kullaniciIslemleriService.createPermission(this.buildPermissionRequest()).pipe(
+              map((permission: IFurpaPermissionListItemApiDto) => permission?.id ?? null)
+            );
 
     request$
       .pipe(
@@ -144,15 +192,14 @@ export class KullanicilarCreateComponent implements OnInit {
         finalize(() => this.submitting.set(false))
       )
       .subscribe({
-        next: () => {
+        next: (createdId: string | null) => {
+          this.createdEntityId.set(createdId);
           this.submitSuccess.set(this.getSuccessMessage());
           this.resetActiveForm();
 
-          if (this.mode === 'users') {
-            return;
+          if (this.mode !== 'users') {
+            this.loadDependencies();
           }
-
-          this.loadDependencies();
         },
         error: (error: HttpErrorResponse) => {
           this.submitError.set(this.resolveErrorMessage(error, this.getSubmitErrorMessage()));
@@ -164,15 +211,40 @@ export class KullanicilarCreateComponent implements OnInit {
     void this.router.navigateByUrl(`/docs/api/${this.page.id}`);
   }
 
-  protected onRoleSelectionChange(event: Event): void {
-    const selectedRoleIds = Array.from(
-      (event.target as HTMLSelectElement).selectedOptions,
-      (option) => option.value.trim()
-    ).filter(Boolean);
+  protected openCreatedDetail(): void {
+    const id = this.createdEntityId();
+    if (!id) return;
+    void this.router.navigate([`/docs/api/${this.page.id}/detay`], { queryParams: { id } });
+  }
 
-    this.userControls.roleIds.setValue(selectedRoleIds);
+  protected getCreatedDetailLabel(): string {
+    if (this.mode === 'roles') return 'Yetkilerini Ata';
+    if (this.mode === 'users') return 'Kullanıcı Detayını Aç';
+    return 'Yetki Detayını Aç';
+  }
+
+  protected togglePasswordVisibility(): void {
+    this.showPassword.update((v) => !v);
+  }
+
+  protected setRoleQuery(event: Event): void {
+    this.roleQuery.set((event.target as HTMLInputElement | null)?.value ?? '');
+  }
+
+  protected toggleRole(roleId: string): void {
+    const current = this.userControls.roleIds.value;
+    const next = current.includes(roleId)
+      ? current.filter((id) => id !== roleId)
+      : [...current, roleId];
+
+    this.userControls.roleIds.setValue(next);
     this.userControls.roleIds.markAsDirty();
     this.userControls.roleIds.markAsTouched();
+  }
+
+  protected clearSelectedRoles(): void {
+    this.userControls.roleIds.setValue([]);
+    this.userControls.roleIds.markAsDirty();
   }
 
   protected isRoleSelected(roleId: string): boolean {
@@ -210,11 +282,11 @@ export class KullanicilarCreateComponent implements OnInit {
   protected searchWarehouses(): void {
     const query = this.warehouseQuery().trim();
     const numericNo = /^\d+$/.test(query) ? Number(query) : undefined;
-    const searchText = numericNo === undefined ? (query || undefined) : undefined;
+    const searchText = numericNo === undefined ? query || undefined : undefined;
 
     if (searchText && searchText.length < 2) {
       this.warehouseListOpen.set(true);
-      this.warehouseError.set('Sunucuda aramak icin en az 2 karakter veya depo no girin.');
+      this.warehouseError.set('Sunucuda aramak için en az 2 karakter veya depo no girin.');
       return;
     }
 
@@ -224,7 +296,7 @@ export class KullanicilarCreateComponent implements OnInit {
     this.warehouseListOpen.set(true);
 
     this.aramaService
-      .searchWarehouses(searchText, 100, numericNo)
+      .searchWarehouses(searchText, 200, numericNo)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {
@@ -249,7 +321,7 @@ export class KullanicilarCreateComponent implements OnInit {
           }
 
           if (!normalized.length) {
-            this.warehouseError.set('Aramaya uygun depo bulunamadi.');
+            this.warehouseError.set('Aramaya uygun depo bulunamadı.');
           }
         },
         error: (error: HttpErrorResponse) => {
@@ -257,7 +329,7 @@ export class KullanicilarCreateComponent implements OnInit {
             return;
           }
 
-          this.warehouseError.set(this.resolveErrorMessage(error, 'Depo listesi alinamadi.'));
+          this.warehouseError.set(this.resolveErrorMessage(error, 'Depo listesi alınamadı.'));
         }
       });
   }
@@ -297,15 +369,7 @@ export class KullanicilarCreateComponent implements OnInit {
     warehouse: WarehouseLookupItemDto
   ): string => `${warehouse.warehouseNo}-${index}`;
 
-  protected suggestedPermissionCode(): string {
-    const code = this.permissionControls.code.value.trim();
-
-    if (!code) {
-      return '-';
-    }
-
-    return code;
-  }
+  protected readonly trackByRole = (_index: number, role: IFurpaRoleApiDto): string => role.id;
 
   private loadDependencies(): void {
     if (this.loadingDependencies()) {
@@ -319,9 +383,11 @@ export class KullanicilarCreateComponent implements OnInit {
       this.mode === 'users'
         ? forkJoin({
             roles: this.kullaniciIslemleriService.listRoles(),
-            warehouses: this.aramaService.listAllWarehouses(100).pipe(
+            warehouses: this.aramaService.listAllWarehouses(200).pipe(
               catchError(() => {
-                this.warehouseError.set('Depolar otomatik yuklenemedi; arama butonuyla tekrar deneyebilirsiniz.');
+                this.warehouseError.set(
+                  'Depolar otomatik yüklenemedi; arama butonuyla tekrar deneyebilirsiniz.'
+                );
                 return of([] as WarehouseLookupItemDto[]);
               })
             )
@@ -381,20 +447,21 @@ export class KullanicilarCreateComponent implements OnInit {
     const request = this.buildUserRequest();
     const selectedRoleIds = this.userControls.roleIds.value.filter(Boolean);
 
-    return this.kullaniciIslemleriService.registerUser(request).pipe(
+    return this.kullaniciIslemleriService.registerUser<IFurpaAuthResponseApiDto>(request).pipe(
       switchMap((response: IFurpaAuthResponseApiDto) => {
-        if (selectedRoleIds.length === 0) {
-          return of(response);
+        const createdUserId = response?.user?.id ?? null;
+
+        if (!createdUserId || selectedRoleIds.length === 0) {
+          return of(createdUserId);
         }
 
         const assignRequest: IFurpaUserRoleAssignRequestApiDto = {
           roleIds: selectedRoleIds
         };
 
-        return this.kullaniciIslemleriService.assignUserRoles(
-          response.user.id,
-          assignRequest
-        );
+        return this.kullaniciIslemleriService
+          .assignUserRoles(createdUserId, assignRequest)
+          .pipe(map(() => createdUserId));
       })
     );
   }
@@ -460,6 +527,8 @@ export class KullanicilarCreateComponent implements OnInit {
           warehouseName: '',
           roleIds: []
         });
+        this.showPassword.set(false);
+        this.roleQuery.set('');
         this.warehouseQuery.set('');
         this.searchedWarehouses.set(null);
         this.warehouseListOpen.set(false);
@@ -482,44 +551,44 @@ export class KullanicilarCreateComponent implements OnInit {
   private resolvePageHeading(): string {
     switch (this.mode) {
       case 'roles':
-        return 'Rol Olustur';
+        return 'Yeni Rol Oluştur';
       case 'permissions':
-        return 'Yetki Olustur';
+        return 'Yeni Yetki Oluştur';
       default:
-        return 'Kullanici Olustur';
+        return 'Yeni Kullanıcı Oluştur';
     }
   }
 
   private getSuccessMessage(): string {
     switch (this.mode) {
       case 'roles':
-        return 'Rol basariyla olusturuldu.';
+        return 'Rol başarıyla oluşturuldu. İsterseniz hemen yetkilerini atayabilirsiniz.';
       case 'permissions':
-        return 'Yetki basariyla olusturuldu.';
+        return 'Yetki kaydı başarıyla oluşturuldu.';
       default:
-        return 'Kullanici basariyla olusturuldu.';
+        return 'Kullanıcı başarıyla oluşturuldu. İsterseniz detayından web/terminal rollerini ayarlayabilirsiniz.';
     }
   }
 
   private getSubmitErrorMessage(): string {
     switch (this.mode) {
       case 'roles':
-        return 'Rol olusturulurken beklenmeyen bir hata olustu.';
+        return 'Rol oluşturulurken beklenmeyen bir hata oluştu.';
       case 'permissions':
-        return 'Yetki olusturulurken beklenmeyen bir hata olustu.';
+        return 'Yetki oluşturulurken beklenmeyen bir hata oluştu.';
       default:
-        return 'Kullanici olusturulurken beklenmeyen bir hata olustu.';
+        return 'Kullanıcı oluşturulurken beklenmeyen bir hata oluştu.';
     }
   }
 
   private getDependencyErrorMessage(): string {
     switch (this.mode) {
       case 'permissions':
-        return 'Yetki listesi yuklenemedi.';
+        return 'Yetki listesi yüklenemedi.';
       case 'users':
-        return 'Rol listesi yuklenemedi.';
+        return 'Rol listesi yüklenemedi.';
       default:
-        return 'Gerekli destek verileri yuklenemedi.';
+        return 'Gerekli destek verileri yüklenemedi.';
     }
   }
 

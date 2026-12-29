@@ -1,115 +1,215 @@
-<section class="task-page" *ngIf="page as current">
-  <header class="hero">
-    <div class="hero-copy">
-      <p class="eyebrow">KULLANICI YONETIMI</p>
-      <h2>{{ current.title }}</h2>
-      <p class="subtitle">{{ getPageDescription() }}</p>
+<section class="task-page admin-page" *ngIf="page">
+  <header class="command-header">
+    <div class="command-top">
+      <div class="title-block">
+        <span class="section-kicker">Kullanıcı İşlemleri · Yetki Yönetimi</span>
+        <h2>{{ getPageTitle() }}</h2>
+        <p class="subtitle">{{ getPageDescription() }}</p>
+      </div>
+
+      <div class="header-actions">
+        <nav class="section-tabs" aria-label="Kullanıcı yönetimi bölümleri" *ngIf="navTabs().length > 1">
+          <button
+            type="button"
+            class="section-tab"
+            *ngFor="let tab of navTabs()"
+            [class.is-active]="tab.mode === mode"
+            (click)="navigateSection(tab.taskId)"
+          >
+            <i class="fa-solid" [ngClass]="tab.icon"></i>
+            {{ tab.label }}
+          </button>
+        </nav>
+
+        <button type="button" class="action-btn action-ghost" (click)="loadData()" [disabled]="loading()">
+          <i class="fa-solid fa-arrows-rotate" [class.fa-spin]="loading()"></i>
+          {{ loading() ? 'Yükleniyor...' : 'Yenile' }}
+        </button>
+
+        <button type="button" class="action-btn action-primary" (click)="openCreate()">
+          <i class="fa-solid fa-plus"></i>
+          {{ getCreateLabel() }}
+        </button>
+      </div>
     </div>
 
-    <div class="hero-actions">
-      <button type="button" class="ghost-button" (click)="loadData()" [disabled]="loading()">
-        {{ loading() ? 'Yukleniyor...' : 'Listeyi Yenile' }}
-      </button>
-      <button
-        *ngIf="canCreate()"
-        type="button"
-        class="primary-button"
-        (click)="openCreate()"
-      >
-        Yeni Kayit
-      </button>
+    <div class="kpi-strip">
+      <article class="kpi-pill is-hero">
+        <span>Toplam</span>
+        <strong>{{ totalRecordCount() }}</strong>
+      </article>
+      <article class="kpi-pill">
+        <span>{{ mode === 'permissions' ? 'Modül' : 'Aktif' }}</span>
+        <strong class="text-ok">{{ activeRecordCount() }}</strong>
+      </article>
+      <article class="kpi-pill">
+        <span>{{ mode === 'permissions' ? 'Menü' : 'Pasif' }}</span>
+        <strong [class.text-muted]="passiveRecordCount() === 0">{{ passiveRecordCount() }}</strong>
+      </article>
+      <article class="kpi-pill" *ngIf="mode === 'users'" [class.is-warn]="noRoleUserCount() > 0">
+        <span>Rolsüz Kullanıcı</span>
+        <strong [class.text-warn]="noRoleUserCount() > 0">{{ noRoleUserCount() }}</strong>
+      </article>
+      <article class="kpi-pill" *ngIf="mode !== 'users'">
+        <span>Görünen</span>
+        <strong>{{ visibleRecordCount() }}</strong>
+      </article>
     </div>
   </header>
 
-  <section class="summary-grid">
-    <article class="summary-card accent-card">
-      <h3>Toplam</h3>
-      <p>{{ totalRecordCount() }}</p>
-    </article>
-    <article class="summary-card">
-      <h3>Gorunen</h3>
-      <p>{{ visibleRecordCount() }}</p>
-    </article>
-    <article class="summary-card">
-      <h3>{{ activeRecordLabel() }}</h3>
-      <p>{{ activeRecordCount() }}</p>
-    </article>
-  </section>
-
   <section class="list-card">
     <div class="toolbar">
-      <div class="toolbar-copy">
-        <p class="eyebrow small">{{ mode === 'permissions' ? 'YETKI KATALOGU' : 'YONETIM LISTESI' }}</p>
-        <h3>{{ getListHeading() }}</h3>
+      <div class="filter-pills" role="group" aria-label="Durum filtresi" *ngIf="mode !== 'permissions'">
+        <button
+          type="button"
+          class="filter-pill"
+          [class.is-active]="statusFilter() === 'all'"
+          (click)="setStatusFilter('all')"
+        >
+          Tümü
+        </button>
+        <button
+          type="button"
+          class="filter-pill"
+          [class.is-active]="statusFilter() === 'active'"
+          (click)="setStatusFilter('active')"
+        >
+          Aktif
+        </button>
+        <button
+          type="button"
+          class="filter-pill"
+          [class.is-active]="statusFilter() === 'passive'"
+          (click)="setStatusFilter('passive')"
+        >
+          Pasif
+        </button>
+        <button
+          type="button"
+          class="filter-pill"
+          *ngIf="mode === 'users'"
+          [class.is-active]="statusFilter() === 'no-role'"
+          (click)="setStatusFilter('no-role')"
+        >
+          Rolsüz ({{ noRoleUserCount() }})
+        </button>
       </div>
 
-      <label class="search-field">
-        <span>Ara</span>
-        <input
-          type="search"
-          [value]="search()"
-          (input)="setSearch($event)"
-          [placeholder]="getSearchPlaceholder()"
-        />
-      </label>
+      <div class="toolbar-controls">
+        <select
+          class="filter-select"
+          *ngIf="mode === 'users' && availableUserRoleNames().length > 0"
+          [value]="roleFilter()"
+          (change)="setRoleFilter($event)"
+          aria-label="Role göre filtrele"
+        >
+          <option value="">Tüm Roller</option>
+          <option *ngFor="let roleName of availableUserRoleNames()" [value]="roleName">
+            {{ roleName }}
+          </option>
+        </select>
+
+        <select
+          class="filter-select"
+          *ngIf="mode === 'permissions' && availableModuleNames().length > 0"
+          [value]="moduleFilter()"
+          (change)="setModuleFilter($event)"
+          aria-label="Modüle göre filtrele"
+        >
+          <option value="">Tüm Modüller</option>
+          <option *ngFor="let moduleName of availableModuleNames()" [value]="moduleName">
+            {{ moduleName }}
+          </option>
+        </select>
+
+        <div class="search-box">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input
+            type="search"
+            [value]="search()"
+            (input)="setSearch($event)"
+            [placeholder]="getSearchPlaceholder()"
+          />
+        </div>
+
+        <button
+          type="button"
+          class="action-btn action-ghost btn-sm"
+          *ngIf="hasActiveFilters()"
+          (click)="resetFilters()"
+        >
+          Filtreyi Temizle
+        </button>
+
+        <span class="count-chip">{{ visibleRecordCount() }} / {{ totalRecordCount() }}</span>
+      </div>
     </div>
 
-    <div class="feedback feedback-error" *ngIf="error()">{{ error() }}</div>
+    <div class="feedback feedback-error" *ngIf="error()" role="alert">{{ error() }}</div>
 
-    <div class="loader-state" *ngIf="loading()">Liste verileri yukleniyor...</div>
-
-    <div class="empty-state" *ngIf="!loading() && mode === 'users' && filteredUsers().length === 0">
-      <h3>Kullanici bulunamadi</h3>
-      <p>Filtreyi genislet veya yeni bir kullanici ekle.</p>
+    <div class="state-box" *ngIf="loading()">
+      <i class="fa-solid fa-spinner fa-spin"></i>
+      <span>Liste verileri yükleniyor...</span>
     </div>
 
-    <div class="empty-state" *ngIf="!loading() && mode === 'roles' && filteredRoles().length === 0">
-      <h3>Rol bulunamadi</h3>
-      <p>Filtreyi genislet veya yeni bir rol ekle.</p>
-    </div>
-
-    <div
-      class="empty-state"
-      *ngIf="!loading() && mode === 'permissions' && filteredPermissions().length === 0"
-    >
-      <h3>Yetki bulunamadi</h3>
-      <p>Filtreyi genislet veya yeni bir yetki ekle.</p>
+    <div class="empty-box" *ngIf="!loading() && visibleRecordCount() === 0 && !error()">
+      <h3>Kayıt bulunamadı</h3>
+      <p *ngIf="hasActiveFilters()">Arama veya filtre kriterlerini temizleyerek tüm kayıtları görebilirsiniz.</p>
+      <p *ngIf="!hasActiveFilters()">Henüz kayıt yok. Sağ üstteki butondan yeni kayıt ekleyebilirsiniz.</p>
+      <button type="button" class="action-btn action-ghost" *ngIf="hasActiveFilters()" (click)="resetFilters()">
+        Filtreleri Temizle
+      </button>
     </div>
 
     <div class="table-wrap" *ngIf="!loading() && mode === 'users' && filteredUsers().length > 0">
       <table>
         <thead>
           <tr>
-            <th>Kullanici</th>
+            <th>Kullanıcı</th>
             <th>E-Posta</th>
-            <th>Depo</th>
+            <th>Şube / Depo</th>
             <th>Roller</th>
             <th>Durum</th>
-            <th>Guncellendi</th>
-            <th></th>
+            <th>Güncellendi</th>
+            <th class="action-col">İşlem</th>
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let user of filteredUsers(); trackBy: trackByUser">
+          <tr
+            *ngFor="let user of filteredUsers(); trackBy: trackByUser"
+            class="clickable-row"
+            (click)="openDetail(user.id)"
+          >
             <td>
-              <strong>{{ getUserDisplayName(user) }}</strong>
-              <small>{{ user.username }}</small>
+              <div class="user-cell">
+                <span class="avatar" [class.is-passive]="!user.isActive">{{ getUserInitials(user) }}</span>
+                <div>
+                  <strong>{{ getUserDisplayName(user) }}</strong>
+                  <small>@{{ user.username }}</small>
+                </div>
+              </div>
             </td>
-            <td>{{ user.email || '-' }}</td>
-            <td>{{ getUserWarehouseLabel(user) }}</td>
+            <td class="muted-cell">{{ user.email || '-' }}</td>
             <td>
-              <span class="chip" *ngFor="let role of user.roles">{{ role }}</span>
-              <span *ngIf="(user.roles ?? []).length === 0">-</span>
+              <span class="warehouse-tag">{{ getUserWarehouseLabel(user) }}</span>
             </td>
             <td>
-              <span class="status-pill" [class.status-pill-active]="user.isActive">
+              <div class="chip-group">
+                <span class="chip" *ngFor="let role of user.roles">{{ role }}</span>
+                <span class="chip chip-warn" *ngIf="(user.roles ?? []).length === 0">Rol atanmamış</span>
+              </div>
+            </td>
+            <td>
+              <span class="status-pill" [class.is-active]="user.isActive">
+                <span class="status-dot"></span>
                 {{ user.isActive ? 'Aktif' : 'Pasif' }}
               </span>
             </td>
-            <td>{{ (user.updatedAtUtc || user.createdAtUtc) | date: 'dd.MM.yyyy HH:mm' }}</td>
-            <td class="action-cell">
-              <button type="button" class="row-button" (click)="openDetail(user.id)">
-                Duzenle
+            <td class="date-cell">{{ (user.updatedAtUtc || user.createdAtUtc) | date: 'dd.MM.yyyy HH:mm' }}</td>
+            <td class="action-col" (click)="$event.stopPropagation()">
+              <button type="button" class="row-btn" (click)="openDetail(user.id)">
+                <i class="fa-solid fa-pen-to-square"></i>
+                Düzenle
               </button>
             </td>
           </tr>
@@ -121,31 +221,40 @@
       <table>
         <thead>
           <tr>
-            <th>Rol</th>
-            <th>Aciklama</th>
-            <th>Yetki</th>
+            <th>Rol Adı</th>
+            <th>Açıklama</th>
+            <th>Yetki Sayısı</th>
             <th>Durum</th>
-            <th>Guncellendi</th>
-            <th></th>
+            <th>Güncellendi</th>
+            <th class="action-col">İşlem</th>
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let role of filteredRoles(); trackBy: trackByRole">
+          <tr
+            *ngFor="let role of filteredRoles(); trackBy: trackByRole"
+            class="clickable-row"
+            (click)="openDetail(role.id)"
+          >
             <td>
-              <strong>{{ role.name || '-' }}</strong>
-              <small>{{ role.id }}</small>
+              <strong>{{ role.name || 'Adsız Rol' }}</strong>
             </td>
-            <td>{{ role.description || '-' }}</td>
-            <td>{{ role.permissions.length }}</td>
+            <td class="muted-cell">{{ role.description || '-' }}</td>
             <td>
-              <span class="status-pill" [class.status-pill-active]="role.isActive">
+              <span class="chip" [class.chip-warn]="role.permissions.length === 0">
+                {{ role.permissions.length }} yetki
+              </span>
+            </td>
+            <td>
+              <span class="status-pill" [class.is-active]="role.isActive">
+                <span class="status-dot"></span>
                 {{ role.isActive ? 'Aktif' : 'Pasif' }}
               </span>
             </td>
-            <td>{{ (role.updatedAtUtc || role.createdAtUtc) | date: 'dd.MM.yyyy HH:mm' }}</td>
-            <td class="action-cell">
-              <button type="button" class="row-button" (click)="openDetail(role.id)">
-                Yetkileri Yonet
+            <td class="date-cell">{{ (role.updatedAtUtc || role.createdAtUtc) | date: 'dd.MM.yyyy HH:mm' }}</td>
+            <td class="action-col" (click)="$event.stopPropagation()">
+              <button type="button" class="row-btn" (click)="openDetail(role.id)">
+                <i class="fa-solid fa-shield-halved"></i>
+                Yetkileri Yönet
               </button>
             </td>
           </tr>
@@ -160,31 +269,36 @@
       <table>
         <thead>
           <tr>
-            <th>Kod</th>
-            <th>Ad</th>
-            <th>Modul</th>
-            <th>Menu</th>
+            <th>Yetki Kodu</th>
+            <th>Yetki Adı</th>
+            <th>Modül</th>
+            <th>Menü</th>
             <th>Aksiyon</th>
-            <th>Guncellendi</th>
-            <th></th>
+            <th>Güncellendi</th>
+            <th class="action-col">İşlem</th>
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let permission of filteredPermissions(); trackBy: trackByPermission">
+          <tr
+            *ngFor="let permission of filteredPermissions(); trackBy: trackByPermission"
+            class="clickable-row"
+            (click)="openDetail(permission.id)"
+          >
             <td>
-              <strong>{{ permission.code }}</strong>
+              <code class="code-tag">{{ permission.code }}</code>
             </td>
             <td>
-              {{ permission.name }}
+              <strong>{{ permission.name }}</strong>
               <small *ngIf="permission.description">{{ permission.description }}</small>
             </td>
-            <td>{{ permission.moduleName }}</td>
+            <td><span class="chip">{{ permission.moduleName }}</span></td>
             <td>{{ permission.menuName }}</td>
             <td>{{ permission.actionName }}</td>
-            <td>{{ (permission.updatedAtUtc || permission.createdAtUtc) | date: 'dd.MM.yyyy HH:mm' }}</td>
-            <td class="action-cell">
-              <button type="button" class="row-button" (click)="openDetail(permission.id)">
-                Duzenle
+            <td class="date-cell">{{ (permission.updatedAtUtc || permission.createdAtUtc) | date: 'dd.MM.yyyy HH:mm' }}</td>
+            <td class="action-col" (click)="$event.stopPropagation()">
+              <button type="button" class="row-btn" (click)="openDetail(permission.id)">
+                <i class="fa-solid fa-pen-to-square"></i>
+                Düzenle
               </button>
             </td>
           </tr>

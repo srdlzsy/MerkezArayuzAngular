@@ -1,146 +1,132 @@
-<section class="create-page" *ngIf="page as current">
-  <header class="hero">
-    <div class="hero-copy">
-      <p class="eyebrow">KULLANICI YONETIMI</p>
+<section class="create-page" *ngIf="page">
+  <header class="command-header">
+    <div class="title-block">
+      <span class="section-kicker">Kullanıcı İşlemleri · Yeni Kayıt</span>
       <h2>{{ pageHeading() }}</h2>
-      <p class="subtitle">
-        Bilgileri doldur, gerekli rol veya yetki bagini sec, kaydi tamamla.
+      <p class="subtitle" *ngIf="mode === 'users'">
+        Kullanıcı bilgilerini, şubesini ve rollerini tek adımda tanımlayın.
+      </p>
+      <p class="subtitle" *ngIf="mode === 'roles'">
+        Rol adını ve açıklamasını oluşturun; sonrasında rol detayından yetki ağacını atayın.
+      </p>
+      <p class="subtitle" *ngIf="mode === 'permissions'">
+        Yetki kodunu modül · menü · aksiyon yapısına uygun tanımlayın.
       </p>
     </div>
 
-    <div class="hero-actions">
-      <button type="button" class="ghost-button" (click)="goBack()">Listeye Don</button>
+    <div class="header-actions">
+      <button type="button" class="action-btn action-ghost" (click)="goBack()">
+        <i class="fa-solid fa-arrow-left"></i>
+        Listeye Dön
+      </button>
     </div>
   </header>
-
-  <section class="info-grid">
-    <article class="info-card accent-card">
-      <h3>Islem</h3>
-      <p>{{ pageHeading() }}</p>
-    </article>
-    <article class="info-card">
-      <h3>Destek Verisi</h3>
-      <p *ngIf="mode === 'users'">Rol ve depo listesi</p>
-      <p *ngIf="mode === 'roles'">Rol bilgileri</p>
-      <p *ngIf="mode === 'permissions'">Mevcut yetkiler</p>
-    </article>
-    <article class="info-card">
-      <h3>Baglam</h3>
-      <p>{{ current.title }}</p>
-    </article>
-  </section>
 
   <form
     class="form-card"
     [formGroup]="mode === 'users' ? userForm : mode === 'roles' ? roleForm : permissionForm"
     (ngSubmit)="submit()"
+    novalidate
   >
-    <div class="form-head">
-      <div>
-        <h3>{{ pageHeading() }}</h3>
-        <p *ngIf="mode === 'users'">
-          Yeni kullanicinin temel bilgilerini gir, gerekiyorsa rollerini sec ve tek seferde kaydet.
-        </p>
-        <p *ngIf="mode === 'roles'">
-          Rol adini ve aciklamasini belirle. Yetki atamalarini rol detayindan yonetebilirsin.
-        </p>
-        <p *ngIf="mode === 'permissions'">
-          Yetki kodunu menu agacina uygun gir, kullanicilarin gorecegi adi ve aciklamayi tamamla.
-        </p>
-      </div>
+    <div class="feedback feedback-error" *ngIf="dependencyError()" role="alert">{{ dependencyError() }}</div>
+    <div class="feedback feedback-error" *ngIf="submitError()" role="alert">{{ submitError() }}</div>
 
-      <div class="form-actions">
-        <button type="button" class="secondary-button" (click)="goBack()">Vazgec</button>
-        <button type="submit" class="primary-button" [disabled]="submitting()">
-          {{ submitting() ? 'Kaydediliyor...' : 'Kaydet' }}
-        </button>
-      </div>
+    <div class="feedback feedback-success" *ngIf="submitSuccess()" role="status">
+      <span>{{ submitSuccess() }}</span>
+      <button
+        type="button"
+        class="action-btn action-primary btn-sm"
+        *ngIf="createdEntityId()"
+        (click)="openCreatedDetail()"
+      >
+        {{ getCreatedDetailLabel() }}
+        <i class="fa-solid fa-arrow-right"></i>
+      </button>
     </div>
 
-    <div class="feedback feedback-error" *ngIf="dependencyError()">{{ dependencyError() }}</div>
-    <div class="feedback feedback-error" *ngIf="submitError()">{{ submitError() }}</div>
-    <div class="feedback feedback-success" *ngIf="submitSuccess()">{{ submitSuccess() }}</div>
-
+    <!-- KULLANICI OLUŞTURMA -->
     <ng-container *ngIf="mode === 'users'">
-      <div class="loader-state" *ngIf="loadingDependencies()">Rol listesi yukleniyor...</div>
+      <div class="loader-inline" *ngIf="loadingDependencies()">
+        <i class="fa-solid fa-spinner fa-spin"></i>
+        Roller ve şube listesi yükleniyor...
+      </div>
 
-      <div class="form-grid" [formGroup]="userForm">
-        <label class="field">
-          <span>Kullanici Adi</span>
-          <input type="text" formControlName="username" placeholder="ahmet.yilmaz" />
-          <small
-            class="field-error"
-            *ngIf="
-              userControls.username.invalid &&
-              (userControls.username.dirty || userControls.username.touched)
-            "
-          >
-            Kullanici adi zorunludur.
-          </small>
-        </label>
+      <section class="form-section" [formGroup]="userForm">
+        <h3 class="section-title">1. Hesap ve Kimlik Bilgileri</h3>
 
-        <label class="field">
-          <span>E-Posta</span>
-          <input type="email" formControlName="email" placeholder="ahmet.yilmaz@furpa.local" />
-          <small
-            class="field-error"
-            *ngIf="
-              userControls.email.invalid &&
-              (userControls.email.dirty || userControls.email.touched)
-            "
-          >
-            Gecerli e-posta zorunludur.
-          </small>
-        </label>
+        <div class="form-grid">
+          <label class="field">
+            <span>Kullanıcı Adı *</span>
+            <input type="text" formControlName="username" placeholder="Örn. ahmet.yilmaz" autocomplete="off" />
+            <small class="field-error" *ngIf="userControls.username.invalid && (userControls.username.dirty || userControls.username.touched)">
+              Kullanıcı adı zorunludur.
+            </small>
+          </label>
 
-        <label class="field">
-          <span>Sifre</span>
-          <input type="password" formControlName="password" placeholder="Sifre" />
-          <small
-            class="field-error"
-            *ngIf="
-              userControls.password.invalid &&
-              (userControls.password.dirty || userControls.password.touched)
-            "
-          >
-            En az 6 karakterlik sifre zorunludur.
-          </small>
-        </label>
+          <label class="field">
+            <span>E-Posta *</span>
+            <input type="email" formControlName="email" placeholder="ahmet.yilmaz@furpa.local" autocomplete="off" />
+            <small class="field-error" *ngIf="userControls.email.invalid && (userControls.email.dirty || userControls.email.touched)">
+              Geçerli bir e-posta adresi girin.
+            </small>
+          </label>
 
-        <label class="field">
-          <span>Ad</span>
-          <input type="text" formControlName="firstName" placeholder="Ahmet" />
-        </label>
-
-        <label class="field">
-          <span>Soyad</span>
-          <input type="text" formControlName="lastName" placeholder="Yilmaz" />
-        </label>
-
-        <div class="warehouse-picker field-wide">
-          <div class="warehouse-picker-head">
-            <span class="warehouse-picker-label">Depo Bul ve Sec</span>
-            <span
-              class="warehouse-selected-pill"
-              *ngIf="userControls.warehouseNo.value.trim() || userControls.warehouseName.value.trim()"
-            >
-              Secili: {{ userControls.warehouseNo.value || '-' }} - {{ userControls.warehouseName.value || '-' }}
+          <label class="field">
+            <span>Şifre *</span>
+            <div class="password-wrap">
+              <input
+                [type]="showPassword() ? 'text' : 'password'"
+                formControlName="password"
+                placeholder="En az 6 karakter"
+                autocomplete="new-password"
+              />
               <button
                 type="button"
-                class="pill-clear-button"
-                aria-label="Secili depoyu temizle"
-                (click)="clearSelectedWarehouse()"
+                class="icon-toggle"
+                (click)="togglePasswordVisibility()"
+                [attr.aria-label]="showPassword() ? 'Şifreyi gizle' : 'Şifreyi göster'"
               >
-                &times;
+                <i class="fa-solid" [class.fa-eye]="!showPassword()" [class.fa-eye-slash]="showPassword()"></i>
               </button>
-            </span>
-          </div>
+            </div>
+            <small class="field-error" *ngIf="userControls.password.invalid && (userControls.password.dirty || userControls.password.touched)">
+              En az 6 karakterlik şifre zorunludur.
+            </small>
+          </label>
 
+          <label class="field">
+            <span>Ad *</span>
+            <input type="text" formControlName="firstName" placeholder="Ahmet" />
+            <small class="field-error" *ngIf="userControls.firstName.invalid && (userControls.firstName.dirty || userControls.firstName.touched)">
+              Ad zorunludur.
+            </small>
+          </label>
+
+          <label class="field">
+            <span>Soyad *</span>
+            <input type="text" formControlName="lastName" placeholder="Yılmaz" />
+            <small class="field-error" *ngIf="userControls.lastName.invalid && (userControls.lastName.dirty || userControls.lastName.touched)">
+              Soyad zorunludur.
+            </small>
+          </label>
+        </div>
+      </section>
+
+      <section class="form-section" [formGroup]="userForm">
+        <div class="section-head">
+          <h3 class="section-title">2. Şube / Depo Ataması</h3>
+          <span class="selected-pill" *ngIf="userControls.warehouseNo.value.trim() || userControls.warehouseName.value.trim()">
+            Seçili: {{ userControls.warehouseNo.value || '-' }} - {{ userControls.warehouseName.value || '-' }}
+            <button type="button" class="pill-clear" aria-label="Seçili depoyu temizle" (click)="clearSelectedWarehouse()">×</button>
+          </span>
+        </div>
+
+        <div class="warehouse-picker">
           <div class="warehouse-search-row">
             <input
               type="search"
               [value]="warehouseQuery()"
-              placeholder="Depo no veya adi yazin (orn. 110, Kestel, Merkez)..."
+              placeholder="Şube no veya adı yazın (örn. 116, Özlüce, Merkez)..."
               (input)="onWarehouseQueryInput($event)"
               (focus)="availableWarehouses().length ? warehouseListOpen.set(true) : null"
               (keydown.escape)="closeWarehouseList()"
@@ -148,18 +134,14 @@
             />
             <button
               type="button"
-              class="warehouse-action-btn"
+              class="action-btn action-primary"
               [disabled]="warehouseLoading()"
               (click)="searchWarehouses()"
             >
-              {{ warehouseLoading() ? 'Araniyor...' : 'Depo Ara' }}
+              {{ warehouseLoading() ? 'Aranıyor...' : 'Depo Ara' }}
             </button>
-            <button
-              type="button"
-              class="warehouse-action-btn warehouse-action-ghost"
-              (click)="toggleWarehouseList()"
-            >
-              {{ warehouseListOpen() ? 'Listeyi Kapat' : 'Depolar (' + availableWarehouses().length + ')' }}
+            <button type="button" class="action-btn action-ghost" (click)="toggleWarehouseList()">
+              {{ warehouseListOpen() ? 'Listeyi Kapat' : 'Şubeler (' + availableWarehouses().length + ')' }}
             </button>
           </div>
 
@@ -167,10 +149,8 @@
 
           <div class="warehouse-results" *ngIf="warehouseListOpen()">
             <div class="warehouse-results-head">
-              <span>{{ filteredWarehouses().length }} depo listeleniyor</span>
-              <button type="button" class="warehouse-close-btn" (click)="closeWarehouseList()">
-                Kapat &times;
-              </button>
+              <span>{{ filteredWarehouses().length }} şube listeleniyor</span>
+              <button type="button" class="mini-btn" (click)="closeWarehouseList()">Kapat ×</button>
             </div>
 
             <div class="warehouse-results-grid" *ngIf="filteredWarehouses().length; else emptyWarehouses">
@@ -187,143 +167,179 @@
             </div>
 
             <ng-template #emptyWarehouses>
-              <p class="warehouse-empty">
-                {{ warehouseLoading() ? 'Depolar yukleniyor...' : 'Eslesen depo bulunamadi.' }}
+              <p class="muted-note">
+                {{ warehouseLoading() ? 'Şubeler yükleniyor...' : 'Eşleşen şube bulunamadı.' }}
               </p>
             </ng-template>
           </div>
         </div>
 
-        <label class="field">
-          <span>Depo No</span>
-          <input type="text" formControlName="warehouseNo" placeholder="110" />
-          <small
-            class="field-error"
-            *ngIf="
-              userControls.warehouseNo.invalid &&
-              (userControls.warehouseNo.dirty || userControls.warehouseNo.touched)
-            "
-          >
-            Depo no zorunludur.
-          </small>
-        </label>
-
-        <label class="field field-span-2">
-          <span>Depo Ismi</span>
-          <input type="text" formControlName="warehouseName" placeholder="KESTEL 1" />
-          <small
-            class="field-error"
-            *ngIf="
-              userControls.warehouseName.invalid &&
-              (userControls.warehouseName.dirty || userControls.warehouseName.touched)
-            "
-          >
-            Depo ismi zorunludur.
-          </small>
-        </label>
-
-        <label class="field field-wide">
-          <span>Roller</span>
-          <select
-            multiple
-            class="role-select"
-            [disabled]="loadingDependencies() || availableRoles().length === 0"
-            (change)="onRoleSelectionChange($event)"
-          >
-            <option
-              *ngFor="let role of availableRoles()"
-              [selected]="isRoleSelected(role.id)"
-              [value]="role.id"
-            >
-              {{ role.name }}
-            </option>
-          </select>
-          <small *ngIf="!loadingDependencies() && availableRoles().length > 0">
-            Secili rol sayisi: {{ selectedRoleCount() }}
-          </small>
-        </label>
-      </div>
-    </ng-container>
-
-    <ng-container *ngIf="mode === 'roles'">
-      <div class="form-grid compact-grid" [formGroup]="roleForm">
-        <label class="field">
-          <span>Rol Adi</span>
-          <input type="text" formControlName="name" placeholder="Magaza Yoneticisi" />
-          <small
-            class="field-error"
-            *ngIf="
-              roleControls.name.invalid && (roleControls.name.dirty || roleControls.name.touched)
-            "
-          >
-            Rol adi zorunludur.
-          </small>
-        </label>
-
-        <label class="field field-wide">
-          <span>Aciklama</span>
-          <textarea formControlName="description" maxlength="50" rows="4" placeholder="Rol aciklamasi"></textarea>
-        </label>
-
-        <label class="field checkbox-field">
-          <span>Durum</span>
-          <label class="checkbox-row">
-            <input type="checkbox" formControlName="isActive" />
-            <span>Rol aktif</span>
+        <div class="form-grid">
+          <label class="field">
+            <span>Depo No *</span>
+            <input type="text" formControlName="warehouseNo" placeholder="116" />
+            <small class="field-error" *ngIf="userControls.warehouseNo.invalid && (userControls.warehouseNo.dirty || userControls.warehouseNo.touched)">
+              Depo no zorunludur.
+            </small>
           </label>
-        </label>
-      </div>
-    </ng-container>
 
-    <ng-container *ngIf="mode === 'permissions'">
-      <div class="form-grid compact-grid" [formGroup]="permissionForm">
-        <label class="field">
-          <span>Yetki Kodu</span>
-          <input
-            type="text"
-            formControlName="code"
-            placeholder="siparis-islemleri.verilen-depo-siparisleri.list"
-          />
-          <small
-            class="field-error"
-            *ngIf="
-              permissionControls.code.invalid &&
-              (permissionControls.code.dirty || permissionControls.code.touched)
-            "
+          <label class="field field-span-2">
+            <span>Depo İsmi *</span>
+            <input type="text" formControlName="warehouseName" placeholder="ÖZLÜCE PREMİUM" />
+            <small class="field-error" *ngIf="userControls.warehouseName.invalid && (userControls.warehouseName.dirty || userControls.warehouseName.touched)">
+              Depo ismi zorunludur.
+            </small>
+          </label>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div class="section-head">
+          <div>
+            <h3 class="section-title">3. Rol Ataması (Tek Tıkla Seçim)</h3>
+            <p class="muted-note">Ctrl basmanıza gerek yok — rollere tıklayarak ekleyip çıkarabilirsiniz.</p>
+          </div>
+          <div class="section-tools">
+            <span class="selected-pill">{{ selectedRoleCount() }} rol seçili</span>
+            <button
+              type="button"
+              class="mini-btn"
+              *ngIf="selectedRoleCount() > 0"
+              (click)="clearSelectedRoles()"
+            >
+              Temizle
+            </button>
+            <input
+              type="search"
+              class="inline-filter"
+              [value]="roleQuery()"
+              (input)="setRoleQuery($event)"
+              placeholder="Rol ara..."
+              *ngIf="availableRoles().length > 6"
+            />
+          </div>
+        </div>
+
+        <div class="role-card-grid" *ngIf="filteredRoles().length > 0; else emptyRoles">
+          <button
+            type="button"
+            class="role-toggle-card"
+            *ngFor="let role of filteredRoles(); trackBy: trackByRole"
+            [class.is-selected]="isRoleSelected(role.id)"
+            [class.is-passive]="!role.isActive"
+            (click)="toggleRole(role.id)"
           >
-            Yetki kodu zorunludur.
-          </small>
-        </label>
+            <span class="role-check">
+              <i class="fa-solid" [class.fa-check]="isRoleSelected(role.id)"></i>
+            </span>
+            <div class="role-copy">
+              <strong>{{ role.name }}</strong>
+              <small>{{ role.description || (role.permissions.length + ' yetki') }}</small>
+            </div>
+            <span class="passive-tag" *ngIf="!role.isActive">Pasif</span>
+          </button>
+        </div>
 
-        <label class="field">
-          <span>Yetki Adi</span>
-          <input type="text" formControlName="name" placeholder="Verilen depo siparislerini listele" />
-          <small
-            class="field-error"
-            *ngIf="
-              permissionControls.name.invalid &&
-              (permissionControls.name.dirty || permissionControls.name.touched)
-            "
-          >
-            Yetki adi zorunludur.
-          </small>
-        </label>
-
-        <label class="field field-wide">
-          <span>Aciklama</span>
-          <textarea
-            formControlName="description" maxlength="50"
-            rows="4"
-            placeholder="SiparisIslemleri > VerilenDepoSiparisleri > Listele yetkisi."
-          ></textarea>
-        </label>
-      </div>
-
-      <section class="helper-card">
-        <h4>Mevcut Yetki Sayisi</h4>
-        <p>{{ permissions().length }}</p>
-        <small>Benzer bir kayit acmadan once mevcut yetki kodlarini kontrol edebilirsin.</small>
+        <ng-template #emptyRoles>
+          <p class="muted-note">
+            {{ loadingDependencies() ? 'Roller yükleniyor...' : 'Eşleşen rol bulunamadı.' }}
+          </p>
+        </ng-template>
       </section>
     </ng-container>
+
+    <!-- ROL OLUŞTURMA -->
+    <ng-container *ngIf="mode === 'roles'">
+      <section class="form-section" [formGroup]="roleForm">
+        <div class="form-grid two-col">
+          <label class="field">
+            <span>Rol Adı *</span>
+            <input type="text" formControlName="name" maxlength="100" placeholder="Örn. Mağaza Yöneticisi" />
+            <small class="field-error" *ngIf="roleControls.name.invalid && (roleControls.name.dirty || roleControls.name.touched)">
+              Rol adı zorunludur.
+            </small>
+          </label>
+
+          <div class="field">
+            <span>Durum</span>
+            <label class="switch-card">
+              <input type="checkbox" formControlName="isActive" />
+              <span>{{ roleControls.isActive.value ? 'Rol aktif (kullanıcılara atanabilir)' : 'Rol pasif' }}</span>
+            </label>
+          </div>
+
+          <label class="field field-wide">
+            <span class="label-with-counter">
+              <span>Açıklama</span>
+              <small>{{ roleControls.description.value.length }} / 250</small>
+            </span>
+            <textarea
+              formControlName="description"
+              maxlength="250"
+              rows="3"
+              placeholder="Bu rolün kapsamını ve hangi pozisyonlar için kullanıldığını kısaca yazın..."
+            ></textarea>
+          </label>
+        </div>
+      </section>
+    </ng-container>
+
+    <!-- YETKİ OLUŞTURMA -->
+    <ng-container *ngIf="mode === 'permissions'">
+      <section class="form-section" [formGroup]="permissionForm">
+        <div class="form-grid two-col">
+          <label class="field">
+            <span>Yetki Kodu *</span>
+            <input
+              type="text"
+              formControlName="code"
+              maxlength="100"
+              placeholder="siparis-islemleri.verilen-depo-siparisleri.list"
+            />
+            <small class="field-error" *ngIf="permissionControls.code.invalid && (permissionControls.code.dirty || permissionControls.code.touched)">
+              Yetki kodu zorunludur.
+            </small>
+          </label>
+
+          <label class="field">
+            <span>Yetki Adı *</span>
+            <input
+              type="text"
+              formControlName="name"
+              maxlength="100"
+              placeholder="Verilen depo siparişlerini listele"
+            />
+            <small class="field-error" *ngIf="permissionControls.name.invalid && (permissionControls.name.dirty || permissionControls.name.touched)">
+              Yetki adı zorunludur.
+            </small>
+          </label>
+
+          <label class="field field-wide">
+            <span class="label-with-counter">
+              <span>Açıklama</span>
+              <small>{{ permissionControls.description.value.length }} / 250</small>
+            </span>
+            <textarea
+              formControlName="description"
+              maxlength="250"
+              rows="3"
+              placeholder="Sipariş İşlemleri > Verilen Depo Siparişleri > Listele yetkisi"
+            ></textarea>
+          </label>
+        </div>
+
+        <p class="muted-note">
+          Sistemde şu an kayıtlı <strong>{{ permissions().length }}</strong> yetki bulunuyor.
+        </p>
+      </section>
+    </ng-container>
+
+    <footer class="form-footer">
+      <button type="button" class="action-btn action-ghost" (click)="goBack()">Vazgeç</button>
+      <button type="submit" class="action-btn action-primary" [disabled]="submitting()">
+        <i class="fa-solid" [class.fa-spinner]="submitting()" [class.fa-spin]="submitting()" [class.fa-check]="!submitting()"></i>
+        {{ submitting() ? 'Kaydediliyor...' : 'Kaydet' }}
+      </button>
+    </footer>
   </form>
 </section>

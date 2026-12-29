@@ -960,10 +960,13 @@
                           <span class="mix-seg mix-futures" [style.width.%]="mix.futuresPercent"></span>
                           </div>
                           <div class="mix-numbers">
-                            <span title="Nakit">N: {{ branch.cashTotal | number: '1.0-0' }}</span>
-                            <span title="Kredi Kartı">KK: {{ branch.creditTotal | number: '1.0-0' }}</span>
+                            <span>Nakit: {{ branch.cashTotal | number: '1.0-0' }}</span>
+                            <span>Kredi Kartı: {{ branch.creditTotal | number: '1.0-0' }}</span>
                             @if (branch.giftCardTotal > 0) {
-                              <span title="Yemek Çeki">Çek: {{ branch.giftCardTotal | number: '1.0-0' }}</span>
+                              <span>Yemek Çeki: {{ branch.giftCardTotal | number: '1.0-0' }}</span>
+                            }
+                            @if (branch.futuresSalesTotal > 0) {
+                              <span>Vadeli / Online: {{ branch.futuresSalesTotal | number: '1.0-0' }}</span>
                             }
                           </div>
                         </div>
