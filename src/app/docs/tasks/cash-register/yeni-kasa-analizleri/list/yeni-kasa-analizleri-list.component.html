@@ -1,510 +1,956 @@
-<section class="task-page" *ngIf="page as current">
-  <article class="analysis-workspace">
-    <header class="analysis-header">
-      <div class="title-block">
-        <span class="section-kicker">Kasa İşlemleri</span>
-        <h2>{{ current.title }}</h2>
-      </div>
-
-      <form class="filters-grid" [formGroup]="filterForm" (ngSubmit)="loadRows()">
-        <label class="field">
-          <span>Başlangıç</span>
-          <input type="date" formControlName="startDate" />
-        </label>
-
-        <label class="field">
-          <span>Bitiş</span>
-          <input type="date" formControlName="endDate" />
-        </label>
-
-        <label class="field" *ngIf="canUseWarehouseScope(); else lockedWarehouseScope">
-          <span>Depo</span>
-          <input type="number" formControlName="warehouseNo" min="1" inputmode="numeric" />
-        </label>
-
-        <ng-template #lockedWarehouseScope>
-          <div class="field locked-scope">
-            <span>Depo</span>
-            <strong>{{ scopeLabel() }}</strong>
+@if (page; as current) {
+  <section class="task-page pos-page">
+    <div class="pos-workspace">
+      <!-- Üst Komuta Şeridi -->
+      <header class="command-header">
+        <div class="command-top-row">
+          <div class="title-block">
+            <div class="title-line">
+              <span class="section-kicker">Kasa İşlemleri · POS Denetim Merkezi</span>
+              @if (lastLoadedAt()) {
+                <span class="live-stamp" [class.is-auto]="autoRefreshEnabled()">
+                  <span class="live-dot" aria-hidden="true"></span>
+                  Güncellendi {{ lastLoadedAt() }}
+                </span>
+              }
+            </div>
+            <h2>{{ current.title }}</h2>
+            <p class="subtitle-text">
+              {{ activeTabDefinition().label }} · {{ scopeLabel() }} ·
+              {{ applied()?.startDate | date: 'dd.MM.yyyy' }} – {{ applied()?.endDate | date: 'dd.MM.yyyy' }}
+            </p>
           </div>
-        </ng-template>
 
-        <label class="field">
-          <span>Kasa</span>
-          <input type="text" formControlName="cashRegisterNo" autocomplete="off" />
-        </label>
+          <div class="header-actions">
+            <button
+              type="button"
+              class="task-action task-action-ghost"
+              [class.is-active]="advancedFiltersOpen() || activeAdvancedCount() > 0"
+              (click)="toggleAdvancedFilters()"
+            >
+              <i class="fa-solid fa-sliders"></i>
+              Detaylı Filtre
+              @if (activeAdvancedCount() > 0) {
+                <span class="pill-badge">{{ activeAdvancedCount() }}</span>
+              }
+            </button>
 
-        <label class="field">
-          <span>Kasiyer</span>
-          <input type="text" formControlName="cashierCode" autocomplete="off" />
-        </label>
+            <button
+              type="button"
+              class="task-action task-action-ghost"
+              [class.is-active]="autoRefreshEnabled()"
+              (click)="toggleAutoRefresh()"
+              title="60 saniyede bir otomatik yenile"
+            >
+              <i class="fa-solid fa-rotate" [class.fa-spin]="autoRefreshEnabled() && isLoading()"></i>
+              {{ autoRefreshEnabled() ? 'Oto: Açık' : 'Oto Yenile' }}
+            </button>
 
-        <label class="field">
-          <span>Fiş no / UUID</span>
-          <input type="text" formControlName="receiptNumber" maxlength="80" placeholder="Tam numara" autocomplete="off" />
-        </label>
+            <button type="button" class="task-action task-action-secondary" (click)="clearFilters()">
+              Temizle
+            </button>
 
-        <label class="field" *ngIf="canReport()">
-          <span>Kampanya no</span>
-          <input type="number" min="1" inputmode="numeric" formControlName="promotionId" placeholder="Tümü" />
-        </label>
-        <label class="field" *ngIf="showReceiptAction()">
-          <span>Limit</span>
-          <input type="number" formControlName="take" min="1" max="2000" inputmode="numeric" />
-        </label>
-
-        <label class="toggle-field" *ngIf="activeTab() === 'fis-mutabakat'">
-          <input type="checkbox" formControlName="onlyProblematic" />
-          <span>Sadece problemli</span>
-        </label>
-
-        <div class="filter-actions">
-          <button type="button" class="task-action task-action-secondary" (click)="clearFilters()">
-            Temizle
-          </button>
-          <button type="submit" class="task-action task-action-primary" [disabled]="isLoading()">
-            {{ isLoading() ? 'Yükleniyor...' : 'Listele' }}
-          </button>
+            <button
+              type="button"
+              class="task-action task-action-primary"
+              [disabled]="isLoading()"
+              (click)="loadRows()"
+            >
+              <i class="fa-solid fa-arrows-rotate"></i>
+              {{ isLoading() ? 'Yükleniyor...' : 'Yenile' }}
+            </button>
+          </div>
         </div>
-      </form>
-    </header>
 
-    <nav class="analysis-tabs" aria-label="Yeni kasa analiz sekmeleri">
-      <button
-        type="button"
-        class="analysis-tab"
-        *ngFor="let tab of visibleTabs()"
-        [class.is-active]="activeTab() === tab.id"
-        [attr.aria-pressed]="activeTab() === tab.id"
-        [class.has-issues]="tab.id === 'anomaliler' && getTabCount(tab.id) > 0"
-        (click)="selectTab(tab.id)"
-      >
-        <span class="tab-label-group">
-          <i class="fa-solid"
-            [class.fa-tags]="tab.id === 'promosyon-analizi'"
-            [class.fa-heart-pulse]="tab.id === 'saglik-ozeti'"
-            [class.fa-sack-dollar]="tab.id === 'ciro-ozeti'"
-            [class.fa-cash-register]="tab.id === 'kasa-ozeti'"
-            [class.fa-receipt]="tab.id === 'fis-mutabakat'"
-            [class.fa-triangle-exclamation]="tab.id === 'anomaliler'"
-            [class.fa-credit-card]="tab.id === 'odeme-tipleri'"
-          ></i>
-          {{ tab.label }}
-        </span>
-        <strong class="tab-count-badge" *ngIf="activeTab() === tab.id && lastLoadedAt()">{{ getTabCount(tab.id) }}</strong>
-      </button>
-    </nav>
+        <!-- Hızlı Tarih & Şube Şeridi -->
+        <form class="filter-bar" [formGroup]="filterForm" (ngSubmit)="loadRows()">
+          <div class="preset-group" role="group" aria-label="Hızlı tarih seçimi">
+            @for (preset of datePresetOptions; track preset.key) {
+              <button
+                type="button"
+                class="preset-pill"
+                [class.is-active]="activeDatePreset() === preset.key"
+                (click)="selectDatePreset(preset.key)"
+              >
+                {{ preset.label }}
+              </button>
+            }
+          </div>
 
-    <section class="kpi-dashboard-grid" *ngIf="sortedActiveRows().length" aria-label="Rapor özeti">
-      @if (activeTab() === 'promosyon-analizi') {
-        <article class="kpi-card kpi-card-sales"><span class="kpi-title">Kampanyalı fiş</span><strong class="kpi-main-val">{{ sumColumn('receiptCount') }}</strong></article>
-        <article class="kpi-card kpi-card-sales"><span class="kpi-title">Brüt sepet</span><strong class="kpi-main-val">{{ sumColumn('gross') | number:'1.2-2' }} TL</strong></article>
-        <article class="kpi-card kpi-card-difference"><span class="kpi-title">Kampanya indirimi</span><strong class="kpi-main-val">{{ sumColumn('discount') | number:'1.2-2' }} TL</strong></article>
-        <article class="kpi-card kpi-card-collection"><span class="kpi-title">İndirim sonrası</span><strong class="kpi-main-val">{{ sumColumn('net') | number:'1.2-2' }} TL</strong></article>
-      } @else if (activeTab() === 'odeme-tipleri') {
-        <article class="kpi-card kpi-card-sales">
-          <span class="kpi-title">Ödeme satırı</span>
-          <strong class="kpi-main-val">{{ paymentLines() }}</strong>
-        </article>
-        <article class="kpi-card kpi-card-collection">
-          <span class="kpi-title">Tahsilat</span>
-          <strong class="kpi-main-val">{{ totalPayment() | number:'1.2-2' }} <small>TL</small></strong>
-        </article>
-        <article class="kpi-card kpi-card-difference">
-          <span class="kpi-title">Tahsilat dışı</span>
-          <strong class="kpi-main-val">{{ excludedAmount() | number:'1.2-2' }} <small>TL</small></strong>
-        </article>
-        <article class="kpi-card kpi-card-risk">
-          <span class="kpi-title">Eşleşmeyen yöntem</span>
-          <strong class="kpi-main-val">{{ problemCount() }}</strong>
-        </article>
-      } @else if (activeTab() === 'anomaliler') {
-        <article class="kpi-card kpi-card-sales">
-          <span class="kpi-title">Bulgu sayısı</span>
-          <strong class="kpi-main-val">{{ sortedActiveRows().length }}</strong>
-          <div class="kpi-footer">Bir fişte birden fazla bulgu olabilir.</div>
-        </article>
-        @for (level of severityCounts(); track level.name) {
-          <article class="kpi-card kpi-card-risk">
-            <span class="kpi-title">{{ level.name }} öncelik</span>
-            <strong class="kpi-main-val">{{ level.count }}</strong>
-          </article>
-        }
-      } @else {
-        <article class="kpi-card kpi-card-sales">
-          <span class="kpi-title">Satış</span>
-          <strong class="kpi-main-val">{{ totalSale() | number:'1.2-2' }} <small>TL</small></strong>
-          <div class="kpi-footer">{{ sortedActiveRows().length }} rapor satırı</div>
-        </article>
-        <article class="kpi-card kpi-card-collection">
-          <span class="kpi-title">Tahsilat</span>
-          <strong class="kpi-main-val">{{ totalPayment() | number:'1.2-2' }} <small>TL</small></strong>
-        </article>
-        <article class="kpi-card kpi-card-difference">
-          <span class="kpi-title">{{ activeTab() === 'saglik-ozeti' ? 'Mutlak fark toplamı' : 'Net fark' }}</span>
-          <strong class="kpi-main-val">{{ totalDifference() | number:'1.2-2' }} <small>TL</small></strong>
-          <div class="kpi-footer">{{ activeTab() === 'saglik-ozeti' ? 'Fiş farkları ayrı ayrı toplanır.' : 'Satış − tahsilat' }}</div>
-        </article>
-        <article class="kpi-card kpi-card-risk">
-          <span class="kpi-title">{{ activeTab() === 'fis-mutabakat' ? 'Kontrol edilecek fiş' : 'Kontrol edilecek satır' }}</span>
-          <strong class="kpi-main-val">{{ problemCount() }}</strong>
-        </article>
-      }
-    </section>
+          <div class="filter-inputs">
+            <label class="inline-field">
+              <span>Başlangıç</span>
+              <input type="date" formControlName="startDate" />
+            </label>
 
-    @if (lastLoadedAt() && activeTab() === 'odeme-tipleri') {
-      <div class="table-context">Karma ödemeli fişler her ilgili yöntemde bir kez sayılır. Tahsilat dışı satırlar toplam ödemeye eklenmez.</div>
-    }
-    @if (showReceiptAction() && activeRows().length === applied()?.take) {
-      <div class="table-context">Liste sınırına ulaşıldı. Özet yalnız getirilen {{ activeRows().length }} satırı kapsar. Belirli bir fiş için tam numarasını veya UUID değerini girin.</div>
-    }
+            <label class="inline-field">
+              <span>Bitiş</span>
+              <input type="date" formControlName="endDate" />
+            </label>
 
-    <!-- Risk Çubuğu (Sağlık Özeti Sekmesinde) -->
-    <section class="risk-strip" *ngIf="activeTab() === 'saglik-ozeti' && sortedActiveRows().length" aria-label="Risk özeti">
-      <article class="risk-card risk-card-critical">
-        <i class="fa-solid fa-radiation"></i>
-        <div>
-          <span>Kritik Kasa</span>
-          <strong>{{ criticalCount() }}</strong>
-        </div>
-      </article>
-      <article class="risk-card risk-card-warning">
-        <i class="fa-solid fa-triangle-exclamation"></i>
-        <div>
-          <span>Uyarı Durumu</span>
-          <strong>{{ warningCount() }}</strong>
-        </div>
-      </article>
-      <article class="risk-card risk-card-healthy">
-        <i class="fa-solid fa-circle-check"></i>
-        <div>
-          <span>Sağlıklı Kasa</span>
-          <strong>{{ healthyCount() }}</strong>
-        </div>
-      </article>
-      <article class="risk-card">
-        <i class="fa-solid fa-file-invoice"></i>
-        <div>
-          <span>Problemli Fiş Toplamı</span>
-          <strong>{{ problemReceiptCount() }}</strong>
-        </div>
-      </article>
-    </section>
+            @if (canUseWarehouseScope()) {
+              <label class="inline-field inline-field-wide">
+                <span>Şube</span>
+                <select
+                  [value]="filterForm.controls.warehouseNo.value ?? ''"
+                  (change)="onWarehouseDropdownChange($any($event.target).value)"
+                >
+                  <option value="">Tüm Şubeler</option>
+                  @for (branch of branchSelectOptions(); track branch.branchNo) {
+                    <option [value]="branch.branchNo">{{ branch.label }}</option>
+                  }
+                </select>
+              </label>
+            } @else {
+              <div class="warehouse-chip">
+                <span>Aktif Şube</span>
+                <strong>{{ scopeLabel() }}</strong>
+              </div>
+            }
 
-    <!-- Dashboard Sıralama ve Hızlı Filtre Barı -->
-    <div class="dashboard-controls-bar" *ngIf="activeTab() !== 'odeme-tipleri' && activeTab() !== 'promosyon-analizi'">
-      <div class="sort-toolbar">
-        <span class="sort-label"><i class="fa-solid fa-arrow-down-wide-short"></i> Sırala:</span>
-        <button
-          type="button"
-          class="sort-chip"
-          [class.is-active]="sortField() === 'difference'"
-          (click)="toggleSort('difference')"
-        >
-          Fark / Uyuşmazlık
-          <i class="fa-solid" [class.fa-arrow-down]="sortField() === 'difference' && sortDirection() === 'desc'" [class.fa-arrow-up]="sortField() === 'difference' && sortDirection() === 'asc'"></i>
-        </button>
-        <button
-          type="button"
-          class="sort-chip"
-          [class.is-active]="sortField() === 'sale'"
-          (click)="toggleSort('sale')"
-        >
-          Satış
-          <i class="fa-solid" [class.fa-arrow-down]="sortField() === 'sale' && sortDirection() === 'desc'" [class.fa-arrow-up]="sortField() === 'sale' && sortDirection() === 'asc'"></i>
-        </button>
-        <button
-          type="button"
-          class="sort-chip"
-          [class.is-active]="sortField() === 'payment'"
-          (click)="toggleSort('payment')"
-        >
-          Ödeme
-          <i class="fa-solid" [class.fa-arrow-down]="sortField() === 'payment' && sortDirection() === 'desc'" [class.fa-arrow-up]="sortField() === 'payment' && sortDirection() === 'asc'"></i>
-        </button>
-        <button
-          type="button"
-          class="sort-chip"
-          [class.is-active]="sortField() === 'problems'"
-          (click)="toggleSort('problems')"
-        >
-          Problem Sayısı
-          <i class="fa-solid" [class.fa-arrow-down]="sortField() === 'problems' && sortDirection() === 'desc'" [class.fa-arrow-up]="sortField() === 'problems' && sortDirection() === 'asc'"></i>
-        </button>
-        <button
-          type="button"
-          class="sort-chip"
-          [class.is-active]="sortField() === 'date'"
-          (click)="toggleSort('date')"
-        >
-          Tarih / Saat
-          <i class="fa-solid" [class.fa-arrow-down]="sortField() === 'date' && sortDirection() === 'desc'" [class.fa-arrow-up]="sortField() === 'date' && sortDirection() === 'asc'"></i>
-        </button>
-        <button
-          type="button"
-          class="sort-chip"
-          [class.is-active]="sortField() === 'warehouse'"
-          (click)="toggleSort('warehouse')"
-        >
-          Depo / Kasa
-          <i class="fa-solid" [class.fa-arrow-down]="sortField() === 'warehouse' && sortDirection() === 'desc'" [class.fa-arrow-up]="sortField() === 'warehouse' && sortDirection() === 'asc'"></i>
-        </button>
-      </div>
+            @if (activeTab() === 'fis-mutabakat') {
+              <label class="check-pill">
+                <input type="checkbox" formControlName="onlyProblematic" (change)="loadRows()" />
+                <span>Sadece problemli</span>
+              </label>
+            }
+          </div>
 
-      <div class="filter-chips-cluster">
-        <button
-          type="button"
-          class="filter-toggle-chip"
-          [class.is-active]="filterOnlyDifference()"
-          (click)="toggleOnlyDifference()"
-        >
-          <i class="fa-solid" [class.fa-filter]="!filterOnlyDifference()" [class.fa-circle-xmark]="filterOnlyDifference()"></i>
-          Sadece Farkı Olanlar
-        </button>
-        <span class="info-pill">{{ sortedActiveRows().length }} / {{ activeRows().length }} Satır</span>
-      </div>
-    </div>
-
-    <div class="table-context">
-      <div class="context-cluster">
-        <span class="context-badge">{{ activeTabDefinition().label }}</span>
-        <span class="context-badge">{{ scopeLabel() }}</span>
-      </div>
-      <strong>{{ applied()?.startDate | date:'dd.MM.yyyy' }} - {{ applied()?.endDate | date:'dd.MM.yyyy' }}</strong>
-    </div>
-
-    <article class="state-card state-card-error" *ngIf="errorMessage() as currentError">
-      <h3>Liste yüklenemedi</h3>
-      <p>{{ currentError }}</p>
-    </article>
-
-    <article class="state-card state-card-error" *ngIf="excelExportErrorMessage() as exportError">
-      <h3>Excel aktarımı başarısız</h3>
-      <p>{{ exportError }}</p>
-    </article>
-
-    <article class="state-card" *ngIf="isLoading()">
-      <h3><i class="fa-solid fa-spinner fa-spin"></i> Analiz verileri yükleniyor...</h3>
-    </article>
-
-    <div class="table-shell" *ngIf="!isLoading() && sortedActiveRows().length">
-      <app-api-list-table
-        [rows]="sortedActiveRows()"
-        [columns]="activeColumns()"
-        [fitToWidth]="true"
-        [showRowAction]="showReceiptAction() || activeTab() === 'promosyon-analizi'"
-        [actionLabel]="activeTab() === 'promosyon-analizi' ? 'Fişleri gör' : 'Fiş Detayı'"
-        [filterPlaceholder]="getSearchPlaceholder()"
-        [showExport]="true"
-        [exportFileName]="getExportFileName()"
-        [exportSheetName]="activeTabDefinition().label"
-        [printTitle]="activeTabDefinition().label"
-        [printSubtitle]="getExportFileName()"
-        (rowAction)="openReceiptDetail($event)"
-      ></app-api-list-table>
-    </div>
-
-    <article class="state-card empty-state" *ngIf="!isLoading() && !errorMessage() && !sortedActiveRows().length">
-      <h3>Kayıt bulunamadı</h3>
-      <p *ngIf="filterOnlyDifference()">"Sadece Farkı Olanlar" filtresi aktif. Filtreyi kaldırarak tüm kayıtları görebilirsiniz.</p>
-    </article>
-
-  </article>
-</section>
-
-<section
-  class="dialog-backdrop"
-  *ngIf="receiptDialogOpen()"
-  role="presentation"
-  (document:keydown.escape)="closeReceiptDetail()"
-  (click)="closeReceiptDetail()"
->
-  <article
-    class="receipt-dialog"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="receipt-dialog-title"
-    (click)="$event.stopPropagation()"
-  >
-    @if (!selectedReceiptDetail()) {
-      <div class="state-card receipt-detail-head" [class.state-card-error]="receiptDetailError()">
-        <div aria-live="polite">
-          <h3 id="receipt-dialog-title">{{ receiptDetailLoading() ? 'Fiş detayı yükleniyor…' : 'Fiş detayı açılamadı' }}</h3>
-          <p *ngIf="receiptDetailError() as detailError">{{ detailError }}</p>
-        </div>
-        <button type="button" class="task-action task-action-secondary" (click)="closeReceiptDetail()">Kapat</button>
-      </div>
-    }
-
-    <article class="state-card state-card-error" *ngIf="excelExportErrorMessage() as exportError">
-      <h3>Excel aktarımı başarısız</h3>
-      <p>{{ exportError }}</p>
-    </article>
-
-    <section class="receipt-detail-panel" *ngIf="selectedReceiptDetail() as detail">
-      <header class="receipt-detail-head">
-        <div>
-          <span class="section-kicker">Fiş Detayı</span>
-          <h3 id="receipt-dialog-title">{{ detail.receiptNumber || detail.uuid || 'Fiş' }}</h3>
-          <p>{{ detail.warehouseName }} ({{ detail.warehouseNo }}) / Kasa {{ detail.cashRegisterNo }} / {{ detail.cashierName || detail.cashierCode || '-' }}</p>
-        </div>
-        <div class="receipt-head-actions">
-          <app-excel-export-button
-            [exporting]="receiptDetailExporting()"
-            [summary]="
-              detail.saleRows.length + detail.productLines.length + detail.payments.length + (detail.refunds?.length || 0) + 1 + ' kayıt'
-            "
-            (exportRequested)="exportReceiptDetail(detail)"
-          ></app-excel-export-button>
-          <button type="button" class="task-action task-action-secondary" (click)="closeReceiptDetail()">
-            Kapat
-          </button>
-        </div>
+          <!-- Açılır Gelişmiş Filtre Çekmecesi -->
+          @if (advancedFiltersOpen()) {
+            <div class="advanced-filters">
+              <label class="inline-field">
+                <span>Kasa No</span>
+                <input type="text" formControlName="cashRegisterNo" placeholder="Örn. 1" autocomplete="off" />
+              </label>
+              <label class="inline-field">
+                <span>Kasiyer Kodu</span>
+                <input type="text" formControlName="cashierCode" placeholder="Örn. 5077" autocomplete="off" />
+              </label>
+              <label class="inline-field inline-field-wide">
+                <span>Fiş No / UUID</span>
+                <input type="text" formControlName="receiptNumber" maxlength="80" placeholder="Tam fiş no veya UUID" autocomplete="off" />
+              </label>
+              @if (canReport()) {
+                <label class="inline-field">
+                  <span>Kampanya No</span>
+                  <input type="number" min="1" inputmode="numeric" formControlName="promotionId" placeholder="Tümü" />
+                </label>
+              }
+              @if (showReceiptAction()) {
+                <label class="inline-field">
+                  <span>Limit</span>
+                  <input type="number" formControlName="take" min="1" max="2000" inputmode="numeric" />
+                </label>
+              }
+              <button type="submit" class="task-action task-action-primary" [disabled]="isLoading()">
+                Uygula
+              </button>
+            </div>
+          }
+        </form>
       </header>
 
-      @if (detail.promotionId) {
-        <div class="table-context"><strong>Kampanya #{{ detail.promotionId }}</strong>
-          <span>Fişe uygulanan indirim {{ detail.promotionDiscount | number:'1.2-2' }} TL</span>
+      <!-- Sekme Şeridi -->
+      <section class="workspace-card">
+        <nav class="workspace-tabs" aria-label="Yeni kasa analiz sekmeleri">
+          @for (tab of visibleTabs(); track tab.id) {
+            <button
+              type="button"
+              class="workspace-tab"
+              [class.is-active]="activeTab() === tab.id"
+              [attr.aria-pressed]="activeTab() === tab.id"
+              (click)="selectTab(tab.id)"
+            >
+              <i
+                class="fa-solid"
+                [class.fa-heart-pulse]="tab.id === 'saglik-ozeti'"
+                [class.fa-sack-dollar]="tab.id === 'ciro-ozeti'"
+                [class.fa-cash-register]="tab.id === 'kasa-ozeti'"
+                [class.fa-receipt]="tab.id === 'fis-mutabakat'"
+                [class.fa-triangle-exclamation]="tab.id === 'anomaliler'"
+                [class.fa-tags]="tab.id === 'promosyon-analizi'"
+                [class.fa-credit-card]="tab.id === 'odeme-tipleri'"
+              ></i>
+              {{ tab.label }}
+              @if ((activeTab() === tab.id && lastLoadedAt()) || (dashboard() && tab.id !== 'promosyon-analizi')) {
+                <span
+                  class="tab-count"
+                  [class.tab-count-alert]="(tab.id === 'anomaliler' && getTabCount(tab.id) > 0) ||
+                    (tab.id === 'saglik-ozeti' && !!dashboard()?.criticalRegisterCount) ||
+                    (tab.id === 'odeme-tipleri' && !!dashboard()?.unknownPaymentMethodCount)"
+                >
+                  {{ getTabCount(tab.id) }}
+                </span>
+              }
+            </button>
+          }
+        </nav>
+
+        <!-- Görsel Yönetici Özeti (KPI + Donut + Ranking Barları) -->
+        @if (sortedActiveRows().length > 0 || isLoading() || (activeTab() === 'saglik-ozeti' && dashboard())) {
+          <section class="overview-block" aria-label="Analiz özeti">
+            <div class="overview-bar">
+              <div class="overview-bar-left">
+                <span class="section-kicker">{{ chartTitle().kicker }}</span>
+                <span class="overview-desc">{{ activeTabDefinition().summary }}</span>
+                @if (quickDrillFilter(); as drill) {
+                  <button type="button" class="active-filter-chip" (click)="clearQuickDrill()">
+                    Filtre: {{ drill.label }} ×
+                  </button>
+                }
+              </div>
+              <button type="button" class="overview-collapse-btn" (click)="toggleOverview()">
+                {{ overviewOpen() ? 'Özeti Gizle' : 'Özeti Aç' }}
+              </button>
+            </div>
+
+            @if (overviewOpen()) {
+              @if (isLoading() && !sortedActiveRows().length) {
+                <div class="skeleton-kpi-grid" aria-busy="true">
+                  <div class="skeleton-card"></div>
+                  <div class="skeleton-card"></div>
+                  <div class="skeleton-card"></div>
+                  <div class="skeleton-card"></div>
+                </div>
+              } @else if (sortedActiveRows().length > 0) {
+                <!-- 4 Hero KPI Kartı (Aktif Sekmeye Göre) -->
+                <div class="hero-kpi-grid">
+                  @if (activeTab() === 'promosyon-analizi') {
+                    <article class="kpi-card kpi-card-hero">
+                      <div class="kpi-head"><span>İndirim Sonrası Net</span><span class="kpi-badge kpi-badge-ok">Net</span></div>
+                      <strong class="kpi-value">{{ sumColumn('net') | number: '1.2-2' }} <small>TL</small></strong>
+                      <div class="kpi-foot"><span>Brüt sepet: <b>{{ sumColumn('gross') | number: '1.2-2' }} TL</b></span></div>
+                    </article>
+                    <article class="kpi-card">
+                      <div class="kpi-head"><span>Kampanya İndirimi</span><span class="kpi-badge kpi-badge-warn">İndirim</span></div>
+                      <strong class="kpi-value">{{ sumColumn('discount') | number: '1.2-2' }} <small>TL</small></strong>
+                      <div class="kpi-foot"><span>Kampanya satırı: <b>{{ sortedActiveRows().length }}</b></span></div>
+                    </article>
+                    <article class="kpi-card">
+                      <div class="kpi-head"><span>Kampanyalı Fiş</span></div>
+                      <strong class="kpi-value">{{ sumColumn('receiptCount') | number: '1.0-0' }} <small>Fiş</small></strong>
+                      <div class="kpi-foot"><span>Ort. sepet analizi aktif</span></div>
+                    </article>
+                    <article class="kpi-card">
+                      <div class="kpi-head"><span>İndirim Oranı</span></div>
+                      <strong class="kpi-value">
+                        {{ sumColumn('gross') > 0 ? formatPercent((sumColumn('discount') / sumColumn('gross')) * 100) : '%0,0' }}
+                      </strong>
+                      <div class="kpi-foot"><span>Brüt sepet üzerinden</span></div>
+                    </article>
+                  } @else if (activeTab() === 'odeme-tipleri') {
+                    <article class="kpi-card kpi-card-hero">
+                      <div class="kpi-head"><span>Toplam Tahsilat</span><span class="kpi-badge kpi-badge-ok">Dahil</span></div>
+                      <strong class="kpi-value">{{ totalPayment() | number: '1.2-2' }} <small>TL</small></strong>
+                      <div class="kpi-foot"><span>Ödeme satırı: <b>{{ paymentLines() | number: '1.0-0' }}</b></span></div>
+                    </article>
+                    <article class="kpi-card">
+                      <div class="kpi-head"><span>Tahsilat Dışı</span></div>
+                      <strong class="kpi-value">{{ excludedAmount() | number: '1.2-2' }} <small>TL</small></strong>
+                      <div class="kpi-foot"><span>Ödemesiz / hariç kalemler</span></div>
+                    </article>
+                    <article class="kpi-card">
+                      <div class="kpi-head"><span>Aktif Ödeme Yöntemi</span></div>
+                      <strong class="kpi-value">{{ sortedActiveRows().length }} <small>Tip</small></strong>
+                      <div class="kpi-foot"><span>Pavo &amp; Shopigo eşleşmeli</span></div>
+                    </article>
+                    <article class="kpi-card" [class.kpi-card-alert]="problemCount() > 0">
+                      <div class="kpi-head">
+                        <span>Eşleşmeyen Yöntem</span>
+                        <span class="kpi-badge" [class.kpi-badge-danger]="problemCount() > 0" [class.kpi-badge-ok]="problemCount() === 0">
+                          {{ problemCount() > 0 ? 'Dikkat' : 'Tam' }}
+                        </span>
+                      </div>
+                      <strong class="kpi-value">{{ problemCount() }}</strong>
+                      <div class="kpi-foot"><span>Tanımsız ödeme kodu sayısı</span></div>
+                    </article>
+                  } @else if (activeTab() === 'anomaliler') {
+                    <article class="kpi-card kpi-card-alert">
+                      <div class="kpi-head"><span>Toplam Bulgu</span><span class="kpi-badge kpi-badge-danger">Anomali</span></div>
+                      <strong class="kpi-value">{{ sortedActiveRows().length }}</strong>
+                      <div class="kpi-foot"><span>Bir fişte birden fazla bulgu olabilir</span></div>
+                    </article>
+                    @for (level of severityCounts(); track level.key) {
+                      <article class="kpi-card" [class.kpi-card-alert]="level.key === 'High' && level.count > 0">
+                        <div class="kpi-head">
+                          <span>{{ level.name }} Öncelik</span>
+                          <span
+                            class="kpi-badge"
+                            [class.kpi-badge-danger]="level.key === 'High'"
+                            [class.kpi-badge-warn]="level.key === 'Medium'"
+                            [class.kpi-badge-ok]="level.key === 'Low'"
+                          >
+                            {{ level.name }}
+                          </span>
+                        </div>
+                        <strong class="kpi-value">{{ level.count }}</strong>
+                        <div class="kpi-foot"><span>Tespit edilen bulgu</span></div>
+                      </article>
+                    }
+                  } @else {
+                    <article class="kpi-card kpi-card-hero">
+                      <div class="kpi-head">
+                        <span>Toplam Satış</span>
+                        <span class="kpi-badge" [class.kpi-badge-ok]="collectionRatio() >= 99" [class.kpi-badge-warn]="collectionRatio() < 99">
+                          {{ formatPercent(collectionRatio()) }}
+                        </span>
+                      </div>
+                      <strong class="kpi-value">{{ totalSale() | number: '1.2-2' }} <small>TL</small></strong>
+                      <div class="kpi-foot">
+                        <span>{{ sortedActiveRows().length }} kayıt</span>
+                        @if (totalReceiptCount() > 0) {
+                          <span><b>{{ totalReceiptCount() | number: '1.0-0' }}</b> fiş</span>
+                        }
+                      </div>
+                    </article>
+
+                    <article class="kpi-card">
+                      <div class="kpi-head"><span>Toplam Tahsilat</span></div>
+                      <strong class="kpi-value">{{ totalPayment() | number: '1.2-2' }} <small>TL</small></strong>
+                      <div class="kpi-foot"><span>Doğrulanmış ödeme toplamı</span></div>
+                    </article>
+
+                    <article class="kpi-card" [class.kpi-card-alert]="totalDifference() >= 1 || totalDifference() <= -1">
+                      <div class="kpi-head">
+                        <span>{{ activeTab() === 'saglik-ozeti' ? 'Mutlak Fark Toplamı' : 'Net Fark' }}</span>
+                      </div>
+                      <strong class="kpi-value">{{ totalDifference() | number: '1.2-2' }} <small>TL</small></strong>
+                      <div class="kpi-foot">
+                        <span>{{ activeTab() === 'saglik-ozeti' ? 'Fiş farkları mutlak toplanır' : 'Satış − tahsilat' }}</span>
+                      </div>
+                    </article>
+
+                    <article class="kpi-card" [class.kpi-card-alert]="problemCount() > 0">
+                      <div class="kpi-head">
+                        <span>{{ activeTab() === 'saglik-ozeti' ? 'Kasa Risk Özeti' : activeTab() === 'fis-mutabakat' ? 'Kontrol Edilecek Fiş' : 'Kontrol Edilecek Satır' }}</span>
+                        <span class="kpi-badge" [class.kpi-badge-danger]="problemCount() > 0" [class.kpi-badge-ok]="problemCount() === 0">
+                          {{ problemCount() > 0 ? problemCount() + ' Kayıt' : 'Sorunsuz' }}
+                        </span>
+                      </div>
+                      @if (activeTab() === 'saglik-ozeti') {
+                        <strong class="kpi-value">
+                          {{ risk().critical }} <small>Kritik · {{ risk().warning }} Uyarı</small>
+                        </strong>
+                        <div class="kpi-foot">
+                          <span class="kpi-ok">{{ risk().healthy }} sağlıklı</span>
+                          <span><b>{{ problemReceiptCount() }}</b> problemli fiş</span>
+                        </div>
+                      } @else {
+                        <strong class="kpi-value">{{ problemCount() }}</strong>
+                        <div class="kpi-foot"><span>Fark veya sorun içeren satır</span></div>
+                      }
+                    </article>
+                  }
+                </div>
+
+                @if (showRegisterInspectAction()) {
+                  <div class="refund-strip">
+                    <span>Bağlı iadeler <b>{{ sumColumn('refundCount') }} belge · {{ sumColumn('refundTotal') | number: '1.2-2' }} TL</b></span>
+                    <span>İadeler satıştan düşülmedi.</span>
+                  </div>
+                }
+
+                <!-- 2 Sütunlu Görsel Analitik Grid: Sol SVG Donut + Sağ Tıklanabilir Bar Sıralaması -->
+                <div class="analytics-grid">
+                  <section class="analytics-card">
+                    <div class="card-head">
+                      <div>
+                        <span class="section-kicker">Dağılım</span>
+                        <h3>{{ chartTitle().left }}</h3>
+                      </div>
+                    </div>
+
+                    <div class="donut-layout">
+                      <div class="donut-stage">
+                        <svg viewBox="0 0 152 152" class="donut-svg" role="img" [attr.aria-label]="chartTitle().left">
+                          <circle cx="76" cy="76" [attr.r]="donutRadius" fill="none" stroke="#e6eeec" stroke-width="18" />
+                          @for (seg of donutSegments(); track seg.key) {
+                            @if (seg.value > 0) {
+                              <circle
+                                cx="76"
+                                cy="76"
+                                [attr.r]="donutRadius"
+                                fill="none"
+                                [attr.stroke]="seg.color"
+                                [attr.stroke-width]="hoveredDonutKey() === seg.key ? 22 : 18"
+                                [attr.stroke-dasharray]="seg.strokeDasharray"
+                                [attr.stroke-dashoffset]="seg.strokeDashoffset"
+                                transform="rotate(-90 76 76)"
+                                class="donut-arc"
+                                [class.is-dimmed]="hoveredDonutKey() !== null && hoveredDonutKey() !== seg.key"
+                                (mouseenter)="setHoveredDonut(seg.key)"
+                                (mouseleave)="setHoveredDonut(null)"
+                              />
+                            }
+                          }
+                        </svg>
+                        <div class="donut-center">
+                          @if (hoveredDonutSegment(); as hov) {
+                            <span class="donut-center-label">{{ hov.shortLabel }}</span>
+                            <strong class="donut-center-value">{{ formatPercent(hov.share) }}</strong>
+                            <span class="donut-center-sub">
+                              {{ hov.isCurrency ? (hov.value | number: '1.0-0') + ' TL' : (hov.value | number: '1.0-0') }}
+                            </span>
+                          } @else {
+                            <span class="donut-center-label">Toplam</span>
+                            @if (activeTab() === 'saglik-ozeti') {
+                              <strong class="donut-center-value">{{ risk().healthy + risk().warning + risk().critical }}</strong>
+                              <span class="donut-center-sub">kasa</span>
+                            } @else {
+                              <strong class="donut-center-value">{{ sortedActiveRows().length }}</strong>
+                              <span class="donut-center-sub">kayıt</span>
+                            }
+                          }
+                        </div>
+                      </div>
+
+                      <div class="donut-legend">
+                        @for (seg of donutSegments(); track seg.key) {
+                          <div
+                            class="legend-row"
+                            [class.is-highlighted]="hoveredDonutKey() === seg.key"
+                            (mouseenter)="setHoveredDonut(seg.key)"
+                            (mouseleave)="setHoveredDonut(null)"
+                          >
+                            <div class="legend-title">
+                              <span class="legend-dot" [style.background]="seg.color"></span>
+                              <span>{{ seg.label }}</span>
+                            </div>
+                            <div class="legend-values">
+                              <strong>
+                                {{ seg.isCurrency ? (seg.value | number: '1.2-2') + ' TL' : (seg.value | number: '1.0-0') }}
+                              </strong>
+                              <span class="legend-pct">{{ formatPercent(seg.share) }}</span>
+                            </div>
+                          </div>
+                        }
+                      </div>
+                    </div>
+                  </section>
+
+                  <section class="analytics-card">
+                    <div class="card-head">
+                      <div>
+                        <span class="section-kicker">Tıklanabilir Hızlı Filtre</span>
+                        <h3>{{ chartTitle().right }}</h3>
+                      </div>
+                      @if (activeTab() === 'saglik-ozeti') {
+                        <div class="mini-switch">
+                          <button
+                            type="button"
+                            [class.is-active]="healthRankMode() === 'issues'"
+                            (click)="setHealthRankMode('issues')"
+                          >
+                            Sorunlar
+                          </button>
+                          <button
+                            type="button"
+                            [class.is-active]="healthRankMode() === 'warehouses'"
+                            (click)="setHealthRankMode('warehouses')"
+                          >
+                            Şubeler
+                          </button>
+                        </div>
+                      }
+                    </div>
+
+                    @if (rankedBars().length === 0) {
+                      <p class="card-status-msg">Bu görünümde öne çıkan sorun veya sıralama kaydı bulunmuyor.</p>
+                    } @else {
+                      <div class="ranked-bars-list">
+                        @for (bar of rankedBars(); track bar.key) {
+                          <button
+                            type="button"
+                            class="rank-bar-btn"
+                            [class.is-active]="quickDrillFilter()?.type === bar.filterType && quickDrillFilter()?.value === bar.filterValue"
+                            (click)="toggleQuickDrill(bar)"
+                          >
+                            <div class="rank-bar-meta">
+                              <div class="rank-name-wrap">
+                                <span class="legend-dot" [style.background]="bar.color"></span>
+                                <strong>{{ bar.label }}</strong>
+                                @if (bar.badge) {
+                                  <span class="method-cat-badge">{{ bar.badge }}</span>
+                                }
+                              </div>
+                              <div class="rank-val-wrap">
+                                <strong>{{ bar.valueLabel }}</strong>
+                                <span>{{ bar.helper }}</span>
+                              </div>
+                            </div>
+                            <div class="bar-track">
+                              <div class="bar-fill" [style.width.%]="bar.share" [style.background]="bar.color"></div>
+                            </div>
+                          </button>
+                        }
+                      </div>
+                    }
+                  </section>
+                </div>
+              }
+              @if (activeTab() === 'saglik-ozeti') {
+                @if (dashboard(); as summary) {
+                  <section class="period-summary" aria-label="Dönem geneli">
+                    <div class="period-stats">
+                      <strong>Dönem geneli</strong>
+                      <span>Net fark <b>{{ summary.netDifference | number: '1.2-2' }} TL</b></span>
+                      <span [class.kpi-danger]="summary.unknownPaymentMethodCount > 0">
+                        Tanımsız ödeme <b>{{ summary.unknownPaymentMethodCount }} yöntem · {{ summary.unknownPaymentReceiptCount }} fiş · {{ summary.unknownPaymentTotal | number: '1.2-2' }} TL</b>
+                      </span>
+                      <span>Fiş gelmeyen kasa <b>{{ summary.silentRegisterCount }}</b></span>
+                    </div>
+                    @if (summary.silentRegisterCount) {
+                      <details class="silent-list" [open]="!summary.receiptCount">
+                        <summary>Fiş gelmeyen kasaları incele ({{ summary.silentRegisterCount }})</summary>
+                        <p>Bu kasalarda dönem boyunca tamamlanmış satış görülmedi. Kasa kapalı veya bağlantısı kesilmiş olabilir. Kasiyer, fiş ve kampanya filtreleri bu listeyi etkilemez.</p>
+                        <ul>
+                          @for (item of summary.silentRegisters; track item.warehouseNo + '/' + item.cashRegisterNo) {
+                            <li>{{ item.warehouseNo }} · {{ item.warehouseName }} <b>Kasa {{ item.cashRegisterNo }}</b></li>
+                          }
+                        </ul>
+                      </details>
+                    }
+                    @if (summary.receiptCount) {
+                      <details class="hours">
+                        <summary>Saatlik satış ve problemli fiş dağılımı</summary>
+                        <p>Dönemdeki aynı saatler birlikte gösterilir. Kırmızı bölüm problemli fişleri gösterir.</p>
+                        <div class="hour-scroll">
+                          <table>
+                            <thead><tr><th>Saat</th><th>Fiş dağılımı</th><th>Fiş</th><th>Problemli</th><th>Satış (TL)</th><th>Tahsilat (TL)</th></tr></thead>
+                            <tbody>
+                              @for (item of summary.hourlyTotals; track item.hour) {
+                                <tr>
+                                  <th scope="row">{{ item.hour | number:'2.0-0' }}:00</th>
+                                  <td><div class="hour-bar" [style.width.%]="100 * item.receiptCount / hourlyPeak()">
+                                    <span [style.width.%]="item.receiptCount ? 100 * item.problemReceiptCount / item.receiptCount : 0"></span>
+                                  </div></td>
+                                  <td>{{ item.receiptCount }}</td>
+                                  <td [class.kpi-danger]="item.problemReceiptCount > 0">{{ item.problemReceiptCount }}</td>
+                                  <td>{{ item.saleTotal | number: '1.2-2' }}</td>
+                                  <td>{{ item.paymentTotal | number: '1.2-2' }}</td>
+                                </tr>
+                              }
+                            </tbody>
+                          </table>
+                        </div>
+                      </details>
+                    }
+                  </section>
+                }
+              }
+            }
+          </section>
+        }
+
+        <!-- Tablo & Sıralama Alanı -->
+        <div class="tab-panel">
+          @if (lastLoadedAt() && activeTab() === 'odeme-tipleri') {
+            <div class="info-banner">Karma ödemeli fişler her ilgili yöntemde bir kez sayılır. Tahsilat dışı satırlar toplam ödemeye eklenmez.</div>
+          }
+          @if (showReceiptAction() && activeRows().length === applied()?.take) {
+            <div class="info-banner info-banner-warn">
+              Liste sınırına ({{ activeRows().length }} satır) ulaşıldı. Belirli bir fiş için Detaylı Filtre'den tam fiş numarasını veya UUID değerini girin.
+            </div>
+          }
+
+          @if (activeTab() !== 'odeme-tipleri' && activeTab() !== 'promosyon-analizi') {
+            <div class="controls-strip">
+              <div class="sort-group">
+                <span class="sort-kicker">Sırala:</span>
+                <button type="button" class="sort-pill" [class.is-active]="sortField() === 'difference'" (click)="toggleSort('difference')">
+                  Fark {{ sortField() === 'difference' ? (sortDirection() === 'desc' ? '▼' : '▲') : '' }}
+                </button>
+                <button type="button" class="sort-pill" [class.is-active]="sortField() === 'sale'" (click)="toggleSort('sale')">
+                  Satış {{ sortField() === 'sale' ? (sortDirection() === 'desc' ? '▼' : '▲') : '' }}
+                </button>
+                <button type="button" class="sort-pill" [class.is-active]="sortField() === 'payment'" (click)="toggleSort('payment')">
+                  Ödeme {{ sortField() === 'payment' ? (sortDirection() === 'desc' ? '▼' : '▲') : '' }}
+                </button>
+                <button type="button" class="sort-pill" [class.is-active]="sortField() === 'problems'" (click)="toggleSort('problems')">
+                  Problem {{ sortField() === 'problems' ? (sortDirection() === 'desc' ? '▼' : '▲') : '' }}
+                </button>
+                <button type="button" class="sort-pill" [class.is-active]="sortField() === 'date'" (click)="toggleSort('date')">
+                  Tarih {{ sortField() === 'date' ? (sortDirection() === 'desc' ? '▼' : '▲') : '' }}
+                </button>
+                <button type="button" class="sort-pill" [class.is-active]="sortField() === 'warehouse'" (click)="toggleSort('warehouse')">
+                  Şube {{ sortField() === 'warehouse' ? (sortDirection() === 'desc' ? '▼' : '▲') : '' }}
+                </button>
+              </div>
+
+              <div class="controls-right">
+                <button
+                  type="button"
+                  class="sort-pill"
+                  [class.is-active-danger]="filterOnlyDifference()"
+                  (click)="toggleOnlyDifference()"
+                >
+                  {{ filterOnlyDifference() ? '× Sadece Farklılar' : 'Sadece Farkı Olanlar' }}
+                </button>
+                <span class="row-count-chip">{{ sortedActiveRows().length }} / {{ activeRows().length }} satır</span>
+              </div>
+            </div>
+          }
+
+          @if (errorMessage(); as currentError) {
+            <div class="state-card state-card-error" role="alert">
+              <div>
+                <h3>Liste yüklenemedi</h3>
+                <p>{{ currentError }}</p>
+              </div>
+            </div>
+          }
+
+          @if (excelExportErrorMessage(); as exportError) {
+            <div class="state-card state-card-error" role="alert">
+              <div>
+                <h3>Excel aktarımı başarısız</h3>
+                <p>{{ exportError }}</p>
+              </div>
+            </div>
+          }
+
+          @if (isLoading()) {
+            <div class="empty-panel">
+              <i class="fa-solid fa-spinner fa-spin"></i>
+              <h4>Analiz verileri yükleniyor...</h4>
+            </div>
+          } @else if (sortedActiveRows().length > 0) {
+            <app-api-list-table
+              [rows]="sortedActiveRows()"
+              [columns]="activeColumns()"
+              [fitToWidth]="true"
+              [showRowAction]="showReceiptAction() || showRegisterInspectAction() || activeTab() === 'promosyon-analizi'"
+              [actionLabel]="getRowActionLabel()"
+              [filterPlaceholder]="getSearchPlaceholder()"
+              [showExport]="true"
+              [exportFileName]="getExportFileName()"
+              [exportSheetName]="activeTabDefinition().label"
+              [printTitle]="activeTabDefinition().label"
+              [printSubtitle]="getExportFileName()"
+              (rowAction)="handleTableRowAction($event)"
+            ></app-api-list-table>
+          } @else if (!errorMessage()) {
+            <div class="empty-panel">
+              <h4>Kayıt bulunamadı</h4>
+              @if (filterOnlyDifference() || quickDrillFilter()) {
+                <p>Aktif hızlı filtreleri temizleyerek tüm kayıtları görebilirsiniz.</p>
+                <button type="button" class="task-action task-action-secondary" (click)="clearQuickDrill(); filterOnlyDifference.set(false)">
+                  Hızlı Filtreleri Temizle
+                </button>
+              }
+            </div>
+          }
+        </div>
+      </section>
+    </div>
+  </section>
+}
+
+<!-- Ortada Açılan Kasa / Kasiyer Hızlı İnceleme Modalı -->
+@if (inspectedRow(); as row) {
+  <div class="inspector-backdrop" (click)="closeInspector()">
+    <div
+      class="inspector-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Kasa analiz detayı"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-head">
+        <div>
+          <span class="section-kicker">
+            {{ activeTabDefinition().label }} · Şube #{{ readInspectorNumber('warehouseNo') }}
+          </span>
+          <h3>
+            {{ readInspectorText('warehouseName') || 'Şube' }} — Kasa {{ readInspectorText('cashRegisterNo') || '-' }}
+          </h3>
+          @if (readInspectorText('cashierName') || readInspectorText('cashierCode')) {
+            <p>Kasiyer: {{ readInspectorText('cashierName') || readInspectorText('cashierCode') }}</p>
+          }
+        </div>
+        <button type="button" class="modal-close" aria-label="Kapat" (click)="closeInspector()">×</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="modal-kpi-grid">
+          <div class="modal-kpi is-hero">
+            <span>Satış Toplamı</span>
+            <strong>{{ readInspectorNumber('saleTotal') | number: '1.2-2' }} TL</strong>
+          </div>
+          <div class="modal-kpi">
+            <span>Tahsilat</span>
+            <strong>{{ readInspectorNumber('paymentTotal') | number: '1.2-2' }} TL</strong>
+          </div>
+          <div class="modal-kpi">
+            <span>Fark</span>
+            <strong [class.kpi-danger]="(readInspectorNumber('differenceTotal') || readInspectorNumber('difference')) !== 0">
+              {{ (readInspectorNumber('differenceTotal') || readInspectorNumber('difference')) | number: '1.2-2' }} TL
+            </strong>
+          </div>
+          <div class="modal-kpi">
+            <span>Fiş Sayısı</span>
+            <strong>{{ readInspectorNumber('receiptCount') | number: '1.0-0' }}</strong>
+          </div>
+        </div>
+
+        <div class="refund-strip">
+          <span>Bağlı iadeler</span>
+          <b>{{ readInspectorNumber('refundCount') }} belge · {{ readInspectorNumber('refundTotal') | number: '1.2-2' }} TL</b>
+        </div>
+        @if (readInspectorIssues().length > 0) {
+          <div class="issue-pills">
+            @for (issue of readInspectorIssues(); track issue) {
+              <span class="issue-pill">{{ labelOf(issue) }}</span>
+            }
+          </div>
+        }
+
+        @if (isInspectorKasaSummary()) {
+          <div class="modal-list-card">
+            <h4>Ödeme Kanalı Kırılımı</h4>
+            <div class="kv-list">
+              <div><span>Nakit</span><strong>{{ readInspectorNumber('cashTotal') | number: '1.2-2' }} TL</strong></div>
+              <div><span>Kredi Kartı</span><strong>{{ readInspectorNumber('creditCardTotal') | number: '1.2-2' }} TL</strong></div>
+              <div><span>Yemek / Hediye Kartı</span><strong>{{ readInspectorNumber('giftCardTotal') | number: '1.2-2' }} TL</strong></div>
+              <div><span>Online / Harici</span><strong>{{ readInspectorNumber('onlineTotal') | number: '1.2-2' }} TL</strong></div>
+              <div><span>Furpa Kart</span><strong>{{ readInspectorNumber('storeCardTotal') | number: '1.2-2' }} TL</strong></div>
+              <div><span>Diğer / Bilinmeyen</span><strong>{{ (readInspectorNumber('otherPaymentTotal') + readInspectorNumber('unknownPaymentTotal')) | number: '1.2-2' }} TL</strong></div>
+              <div><span>Tahsilat Dışı</span><strong>{{ readInspectorNumber('nonCollectionPaymentTotal') | number: '1.2-2' }} TL</strong></div>
+            </div>
+          </div>
+        }
+
+        <div class="modal-actions-bar">
+          <button type="button" class="task-action task-action-primary" (click)="drillFromInspector('fis-mutabakat', true)">
+            <i class="fa-solid fa-receipt"></i>
+            Problemli Fişleri Gör
+          </button>
+          <button type="button" class="task-action task-action-secondary" (click)="drillFromInspector('fis-mutabakat', false)">
+            Tüm Fişleri Gör
+          </button>
+          <button type="button" class="task-action task-action-ghost" (click)="drillFromInspector('anomaliler', false)">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            Anomalileri Gör
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Ortada Açılan Fiş Detayı Modalı (Üst Katman z-index: 1050) -->
+@if (receiptDialogOpen()) {
+  <section class="dialog-backdrop" role="presentation" (click)="closeReceiptDetail()">
+    <article
+      class="receipt-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="receipt-dialog-title"
+      (click)="$event.stopPropagation()"
+    >
+      @if (!selectedReceiptDetail()) {
+        <div class="modal-head" [class.state-card-error]="receiptDetailError()">
+          <div aria-live="polite">
+            <h3 id="receipt-dialog-title">{{ receiptDetailLoading() ? 'Fiş detayı yükleniyor…' : 'Fiş detayı açılamadı' }}</h3>
+            @if (receiptDetailError(); as detailError) {
+              <p>{{ detailError }}</p>
+            }
+          </div>
+          <button type="button" class="task-action task-action-secondary" (click)="closeReceiptDetail()">Kapat</button>
         </div>
       }
-      <div class="receipt-summary-grid">
-        <article>
-          <span>Durum</span>
-          <strong>{{ labelOf(detail.status) }}</strong>
-        </article>
-        <article>
-          <span>Satış</span>
-          <strong>{{ detail.saleTotal | number:'1.2-2' }} TL</strong>
-        </article>
-        <article>
-          <span>Ürün Toplamı</span>
-          <strong>{{ detail.productLineTotal | number:'1.2-2' }} TL</strong>
-        </article>
-        <article>
-          <span>Ödeme</span>
-          <strong>{{ detail.paymentTotal | number:'1.2-2' }} TL</strong>
-        </article>
-        <article>
-          <span>Ödeme Farkı</span>
-          <strong>{{ detail.salePaymentDifference | number:'1.2-2' }} TL</strong>
-        </article>
-        <article>
-          <span>Satır Farkı</span>
-          <strong>{{ detail.saleLineDifference | number:'1.2-2' }} TL</strong>
-        </article>
-      </div>
 
-      <div class="issue-list" *ngIf="detail.issues.length">
-        <span *ngFor="let issue of detail.issues">{{ labelOf(issue) }}</span>
-      </div>
+      @if (selectedReceiptDetail(); as detail) {
+        <section class="receipt-detail-panel">
+          <header class="modal-head">
+            <div>
+              <span class="section-kicker">Fiş Detayı · {{ labelOf(detail.status) }}</span>
+              <h3 id="receipt-dialog-title">{{ detail.receiptNumber || detail.uuid || 'Fiş' }}</h3>
+              <p>
+                {{ detail.warehouseName }} ({{ detail.warehouseNo }}) · Kasa {{ detail.cashRegisterNo }} ·
+                {{ detail.cashierName || detail.cashierCode || '-' }}
+              </p>
+            </div>
+            <div class="header-actions">
+              <app-excel-export-button
+                [exporting]="receiptDetailExporting()"
+                [summary]="detail.saleRows.length + detail.productLines.length + detail.payments.length + (detail.refunds?.length || 0) + 1 + ' kayıt'"
+                (exportRequested)="exportReceiptDetail(detail)"
+              ></app-excel-export-button>
+              <button type="button" class="modal-close" aria-label="Kapat" (click)="closeReceiptDetail()">×</button>
+            </div>
+          </header>
 
-      @if (detail.refunds?.length) {
-        <section class="detail-table-card">
-          <div class="detail-table-head"><strong>Bağlı iadeler</strong><span>İlk satış ve tahsilat tutarlarından düşülmedi.</span></div>
-          <div class="mini-table-wrap">
-            <table>
-              <thead><tr><th>İade fişi</th><th>İade tarihi</th><th class="align-right">Tutar</th></tr></thead>
-              <tbody>
-                <tr *ngFor="let refund of detail.refunds">
-                  <td data-label="İade fişi">{{ refund.receiptNumber || refund.uuid }}</td>
-                  <td data-label="İade tarihi">{{ refund.receivedAt | date:'dd.MM.yyyy HH:mm' }}</td>
-                  <td data-label="Tutar" class="align-right">{{ refund.amount | number:'1.2-2' }} TL</td>
-                </tr>
-              </tbody>
-            </table>
+          <div class="modal-body">
+            @if (detail.promotionId) {
+              <div class="info-banner">
+                <strong>Kampanya #{{ detail.promotionId }}</strong> — Fişe uygulanan indirim:
+                <strong>{{ detail.promotionDiscount | number: '1.2-2' }} TL</strong>
+              </div>
+            }
+
+            <div class="receipt-summary-grid">
+              <div class="modal-kpi is-hero">
+                <span>Satış</span>
+                <strong>{{ detail.saleTotal | number: '1.2-2' }} TL</strong>
+              </div>
+              <div class="modal-kpi">
+                <span>Ürün Toplamı</span>
+                <strong>{{ detail.productLineTotal | number: '1.2-2' }} TL</strong>
+              </div>
+              <div class="modal-kpi">
+                <span>Ödeme</span>
+                <strong>{{ detail.paymentTotal | number: '1.2-2' }} TL</strong>
+              </div>
+              <div class="modal-kpi">
+                <span>Ödeme Farkı</span>
+                <strong [class.kpi-danger]="detail.salePaymentDifference !== 0">{{ detail.salePaymentDifference | number: '1.2-2' }} TL</strong>
+              </div>
+              <div class="modal-kpi">
+                <span>Satır Farkı</span>
+                <strong [class.kpi-danger]="detail.saleLineDifference !== 0">{{ detail.saleLineDifference | number: '1.2-2' }} TL</strong>
+              </div>
+              <div class="modal-kpi">
+                <span>Durum</span>
+                <strong>{{ labelOf(detail.status) }}</strong>
+              </div>
+            </div>
+
+            @if (detail.issues.length) {
+              <div class="issue-pills">
+                @for (issue of detail.issues; track issue) {
+                  <span class="issue-pill">{{ labelOf(issue) }}</span>
+                }
+              </div>
+            }
+
+            @let refunds = detail.refunds ?? [];
+            @if (refunds.length) {
+              <section class="detail-table-card detail-card-warn">
+                <div class="detail-table-head">
+                  <strong>Bağlı İadeler ({{ refunds.length }})</strong>
+                  <span>İlk satış ve tahsilat tutarlarından düşülmedi.</span>
+                </div>
+                <div class="mini-table-wrap">
+                  <table>
+                    <thead><tr><th>İade fişi</th><th>İade tarihi</th><th class="align-right">Tutar</th></tr></thead>
+                    <tbody>
+                      @for (refund of refunds; track refund.uuid) {
+                        <tr>
+                          <td>{{ refund.receiptNumber || refund.uuid }}</td>
+                          <td>{{ refund.receivedAt | date: 'dd.MM.yyyy HH:mm' }}</td>
+                          <td class="align-right"><strong>{{ refund.amount | number: '1.2-2' }} TL</strong></td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            }
+
+            <div class="detail-two-col">
+              <section class="detail-table-card">
+                <div class="detail-table-head">
+                  <strong>Ürün Satırları</strong>
+                  <span>{{ detail.productLines.length }}</span>
+                </div>
+                <div class="mini-table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Ürün / Stok</th>
+                        <th>Barkod</th>
+                        <th class="align-right">Birim</th>
+                        <th class="align-right">Miktar</th>
+                        <th class="align-right">Toplam</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of detail.productLines; track row.id) {
+                        <tr>
+                          <td><strong>{{ row.inventoryName || '—' }}</strong><small class="sub-line">{{ row.inventoryCode || '—' }}</small></td>
+                          <td>{{ row.barcode || '—' }}</td>
+                          <td class="align-right">{{ (row.unitPrice | number: '1.2-2') ?? '—' }}</td>
+                          <td class="align-right">{{ row.quantity | number: '1.0-3' }}</td>
+                          <td class="align-right"><strong>{{ row.totalPrice | number: '1.2-2' }}</strong></td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+
+              <section class="detail-table-card">
+                <div class="detail-table-head">
+                  <strong>Ödeme Satırları</strong>
+                  <span>{{ detail.payments.length }}</span>
+                </div>
+                <div class="mini-table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Ödeme</th>
+                        <th>Kategori</th>
+                        <th class="align-right">Tutar</th>
+                        <th>Durum</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of detail.payments; track row.id) {
+                        <tr>
+                          <td>
+                            <strong>{{ row.paymentMethodName || row.paymentMethodCode }}</strong>
+                            <small class="sub-line">ID: {{ row.paymentMethodId ?? '—' }} / {{ row.paymentMethodCode }}</small>
+                          </td>
+                          <td>{{ labelOf(row.category) }}</td>
+                          <td class="align-right"><strong>{{ row.amount | number: '1.2-2' }}</strong></td>
+                          <td>{{ row.isIncludedInTotals ? 'Dahil' : 'Hariç' }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+
+            <section class="detail-table-card">
+              <div class="detail-table-head">
+                <strong>Satış Satırları</strong>
+                <span>{{ detail.saleRows.length }}</span>
+              </div>
+              <div class="mini-table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Id</th>
+                      <th>Alınma</th>
+                      <th>Belge / Fatura</th>
+                      <th>Cihaz</th>
+                      <th class="align-right">Tutar</th>
+                      <th class="align-right">Shopigo kalan</th>
+                      <th>Durum</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of detail.saleRows; track row.id) {
+                      <tr>
+                        <td>{{ row.id }}</td>
+                        <td>{{ row.receivedAt | date: 'dd.MM.yyyy HH:mm:ss' }}</td>
+                        <td>{{ row.documentNo || '—' }} / {{ row.invoiceNo || '—' }}</td>
+                        <td>{{ row.deviceSerialNo || '—' }}</td>
+                        <td class="align-right">{{ row.saleTotal | number: '1.2-2' }}</td>
+                        <td class="align-right">{{ row.remainingAmount | number: '1.2-2' }}</td>
+                        <td>{{ row.status === '4' ? 'Tamamlandı' : row.status }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </section>
           </div>
         </section>
       }
-      <div class="detail-grid">
-        <section class="detail-table-card">
-          <div class="detail-table-head">
-            <strong>Satış Satırları</strong>
-            <span>{{ detail.saleRows.length }}</span>
-          </div>
-          <div class="mini-table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Id</th>
-                  <th>Alınma</th>
-                  <th>Belge / Fatura</th><th>Cihaz</th>
-                  <th class="align-right">Tutar</th>
-                  <th class="align-right">Shopigo kalan</th>
-                  <th>Durum</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr *ngFor="let row of detail.saleRows">
-                  <td data-label="Id">{{ row.id }}</td>
-                  <td data-label="Alınma">{{ row.receivedAt | date:'dd.MM.yyyy HH:mm:ss' }}</td>
-                  <td data-label="Belge / Fatura">{{ row.documentNo || '—' }} / {{ row.invoiceNo || '—' }}</td>
-                  <td data-label="Cihaz">{{ row.deviceSerialNo || '—' }}</td>
-                  <td data-label="Tutar" class="align-right">{{ row.saleTotal | number:'1.2-2' }}</td>
-                  <td data-label="Shopigo kalan" class="align-right">{{ row.remainingAmount | number:'1.2-2' }}</td>
-                  <td data-label="Durum">{{ row.status === '4' ? 'Tamamlandı' : row.status }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section class="detail-table-card">
-          <div class="detail-table-head">
-            <strong>Ürün Satırları</strong>
-            <span>{{ detail.productLines.length }}</span>
-          </div>
-          <div class="mini-table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Ürün / Stok kodu</th>
-                  <th>Barkod</th>
-                  <th class="align-right">Birim fiyat</th>
-                  <th class="align-right">Miktar</th>
-                  <th class="align-right">Toplam</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr *ngFor="let row of detail.productLines">
-                  <td data-label="Ürün / Stok kodu">{{ row.inventoryName || '—' }}<br><small>{{ row.inventoryCode || '—' }}</small></td>
-                  <td data-label="Barkod">{{ row.barcode || '—' }}</td>
-                  <td data-label="Birim fiyat" class="align-right">{{ (row.unitPrice | number:'1.2-2') ?? '—' }}</td>
-                  <td data-label="Miktar" class="align-right">{{ row.quantity | number:'1.0-3' }}</td>
-                  <td data-label="Toplam" class="align-right">{{ row.totalPrice | number:'1.2-2' }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section class="detail-table-card">
-          <div class="detail-table-head">
-            <strong>Ödeme Satırları</strong>
-            <span>{{ detail.payments.length }}</span>
-          </div>
-          <div class="mini-table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Ödeme</th>
-                  <th>Yöntem ID / Kod</th><th>Kategori</th>
-                  <th class="align-right">Tutar</th>
-                  <th>Toplam</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr *ngFor="let row of detail.payments">
-                  <td data-label="Ödeme">{{ row.paymentMethodName || row.paymentMethodCode }}</td>
-                  <td data-label="Yöntem ID / Kod">{{ row.paymentMethodId ?? '—' }} / {{ row.paymentMethodCode }}</td>
-                  <td data-label="Kategori">{{ labelOf(row.category) }}</td>
-                  <td data-label="Tutar" class="align-right">{{ row.amount | number:'1.2-2' }}</td>
-                  <td data-label="Toplam">{{ row.isIncludedInTotals ? 'Dahil' : 'Hariç' }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-      </div>
-    </section>
-  </article>
-</section>
+    </article>
+  </section>
+}

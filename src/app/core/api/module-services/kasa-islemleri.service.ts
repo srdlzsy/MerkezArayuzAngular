@@ -140,6 +140,7 @@ import {
   YeniKasaAnalizHttpRequest,
   YeniKasaAnomalyItemDto,
   YeniKasaCiroOzetItemDto,
+  YeniKasaDashboardOzetDto,
   YeniKasaFisDetayDto,
   YeniKasaFisDetayHttpRequest,
   YeniKasaFisMutabakatItemDto,
@@ -1576,6 +1577,14 @@ export class KasaIslemleriService extends BaseApiService {
     return this.getWithQuery<YeniKasaPaymentMethodItemDto[], YeniKasaAnalizHttpRequest>(
       'kasa-islemleri/yeni-kasa-analizleri/odeme-tipleri',
       request
+    );
+  }
+
+  getYeniKasaDashboardOzeti(request: YeniKasaAnalizHttpRequest): Observable<YeniKasaDashboardOzetDto> {
+    const { take, onlyProblematic, ...filters } = request;
+    return this.getWithQuery<YeniKasaDashboardOzetDto, YeniKasaAnalizHttpRequest>(
+      'kasa-islemleri/yeni-kasa-analizleri/dashboard-ozet',
+      filters
     );
   }
 

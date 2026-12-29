@@ -195,6 +195,8 @@ export interface YeniKasaAnalizHttpRequest {
 }
 
 export interface YeniKasaCiroOzetItemDto {
+  refundCount: number;
+  refundTotal: number;
   businessDate: string;
   warehouseNo: number;
   warehouseName: string;
@@ -214,6 +216,8 @@ export interface YeniKasaCiroOzetItemDto {
 }
 
 export interface YeniKasaKasaOzetItemDto {
+  refundCount: number;
+  refundTotal: number;
   businessDate: string;
   warehouseNo: number;
   warehouseName: string;
@@ -292,6 +296,8 @@ export interface YeniKasaPaymentMethodItemDto {
 }
 
 export interface YeniKasaSaglikOzetItemDto {
+  refundCount: number;
+  refundTotal: number;
   businessDate: string;
   warehouseNo: number;
   warehouseName: string;
@@ -305,6 +311,42 @@ export interface YeniKasaSaglikOzetItemDto {
   lastSaleAt: string | null;
   riskLevel: string;
   topIssues: string[];
+}
+
+export interface YeniKasaDashboardOzetDto {
+  startDate: string;
+  endDate: string;
+  receiptCount: number;
+  problemReceiptCount: number;
+  criticalProblemCount: number;
+  anomalyCount: number;
+  unknownPaymentMethodCount: number;
+  unknownPaymentReceiptCount: number;
+  unknownPaymentTotal: number;
+  paymentMethodCount: number;
+  cashierSummaryCount: number;
+  registerCount: number;
+  healthyRegisterCount: number;
+  warningRegisterCount: number;
+  criticalRegisterCount: number;
+  saleTotal: number;
+  paymentTotal: number;
+  differenceTotal: number;
+  netDifference: number;
+  refundCount: number;
+  refundTotal: number;
+  lastSaleAt: string | null;
+  topIssues: { type: string; severity: string; count: number }[];
+  hourlyTotals: {
+    hour: number;
+    receiptCount: number;
+    problemReceiptCount: number;
+    saleTotal: number;
+    paymentTotal: number;
+  }[];
+  silentRegisterCount: number;
+  silentRegisters: { warehouseNo: number; warehouseName: string; cashRegisterNo: string }[];
+  registerHealth: YeniKasaSaglikOzetItemDto[];
 }
 
 export interface YeniKasaFisDetayHttpRequest {

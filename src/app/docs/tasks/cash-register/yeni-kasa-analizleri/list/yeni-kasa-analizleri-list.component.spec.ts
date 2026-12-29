@@ -1,3 +1,4 @@
+import type { YeniKasaDashboardOzetDto, YeniKasaSaglikOzetItemDto } from '@interfaces';
 import { TestBed } from '@angular/core/testing';
 import { of, Subject } from 'rxjs';
 import { AuthService } from '../../../../../core/auth/services/auth.service';
@@ -6,14 +7,14 @@ import { YeniKasaAnalizleriListComponent } from './yeni-kasa-analizleri-list.com
 
 describe('Yeni Kasa Analizleri', () => {
   function setup(report = false) {
-    const health = new Subject<never[]>();
+    const health = new Subject<Partial<YeniKasaDashboardOzetDto>>();
     const service = {
       getYeniKasaFisDetay: jasmine.createSpy('detail'),
       getYeniKasaPromosyonAnalizi: jasmine.createSpy('campaigns').and.returnValue(of([
         { promotionId: 17, warehouseNo: 101, name: 'Kampanya', code: 'PTI1', receiptCount: 2,
           gross: 120, discount: 20, net: 100, averageBasket: 50 }
       ])),
-      getYeniKasaSaglikOzeti: () => health,
+      getYeniKasaDashboardOzeti: jasmine.createSpy('dashboard').and.returnValue(health),
       getYeniKasaOdemeTipleri: () => of([
         { amount: 100, collectionAmount: 100, isKnown: true, paymentLineCount: 2 },
         { amount: 25, collectionAmount: 0, isKnown: true, paymentLineCount: 1 }
@@ -34,6 +35,46 @@ describe('Yeni Kasa Analizleri', () => {
     const page = TestBed.runInInjectionContext(() => new YeniKasaAnalizleriListComponent());
     return { page, service, health };
   }
+
+  it('shows silent registers even when the selected period has no sales', () => {
+    const { health } = setup();
+    const fixture = TestBed.createComponent(YeniKasaAnalizleriListComponent);
+    health.next({
+      receiptCount: 0, registerHealth: [], silentRegisterCount: 1,
+      silentRegisters: [{ warehouseNo: 101, warehouseName: 'Kaplıkaya', cashRegisterNo: '29' }]
+    });
+    fixture.detectChanges();
+    const silent = fixture.nativeElement.querySelector('.silent-list');
+    expect(silent.open).toBeTrue();
+    expect(silent.textContent).toContain('Kaplıkaya');
+    expect(silent.textContent).toContain('Kasa 29');
+  });
+
+  it('uses one summary for badges, hourly totals, refunds and distinct register risk', () => {
+    const { page, health, service } = setup();
+    const daily = {
+      warehouseNo: 101, cashRegisterNo: '9', topIssues: ['MissingPaymentAmount'],
+      riskLevel: 'Warning', refundCount: 1, refundTotal: 7.25
+    } as YeniKasaSaglikOzetItemDto;
+    health.next({
+      registerCount: 1, healthyRegisterCount: 0, warningRegisterCount: 0, criticalRegisterCount: 1,
+      registerHealth: [daily, { ...daily, riskLevel: 'Critical' }],
+      anomalyCount: 9, topIssues: [{ type: 'MissingPaymentAmount', count: 9, severity: 'High' }],
+      hourlyTotals: [{ hour: 9, receiptCount: 12, problemReceiptCount: 9, saleTotal: 80, paymentTotal: 60 }]
+    });
+    expect(service.getYeniKasaDashboardOzeti).toHaveBeenCalledTimes(1);
+    expect(page['getTabCount']('kasa-ozeti')).toBe(2);
+    expect(page['getTabCount']('anomaliler')).toBe(9);
+    expect(page['hourlyPeak']()).toBe(12);
+    expect(page['sumColumn']('refundTotal')).toBe(14.5);
+    expect(page['rankedBars']()[0].valueLabel).toBe('9 bulgu');
+    expect(page['risk']()).toEqual({ healthy: 0, warning: 0, critical: 1 });
+    page['toggleQuickDrill'](page['rankedBars']()[0]);
+    expect(page['risk']()).toEqual({ healthy: 0, warning: 0, critical: 1 });
+    page['filterForm'].patchValue({ cashierCode: '12' });
+    page['selectTab']('odeme-tipleri');
+    expect(page['dashboard']()).toBeNull();
+  });
 
   it('hides promotion reporting without permission and does not query it', () => {
     const { page, service } = setup();
@@ -100,6 +141,10 @@ describe('Yeni Kasa Analizleri', () => {
     expect(text).toContain('001234');
     expect(text).toContain('I001');
     expect(text).toContain('Eksik tahsilat');
+    page['selectedReceiptDetail'].set({ ...page['selectedReceiptDetail']()!, refunds: undefined });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.receipt-detail-panel').textContent).not.toContain('Bağlı İadeler');
+    expect(fixture.nativeElement.querySelector('.receipt-detail-panel').textContent).toContain('Elma');
   });
 
   it('cancels the old request and separates non-collection rows', () => {
