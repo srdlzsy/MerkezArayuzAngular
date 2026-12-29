@@ -724,6 +724,31 @@ describe('EtiketBelgeleriListComponent document print order', () => {
       marginX: 0,
       marginTop: 0
     });
+
+    const rackSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    rackSvg.classList.add('barcode-svg');
+    component.printPreviewLabelConfig.set(
+      ETIKET_TIPLERI.find((label) => label.etiketTipi === 'rack_label') ?? null
+    );
+    expect(component.getPrintBarcodeOptions(rackSvg)).toEqual({
+      barWidth: 1.1,
+      barHeight: 24,
+      fontSize: 10,
+      marginX: 0,
+      marginTop: 0,
+      textMargin: 1
+    });
+
+    component.printPreviewLabelConfig.set(
+      ETIKET_TIPLERI.find((label) => label.etiketTipi === 'a4_pricelabel') ?? null
+    );
+    expect(component.getPrintBarcodeOptions(rackSvg)).toEqual({
+      barWidth: 1,
+      barHeight: 35,
+      fontSize: 13,
+      marginX: 0,
+      marginTop: 0
+    });
   });
 
   it('allows printing standalone posters without loading any products', () => {

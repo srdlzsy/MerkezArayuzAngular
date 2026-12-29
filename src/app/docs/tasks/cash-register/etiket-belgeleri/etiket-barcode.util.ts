@@ -6,18 +6,19 @@ export interface BarcodeRenderOptions {
   fontSize?: number;
   marginX?: number;
   marginTop?: number;
+  marginBottom?: number;
   textMargin?: number;
 }
 
 type BarcodeFormat = 'EAN8' | 'EAN13' | 'CODE128';
 
-const DEFAULT_OPTIONS: Required<BarcodeRenderOptions> = {
+const DEFAULT_OPTIONS: Required<Omit<BarcodeRenderOptions, 'marginBottom'>> = {
   barWidth: 1.2,
   barHeight: 40,
   fontSize: 12,
   marginX: 8,
   marginTop: 4,
-  textMargin: 0
+  textMargin: 1
 };
 
 function pickBarcodeFormat(value: string): BarcodeFormat {
@@ -58,6 +59,9 @@ export function renderBarcodeSvg(
     ...DEFAULT_OPTIONS,
     ...options
   };
+  const resolvedMarginBottom =
+    options.marginBottom ??
+    (settings.fontSize > 0 ? Math.max(2, Math.ceil(settings.fontSize * 0.3)) : 0);
   const format = pickBarcodeFormat(value);
   let isValid = false;
 
@@ -76,7 +80,7 @@ export function renderBarcodeSvg(
       marginLeft: settings.marginX,
       marginRight: settings.marginX,
       marginTop: settings.marginTop,
-      marginBottom: 0,
+      marginBottom: resolvedMarginBottom,
       background: 'transparent',
       lineColor: '#000',
       valid: (valid) => {

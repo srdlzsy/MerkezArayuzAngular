@@ -55,4 +55,26 @@ describe('renderBarcodeSvg', () => {
     expect(svg.querySelector('rect')).toBeNull();
     expect(svg.getAttribute('data-barcode-error')).toBe('EAN13:4006381333932');
   });
+
+  it('reserves bottom viewBox clearance below EAN13 text baselines so digits are never clipped', () => {
+    const svg = createSvg();
+
+    renderBarcodeSvg(svg, '8690530071513', {
+      barWidth: 1.1,
+      barHeight: 24,
+      fontSize: 10,
+      marginX: 0,
+      marginTop: 0,
+      textMargin: 1
+    });
+
+    const viewBoxParts = (svg.getAttribute('viewBox') ?? '').split(/\s+/).map(Number);
+    const viewBoxHeight = viewBoxParts[3];
+    const textYs = Array.from(svg.querySelectorAll('text'))
+      .filter((node) => (node.textContent ?? '').trim().length > 0)
+      .map((node) => Number(node.getAttribute('y')));
+
+    expect(textYs.length).toBeGreaterThan(0);
+    expect(viewBoxHeight - Math.max(...textYs)).toBeGreaterThanOrEqual(3);
+  });
 });

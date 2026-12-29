@@ -102,8 +102,8 @@
   }
 
   .lbl-barcode.has-koli .barcode-svg {
-    height: 10.5mm !important;
-    margin-top: 2.3mm;
+    height: 11mm !important;
+    margin-top: 2.1mm;
   }
 
   .lbl-price {
@@ -134,7 +134,7 @@
   .lbl-info {
     font-size: 8.5px;
     line-height: 1.05;
-    margin-top: 0.2mm;
+    margin-top: 0.45mm;
     display: flex;
     justify-content: space-between;
     gap: 1.5mm;

@@ -1993,72 +1993,33 @@ export class EtiketBelgeleriListComponent {
 
   private getPrintBarcodeOptions(svg: SVGSVGElement): BarcodeRenderOptions {
     if (svg.classList.contains('a5-quad-barcode')) {
-      return {
-        barWidth: 0.82,
-        barHeight: 21,
-        fontSize: 7,
-        marginX: 0,
-        marginTop: 0
-      };
+      return { barWidth: 0.82, barHeight: 21, fontSize: 7, marginX: 0, marginTop: 0 };
     }
-
     if (svg.classList.contains('a5-single-barcode')) {
-      return {
-        barWidth: 1,
-        barHeight: 35,
-        fontSize: 13,
-        marginX: 0,
-        marginTop: 0
-      };
+      return { barWidth: 1, barHeight: 35, fontSize: 13, marginX: 0, marginTop: 0 };
     }
-
     if (svg.classList.contains('a5-card-barcode')) {
-      return {
-        barWidth: 1,
-        barHeight: 32,
-        fontSize: 12,
-        marginX: 0,
-        marginTop: 0
-      };
+      return { barWidth: 1, barHeight: 32, fontSize: 12, marginX: 0, marginTop: 0 };
     }
-
     if (svg.classList.contains('a5-advantage-product-barcode')) {
-      return {
-        barWidth: 1,
-        barHeight: 30,
-        fontSize: 11,
-        marginX: 0,
-        marginTop: 0
-      };
+      return { barWidth: 1, barHeight: 30, fontSize: 11, marginX: 0, marginTop: 0 };
     }
-
     if (svg.classList.contains('compact-grid-barcode')) {
-      return {
-        barWidth: this.printPreviewLabelConfig()?.etiketTipi === 'a4_eight_pricelabel' ? 0.9 : 0.68,
-        barHeight: 19,
-        fontSize: 7,
-        marginX: 0,
-        marginTop: 0
-      };
+      const barWidth =
+        this.printPreviewLabelConfig()?.etiketTipi === 'a4_eight_pricelabel' ? 0.9 : 0.68;
+      return { barWidth, barHeight: 19, fontSize: 7, marginX: 0, marginTop: 0 };
     }
-
     if (svg.classList.contains('a5-promo-barcode')) {
-      return {
-        barWidth: 1,
-        barHeight: 34,
-        fontSize: 12,
-        marginX: 0,
-        marginTop: 0
-      };
+      return { barWidth: 1, barHeight: 34, fontSize: 12, marginX: 0, marginTop: 0 };
+    }
+    if (
+      svg.classList.contains('barcode-svg') &&
+      (Boolean(svg.closest('.rack-label')) || this.printPreviewLabelConfig()?.kategori === 'raf')
+    ) {
+      return { barWidth: 1.1, barHeight: 24, fontSize: 10, marginX: 0, marginTop: 0, textMargin: 1 };
     }
 
-    return {
-      barWidth: 1,
-      barHeight: 35,
-      fontSize: 13,
-      marginX: 0,
-      marginTop: 0
-    };
+    return { barWidth: 1, barHeight: 35, fontSize: 13, marginX: 0, marginTop: 0 };
   }
 
   private resetPrintPreview(): void {
