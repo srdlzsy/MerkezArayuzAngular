@@ -19,6 +19,8 @@ import {
   evaluateBranchFreshness,
   filterBranches,
   findMissingBranches,
+  hasSalesGap,
+  receiptGapRows,
   summarizeBranches,
   summarizeRegions,
   turnoverTrend
@@ -69,6 +71,52 @@ const rows: Branch[] = [
 ];
 
 describe('Kasa ciroları bölge ve dashboard analizi', () => {
+  it('counts store card payments once in the breakdown and deducts refunds only from net sales', () => {
+    const row = {
+      ...branch(116, '2', 'Özlüce', 305898.42, 567),
+      cashTotal: 43782.9, creditTotal: 219201.07, giftCardTotal: 31446.45,
+      futuresSalesTotal: 8468, expenseNoteTotal: 2900.21,
+      paymentMethods: [{
+        paymentMethodCode: '0', paymentMethodName: 'Furpa Birlik Kart', category: 'StoreCard',
+        paymentMethodId: 17, pavoMediator: null, pavoType: null, paymentLineCount: 3,
+        amount: 3000, isKnown: true, receiptCount: 1, collectionAmount: 3000
+      }]
+    };
+    for (const data of [row, { ...row, storeCardTotal: 3000 }]) {
+      const report = summarizeBranches([data]);
+      expect(report.dailyStoreCardPayment).toBe(3000);
+      expect(report.dailyNetSalesTotal).toBe(302998.21);
+      expect(report.dailyCollectionTotal).toBe(305898.42);
+      expect(report.paymentMethods?.[0].receiptCount).toBe(1);
+      const segments = buildPaymentDonutSegments(report);
+      expect(segments.reduce((sum, item) => sum + item.amount, 0)).toBeCloseTo(305898.42, 2);
+      expect(receiptGapRows(report.subeCirolari)).toEqual([]);
+    }
+  });
+
+  it('keeps offsetting receipts visible in the dialog and Excel and separates old register totals', () => {
+    const row = {
+      ...rows[0],
+      receiptGaps: [10, -10].map((difference, i) => ({
+        receivedAt: '2026-12-29T12:00:00', registerNo: '238', receiptNo: '000' + i,
+        salesAmount: 50, collectionAmount: 50 - difference, difference
+      }))
+    };
+    expect(hasSalesGap(row)).toBeTrue();
+    const mixed = receiptGapRows([{ ...row, comparisonTotal: 90.1 }]);
+    expect(mixed.length).toBe(3);
+    expect(mixed[2].salesAmount).toBeNull();
+    expect(mixed[2].difference).toBe(10);
+    const { page, fixture } = setup(true, jasmine.createSpy().and.returnValue(of(summarizeBranches([row]))));
+    const host: HTMLElement = fixture.nativeElement;
+    host.querySelector<HTMLButtonElement>('.gap-link')!.click();
+    fixture.detectChanges();
+    expect(host.querySelectorAll('dialog[open] .gap-grid tbody tr').length).toBe(2);
+    const sheets = page.buildOverviewSheets(page.overview());
+    expect(sheets.at(-1).sheetName).toBe('Mutabakat Farkları');
+    expect(sheets.at(-1).rows.length).toBe(2);
+  });
+
   it('groups trimmed names, keeps unassigned stores and weights baskets by customers', () => {
     const report = summarizeBranches(rows);
     expect(report.dailyTotal).toBe(1500);

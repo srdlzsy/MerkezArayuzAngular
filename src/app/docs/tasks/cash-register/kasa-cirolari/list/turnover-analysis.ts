@@ -134,7 +134,7 @@ export function salesGap(row: Branch): number {
 }
 
 export function hasSalesGap(row: Branch): boolean {
-  return cents(grossSales(row)) !== cents(comparison(row));
+  return cents(grossSales(row)) !== cents(comparison(row)) || !!row.receiptGaps?.length;
 }
 
 function searchKey(value: string): string {
@@ -147,6 +147,45 @@ function searchKey(value: string): string {
 }
 
 const cents = (amount: number) => Math.round(amount * 100);
+
+// Önceki API sürümlerinde ek kategoriler yalnız paymentMethods içinde bulunur.
+export function withPaymentTotals(row: Branch): Branch {
+  const extra = (category: string) => (row.paymentMethods ?? [])
+    .filter(m => m.category === category)
+    .reduce((sum, m) => sum + cents(m.collectionAmount ?? m.amount), 0) / 100;
+  return {
+    ...row,
+    storeCardTotal: row.storeCardTotal ?? extra('StoreCard'),
+    otherPaymentTotal: row.otherPaymentTotal ?? extra('Other'),
+    unknownPaymentTotal: row.unknownPaymentTotal ?? extra('Unknown'),
+    netSalesTotal: row.netSalesTotal ?? (cents(grossSales(row)) - cents(row.expenseNoteTotal)) / 100
+  };
+}
+
+export function receiptGapRows(rows: readonly Branch[]) {
+  return rows.flatMap(branch => {
+    const details = branch.receiptGaps ?? [];
+    const amounts = details.map(item => ({
+      branchNo: branch.branchNo,
+      branchName: branch.branchName,
+      receivedAt: item.receivedAt,
+      registerNo: item.registerNo,
+      receiptNo: item.receiptNo,
+      salesAmount: item.salesAmount as number | null,
+      collectionAmount: item.collectionAmount as number | null,
+      difference: item.difference
+    }));
+    const remainder = cents(salesGap(branch)) - details.reduce((sum, item) => sum + cents(item.difference), 0);
+    if (remainder) {
+      amounts.push({
+        branchNo: branch.branchNo, branchName: branch.branchName, receivedAt: '',
+        registerNo: '', receiptNo: '', salesAmount: null, collectionAmount: null,
+        difference: remainder / 100
+      });
+    }
+    return amounts;
+  });
+}
 
 export function filterBranches(rows: readonly Branch[], filters: BranchFilters): Branch[] {
   const query = searchKey(filters.search);
@@ -172,7 +211,8 @@ export function filterBranches(rows: readonly Branch[], filters: BranchFilters):
 }
 
 // API önce şube bazında kuruşa yuvarlıyor. Ortalama sepet müşteri sayısına göre ağırlıklıdır.
-export function summarizeBranches(rows: Branch[]): CashTurnoverOverviewDto {
+export function summarizeBranches(branches: Branch[]): CashTurnoverOverviewDto {
+  const rows = branches.map(withPaymentTotals);
   const money = (value: (row: Branch) => number) =>
     rows.reduce((total, row) => total + cents(value(row)), 0) / 100;
   const count = (value: (row: Branch) => number) =>
@@ -183,6 +223,10 @@ export function summarizeBranches(rows: Branch[]): CashTurnoverOverviewDto {
     subeCirolari: rows,
     paymentMethods: mergePaymentMethods(rows),
     dailyTotal: gross,
+    dailyStoreCardPayment: money(row => row.storeCardTotal ?? 0),
+    dailyOtherPayment: money(row => row.otherPaymentTotal ?? 0),
+    dailyUnknownPayment: money(row => row.unknownPaymentTotal ?? 0),
+    dailyNetSalesTotal: money(row => row.netSalesTotal ?? 0),
     dailyGrossSalesTotal: gross,
     dailyCustomerCount: customers,
     averageBasketAmount: customers > 0 ? gross / customers : 0,
@@ -463,14 +507,15 @@ export function buildPaymentDonutSegments(
     }
   ];
 
-  for (const key of ['store', 'other', 'unknown'] as const) {
-    const extra = (overview.paymentMethods ?? []).filter(
-      method => normalizePaymentCategory(method.category).key === key
-    );
-    const amount = extra.reduce((sum, method) => sum + cents(method.collectionAmount), 0) / 100;
-    if (amount <= 0) continue;
-    const label = key === 'store' ? 'Mağaza Kartı' : key === 'other' ? 'Diğer' : 'Tanımsız';
-    items.push({ key, label, shortLabel: label, amount, color: normalizePaymentCategory(extra[0].category).color });
+  for (const [key, label, color, value] of [
+    ['store', 'Mağaza Kartı', '#0891b2', overview.dailyStoreCardPayment],
+    ['other', 'Diğer', '#475569', overview.dailyOtherPayment],
+    ['unknown', 'Tanımsız', '#dc2626', overview.dailyUnknownPayment]
+  ] as const) {
+    const amount = value ?? (overview.paymentMethods ?? [])
+      .filter(method => normalizePaymentCategory(method.category).key === key)
+      .reduce((sum, method) => sum + cents(method.collectionAmount), 0) / 100;
+    if (amount > 0) items.push({ key, label, shortLabel: label, amount, color });
   }
 
   const total = items.reduce((sum, item) => sum + item.amount, 0);
@@ -552,9 +597,10 @@ export function calculateBranchPaymentMix(row: Branch): BranchPaymentMix {
   const credit = Math.max(0, row.creditTotal ?? 0);
   const gift = Math.max(0, row.giftCardTotal ?? 0);
   const futures = Math.max(0, row.futuresSalesTotal ?? 0);
-  const other = (row.paymentMethods ?? []).reduce((amount, method) =>
-    ['store', 'other', 'unknown'].includes(normalizePaymentCategory(method.category).key)
-      ? amount + Math.max(0, method.collectionAmount) : amount, 0);
+  const totals = row.storeCardTotal != null && row.otherPaymentTotal != null && row.unknownPaymentTotal != null
+    ? row : withPaymentTotals(row);
+  const other = Math.max(0, totals.storeCardTotal ?? 0) + Math.max(0, totals.otherPaymentTotal ?? 0)
+    + Math.max(0, totals.unknownPaymentTotal ?? 0);
   const sum = cash + credit + gift + futures + other;
 
   if (sum <= 0) {

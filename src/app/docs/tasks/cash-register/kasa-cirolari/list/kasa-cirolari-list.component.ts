@@ -72,6 +72,8 @@ import {
   grossSales as getBranchGrossSalesTotal,
   hasSalesGap,
   salesGap,
+  receiptGapRows,
+  withPaymentTotals,
   summarizeBranches,
   summarizeRegions
 } from './turnover-analysis';
@@ -568,7 +570,8 @@ export class KasaCirolariListComponent
   protected readonly inspectedBranch = computed<CashTurnoverOverviewBranchDto | null>(() => {
     const branchNo = this.inspectedBranchNo();
     if (branchNo === null) return null;
-    return this.rawOverview()?.subeCirolari.find((row) => row.branchNo === branchNo) ?? null;
+    const branch = this.rawOverview()?.subeCirolari.find((row) => row.branchNo === branchNo);
+    return branch ? withPaymentTotals(branch) : null;
   });
   protected readonly inspectedBranchShifts = computed<CashTurnoverListItemDto[]>(() => {
     const branchNo = this.inspectedBranchNo();
@@ -889,6 +892,26 @@ export class KasaCirolariListComponent
     this.updateBranchFilter({ region: current === region ? '' : region });
   }
 
+  protected readonly hasOverviewGaps = computed(() =>
+    this.overview()?.subeCirolari.some(hasSalesGap) ?? false
+  );
+  protected readonly gapBranch = signal<number | null>(null);
+  protected readonly gapLimit = signal(50);
+  protected readonly gapRows = computed(() => {
+    const no = this.gapBranch();
+    const rows = this.overview()?.subeCirolari ?? [];
+    return receiptGapRows(no == null ? rows : rows.filter(row => row.branchNo === no));
+  });
+  protected readonly inspectedMethods = computed(() =>
+    buildPaymentMethodBreakdown(this.inspectedBranch()?.paymentMethods ?? [])
+  );
+
+  protected showGaps(dialog: HTMLDialogElement, branch?: CashTurnoverOverviewBranchDto): void {
+    this.gapBranch.set(branch?.branchNo ?? null);
+    this.gapLimit.set(50);
+    dialog.showModal();
+  }
+
   protected openBranchInspector(branch: CashTurnoverOverviewBranchDto): void {
     this.inspectedBranchNo.set(branch.branchNo);
   }
@@ -898,6 +921,7 @@ export class KasaCirolariListComponent
   }
 
   protected handleEscapeKey(): void {
+    if (typeof document !== 'undefined' && document.querySelector('dialog.receipt-gaps[open]')) return;
     if (typeof document !== 'undefined' && document.querySelector('.cdk-overlay-pane')) {
       return;
     }
@@ -1370,6 +1394,10 @@ export class KasaCirolariListComponent
           { label: 'Mutabakat', value: 'dailyComparisonTotal', type: 'currency' },
           { label: 'Nakit', value: 'dailyCashPayment', type: 'currency' },
           { label: 'Kredi Kartı', value: 'dailyCreditCardPayment', type: 'currency' },
+          { label: 'Mağaza Kartı', value: 'dailyStoreCardPayment', type: 'currency' },
+          { label: 'Diğer', value: 'dailyOtherPayment', type: 'currency' },
+          { label: 'Tanımsız', value: 'dailyUnknownPayment', type: 'currency' },
+          { label: 'Net Satış', value: 'dailyNetSalesTotal', type: 'currency' },
           { label: 'Yemek Çeki', value: 'dailyGiftCardPayment', type: 'currency' },
           { label: 'Vadeli / Online', value: 'dailyFuturesSalesTotal', type: 'currency' },
           { label: this.adjustmentLabel(), value: 'dailyExpenseNoteTotal', type: 'currency' },
@@ -1418,11 +1446,50 @@ export class KasaCirolariListComponent
           { label: 'Fiş Sayısı', value: 'receiptCount', type: 'number' },
           { label: 'Ödeme Satırı', value: 'lineCount', type: 'number' },
           { label: 'Tutar', value: 'amount', type: 'currency' },
+          { label: 'Tahsilat', value: 'collectionAmount', type: 'currency' },
           { label: 'Pay (%)', value: 'share', type: 'number' }
         ]
       });
     }
 
+    const methods = overview.subeCirolari.flatMap(branch =>
+      buildPaymentMethodBreakdown(branch.paymentMethods ?? []).map(method => ({
+        ...method, branchNo: branch.branchNo, branchName: branch.branchName
+      }))
+    );
+    if (methods.length) {
+      sheets.push({
+        sheetName: 'Şube Ödeme Yöntemleri', rows: methods,
+        columns: [
+          { label: 'Şube No', value: 'branchNo', type: 'number' },
+          { label: 'Şube', value: 'branchName' },
+          { label: 'Ödeme yöntemi', value: 'name' },
+          { label: 'Kategori', value: 'categoryLabel' },
+          { label: 'Fiş', value: 'receiptCount', type: 'number' },
+          { label: 'Ödeme satırı', value: 'lineCount', type: 'number' },
+          { label: 'Tutar', value: 'amount', type: 'currency' },
+          { label: 'Tahsilat', value: 'collectionAmount', type: 'currency' }
+        ]
+      });
+    }
+    const gaps = receiptGapRows(overview.subeCirolari).map(row => ({
+      ...row, displayReceipt: row.receivedAt ? row.receiptNo || 'Numarasız' : 'Fiş detayı yok'
+    }));
+    if (gaps.length) {
+      sheets.push({
+        sheetName: 'Mutabakat Farkları', rows: gaps,
+        columns: [
+          { label: 'Şube No', value: 'branchNo', type: 'number' },
+          { label: 'Şube', value: 'branchName' },
+          { label: 'Tarih ve saat', value: 'receivedAt' },
+          { label: 'Kasa', value: 'registerNo' },
+          { label: 'Fiş', value: 'displayReceipt' },
+          { label: 'Brüt satış', value: 'salesAmount', type: 'currency' },
+          { label: 'Tahsilat', value: 'collectionAmount', type: 'currency' },
+          { label: 'Fark', value: 'difference', type: 'currency' }
+        ]
+      });
+    }
     return sheets;
   }
 
@@ -1459,6 +1526,10 @@ export class KasaCirolariListComponent
       { label: 'İndirim Kartlı Müşteri', value: 'dailyDiscountCardCustomerCount', type: 'number' },
       { label: 'Nakit', value: 'dailyCashPayment', type: 'currency' },
       { label: 'Kredi Kartı', value: 'dailyCreditCardPayment', type: 'currency' },
+      { label: 'Mağaza Kartı', value: 'dailyStoreCardPayment', type: 'currency' },
+      { label: 'Diğer', value: 'dailyOtherPayment', type: 'currency' },
+      { label: 'Tanımsız', value: 'dailyUnknownPayment', type: 'currency' },
+      { label: 'Net Satış', value: 'dailyNetSalesTotal', type: 'currency' },
       { label: 'Yemek Çeki / Hediye Kartı', value: 'dailyGiftCardPayment', type: 'currency' },
       { label: 'Vadeli / Online', value: 'dailyFuturesSalesTotal', type: 'currency' },
       { label: this.adjustmentLabel(), value: 'dailyExpenseNoteTotal', type: 'currency' },
@@ -1484,6 +1555,10 @@ export class KasaCirolariListComponent
       { label: 'Son Fiş', value: 'lastBillTime' },
       { label: 'Nakit', value: 'cashTotal', type: 'currency' },
       { label: 'Kredi Kartı', value: 'creditTotal', type: 'currency' },
+      { label: 'Mağaza Kartı', value: 'storeCardTotal', type: 'currency' },
+      { label: 'Diğer', value: 'otherPaymentTotal', type: 'currency' },
+      { label: 'Tanımsız', value: 'unknownPaymentTotal', type: 'currency' },
+      { label: 'Net Satış', value: 'netSalesTotal', type: 'currency' },
       { label: 'Yemek Çeki', value: 'giftCardTotal', type: 'currency' },
       { label: 'Vadeli / Online', value: 'futuresSalesTotal', type: 'currency' },
       { label: this.adjustmentLabel(), value: 'expenseNoteTotal', type: 'currency' },

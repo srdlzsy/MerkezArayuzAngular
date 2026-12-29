@@ -331,3 +331,15 @@ h2, h3, h4, p { margin: 0; }
   .trend-scale { height: 80px; display: flex; align-items: end; justify-content: center; margin: 4px 0; }
   i { width: 36px; background: #0f766e; border-radius: 4px 4px 0 0; }
 }
+
+.gap-link { border: 0; padding: 0; background: transparent; color: #92400e; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.receipt-gaps { width: min(960px, 95vw); max-height: 85vh; margin: auto; padding: 0; border: 0; border-radius: 14px; color: var(--ink); }
+.receipt-gaps::backdrop { background: rgba(15, 23, 42, .48); }
+.gap-table { max-height: 60vh; overflow: auto; }
+.gap-grid {
+  min-width: 720px; width: 100%; border-collapse: collapse; font-size: 13px;
+  th, td { padding: 10px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+  th { position: sticky; top: 0; background: #f1f5f9; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+}
+.receipt-gaps .link-action { margin: .75rem; }

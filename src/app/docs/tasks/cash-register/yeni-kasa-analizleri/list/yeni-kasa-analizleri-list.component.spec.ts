@@ -1,3 +1,5 @@
+import { buildPaymentMethodBars, buildRegisterPaymentDonut } from './yeni-kasa-analysis';
+import type { YeniKasaPaymentMethodItemDto, YeniKasaKasaOzetItemDto } from '@interfaces';
 import type { YeniKasaDashboardOzetDto, YeniKasaSaglikOzetItemDto } from '@interfaces';
 import { TestBed } from '@angular/core/testing';
 import { of, Subject } from 'rxjs';
@@ -48,6 +50,20 @@ describe('Yeni Kasa Analizleri', () => {
     expect(silent.open).toBeTrue();
     expect(silent.textContent).toContain('Kaplıkaya');
     expect(silent.textContent).toContain('Kasa 29');
+  });
+
+  it('excludes non-collection rows from the ranking and keeps store, other and unknown separate', () => {
+    const rows = [
+      { paymentMethodName: 'Hariç', amount: 500, collectionAmount: 0 },
+      { paymentMethodName: 'Furpa', amount: 100, collectionAmount: 100 }
+    ] as YeniKasaPaymentMethodItemDto[];
+    const bars = buildPaymentMethodBars(rows, String, String);
+    expect(bars.map(row => row.label)).toEqual(['Furpa']);
+    expect(bars[0].share).toBe(100);
+    const slices = buildRegisterPaymentDonut([
+      { storeCardTotal: 100, otherPaymentTotal: 10, unknownPaymentTotal: 15 } as YeniKasaKasaOzetItemDto
+    ]);
+    expect(slices.filter(item => item.value > 0).map(item => item.value)).toEqual([100, 10, 15]);
   });
 
   it('uses one summary for badges, hourly totals, refunds and distinct register risk', () => {

@@ -129,7 +129,21 @@ export interface CashTurnoverTrendDto {
   receiptCount: number;
 }
 
+export interface CashTurnoverReceiptGapDto {
+  receivedAt: string;
+  registerNo: string;
+  receiptNo: string;
+  salesAmount: number;
+  collectionAmount: number;
+  difference: number;
+}
+
 export interface CashTurnoverOverviewBranchDto {
+  storeCardTotal?: number;
+  otherPaymentTotal?: number;
+  unknownPaymentTotal?: number;
+  netSalesTotal?: number;
+  receiptGaps?: CashTurnoverReceiptGapDto[];
   paymentMethods?: YeniKasaPaymentMethodItemDto[];
   trend?: CashTurnoverTrendDto[];
   region: string;
@@ -155,6 +169,10 @@ export interface CashTurnoverOverviewBranchDto {
 }
 
 export interface CashTurnoverOverviewDto {
+  dailyStoreCardPayment?: number;
+  dailyOtherPayment?: number;
+  dailyUnknownPayment?: number;
+  dailyNetSalesTotal?: number;
   paymentMethods?: YeniKasaPaymentMethodItemDto[];
   missingBranches?: KasaCiroBranchDto[];
   hourlyTotals?: CashTurnoverTrendDto[];

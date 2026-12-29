@@ -238,7 +238,8 @@ export function buildRegisterPaymentDonut(rows: readonly YeniKasaKasaOzetItemDto
     { key: 'GiftCard', label: 'Yemek / Hediye', shortLabel: 'Yemek Çeki', value: sum((r) => r.giftCardTotal), color: '#d97706', isCurrency: true },
     { key: 'Online', label: 'Online / Harici', shortLabel: 'Online', value: sum((r) => r.onlineTotal), color: '#7c3aed', isCurrency: true },
     { key: 'StoreCard', label: 'Furpa Kart', shortLabel: 'Furpa Kart', value: sum((r) => r.storeCardTotal), color: '#0891b2', isCurrency: true },
-    { key: 'Other', label: 'Diğer / Tanımsız', shortLabel: 'Diğer', value: sum((r) => r.otherPaymentTotal + r.unknownPaymentTotal), color: '#64748b', isCurrency: true }
+    { key: 'Other', label: 'Diğer', shortLabel: 'Diğer', value: sum((r) => r.otherPaymentTotal), color: '#64748b', isCurrency: true },
+    { key: 'Unknown', label: 'Tanımsız', shortLabel: 'Tanımsız', value: sum((r) => r.unknownPaymentTotal), color: '#dc2626', isCurrency: true }
   ]);
 }
 
@@ -269,19 +270,21 @@ export function buildPaymentMethodBars(
   labelOf: (key: string) => string,
   formatMoney: (n: number) => string
 ): RankedBarItem[] {
-  const total = rows.reduce((s, r) => s + Math.max(0, r.amount || 0), 0);
-  return [...rows]
-    .sort((a, b) => b.amount - a.amount)
+  const collected = (row: YeniKasaPaymentMethodItemDto) => row.collectionAmount ?? row.amount ?? 0;
+  const included = rows.filter(row => collected(row) > 0);
+  const total = included.reduce((sum, row) => sum + collected(row), 0);
+  return included
+    .sort((a, b) => collected(b) - collected(a))
     .slice(0, 8)
     .map((row) => {
-      const share = total > 0 ? (Math.max(0, row.amount) / total) * 100 : 0;
+      const share = (collected(row) / total) * 100;
       return {
         key: `${row.paymentMethodCode}-${row.paymentMethodId ?? 'na'}`,
         filterType: 'category',
         filterValue: row.category || '',
         label: row.paymentMethodName || row.paymentMethodCode || 'Tanımsız',
         badge: labelOf(row.category),
-        valueLabel: `${formatMoney(row.amount)} TL`,
+        valueLabel: `${formatMoney(collected(row))} TL`,
         helper: `${row.receiptCount} fiş · %${share.toFixed(1)}`,
         share: Math.max(share > 0 ? 3 : 0, share),
         color: categoryColor(row.category)

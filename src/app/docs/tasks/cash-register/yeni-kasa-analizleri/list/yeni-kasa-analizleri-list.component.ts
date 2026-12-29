@@ -217,7 +217,7 @@ const SAGLIK_OZETI_COLUMNS: readonly ApiListTableColumn<YeniKasaSaglikOzetItemDt
   { key: 'paymentTotal', label: 'Ödeme', resolveValue: (row) => formatNumber(row.paymentTotal) },
   { key: 'refundCount', label: 'İade Adedi' },
   { key: 'refundTotal', label: 'İade Tutarı', resolveValue: (row) => formatNumber(row.refundTotal) },
-  { key: 'differenceTotal', label: 'Fark', resolveValue: (row) => formatNumber(row.differenceTotal) },
+  { key: 'differenceTotal', label: 'Mutlak fark', resolveValue: (row) => formatNumber(row.differenceTotal) },
   { key: 'topIssues', label: 'Öne çıkan sorunlar', resolveValue: (row) => row.topIssues?.map(labelOf).join(', ') || '-' },
   { key: 'lastSaleAt', label: 'Son Satış', resolveValue: (row) => formatDateTime(row.lastSaleAt) }
 ];
@@ -537,7 +537,12 @@ export class YeniKasaAnalizleriListComponent implements OnDestroy {
 
   protected readonly totalSale = computed(() => this.sumColumn('saleTotal'));
   protected readonly totalPayment = computed(() => this.sumColumn('collectionAmount', 'paymentTotal'));
-  protected readonly excludedAmount = computed(() => this.sumColumn('amount') - this.totalPayment());
+  protected readonly excludedAmount = computed(() =>
+    Math.round((this.sumColumn('amount') - this.totalPayment()) * 100) / 100
+  );
+  protected readonly netAfterLinkedRefunds = computed(() =>
+    Math.round((this.totalSale() - this.sumColumn('refundTotal')) * 100) / 100
+  );
   protected readonly totalDifference = computed(() =>
     this.sumColumn('difference', 'differenceTotal', 'salePaymentDifference')
   );
@@ -593,7 +598,7 @@ export class YeniKasaAnalizleriListComponent implements OnDestroy {
       case 'promosyon-analizi':
         return { kicker: 'Kampanya Performansı', left: 'Net Satış vs İndirim', right: 'En Yüksek Cirolu Kampanyalar' };
       case 'odeme-tipleri':
-        return { kicker: 'Ödeme Yöntemi Kırılımı', left: 'Kategori Dağılımı', right: 'Ödeme Yöntemleri Sıralaması' };
+        return { kicker: 'Ödeme Yöntemi Kırılımı', left: 'Kategori Dağılımı', right: 'Tahsilata Göre Ödeme Yöntemleri' };
     }
   });
 
