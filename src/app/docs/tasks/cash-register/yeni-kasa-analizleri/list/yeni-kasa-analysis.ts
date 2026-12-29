@@ -215,15 +215,16 @@ export function buildHealthIssueBars(
   labelOf: (key: string) => string
 ): RankedBarItem[] {
   const max = issues[0]?.count || 1;
-  return issues.slice(0, 8).map(({ type: issue, count }) => ({
+  return issues.slice(0, 8).map(({ type: issue, severity, count }) => ({
     key: issue,
     filterType: 'issue',
     filterValue: issue,
     label: labelOf(issue),
+    badge: severity ? labelOf(severity) : undefined,
     valueLabel: `${count} bulgu`,
     helper: 'İlk 5 sorununda bu bulgu olan kasalar',
     share: (count / max) * 100,
-    color: count >= 3 ? '#dc2626' : '#d97706'
+    color: severity === 'High' ? '#dc2626' : severity === 'Medium' ? '#d97706' : '#2563eb'
   }));
 }
 

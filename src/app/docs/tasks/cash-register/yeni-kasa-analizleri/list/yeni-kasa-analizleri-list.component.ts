@@ -1092,7 +1092,7 @@ export class YeniKasaAnalizleriListComponent implements OnDestroy {
         return this.kasaIslemleriService.getYeniKasaDashboardOzeti(request).pipe(
           map((summary: YeniKasaDashboardOzetDto) => {
             this.dashboard.set(summary);
-            return summary.registerHealth;
+            return summary.registerHealth ?? [];
           })
         );
       case 'kasa-ozeti':

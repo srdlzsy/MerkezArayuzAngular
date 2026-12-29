@@ -495,10 +495,19 @@
                     <div class="period-stats">
                       <strong>Dönem geneli</strong>
                       <span>Net fark <b>{{ summary.netDifference | number: '1.2-2' }} TL</b></span>
-                      <span [class.kpi-danger]="summary.unknownPaymentMethodCount > 0">
-                        Tanımsız ödeme <b>{{ summary.unknownPaymentMethodCount }} yöntem · {{ summary.unknownPaymentReceiptCount }} fiş · {{ summary.unknownPaymentTotal | number: '1.2-2' }} TL</b>
-                      </span>
+                      @if (summary.unknownPaymentMethodCount > 0) {
+                        <button type="button" class="period-link kpi-danger" (click)="selectTab('odeme-tipleri')">
+                          Tanımsız ödeme <b>{{ summary.unknownPaymentMethodCount }} yöntem · {{ summary.unknownPaymentReceiptCount }} fiş · {{ summary.unknownPaymentTotal | number: '1.2-2' }} TL</b>
+                        </button>
+                      } @else {
+                        <span>
+                          Tanımsız ödeme <b>0 yöntem</b>
+                        </span>
+                      }
                       <span>Fiş gelmeyen kasa <b>{{ summary.silentRegisterCount }}</b></span>
+                      @if (summary.lastSaleAt) {
+                        <span>Son satış <b>{{ summary.lastSaleAt | date: 'dd.MM.yyyy HH:mm' }}</b></span>
+                      }
                     </div>
                     @if (summary.silentRegisterCount) {
                       <details class="silent-list" [open]="!summary.receiptCount">
@@ -520,7 +529,7 @@
                             <thead><tr><th>Saat</th><th>Fiş dağılımı</th><th>Fiş</th><th>Problemli</th><th>Satış (TL)</th><th>Tahsilat (TL)</th></tr></thead>
                             <tbody>
                               @for (item of summary.hourlyTotals; track item.hour) {
-                                <tr>
+                                <tr [class.is-empty-hour]="item.receiptCount === 0">
                                   <th scope="row">{{ item.hour | number:'2.0-0' }}:00</th>
                                   <td><div class="hour-bar" [style.width.%]="100 * item.receiptCount / hourlyPeak()">
                                     <span [style.width.%]="item.receiptCount ? 100 * item.problemReceiptCount / item.receiptCount : 0"></span>
