@@ -253,7 +253,7 @@ export class KasaCirolariListComponent
   protected readonly donutRadius = DONUT_RADIUS;
   protected readonly donutCircumference = DONUT_CIRCUMFERENCE;
 
-  protected readonly selectedSource = signal<CashTurnoverRouteSource>('new');
+  protected readonly selectedSource = signal<CashTurnoverRouteSource>('total');
   private readonly requestedScope = signal<'all' | 'current' | null>(null);
   protected readonly selectedBranchNo = computed(
     () => this.resolveListWarehouseNo() ?? getCurrentWarehouseNo(this.authService.currentUser())
