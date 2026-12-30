@@ -164,7 +164,10 @@ export class PriorityDocumentsDialogComponent {
   }
 
   protected canSend(row: HomePriorityDocument): boolean {
-    return this.data.query.priorityCode === 'despatchMissing' && !row.flowId &&
+    // Older APIs only distinguish unsent documents on the dedicated list.
+    const eligible = row.despatchAction === 'send' || row.despatchAction === 'retry' ||
+      (row.despatchAction === undefined && this.data.query.priorityCode === 'despatchMissing');
+    return eligible && !row.flowId &&
       outgoing[row.documentType]?.module === row.module && row.sourceWarehouseNo > 0 &&
       !!row.documentSerie?.trim() && row.documentOrderNo > 0 && !this.sendResult(row) && this.canRead(row);
   }

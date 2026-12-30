@@ -61,6 +61,7 @@ export interface HomePriorityDocument {
   documentDate: string;
   status: string;
   waitingDays: number;
+  despatchAction?: 'send' | 'retry' | 'none' | null;
   flowKey?: string | null;
   flowId?: string | null;
 }

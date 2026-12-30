@@ -167,7 +167,46 @@ describe('PriorityDocumentsDialogComponent', () => {
     expect(root.querySelector<HTMLButtonElement>('.send')!.disabled).toBeFalse();
   });
 
-  it('does not offer sending for unverified, mixed or unauthorized documents', () => {
+  it('uses the row action in mixed and carry-over lists without parsing the status label', async () => {
+    const {root, fixture, item, query, header, open, opened, closed, getWarehouseReturnDetail} =
+      setup([permission], 'failedEDespatch', {...warehouseReturn, documentSerie: 'F120', documentOrderNo: 3647,
+        sourceWarehouseNo: 120, targetWarehouseNo: 50, despatchAction: 'send'});
+    Object.assign(header, {documentSerie: 'F120', documentOrderNo: 3647, sourceWarehouseNo: 120, targetWarehouseNo: 50});
+    expect(root.querySelector('.send')?.textContent).toContain('E-İrsaliye Gönder');
+    for (const code of ['carryOver', 'warehouseReturnEDespatch', 'failedEDespatch']) {
+      query.priorityCode = code;
+      expect(fixture.componentInstance['canSend'](item)).toBeTrue();
+      expect(fixture.componentInstance['canSend']({...item, despatchAction: 'none'})).toBeFalse();
+      expect(fixture.componentInstance['canSend']({...item, flowId: 'flow'})).toBeFalse();
+    }
+    root.querySelector<HTMLButtonElement>('.send')!.click();
+    await opened;
+    expect(getWarehouseReturnDetail).toHaveBeenCalledOnceWith('giden', 'F120', 3647, 120);
+    expect(open.calls.first().args[1].data.kind).toBe('warehouse-return');
+    closed.next(false);
+    await fixture.whenStable();
+  });
+
+  it('checks current details before a retry and blocks a return already carrying an ETTN', async () => {
+    const {root, fixture, item, header, open, getWarehouseReturnDetail} =
+      setup([permission], 'failedEDespatch', {...warehouseReturn, status: 'Gönderim hatası', despatchAction: 'retry'});
+    expect(root.querySelector('.send')?.textContent).toContain('Tekrar Gönder');
+    header.descriptionEttn = 'already-sent';
+    await fixture.componentInstance['send'](item);
+    expect(getWarehouseReturnDetail).toHaveBeenCalledTimes(1);
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('honors explicit blocks and requires detail permission even for a known action', () => {
+    const permissions: string[] = [];
+    const {fixture, item} = setup(permissions, 'despatchMissing', {...warehouseReturn, despatchAction: 'send'});
+    expect(fixture.componentInstance['canSend'](item)).toBeFalse();
+    permissions.push(permission);
+    expect(fixture.componentInstance['canSend']({...item, despatchAction: 'none'})).toBeFalse();
+    expect(fixture.componentInstance['canSend']({...item, despatchAction: null})).toBeFalse();
+  });
+
+  it('keeps older API responses restricted to the authorized missing list', () => {
     const permissions: string[] = [];
     const {root, fixture, query} = setup(permissions, 'despatchMissing', warehouseReturn);
     expect(root.querySelector('.send')).toBeNull();
