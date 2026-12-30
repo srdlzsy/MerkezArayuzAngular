@@ -5,13 +5,19 @@ import { ComponentType } from '@angular/cdk/portal';
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize, Subscription } from 'rxjs';
-import type { HomePriorityDocument, HomePriorityDocumentQuery, HomePriorityPage } from '@interfaces';
+import { finalize, firstValueFrom, Observable, Subscription } from 'rxjs';
+import type {
+  HomePriorityDocument, HomePriorityDocumentQuery, HomePriorityPage,
+  IFurpaCompanyMovementDetailApiDto, IFurpaWarehouseShippingDetailApiDto
+} from '@interfaces';
 import { OperasyonIslemleriService } from '../../../core/api/module-services/operasyon-islemleri.service';
 import { HomeService } from '../../../core/api/module-services/home.service';
+import { IadeIslemleriService } from '../../../core/api/module-services/iade-islemleri.service';
+import { SevkIslemleriService } from '../../../core/api/module-services/sevk-islemleri.service';
 import { MalKabulIslemleriService } from '../../../core/api/module-services/mal-kabul-islemleri.service';
 import { AuthService } from '../../../core/auth/services/auth.service';
 import { currentUserHasPermission } from '../../tasks/core/admin-warehouse.helpers';
+import type { EDespatchDialogData, EDespatchDialogKind } from '../../tasks/core/e-irsaliye-dialog/e-irsaliye-dialog.component';
 import { openDocsTaskDialog } from '../../tasks/core/task-dialog.config';
 import { PdfPreviewDialogComponent } from '../../tasks/core/pdf-preview-dialog/pdf-preview-dialog.component';
 import { DocumentHtmlPreviewService } from '../../tasks/core/document-html-preview/document-html-preview.service';
@@ -34,6 +40,13 @@ const labels: Record<string, string> = {
   IssuedWarehouseOrder: 'Depo siparişi', IssuedCompanyOrder: 'Firma siparişi'
 };
 
+const outgoing: Record<string, { module: string; kind: EDespatchDialogKind }> = {
+  InterWarehouseShipment: { module: 'sevk-islemleri.giden-depolar-arasi-sevkler', kind: 'warehouse-shipment' },
+  WarehouseReturn: { module: 'iade-islemleri.giden-depo-iadeleri', kind: 'warehouse-return' },
+  CompanyShipment: { module: 'sevk-islemleri.giden-firma-sevkleri', kind: 'company-shipment' },
+  CompanyReturn: { module: 'iade-islemleri.firma-iadeleri', kind: 'company-return' }
+};
+
 @Component({
   standalone: true,
   imports: [CommonModule],
@@ -49,6 +62,10 @@ export class PriorityDocumentsDialogComponent {
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(Dialog);
   private readonly receiving = inject(MalKabulIslemleriService);
+  private readonly shipments = inject(SevkIslemleriService);
+  private readonly returns = inject(IadeIslemleriService);
+  private readonly sendResults = new Map<string, string>();
+  protected readonly checking = signal<HomePriorityDocument | null>(null);
   private readonly printer = inject(PdfPrintService);
   private readonly fallback = inject(DocumentHtmlPreviewService);
   private readonly destroyRef = inject(DestroyRef);
@@ -58,7 +75,7 @@ export class PriorityDocumentsDialogComponent {
   protected readonly error = signal('');
   protected readonly labels = labels;
   private request?: Subscription;
-  protected changed = false;
+  changed = false;
 
   constructor() {
     this.load(1);
@@ -96,6 +113,88 @@ export class PriorityDocumentsDialogComponent {
   protected canRead(row: HomePriorityDocument): boolean {
     const module = this.module(row);
     return (!!row.flowId || !!details[module.split('.')[1]]) && currentUserHasPermission(this.auth.currentUser(), module + '.detail');
+  }
+
+  private documentKey(row: HomePriorityDocument): string {
+    return [row.module, row.sourceWarehouseNo, row.documentSerie?.trim().toUpperCase(), row.documentOrderNo].join('|');
+  }
+
+  protected sendResult(row: HomePriorityDocument): string | undefined {
+    return this.sendResults.get(this.documentKey(row));
+  }
+
+  protected canSend(row: HomePriorityDocument): boolean {
+    return this.data.query.priorityCode === 'despatchMissing' && !row.flowId &&
+      outgoing[row.documentType]?.module === row.module && row.sourceWarehouseNo > 0 &&
+      !!row.documentSerie?.trim() && row.documentOrderNo > 0 && !this.sendResult(row) && this.canRead(row);
+  }
+
+  private outgoingDetail(kind: EDespatchDialogKind, row: HomePriorityDocument):
+    Observable<IFurpaCompanyMovementDetailApiDto | IFurpaWarehouseShippingDetailApiDto> {
+    const args = [row.documentSerie, row.documentOrderNo, row.sourceWarehouseNo] as const;
+    switch (kind) {
+      case 'warehouse-return': return this.returns.getWarehouseReturnDetail('giden', ...args);
+      case 'warehouse-shipment': return this.shipments.getGidenDepolarArasiSevkDetay(...args);
+      case 'company-return': return this.returns.getCompanyReturnDetail(...args);
+      case 'company-shipment': return this.shipments.getGidenFirmaSevkDetay(...args);
+    }
+  }
+
+  protected async send(row: HomePriorityDocument): Promise<void> {
+    const page = this.result();
+    if (!page || this.loading() || this.busy() || !this.canSend(row)) return;
+    const { kind } = outgoing[row.documentType];
+    this.busy.set(true);
+    this.checking.set(row);
+    this.error.set('');
+    try {
+      const [detail, { EDespatchDialogComponent }] = await Promise.all([
+        firstValueFrom(this.outgoingDetail(kind, row).pipe(takeUntilDestroyed(this.destroyRef))),
+        import('../../tasks/core/e-irsaliye-dialog/e-irsaliye-dialog.component')
+      ]);
+      if (this.destroyRef.destroyed || !this.canSend(row)) return;
+      const header = detail.header;
+      const warehouse = 'sourceWarehouseNo' in header ? header.sourceWarehouseNo : header.warehouseNo;
+      if (warehouse !== row.sourceWarehouseNo || header.documentOrderNo !== row.documentOrderNo ||
+          ('targetWarehouseNo' in header && row.targetWarehouseNo != null && header.targetWarehouseNo !== row.targetWarehouseNo) ||
+          header.documentSerie.trim().toUpperCase() !== row.documentSerie.trim().toUpperCase()) {
+        this.error.set('Evrak bilgileri eşleşmedi. Listeyi yenileyin.');
+        return;
+      }
+      const ettn = 'descriptionEttn' in header ? header.descriptionEttn?.trim() : null;
+      const refresh = (message?: string) => {
+        if (this.destroyRef.destroyed) return;
+        if (message) this.sendResults.set(this.documentKey(row), message);
+        this.changed = true;
+        this.load(message && page.items.length === 1 && page.page > 1 ? page.page - 1 : page.page, true);
+      };
+      if (ettn || (kind !== 'warehouse-return' && header.documentNo?.trim())) {
+        refresh('Evrakta belge numarası veya ETTN var. Gönderim durumu için evrakı kontrol edin.');
+        return;
+      }
+      const data: EDespatchDialogData = {
+        kind, pageTitle: labels[row.documentType],
+        row: {
+          seri: row.documentSerie, sira: row.documentOrderNo, warehouseNo: row.sourceWarehouseNo,
+          belgeNo: header.documentNo, tarih: header.documentDate || header.movementDate || row.documentDate,
+          muhatap: 'targetWarehouse' in header ? header.targetWarehouse || 'Depo ' + header.targetWarehouseNo
+            : header.customerDisplayName || header.customerName || header.customerTitle || header.customerCode,
+          durumu: row.status, ettn
+        },
+        onSuccess: () => refresh('E-irsaliye oluşturuldu'),
+        onRefreshRequired: refresh
+      };
+      this.checking.set(null);
+      const dialog = openDocsTaskDialog(this.dialog, EDespatchDialogComponent, {
+        width: 'min(920px, 96vw)', maxWidth: '96vw', data
+      });
+      await firstValueFrom(dialog.closed.pipe(takeUntilDestroyed(this.destroyRef)));
+    } catch {
+      if (!this.destroyRef.destroyed) this.error.set('E-irsaliye formu açılamadı. Evrakı kontrol edip yeniden deneyin.');
+    } finally {
+      this.checking.set(null);
+      this.busy.set(false);
+    }
   }
 
   protected async inspect(row: HomePriorityDocument): Promise<void> {

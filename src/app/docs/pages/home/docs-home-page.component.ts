@@ -206,7 +206,10 @@ export class DocsHomePageComponent {
           this.warehousePriorities.set({
             ...priorities,
             metrics: priorities.metrics ?? [],
-            priorities: priorities.priorities ?? []
+            priorities: (priorities.priorities ?? []).map(item => item.code === 'despatchMetadata'
+              ? { ...item, title: 'E-irsaliye kaydı var, Mikro bilgileri doğrulanamadı',
+                  description: 'Tekrar göndermeyin. Kontrol adımları için evrakları açın.' }
+              : item)
           });
         },
         error: (error: unknown) => {
@@ -275,11 +278,13 @@ export class DocsHomePageComponent {
         import('@angular/cdk/dialog')
       ]);
       if (this.destroyRef.destroyed || board !== this.warehousePriorities() || this.prioritiesLoading()) return;
-      this.injector.get(Dialog).open(PriorityDocumentsDialogComponent, {
+      const dialog = this.injector.get(Dialog).open(PriorityDocumentsDialogComponent, {
         width: 'min(1040px, 96vw)', maxWidth: '96vw', maxHeight: '92vh', ariaLabel: label,
         data: { label, count, query: { ...range, warehouseNo: board.warehouseNo, priorityCode: code, page: 1, pageSize: 50 } }
-      }).closed.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((changed: unknown) => {
-        if (changed) this.loadWarehousePriorities(true);
+      });
+      const documents = dialog.componentInstance;
+      dialog.closed.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((changed: unknown) => {
+        if (changed || documents?.changed) this.loadWarehousePriorities(true);
       });
     } catch {
       this.prioritiesMessage.set({

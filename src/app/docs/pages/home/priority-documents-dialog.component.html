@@ -16,7 +16,7 @@
   </div>
 
   <div class="head-actions">
-    <button type="button" class="btn-ghost" (click)="load(1, true)" [disabled]="loading()">
+    <button type="button" class="btn-ghost" (click)="load(1, true)" [disabled]="loading() || busy()">
       <i class="fa-solid fa-arrows-rotate" [class.fa-spin]="loading()" aria-hidden="true"></i>
       Yenile
     </button>
@@ -41,6 +41,13 @@
 }
 
 @if (result(); as page) {
+  @if (data.query.priorityCode === 'despatchMetadata' && page.items.length) {
+    <p class="banner banner-warn" role="status">
+      Gönderim kaydı var. Mikro’da belge numarası, ETTN (e-irsaliye kimliği) veya depo evrakının kilit durumu
+      tüm satırlarda doğrulanamadı. Tekrar göndermeyin. Listeyi yenileyin.
+      Uyarı sürerse depo, seri ve sıra numarasını desteğe iletin.
+    </p>
+  }
   @for (warning of page.warnings; track warning) {
     <p class="banner banner-warn" role="alert">
       <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
@@ -78,8 +85,15 @@
         </div>
 
         <div class="doc-status">
-          <span class="status-text">{{ row.status }}</span>
-          @if (data.query.priorityCode !== 'todayShipment' && data.query.priorityCode !== 'todayReceiving') {
+          @let resultText = sendResult(row);
+          @if (resultText) {
+            <span class="flow-note" role="status">{{ resultText }}</span>
+          } @else if (data.query.priorityCode === 'despatchMetadata') {
+            <span class="status-text">Mikro kaydı doğrulanamadı</span>
+          } @else {
+            <span class="status-text">{{ row.status }}</span>
+          }
+          @if (!resultText && data.query.priorityCode !== 'todayShipment' && data.query.priorityCode !== 'todayReceiving') {
             <span class="age-pill" [attr.data-age]="row.waitingDays > 2 ? 3 : row.waitingDays">{{ row.waitingDays }} gün</span>
           }
           @if (row.flowId && flowInfo()?.id === row.flowId) {
@@ -99,9 +113,16 @@
                 Yazdır
               </button>
             }
-            <button type="button" class="primary" (click)="inspect(row)" [disabled]="busy() || loading()">
+            @let sendable = canSend(row);
+            <button type="button" [class.primary]="!sendable" (click)="inspect(row)" [disabled]="busy() || loading()">
               Detay
             </button>
+            @if (sendable) {
+              <button type="button" class="primary send" (click)="send(row)" [disabled]="busy() || loading()">
+                <i class="fa-solid" [ngClass]="checking() === row ? 'fa-spinner fa-spin' : 'fa-paper-plane'" aria-hidden="true"></i>
+                {{ checking() === row ? 'Kontrol ediliyor…' : 'E-İrsaliye Gönder' }}
+              </button>
+            }
           }
         </nav>
       </article>
@@ -118,9 +139,9 @@
   <footer class="dialog-foot">
     <strong>{{ page.totalCount }} evrak</strong>
     <div class="pager">
-      <button type="button" [disabled]="loading() || page.page <= 1" (click)="load(page.page - 1)">Önceki</button>
+      <button type="button" [disabled]="busy() || loading() || page.page <= 1" (click)="load(page.page - 1)">Önceki</button>
       <span class="page-indicator">Sayfa {{ page.page }} / {{ totalPages(page) }}</span>
-      <button type="button" [disabled]="loading() || page.page * page.pageSize >= page.totalCount" (click)="load(page.page + 1)">Sonraki</button>
+      <button type="button" [disabled]="busy() || loading() || page.page * page.pageSize >= page.totalCount" (click)="load(page.page + 1)">Sonraki</button>
     </div>
   </footer>
 }
