@@ -1,0 +1,55 @@
+<header>
+  <div>
+    <h2>{{ data.label }}</h2>
+    <small>
+      {{ (data.query.startDate || data.query.date) | date:'dd.MM.yyyy' }}
+      @if (data.query.endDate) { – {{ data.query.endDate | date:'dd.MM.yyyy' }} }
+      · {{ data.query.warehouseNo ? 'Depo ' + data.query.warehouseNo : 'Yetkili depolar' }}
+    </small>
+  </div>
+  <button type="button" (click)="load(1, true)" [disabled]="loading()">Yenile</button>
+  <button type="button" (click)="ref.close(changed)">Kapat</button>
+</header>
+@if (error()) { <p role="alert">{{ error() }}</p> }
+@if (loading()) { <p role="status">Evraklar yükleniyor…</p> }
+@if (result(); as page) {
+  @for (warning of page.warnings; track warning) { <p role="alert">{{ warning }}</p> }
+  @if (data.count >= 0 && page.totalCount !== data.count) {
+    <p role="status">Kayıt sayısı değişti. Kartta {{ data.count }} evrak vardı, güncel sayı {{ page.totalCount }}.</p>
+  }
+  <div class="list" [attr.aria-busy]="loading()">
+    @for (row of page.items; track row) {
+      <article>
+        <div><strong>{{ row.documentSerie }} / {{ row.documentOrderNo }}</strong>
+          <small>{{ labels[row.documentType] || row.documentType }}</small>
+        </div>
+        <div>{{ row.documentDate | date:'dd.MM.yyyy' }}
+          <small>Depo {{ row.sourceWarehouseNo }} @if (row.targetWarehouseNo) { → {{ row.targetWarehouseNo }} }</small>
+        </div>
+        <div>{{ row.status }}
+          @if (data.query.priorityCode !== 'todayShipment' && data.query.priorityCode !== 'todayReceiving') {
+            <span [attr.data-age]="row.waitingDays > 2 ? 3 : row.waitingDays">{{ row.waitingDays }} gün</span>
+          }
+          @if (row.flowId && flowInfo()?.id === row.flowId) { <small>{{ flowInfo()?.message }}</small> }
+        </div>
+        <nav>
+          @if (canRead(row)) {
+            @if (module(row) === 'mal-kabul-islemleri.depo-mal-kabulleri') {
+              <button (click)="pdf(row)" [disabled]="busy() || loading()">PDF</button>
+              <button (click)="pdf(row,true)" [disabled]="busy() || loading()">Yazdır</button>
+            }
+            <button class="primary" (click)="inspect(row)" [disabled]="busy() || loading()">Detay</button>
+          }
+        </nav>
+      </article>
+    } @empty {
+      @if (!loading()) { <p>Bu sayfada gösterilecek evrak yok.</p> }
+    }
+  </div>
+  <footer>
+    <strong>{{ page.totalCount }} evrak</strong>
+    <button [disabled]="loading() || page.page <= 1" (click)="load(page.page - 1)">Önceki</button>
+    <span>Sayfa {{ page.page }}</span>
+    <button [disabled]="loading() || page.page * page.pageSize >= page.totalCount" (click)="load(page.page + 1)">Sonraki</button>
+  </footer>
+}

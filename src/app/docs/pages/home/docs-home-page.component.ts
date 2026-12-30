@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, Injector, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -72,8 +72,9 @@ export class DocsHomePageComponent {
   private prioritiesRequest?: Subscription;
 
   protected readonly priorityDate = signal(this.getToday());
-  protected readonly priorityDateMode = signal('standard');
-  protected readonly priorityStartDate = signal(this.getToday());
+  private readonly injector = inject(Injector);
+  protected readonly priorityDateMode = signal('last30');
+  protected readonly priorityStartDate = signal(this.shiftDate(this.getToday(), -29));
   protected readonly priorityEndDate = signal(this.getToday());
   protected readonly priorityWarehouseNoInput = signal('');
   protected readonly warehousePriorities = signal<HomeWarehousePrioritiesDto | null>(null);
@@ -165,10 +166,10 @@ export class DocsHomePageComponent {
     this.loadAnnouncementSummary();
   }
 
-  protected loadWarehousePriorities(): void {
+  protected loadWarehousePriorities(refresh = false): void {
     this.prioritiesRequest?.unsubscribe();
     const date = this.priorityDate().trim();
-    const isDateRange = this.priorityDateMode() === 'range';
+    const isDateRange = this.priorityDateMode() !== 'standard';
     const startDate = this.priorityStartDate().trim();
     const endDate = this.priorityEndDate().trim();
 
@@ -193,6 +194,7 @@ export class DocsHomePageComponent {
     this.prioritiesRequest = this.homeService
       .getWarehousePriorities({
         ...(isDateRange ? { startDate, endDate } : { date }),
+        ...(refresh ? { refresh: true } : {}),
         warehouseNo: this.isAdminUser() ? this.toOptionalNumber(this.priorityWarehouseNoInput()) : null
       })
       .pipe(
@@ -227,12 +229,65 @@ export class DocsHomePageComponent {
 
   protected setPriorityDateMode(value: string): void {
     this.prioritiesRequest?.unsubscribe();
-    this.priorityDateMode.set(value === 'range' ? 'range' : 'standard');
-    if (value === 'range') {
-      this.priorityStartDate.set(this.priorityDate());
-      this.priorityEndDate.set(this.priorityDate());
-    } else {
-      this.loadWarehousePriorities();
+    this.priorityDateMode.set(value);
+    if (value === 'range') return;
+    const today = this.getToday();
+    const month = today.slice(0, 7) + '-01';
+    const previousEnd = this.shiftDate(month, -1);
+    const end = value === 'lastMonth' ? previousEnd : value === 'yesterday' ? this.shiftDate(today, -1) : today;
+    const start = value === 'lastMonth' ? previousEnd.slice(0, 7) + '-01'
+      : value === 'month' ? month : value === 'last30' ? this.shiftDate(today, -29)
+      : value === 'last7' ? this.shiftDate(today, -6) : end;
+    this.priorityStartDate.set(start);
+    this.priorityEndDate.set(end);
+    this.loadWarehousePriorities();
+  }
+
+  private shiftDate(date: string, days: number): string {
+    const result = new Date(date + 'T00:00:00Z');
+    result.setUTCDate(result.getUTCDate() + days);
+    return result.toISOString().slice(0, 10);
+  }
+
+  protected readonly carryEnd = computed(() => {
+    const start = this.warehousePriorities()?.startDate;
+    return start && start > MINIMUM_OPERATIONAL_START_DATE ? this.shiftDate(start, -1) : '';
+  });
+
+  private openingDocuments = false;
+
+  protected async openCard(code: string, label: string, count: number, route?: string | null): Promise<void> {
+    const board = this.warehousePriorities();
+    if (!board || this.prioritiesLoading()) return;
+    const carry = code === 'carryOver';
+    if (!carry && !board.documentCodes?.includes(code)) {
+      this.openPriorityRoute(route);
+      return;
+    }
+    const range = carry ? { startDate: MINIMUM_OPERATIONAL_START_DATE, endDate: this.carryEnd() }
+      : board.isDateRange ? { startDate: board.startDate, endDate: board.endDate }
+      : { date: board.date };
+    if (this.openingDocuments) return;
+    this.openingDocuments = true;
+    try {
+      const [{ PriorityDocumentsDialogComponent }, { Dialog }] = await Promise.all([
+        import('./priority-documents-dialog.component'),
+        import('@angular/cdk/dialog')
+      ]);
+      if (this.destroyRef.destroyed || board !== this.warehousePriorities() || this.prioritiesLoading()) return;
+      this.injector.get(Dialog).open(PriorityDocumentsDialogComponent, {
+        width: 'min(1040px, 96vw)', maxWidth: '96vw', maxHeight: '92vh', ariaLabel: label,
+        data: { label, count, query: { ...range, warehouseNo: board.warehouseNo, priorityCode: code, page: 1, pageSize: 50 } }
+      }).closed.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((changed: unknown) => {
+        if (changed) this.loadWarehousePriorities(true);
+      });
+    } catch {
+      this.prioritiesMessage.set({
+        tone: 'error', title: 'Evrak listesi açılamadı',
+        text: 'Bağlantınızı kontrol edip sayfayı yenileyin.'
+      });
+    } finally {
+      this.openingDocuments = false;
     }
   }
 

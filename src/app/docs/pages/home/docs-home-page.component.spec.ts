@@ -1,3 +1,4 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
@@ -18,10 +19,12 @@ describe('DocsHomePageComponent date filtering', () => {
   function setup() {
     const home = jasmine.createSpyObj<HomeService>('HomeService', ['getWarehousePriorities']);
     home.getWarehousePriorities.and.returnValue(of(response()));
+    const open = jasmine.createSpy('open').and.returnValue({ closed: of(false) });
     const navigate = jasmine.createSpy('navigate').and.resolveTo(true);
     TestBed.configureTestingModule({
       imports: [DocsHomePageComponent],
       providers: [
+        { provide: Dialog, useValue: { open } },
         { provide: HomeService, useValue: home },
         { provide: AuthService, useValue: {
           currentUser: signal({ depoNo: 108, permissions: [] }), hasTaskAccess: () => false
@@ -52,15 +55,15 @@ describe('DocsHomePageComponent date filtering', () => {
       root.querySelector<HTMLButtonElement>('.refresh-button')!.click();
       fixture.detectChanges();
     }
-    return { fixture, root, home, navigate, setDate, selectMode, apply };
+    return { fixture, root, home, navigate, open, setDate, selectMode, apply };
   }
 
-  it('opens with the unchanged date-only request and no range', () => {
+  it('shows the last 30 days including today by default', () => {
     const { root, home } = setup();
-    expect(home.getWarehousePriorities.calls.mostRecent().args[0]).toEqual({
-      date: jasmine.stringMatching(/^\d{4}-\d{2}-\d{2}$/), warehouseNo: null
-    });
-    expect(root.querySelectorAll('.priority-tools input[type=date]').length).toBe(1);
+    const query = home.getWarehousePriorities.calls.mostRecent().args[0];
+    expect(query.date).toBeUndefined();
+    expect(Date.parse(query.endDate!) - Date.parse(query.startDate!)).toBe(29 * 86400000);
+    expect(root.querySelectorAll('.priority-tools input[type=date]').length).toBe(0);
   });
 
   it('applies both endpoints only after explicit confirmation and shows the loaded period', () => {
@@ -117,6 +120,27 @@ describe('DocsHomePageComponent date filtering', () => {
     fixture.detectChanges();
     expect(root.textContent).not.toContain('STALE RESULT');
     expect(root.textContent).toContain('10.12.2026 - 18.12.2026');
+  });
+
+  it('opens exactly the selected priority using the loaded scope even after unsaved date edits', async () => {
+    const { open, navigate, home, selectMode, setDate, apply, root } = setup();
+    selectMode('range');
+    home.getWarehousePriorities.and.returnValue(of({ ...response(true), documentCodes: ['pendingReceiving'], metrics: [{
+      code: 'pendingReceiving', label: 'Kabul bekliyor', value: 2, severity: 'info', route: '/receiving'
+    }] }));
+    apply();
+    setDate(0, '2026-12-01');
+    const opened = new Promise<void>(resolve => open.and.callFake(() => {
+      resolve();
+      return {closed: of(false)};
+    }));
+    root.querySelector<HTMLButtonElement>('.metric-card')!.click();
+    await opened;
+    expect(open.calls.mostRecent().args[1].data.query).toEqual({
+      warehouseNo: 108, startDate: '2026-12-10', endDate: '2026-12-18',
+      priorityCode: 'pendingReceiving', page: 1, pageSize: 50
+    });
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('preserves the date range when navigating to the actual shipment screen', () => {

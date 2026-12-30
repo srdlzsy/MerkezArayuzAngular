@@ -39,7 +39,13 @@
         <label class="compact-field">
           <span>Dönem</span>
           <select [value]="priorityDateMode()" (change)="setPriorityDateMode($any($event.target).value)">
-            <option value="standard">Standart</option>
+            <option value="last30">Son 30 gün</option>
+            <option value="today">Bugün</option>
+            <option value="yesterday">Dün</option>
+            <option value="last7">Son 7 gün</option>
+            <option value="month">Bu ay</option>
+            <option value="lastMonth">Geçen ay</option>
+            <option value="standard">Günlük ve birikmiş</option>
             <option value="range">Tarih aralığı</option>
           </select>
         </label>
@@ -82,7 +88,7 @@
           type="button"
           class="refresh-button"
           title="Öncelikleri yenile"
-          (click)="loadWarehousePriorities()"
+          (click)="loadWarehousePriorities(priorityDateMode() !== 'range')"
           [disabled]="prioritiesLoading()"
         >
           <i
@@ -123,6 +129,17 @@
     </div>
 
     <ng-container *ngIf="warehousePriorities() as priorities">
+      <div class="source-line">
+        <span [class.source-warning]="priorities.warnings?.length">
+          {{ priorities.warnings?.length ? 'Kısmi veri' : priorities.fromCache ? 'Mikro · Önbellek' : 'Mikro' }}
+          <ng-container *ngIf="priorities.snapshotAtUtc"> · {{ formatDateTime(priorities.snapshotAtUtc) }}</ng-container>
+        </span>
+        <button type="button" *ngIf="carryEnd()" [disabled]="prioritiesLoading()"
+          (click)="openCard('carryOver', 'Geçmişten devreden açık evraklar', -1)">
+          Geçmişten devredenleri kontrol et · 01.11.2026 – {{ carryEnd() | date:'dd.MM.yyyy' }} ›
+        </button>
+      </div>
+      <div class="source-warning" role="alert" *ngFor="let warning of priorities.warnings">{{ warning }}</div>
       <section
         class="metric-grid"
         aria-label="Depo öncelik metrikleri"
@@ -134,8 +151,8 @@
           *ngFor="let metric of priorities.metrics; trackBy: trackPriorityMetric"
           [ngClass]="severityClass(metric.severity)"
           [class.is-clickable]="!!metric.route"
-          [disabled]="!metric.route"
-          (click)="openPriorityRoute(metric.route)"
+          [disabled]="prioritiesLoading() || !metric.route || !metric.value"
+          (click)="openCard(metric.code, metric.label, metric.value, metric.route)"
         >
           <div class="metric-card-top">
             <span class="metric-label">{{ metric.label }}</span>
@@ -158,9 +175,9 @@
             </div>
             <span
               class="status-badge"
-              [ngClass]="priorities.priorities.length ? 'status-warn' : 'status-success'"
+              [ngClass]="priorities.priorities.length || priorities.warnings?.length ? 'status-warn' : 'status-success'"
             >
-              {{ priorities.priorities.length ? (priorities.priorities.length + ' konu') : 'Temiz' }}
+              {{ priorities.priorities.length ? (priorities.priorities.length + ' konu') : priorities.warnings?.length ? 'Eksik veri' : 'Temiz' }}
             </span>
           </div>
 
@@ -170,7 +187,7 @@
               class="priority-item"
               *ngFor="let priority of priorities.priorities; trackBy: trackPriorityItem"
               [ngClass]="severityClass(priority.severity)"
-              (click)="openPriorityRoute(priority.route)"
+              [disabled]="prioritiesLoading()" (click)="openCard(priority.code, priority.title, priority.count, priority.route)"
             >
               <span class="count-pill">{{ priority.count | number }}</span>
               <span class="priority-copy">
@@ -181,7 +198,7 @@
             </button>
           </div>
 
-          <article class="state-note positive-state" *ngIf="!priorities.priorities.length">
+          <article class="state-note positive-state" *ngIf="!priorities.priorities.length && !priorities.warnings?.length">
             <strong>{{ priorities.headline || 'Acil öncelik yok' }}</strong>
             <span>Depo akışı şu an sakin görünüyor.</span>
           </article>
