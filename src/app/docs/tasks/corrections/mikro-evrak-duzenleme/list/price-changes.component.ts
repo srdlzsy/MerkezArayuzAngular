@@ -62,7 +62,15 @@ export class PriceChangesComponent {
   readonly selected = signal<number[]>([]);
   readonly regions = computed(() => Array.from(new Set(this.options().warehouses
     .map(w => w.region.trim()).filter(Boolean))).sort((a,b) => a.localeCompare(b, 'tr', { numeric: true })));
+  readonly branchSearch = signal('');
+  readonly filteredWarehouses = computed(() => {
+    const term = this.branchSearch().trim().toLocaleLowerCase('tr');
+    const list = this.options().warehouses;
+    if (!term) return list;
+    return list.filter(w => `${w.warehouseNo} ${w.name} ${w.region}`.toLocaleLowerCase('tr').includes(term));
+  });
   readonly preview = signal<PriceChangeResult | null>(null);
+  readonly totalPages = computed(() => Math.max(1, Math.ceil((this.preview()?.items.length ?? 0) / 100)));
   readonly warnings = computed(() => this.preview()?.items.filter(priceWarning).length ?? 0);
   readonly blocked = computed(() => this.preview()?.items.filter(i => i.blockedReason).length ?? 0);
   readonly warn = priceWarning;

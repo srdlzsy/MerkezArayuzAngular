@@ -301,10 +301,10 @@
                     [(ngModel)]="bulkApplyToAllActiveWarehouses"
                     [ngModelOptions]="{ standalone: true }"
                   />
-                  <span>Tum aktif depolar</span>
+                  <span>Tüm aktif depolar</span>
                 </label>
                 <span *ngIf="!bulkApplyToAllActiveWarehouses">
-                  {{ bulkWarehouseNos().size }} depo secildi
+                  {{ bulkWarehouseNos().size }} depo seçildi
                 </span>
                 <button
                   type="button"
@@ -312,7 +312,7 @@
                   [disabled]="bulkApplyToAllActiveWarehouses"
                   (click)="selectAllVisibleWarehouses()"
                 >
-                  Tumunu Sec
+                  Tümünü Seç
                 </button>
                 <button
                   type="button"
@@ -582,7 +582,7 @@
                 {{ draft.lastUpdatedAt ? (draft.lastUpdatedAt | date: 'dd.MM.yyyy HH:mm') : '-' }}
               </p>
             </div>
-            <span class="change-badge">{{ changedWarehouseCardFieldCount() }} degisiklik</span>
+            <span class="change-badge">{{ changedWarehouseCardFieldCount() }} değişiklik</span>
           </div>
 
           <div class="form-section">
@@ -655,7 +655,7 @@
           <div class="editor-actions">
             <span class="save-state">{{ changedWarehouseCardFieldCount() }} değişiklik</span>
             <button type="button" class="secondary-action" (click)="resetWarehouseCard()">
-              Degisiklikleri Geri Al
+              Değişiklikleri Geri Al
             </button>
             <button
               type="button"
@@ -761,7 +761,7 @@
                 {{ draft.lastUpdatedAt ? (draft.lastUpdatedAt | date: 'dd.MM.yyyy HH:mm') : '-' }}
               </p>
             </div>
-            <span class="change-badge">{{ changedCustomerCardFieldCount() }} degisiklik</span>
+            <span class="change-badge">{{ changedCustomerCardFieldCount() }} değişiklik</span>
           </div>
 
           <div class="form-section">
@@ -821,7 +821,7 @@
           <div class="editor-actions">
             <span class="save-state">{{ changedCustomerCardFieldCount() }} değişiklik</span>
             <button type="button" class="secondary-action" (click)="resetCustomerCard()">
-              Degisiklikleri Geri Al
+              Değişiklikleri Geri Al
             </button>
             <button
               type="button"
@@ -2150,7 +2150,7 @@
             <span><strong>{{ draft.totalAmount | number: '1.2-2' }}</strong> sayim</span>
             <span><strong>{{ draft.deliveryTotalAmount | number: '1.2-2' }}</strong> teslim</span>
             <span><strong>{{ draft.differenceAmount | number: '1.2-2' }}</strong> fark</span>
-            <span class="change-badge">{{ changedBanknoteTrackFieldCount() }} degisiklik</span>
+            <span class="change-badge">{{ changedBanknoteTrackFieldCount() }} değişiklik</span>
           </div>
         </article>
 
@@ -2177,7 +2177,7 @@
           <div class="editor-actions">
             <span class="save-state">{{ changedBanknoteTrackFieldCount() }} değişiklik</span>
             <button type="button" class="secondary-action" (click)="resetBanknoteTrack()">
-              Degisiklikleri Geri Al
+              Değişiklikleri Geri Al
             </button>
             <button
               type="button"

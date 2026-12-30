@@ -1,135 +1,333 @@
 <section class="panel">
-  <header><div><h3>Fiyat değişiklikleri</h3>
-    <p>Güncel fiyatları inceleyin ve değişiklikleri tek bir Mikro evrakıyla kaydedin.</p></div>
-    <span *ngIf="busy()" role="status">İşlem sürüyor…</span>
-    <button *ngIf="!options().lists.length && !busy()" (click)="init()">Yeniden yükle</button>
+  <header class="panel-header">
+    <div>
+      <span class="kicker">MİKRO FİYAT EVRAKI</span>
+      <h3>Fiyat Değişiklikleri</h3>
+      <p>Güncel fiyatları inceleyin ve değişiklikleri tek bir Mikro evrakıyla kaydedin.</p>
+    </div>
+    <div class="header-right">
+      <span class="busy-pill" *ngIf="busy()" role="status">
+        <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+        İşlem sürüyor…
+      </span>
+      <button type="button" *ngIf="!options().lists.length && !busy()" (click)="init()">
+        <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+        Yeniden yükle
+      </button>
+    </div>
   </header>
-  <p class="notice error" role="alert" *ngIf="error()">{{ error() }}</p>
-  <p class="notice ok" role="status" *ngIf="success()">{{ success() }}</p>
+
+  <p class="notice error" role="alert" *ngIf="error()">
+    <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+    <span>{{ error() }}</span>
+  </p>
+  <p class="notice ok" role="status" *ngIf="success()">
+    <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+    <span>{{ success() }}</span>
+  </p>
+
   <fieldset [disabled]="busy() || !options().lists.length">
-    <div class="form">
-      <label *ngIf="!uploaded().length">Stok kodu
-        <input [(ngModel)]="code" (ngModelChange)="resetProduct()" maxlength="25" placeholder="Örn. 006600" (keyup.enter)="load()">
-      </label>
-      <label class="wide">Fiyat listesi
-        <select [(ngModel)]="list" (ngModelChange)="resetProduct()">
-          <option *ngFor="let l of options().lists" [ngValue]="l.priceListNo">{{ l.priceListNo }} · {{ l.name }}</option>
-        </select>
-      </label>
-      <ng-container *ngIf="!uploaded().length">
-        <label>Görüntülenecek depo
-          <select [(ngModel)]="historyNo" (ngModelChange)="resetProduct()">
-            <option [ngValue]="undefined">Yetkili depolar</option>
-            <option *ngIf="can('general-manage')" [ngValue]="0">0 · Genel fiyat</option>
-            <option *ngFor="let w of options().warehouses" [ngValue]="w.warehouseNo">{{ w.warehouseNo }} · {{ w.name }}</option>
+    <div class="lookup-card">
+      <div class="form">
+        <label *ngIf="!uploaded().length">
+          <span>Stok kodu</span>
+          <input [(ngModel)]="code" (ngModelChange)="resetProduct()" maxlength="25" placeholder="Örn. 006600" (keyup.enter)="load()">
+        </label>
+        <label class="wide">
+          <span>Fiyat listesi</span>
+          <select [(ngModel)]="list" (ngModelChange)="resetProduct()">
+            <option *ngFor="let l of options().lists" [ngValue]="l.priceListNo">{{ l.priceListNo }} · {{ l.name }}</option>
           </select>
         </label>
-        <button (click)="load()" [disabled]="!code.trim()">Fiyatları getir</button>
-      </ng-container>
+        <ng-container *ngIf="!uploaded().length">
+          <label>
+            <span>Görüntülenecek depo</span>
+            <select [(ngModel)]="historyNo" (ngModelChange)="resetProduct()">
+              <option [ngValue]="undefined">Yetkili depolar</option>
+              <option *ngIf="can('general-manage')" [ngValue]="0">0 · Genel fiyat</option>
+              <option *ngFor="let w of options().warehouses" [ngValue]="w.warehouseNo">{{ w.warehouseNo }} · {{ w.name }}</option>
+            </select>
+          </label>
+          <button type="button" class="primary" (click)="load()" [disabled]="!code.trim()">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            Fiyatları getir
+          </button>
+        </ng-container>
+      </div>
     </div>
 
     <ng-container *ngIf="loadedCode">
-      <h4>{{ loadedCode }} · Güncel fiyatlar ({{ current().length }})</h4>
+      <div class="section-head">
+        <h4>
+          <code class="code-pill">{{ loadedCode }}</code>
+          Güncel fiyatlar
+          <span class="count-pill">{{ current().length }}</span>
+        </h4>
+      </div>
+
       <div class="scroll" *ngIf="current().length; else noPrice">
-        <table><thead><tr><th>Depo</th><th>Birim</th><th>Plan</th><th>Fiyat</th><th>Döviz kodu</th><th>Güncelleme</th><th>İşlem</th></tr></thead>
-          <tbody><tr *ngFor="let r of current()">
-            <td>{{ r.warehouseNo }} · {{ r.warehouseName }}</td><td>{{ r.unitName || r.unitPointer }}</td>
-            <td>{{ r.paymentPlanNo }}</td><td>{{ r.price | number:'1.2-6' }}</td><td>{{ r.currencyType }}</td>
-            <td>{{ r.lastUpdatedAt || r.createdAt | date:'dd.MM.yyyy HH:mm' }}</td>
-            <td><ng-container *ngIf="r.warehouseNo || can('general-manage')">
-              <button *ngIf="can('manage')" (click)="choose(r)">Düzenle</button>
-              <button *ngIf="can('delete')" class="danger" (click)="remove(r)">Pasifleştir</button>
-            </ng-container></td>
-          </tr></tbody>
+        <table>
+          <thead>
+            <tr>
+              <th>Depo</th>
+              <th>Birim</th>
+              <th>Plan</th>
+              <th class="num">Fiyat</th>
+              <th>Döviz</th>
+              <th>Güncelleme</th>
+              <th class="actions-col">İşlem</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let r of current()">
+              <td><span class="depot-tag">{{ r.warehouseNo }}</span> {{ r.warehouseName }}</td>
+              <td>{{ r.unitName || r.unitPointer }}</td>
+              <td>{{ r.paymentPlanNo }}</td>
+              <td class="num price-cell">{{ r.price | number:'1.2-6' }}</td>
+              <td>{{ r.currencyType }}</td>
+              <td>{{ r.lastUpdatedAt || r.createdAt | date:'dd.MM.yyyy HH:mm' }}</td>
+              <td class="actions-col">
+                <ng-container *ngIf="r.warehouseNo || can('general-manage')">
+                  <button type="button" class="btn-sm" *ngIf="can('manage')" (click)="choose(r)">Düzenle</button>
+                  <button type="button" class="btn-sm danger" *ngIf="can('delete')" (click)="remove(r)">Pasifleştir</button>
+                </ng-container>
+              </td>
+            </tr>
+          </tbody>
         </table>
       </div>
-      <ng-template #noPrice><p>Seçili kapsamda aktif fiyat yok.</p></ng-template>
-      <details *ngIf="can('history-view')">
-        <summary>Fiyat evrakı geçmişi · Son {{ history().length }} satır</summary>
-        <div class="scroll"><table>
-          <thead><tr><th>Tarih</th><th>Evrak / Satır</th><th>Depo</th><th>Birim / Plan</th><th>Eski</th><th>Yeni</th><th>Kullanıcı</th><th>Durum</th><th></th></tr></thead>
-          <tbody><tr *ngFor="let h of history()">
-            <td>{{ h.createdAt | date:'dd.MM.yyyy HH:mm' }}</td><td>{{ h.serie }}/{{ h.orderNo }} · {{ h.lineNo }}</td>
-            <td>{{ h.warehouseNo }}</td><td>{{ h.unitPointer }} / {{ h.paymentPlanNo }}</td>
-            <td>{{ h.oldPrice | number:'1.2-6' }} ({{ h.oldCurrencyType }})</td>
-            <td>{{ h.newPrice | number:'1.2-6' }} ({{ h.currencyType }})</td><td>{{ h.createdBy }}</td>
-            <td>{{ h.cancelled ? 'İptal' : h.applied ? 'Uygulandı' : 'Bekliyor' }}</td>
-            <td><button *ngIf="can('manage') && h.applied && !h.cancelled && (h.oldPrice ?? 0) > 0 && (h.warehouseNo || can('general-manage'))"
-              (click)="restore(h)">Eski fiyatı forma al</button></td>
-          </tr></tbody>
-        </table></div>
+      <ng-template #noPrice>
+        <p class="empty-note">Seçili kapsamda aktif fiyat yok.</p>
+      </ng-template>
+
+      <details class="history-box" *ngIf="can('history-view')">
+        <summary>
+          <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
+          Fiyat evrakı geçmişi · Son {{ history().length }} satır
+        </summary>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Tarih</th>
+                <th>Evrak / Satır</th>
+                <th>Depo</th>
+                <th>Birim / Plan</th>
+                <th class="num">Eski</th>
+                <th class="num">Yeni</th>
+                <th>Kullanıcı</th>
+                <th>Durum</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let h of history()">
+                <td>{{ h.createdAt | date:'dd.MM.yyyy HH:mm' }}</td>
+                <td class="mono">{{ h.serie }}/{{ h.orderNo }} · {{ h.lineNo }}</td>
+                <td>{{ h.warehouseNo }}</td>
+                <td>{{ h.unitPointer }} / {{ h.paymentPlanNo }}</td>
+                <td class="num">{{ h.oldPrice | number:'1.2-6' }} ({{ h.oldCurrencyType }})</td>
+                <td class="num price-cell">{{ h.newPrice | number:'1.2-6' }} ({{ h.currencyType }})</td>
+                <td>{{ h.createdBy }}</td>
+                <td>
+                  <span
+                    class="status-pill"
+                    [class.is-ok]="h.applied && !h.cancelled"
+                    [class.is-danger]="h.cancelled"
+                  >
+                    {{ h.cancelled ? 'İptal' : h.applied ? 'Uygulandı' : 'Bekliyor' }}
+                  </span>
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    class="btn-sm"
+                    *ngIf="can('manage') && h.applied && !h.cancelled && (h.oldPrice ?? 0) > 0 && (h.warehouseNo || can('general-manage'))"
+                    (click)="restore(h)"
+                  >
+                    Eski fiyatı forma al
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </details>
     </ng-container>
 
     <section class="edit" *ngIf="can('manage')">
-      <h4>Yeni fiyat evrakı</h4>
+      <div class="section-head">
+        <h4>Yeni Fiyat Evrakı</h4>
+      </div>
+
       <div *ngIf="can('bulk-manage')" class="excel">
-        <label>Excel'den ürün al <input type="file" accept=".xlsx" #file (change)="excel(file)"></label>
-        <p>İlk sayfada “Stok Kodu” (metin) ve “Fiyat” sütunları. En fazla 500 ürün ve toplam 5.000 satır.</p>
-        <button *ngIf="uploaded().length" (click)="uploaded.set([]); resetRead()">{{ uploaded().length }} ürünü kaldır</button>
-      </div>
-      <div class="form">
-        <label *ngIf="!uploaded().length">Yeni fiyat
-          <input type="number" min="0.000001" step="0.01" [(ngModel)]="price" (ngModelChange)="resetPreview()">
+        <label class="excel-upload">
+          <span><i class="fa-solid fa-file-excel" aria-hidden="true"></i> Excel'den ürün al</span>
+          <input type="file" accept=".xlsx" #file (change)="excel(file)">
         </label>
-        <label>Birim no <select [(ngModel)]="unit" (ngModelChange)="resetPreview()">
-          <option *ngFor="let n of [1,2,3,4]" [ngValue]="n">{{ n }}</option></select></label>
-        <label>Ödeme planı <input type="number" min="0" [(ngModel)]="plan" (ngModelChange)="resetPreview()"></label>
-        <label>Döviz kodu <input type="number" min="0" max="255" [(ngModel)]="currency" (ngModelChange)="resetPreview()"></label>
-        <label>Neden kodu <input type="number" min="0" max="255" [(ngModel)]="reasonCode" (ngModelChange)="resetPreview()"></label>
-        <label class="wide">Açıklama <input [(ngModel)]="reason" maxlength="160" placeholder="Değişiklik gerekçesi" (ngModelChange)="resetPreview()"></label>
+        <p class="excel-hint">İlk sayfada “Stok Kodu” (metin) ve “Fiyat” sütunları yer almalıdır. En fazla 500 ürün ve toplam 5.000 satır.</p>
+        <button type="button" class="danger" *ngIf="uploaded().length" (click)="uploaded.set([]); resetRead()">
+          <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
+          {{ uploaded().length }} ürünü kaldır
+        </button>
       </div>
-      <h4>Uygulanacak depolar · {{ selected().length + (general ? 1 : 0) }} seçili</h4>
+
+      <div class="form">
+        <label *ngIf="!uploaded().length">
+          <span>Yeni fiyat</span>
+          <input type="number" min="0.000001" step="0.01" [(ngModel)]="price" (ngModelChange)="resetPreview()" placeholder="0,00">
+        </label>
+        <label>
+          <span>Birim no</span>
+          <select [(ngModel)]="unit" (ngModelChange)="resetPreview()">
+            <option *ngFor="let n of [1,2,3,4]" [ngValue]="n">{{ n }}</option>
+          </select>
+        </label>
+        <label>
+          <span>Ödeme planı</span>
+          <input type="number" min="0" [(ngModel)]="plan" (ngModelChange)="resetPreview()">
+        </label>
+        <label>
+          <span>Döviz kodu</span>
+          <input type="number" min="0" max="255" [(ngModel)]="currency" (ngModelChange)="resetPreview()">
+        </label>
+        <label>
+          <span>Neden kodu</span>
+          <input type="number" min="0" max="255" [(ngModel)]="reasonCode" (ngModelChange)="resetPreview()">
+        </label>
+        <label class="wide">
+          <span>Açıklama</span>
+          <input [(ngModel)]="reason" maxlength="160" placeholder="Değişiklik gerekçesi" (ngModelChange)="resetPreview()">
+        </label>
+      </div>
+
+      <div class="branch-head">
+        <h4>
+          Uygulanacak Depolar
+          <span class="count-pill">{{ selected().length + (general ? 1 : 0) }} seçili</span>
+        </h4>
+        <div class="branch-search">
+          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <input
+            type="search"
+            [value]="branchSearch()"
+            (input)="branchSearch.set($any($event.target).value)"
+            placeholder="Depo no, ad veya bölge ara..."
+            aria-label="Uygulanacak depo ara"
+          />
+        </div>
+      </div>
+
       <div class="targets">
         <ng-container *ngIf="can('bulk-manage')">
-          <button (click)="selectAll()">Tüm aktif depolar</button>
+          <button type="button" (click)="selectAll()">Tüm aktif depolar</button>
           <select aria-label="Bölge" [ngModel]="region" (ngModelChange)="chooseRegion($event)">
             <option value="">Bölge seçin</option>
             <option *ngFor="let r of regions()" [value]="r">{{ r }}</option>
           </select>
-          <button *ngIf="list === 3" (click)="trendyol()">Trendyol açık şubeler</button>
+          <button type="button" *ngIf="list === 3" (click)="trendyol()">
+            <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>
+            Trendyol açık şubeler
+          </button>
         </ng-container>
-        <button (click)="select([]); general = false">Seçimi temizle</button>
-        <label *ngIf="can('general-manage')" class="general"><input type="checkbox" [ngModel]="general"
-          (ngModelChange)="toggleGeneral($event)"> Genel fiyatı güncelle (Depo 0)</label>
-      </div>
-      <div class="branches">
-        <label *ngFor="let w of options().warehouses" [class.selected]="selected().includes(w.warehouseNo)">
-          <input type="checkbox" [checked]="selected().includes(w.warehouseNo)" (change)="toggle(w.warehouseNo)">
-          {{ w.warehouseNo }} · {{ w.name }}
+        <button type="button" (click)="select([]); general = false">Seçimi temizle</button>
+        <label *ngIf="can('general-manage')" class="general">
+          <input type="checkbox" [ngModel]="general" (ngModelChange)="toggleGeneral($event)">
+          Genel fiyatı güncelle (Depo 0)
         </label>
       </div>
-      <div class="targets">
-        <button class="primary" (click)="prepare()">Önizleme oluştur</button>
+
+      <div class="branches">
+        <label *ngFor="let w of filteredWarehouses()" [class.selected]="selected().includes(w.warehouseNo)">
+          <input type="checkbox" [checked]="selected().includes(w.warehouseNo)" (change)="toggle(w.warehouseNo)">
+          <span class="depot-tag">{{ w.warehouseNo }}</span>
+          <span class="branch-name">{{ w.name }}</span>
+        </label>
+      </div>
+
+      <div class="targets prepare-bar">
+        <button type="button" class="primary" (click)="prepare()">
+          <i class="fa-solid fa-eye" aria-hidden="true"></i>
+          Önizleme oluştur
+        </button>
         <p>Yeni fiyatlar Mikro'ya kaydedilir. Trendyol gönderimi ayrıca yapılır.</p>
       </div>
     </section>
+
     <section *ngIf="preview() as result" class="review">
-      <h4>Önizleme · Liste {{ list }} · {{ result.changedCount }} değişiklik · {{ result.items.length - result.changedCount - blocked() }} aynı · {{ blocked() }} engelli</h4>
-      <p class="notice error" *ngIf="blocked()">Engelli satırları çözmeden hiçbir fiyat kaydedilmez.</p>
-      <p class="notice warning" *ngIf="warnings()">{{ warnings() }} satırda en az %25 fark veya döviz değişikliği var.</p>
-      <div class="scroll"><table>
-        <thead><tr><th>Stok / Ürün</th><th>Depo</th><th>Birim</th><th>Mevcut fiyat</th><th>Yeni fiyat</th><th>Fark</th><th>Oran</th><th>Durum</th></tr></thead>
-        <tbody><tr *ngFor="let line of result.items | slice:page*100:(page+1)*100" [class.warning]="warn(line)" [class.error]="line.blockedReason">
-          <ng-container *ngIf="line.salesPrice as p">
-            <td>{{ p.stockCode }} · {{ line.stockName }}</td><td>{{ p.warehouseNo }} · {{ p.warehouseName }}</td><td>{{ p.unitName }}</td>
-            <td>{{ line.previousPrice == null ? '—' : (line.previousPrice | number:'1.2-6') }} <small *ngIf="line.previousCurrency != null">({{ line.previousCurrency }})</small></td>
-            <td>{{ p.price | number:'1.2-6' }} ({{ p.currencyType }})</td>
-            <ng-container *ngIf="line.previousPrice && line.previousCurrency === p.currencyType; else noDelta">
-              <td>{{ p.price - line.previousPrice | number:'1.2-6' }}</td><td>{{ p.price / line.previousPrice - 1 | percent:'1.0-2' }}</td>
-            </ng-container>
-            <ng-template #noDelta><td>—</td><td>—</td></ng-template>
-            <td>{{ line.blockedReason || (line.created ? 'Yeni kayıt' : line.changed ? 'Değişecek' : 'Aynı') }}</td>
-          </ng-container>
-        </tr></tbody>
-      </table></div>
-      <div class="targets">
-        <ng-container *ngIf="result.items.length > 100">
-          <button [disabled]="page === 0" (click)="page = page - 1">Önceki</button>
-          <span>Sayfa {{ page + 1 }}</span>
-          <button [disabled]="(page+1)*100 >= result.items.length" (click)="page = page + 1">Sonraki</button>
-        </ng-container>
-        <button class="primary" [disabled]="!result.changedCount || !!blocked()" (click)="save()">Onayla ve evrak oluştur</button>
+      <div class="review-head">
+        <h4>Önizleme · Liste {{ list }}</h4>
+        <div class="review-pills">
+          <span class="count-pill">{{ result.changedCount }} değişiklik</span>
+          <span class="count-pill is-muted">{{ result.items.length - result.changedCount - blocked() }} aynı</span>
+          <span class="count-pill is-danger" *ngIf="blocked()">{{ blocked() }} engelli</span>
+        </div>
+      </div>
+
+      <p class="notice error" *ngIf="blocked()">
+        <i class="fa-solid fa-ban" aria-hidden="true"></i>
+        <span>Engelli satırları çözmeden hiçbir fiyat kaydedilmez.</span>
+      </p>
+      <p class="notice warning" *ngIf="warnings()">
+        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+        <span>{{ warnings() }} satırda en az %25 fark veya döviz değişikliği var.</span>
+      </p>
+
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Stok / Ürün</th>
+              <th>Depo</th>
+              <th>Birim</th>
+              <th class="num">Mevcut fiyat</th>
+              <th class="num">Yeni fiyat</th>
+              <th class="num">Fark</th>
+              <th class="num">Oran</th>
+              <th>Durum</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let line of result.items | slice:page*100:(page+1)*100" [class.warning]="warn(line)" [class.error]="line.blockedReason">
+              <ng-container *ngIf="line.salesPrice as p">
+                <td><code class="code-pill">{{ p.stockCode }}</code> {{ line.stockName }}</td>
+                <td><span class="depot-tag">{{ p.warehouseNo }}</span> {{ p.warehouseName }}</td>
+                <td>{{ p.unitName }}</td>
+                <td class="num">
+                  {{ line.previousPrice == null ? '—' : (line.previousPrice | number:'1.2-6') }}
+                  <small *ngIf="line.previousCurrency != null">({{ line.previousCurrency }})</small>
+                </td>
+                <td class="num price-cell">{{ p.price | number:'1.2-6' }} ({{ p.currencyType }})</td>
+                <ng-container *ngIf="line.previousPrice && line.previousCurrency === p.currencyType; else noDelta">
+                  <td class="num">{{ p.price - line.previousPrice | number:'1.2-6' }}</td>
+                  <td class="num">{{ p.price / line.previousPrice - 1 | percent:'1.0-2' }}</td>
+                </ng-container>
+                <ng-template #noDelta><td class="num">—</td><td class="num">—</td></ng-template>
+                <td>
+                  <span
+                    class="status-pill"
+                    [class.is-danger]="!!line.blockedReason"
+                    [class.is-ok]="!line.blockedReason && (line.created || line.changed)"
+                  >
+                    {{ line.blockedReason || (line.created ? 'Yeni kayıt' : line.changed ? 'Değişecek' : 'Aynı') }}
+                  </span>
+                </td>
+              </ng-container>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="targets review-foot">
+        <div class="pager" *ngIf="result.items.length > 100">
+          <button type="button" [disabled]="page === 0" (click)="page = page - 1">Önceki</button>
+          <span>Sayfa {{ page + 1 }} / {{ totalPages() }}</span>
+          <button type="button" [disabled]="(page+1)*100 >= result.items.length" (click)="page = page + 1">Sonraki</button>
+        </div>
+        <button type="button" class="primary" [disabled]="!result.changedCount || !!blocked()" (click)="save()">
+          <i class="fa-solid fa-check" aria-hidden="true"></i>
+          Onayla ve evrak oluştur
+        </button>
       </div>
     </section>
   </fieldset>
