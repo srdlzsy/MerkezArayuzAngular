@@ -16,6 +16,8 @@ describe('PriorityDocumentsDialogComponent', () => {
   const warehouseReturn = { module: 'iade-islemleri.giden-depo-iadeleri', documentType: 'WarehouseReturn',
     status: 'E-irsaliye oluşturulmamış' };
   const permission = warehouseReturn.module + '.detail';
+  const receiving = 'mal-kabul-islemleri.depo-mal-kabulleri';
+  const acceptPermissions = [receiving + '.detail', receiving + '.update', receiving + '.all-warehouses'];
   function setup(permissions: string[], priorityCode = 'pendingReceiving', row: Partial<HomePriorityDocument> = {}) {
     const query = { priorityCode, warehouseNo: 116,
       startDate: '2026-12-01', endDate: '2026-12-30', page: 1, pageSize: 1 };
@@ -78,6 +80,52 @@ describe('PriorityDocumentsDialogComponent', () => {
     root.querySelectorAll<HTMLButtonElement>('nav button')[1].click();
     expect(getWarehouseReceiptEDespatchPdf).toHaveBeenCalledWith('F50', 12, 116);
     expect(print).toHaveBeenCalledTimes(1);
+  });
+
+  it('requires receipt detail, update and all warehouses even when called directly', async () => {
+    const permissions = [...acceptPermissions];
+    const {root, fixture, item, open} = setup(permissions);
+    for (const missing of acceptPermissions) {
+      permissions.splice(0, permissions.length, ...acceptPermissions.filter(p => p !== missing));
+      fixture.detectChanges();
+      expect(root.querySelector('.accept')).toBeNull();
+      await fixture.componentInstance['accept'](item);
+    }
+    expect(open).not.toHaveBeenCalled();
+    expect(root.textContent).toContain('Yazdır');
+    expect(root.textContent).toContain('PDF');
+  });
+
+  it('opens acceptance once with the destination warehouse and refreshes after confirmation', async () => {
+    const {root, fixture, open, opened, closed, getPriorityDocuments, query} = setup(acceptPermissions);
+    const button = root.querySelector<HTMLButtonElement>('.accept')!;
+    button.click();
+    button.click();
+    await opened;
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(open.calls.first().args[1].data).toEqual({seri:'F50', sira:12, warehouseNo:116, autoLoad:true});
+    expect(getPriorityDocuments).toHaveBeenCalledTimes(1);
+    closed.next(true);
+    await fixture.whenStable();
+    expect(getPriorityDocuments.calls.mostRecent().args[0]).toEqual({...query, refresh:true});
+    expect(fixture.componentInstance.changed).toBeTrue();
+  });
+
+  it('allows pending warehouse returns, does not refresh on cancel and hides acceptance outside scope', async () => {
+    const {root, fixture, opened, closed, query, item, getPriorityDocuments} =
+      setup(acceptPermissions, 'pendingReceiving', {documentType:'WarehouseReturn'});
+    root.querySelector<HTMLButtonElement>('.accept')!.click();
+    await opened;
+    closed.next(false);
+    await fixture.whenStable();
+    expect(getPriorityDocuments).toHaveBeenCalledTimes(1);
+    query.priorityCode = 'todayReceiving';
+    fixture.detectChanges();
+    expect(root.querySelector('.accept')).toBeNull();
+    expect(fixture.componentInstance['canAccept'](item)).toBeFalse();
+    query.priorityCode = 'pendingReceiving';
+    expect(fixture.componentInstance['canAccept']({...item, targetWarehouseNo:null})).toBeFalse();
+    expect(fixture.componentInstance['canAccept']({...item, documentType:'CompanyShipment'})).toBeFalse();
   });
 
   it('opens the return form once with the source warehouse and blocks a second send after success', async () => {

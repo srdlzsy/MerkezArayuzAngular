@@ -115,6 +115,46 @@ export class PriorityDocumentsDialogComponent {
     return (!!row.flowId || !!details[module.split('.')[1]]) && currentUserHasPermission(this.auth.currentUser(), module + '.detail');
   }
 
+  protected canAccept(row: HomePriorityDocument): boolean {
+    if (this.data.query.priorityCode !== 'pendingReceiving' ||
+        row.module !== 'mal-kabul-islemleri.depo-mal-kabulleri' || row.flowId ||
+        (row.documentType !== 'InterWarehouseShipment' && row.documentType !== 'WarehouseReturn') ||
+        !row.documentSerie?.trim() || !(row.documentOrderNo > 0) || !(Number(row.targetWarehouseNo) > 0)) {
+      return false;
+    }
+    const user = this.auth.currentUser();
+    return this.canRead(row) && currentUserHasPermission(user, row.module + '.all-warehouses') &&
+      currentUserHasPermission(user, row.module + '.update');
+  }
+
+  protected async accept(row: HomePriorityDocument): Promise<void> {
+    const page = this.result();
+    if (!page || this.loading() || this.busy() || !this.canAccept(row)) return;
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      const { DepolarArasiNakliyeMalKabulFisleriCreateComponent } =
+        await import('../../tasks/receiving/depolar-arasi-nakliye-mal-kabul-fisleri/create/depolar-arasi-nakliye-mal-kabul-fisleri-create.component');
+      if (this.destroyRef.destroyed || !this.canAccept(row)) return;
+      const dialog = openDocsTaskDialog(this.dialog, DepolarArasiNakliyeMalKabulFisleriCreateComponent, {
+        ariaLabel: 'Depo mal kabulü · ' + row.documentSerie + ' / ' + row.documentOrderNo,
+        data: {
+          seri: row.documentSerie, sira: row.documentOrderNo,
+          warehouseNo: row.targetWarehouseNo, autoLoad: true
+        }
+      });
+      const result = await firstValueFrom(dialog.closed.pipe(takeUntilDestroyed(this.destroyRef)));
+      if (result && !this.destroyRef.destroyed) {
+        this.changed = true;
+        this.load(page.items.length === 1 && page.page > 1 ? page.page - 1 : page.page, true);
+      }
+    } catch {
+      if (!this.destroyRef.destroyed) this.error.set('Mal kabul formu açılamadı. Listeyi yenileyip tekrar deneyin.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   private documentKey(row: HomePriorityDocument): string {
     return [row.module, row.sourceWarehouseNo, row.documentSerie?.trim().toUpperCase(), row.documentOrderNo].join('|');
   }

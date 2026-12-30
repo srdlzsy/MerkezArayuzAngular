@@ -114,9 +114,16 @@
               </button>
             }
             @let sendable = canSend(row);
-            <button type="button" [class.primary]="!sendable" (click)="inspect(row)" [disabled]="busy() || loading()">
+            @let acceptable = canAccept(row);
+            <button type="button" [class.primary]="!sendable && !acceptable" (click)="inspect(row)" [disabled]="busy() || loading()">
               Detay
             </button>
+            @if (acceptable) {
+              <button type="button" class="primary accept" (click)="accept(row)" [disabled]="busy() || loading()">
+                <i class="fa-solid fa-check" aria-hidden="true"></i>
+                Kabul Et
+              </button>
+            }
             @if (sendable) {
               <button type="button" class="primary send" (click)="send(row)" [disabled]="busy() || loading()">
                 <i class="fa-solid" [ngClass]="checking() === row ? 'fa-spinner fa-spin' : 'fa-paper-plane'" aria-hidden="true"></i>
