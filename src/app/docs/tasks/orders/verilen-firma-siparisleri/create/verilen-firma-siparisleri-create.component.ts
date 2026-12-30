@@ -19,6 +19,7 @@ import { AuthService } from '../../../../../core/auth/services/auth.service';
 import { DOCS_PAGES } from '../../../../config/docs-pages.config';
 import { DocsContentPage } from '../../../../models/docs.models';
 import { BrowserCreateDraftBarComponent } from '../../../core/browser-create-draft/browser-create-draft-bar.component';
+import { productLineConflict } from '../../../core/product-line-merge';
 import { DocsTaskDialogBase } from '../../../core/task-dialog.base';
 import {
   SafeCreateFailure,
@@ -449,13 +450,18 @@ export class VerilenFirmaSiparisleriCreateComponent extends DocsTaskDialogBase {
       return;
     }
 
-    const normalizedStockCode = stock.stockCode.trim().toLocaleUpperCase('tr-TR');
+    const normalizedStockCode = stock.stockCode.trim().toUpperCase();
     const existingControl = this.kalemler.controls.find(
       (control) =>
-        control.controls.stokKodu.value.trim().toLocaleUpperCase('tr-TR') === normalizedStockCode,
+        control.controls.stokKodu.value.trim().toUpperCase() === normalizedStockCode,
     );
 
     if (existingControl) {
+      const conflict = productLineConflict(existingControl.getRawValue(), stock.unitName);
+      if (conflict) {
+        this.stockError.set(`${normalizedStockCode} listede var. ${conflict}`);
+        return;
+      }
       const step = stock.unitMultiplier ?? existingControl.controls.birimKatsayisi.value ?? 1;
       const current = Number(existingControl.controls.siparisMiktari.value ?? 0);
       existingControl.controls.siparisMiktari.setValue(current + step);
@@ -473,13 +479,18 @@ export class VerilenFirmaSiparisleriCreateComponent extends DocsTaskDialogBase {
   }
 
   protected addCustomerProductKalem(product: CompanyOrderCustomerProductDto): void {
-    const normalizedStockCode = product.stockCode.trim().toLocaleUpperCase('tr-TR');
+    const normalizedStockCode = product.stockCode.trim().toUpperCase();
     const existingControl = this.kalemler.controls.find(
       (control) =>
-        control.controls.stokKodu.value.trim().toLocaleUpperCase('tr-TR') === normalizedStockCode,
+        control.controls.stokKodu.value.trim().toUpperCase() === normalizedStockCode,
     );
 
     if (existingControl) {
+      const conflict = productLineConflict(existingControl.getRawValue(), product.unitName, product.unitPrice);
+      if (conflict) {
+        this.customerProductsError.set(`${normalizedStockCode} listede var. ${conflict}`);
+        return;
+      }
       const step = this.resolveCustomerProductQuantity(product);
       const current = Number(existingControl.controls.siparisMiktari.value ?? 0);
       existingControl.controls.siparisMiktari.setValue(current + step);

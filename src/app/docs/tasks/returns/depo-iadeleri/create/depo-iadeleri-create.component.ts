@@ -26,6 +26,7 @@ import { AuthService } from '../../../../../core/auth/services/auth.service';
 import { DOCS_PAGES } from '../../../../config/docs-pages.config';
 import { DocsContentPage } from '../../../../models/docs.models';
 import { BrowserCreateDraftBarComponent } from '../../../core/browser-create-draft/browser-create-draft-bar.component';
+import { productLineConflict } from '../../../core/product-line-merge';
 import { DocsTaskDialogBase } from '../../../core/task-dialog.base';
 import {
   SafeCreateFailure,
@@ -495,12 +496,17 @@ export class DepoIadeleriCreateComponent extends DocsTaskDialogBase {
   }
 
   private addKalemInternal(stock: ReturnLineProduct, clearProductPickers = true): void {
-    const normalizedStockCode = stock.stockCode.trim().toLocaleUpperCase('tr-TR');
+    const normalizedStockCode = stock.stockCode.trim().toUpperCase();
     const existingControl = this.kalemler.controls.find(
-      (control) => control.controls.stokKodu.value.trim().toLocaleUpperCase('tr-TR') === normalizedStockCode
+      (control) => control.controls.stokKodu.value.trim().toUpperCase() === normalizedStockCode
     );
 
     if (existingControl) {
+      const conflict = productLineConflict(existingControl.getRawValue(), stock.unitName);
+      if (conflict) {
+        this.stockError.set(`${normalizedStockCode} listede var. ${conflict}`);
+        return;
+      }
       const step = stock.unitMultiplier ?? existingControl.controls.birimKatsayisi.value ?? 1;
       const current = Number(existingControl.controls.miktar.value ?? 0);
       existingControl.controls.miktar.setValue(current + step);

@@ -31,6 +31,7 @@ import { formatDateOnly } from '../../../../../core/api/furpa-merkez-api.utils';
 import { DOCS_PAGES } from '../../../../config/docs-pages.config';
 import { DocsContentPage } from '../../../../models/docs.models';
 import { BrowserCreateDraftBarComponent } from '../../../core/browser-create-draft/browser-create-draft-bar.component';
+import { productLineConflict } from '../../../core/product-line-merge';
 import { DocsTaskDialogBase } from '../../../core/task-dialog.base';
 import {
   SafeCreateFailure,
@@ -736,14 +737,23 @@ export class FirmaMalKabulleriCreateComponent extends DocsTaskDialogBase {
       return;
     }
 
-    const normalizedStockCode = stock.stockCode.trim().toLocaleUpperCase('tr-TR');
+    const normalizedStockCode = stock.stockCode.trim().toUpperCase();
     const existingControl = this.kalemler.controls.find(
       (control) =>
-        control.controls.stokKodu.value.trim().toLocaleUpperCase('tr-TR') === normalizedStockCode &&
+        control.controls.stokKodu.value.trim().toUpperCase() === normalizedStockCode &&
         !control.controls.siparisGuid.value.trim()
     );
 
     if (existingControl) {
+      const conflict = productLineConflict(existingControl.getRawValue(), stock.unitName, this.resolvePurchaseUnitPrice(stock));
+      if (conflict) {
+        this.stockError.set(`${normalizedStockCode} listede var. ${conflict}`);
+        return;
+      }
+      if (this.stockRequiresZeroAcceptance(stock) && !this.requiresZeroAcceptance(existingControl)) {
+        this.stockError.set(`${normalizedStockCode} için tam iade gerekiyor. Miktar artırılmadı. Mevcut satırı kontrol edin.`);
+        return;
+      }
       const step = stock.unitMultiplier ?? existingControl.controls.birimKatsayisi.value ?? 1;
       const currentDispatch = Number(existingControl.controls.irsaliyeMiktari.value ?? 0);
       const currentAccepted = Number(existingControl.controls.fiiliKabulMiktari.value ?? 0);
