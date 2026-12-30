@@ -93,11 +93,20 @@ Desteklenen tipik islem tipleri:
 2. Barkod 13 haneli EAN-13 ise check digit kontrol edilir.
 3. Barkod `27` veya `29` ile baslayan 13 haneli terazi barkoduysa:
    - `lookupBarcode` ilk 7 hane olur.
-   - 8-12. haneler `embeddedQuantity` olarak KG miktarina cevrilir.
+   - `27` on ekinde 8-12. haneler gram kabul edilip 1000'e bolunur ve KG doner.
+   - `29` on ekinde 8-12. haneler `< 1000` ise dogrudan tam sayi ADET (`00001 -> 1`, `00003 -> 3`), `>= 1000` ise 3 ondalikli ADET (`01000 -> 1`, `15000 -> 15`) olarak 1000'e bolunup doner.
    - Ornek: `2700174041103` icin `lookupBarcode = 2700174`,
      `embeddedQuantity = 4.11`, `embeddedQuantityUnit = KG`.
+   - Ornek: `2900284000032` icin `lookupBarcode = 2900284`,
+     `embeddedQuantity = 3`, `embeddedQuantityUnit = ADET`.
+   - Ornek: `2900282010002` icin `lookupBarcode = 2900282`,
+     `embeddedQuantity = 1`, `embeddedQuantityUnit = ADET`.
+   - `29xxxxx00000C` PLU etiketinde miktar `0 ADET` doner. UI'in mevcut
+     `embeddedQuantity > 0` kontrolu bu durumda varsayilan `1 ADET` davranisini korur.
 4. Once `BARKOD_TANIMLARI.bar_kodu = lookupBarcode` exact aranir.
 5. Terazi barkodunda bulunamazsa ayni 5 haneli urun/PLU kismi icin `27`/`29` alternatif prefix'i denenir. Ornek: `2700740000008` icin `2700740`, sonra `2900740` aranir.
+   - Okutulan barkod `27`, bulunan alternatif Mikro barkodu `29` ve stokun ana birimi `ADET/AD/TANE` ise etiketin 8-12. haneleri gram degil adet sayisi kabul edilir. Ornek: `2700284000042`, Mikro'daki `2900284` barkodlu ADET urunle eslesirse `embeddedQuantity = 4`, `embeddedQuantityUnit = ADET` doner.
+   - Bu uyumluluk yalniz tam `27 -> 29` PLU eslesmesinde ve adet ana biriminde uygulanir. `27` barkodlu KG urunlerde `0.316 KG` gibi gercek agirliklar degistirilmez.
 6. Hala bulunamazsa orijinal barkodla tekrar denenir.
 7. Barkod tablosunda bulunamazsa `STOKLAR.sto_kod` veya
    `STOKLAR.sto_kuresel_urun_numarasi` ile eslesme denenir.
@@ -122,8 +131,9 @@ UI icin en onemli alanlar:
 | `matchedBarcode` | Sistemde eslesen barkod. |
 | `lookupBarcode` | API'nin arama icin kullandigi barkod. Terazide ilk 7 hane olabilir. |
 | `barcodeKind` | `product`, `case`, `alternative`, `variable-weight`, `stock-code`, `gtin` gibi pratik tip. |
-| `isVariableWeightBarcode` | Terazi barkodu mu? |
-| `embeddedQuantity` | Terazi barkodundaki KG miktari. |
+| `isVariableWeightBarcode` | Degisken miktar tasiyan `27`/`29` terazi barkodu mu? Alan adi geriye uyumluluk nedeniyle korunur. |
+| `embeddedQuantity` | Terazi barkodundaki miktar. Birimi `embeddedQuantityUnit` belirler. |
+| `embeddedQuantityUnit` | Normalde `27` barkodunda `KG`, `29` barkodunda `ADET`; `27` etiketi alternatif `29` PLU'lu ADET urunle eslesirse `ADET`. |
 | `isCaseBarcode` | Koli/master barkod mu? |
 | `matchedUnitsPerCase` | Okutulan barkod koli ise koli ici miktar. |
 | `isPassive` | Urun pasif mi? Pasif urun islemde bloklanir. |

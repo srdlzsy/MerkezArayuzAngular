@@ -200,6 +200,11 @@ export interface CashTurnoverOverviewDto {
 // Yeni Kasa Analizleri Modelleri
 // ============================================================================
 
+export interface YeniKasaSubeDto {
+  branchNo: number;
+  branchName: string;
+}
+
 export interface YeniKasaAnalizHttpRequest {
   promotionId?: number | null;
   warehouseNo?: number | null;

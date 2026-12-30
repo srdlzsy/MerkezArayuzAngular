@@ -12,9 +12,9 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Observable, Subscription, catchError, finalize, map, of } from 'rxjs';
+import { Observable, Subscription, finalize, map } from 'rxjs';
 import type {
-  KasaCiroBranchDto,
+  YeniKasaSubeDto,
   YeniKasaAnalizHttpRequest,
   YeniKasaAnomalyItemDto,
   YeniKasaCiroOzetItemDto,
@@ -373,7 +373,8 @@ export class YeniKasaAnalizleriListComponent implements OnDestroy {
   protected readonly hoveredDonutKey = signal<string | null>(null);
   protected readonly quickDrillFilter = signal<QuickDrillFilter | null>(null);
   protected readonly inspectedRow = signal<YeniKasaAnalizRow | null>(null);
-  protected readonly branchCatalog = signal<KasaCiroBranchDto[]>([]);
+  protected readonly branchError = signal<string | null>(null);
+  protected readonly branchCatalog = signal<YeniKasaSubeDto[]>([]);
   protected readonly healthRankMode = signal<'issues' | 'warehouses'>('issues');
 
   protected readonly labelOf = labelOf;
@@ -438,20 +439,7 @@ export class YeniKasaAnalizleriListComponent implements OnDestroy {
   });
 
   protected readonly branchSelectOptions = computed<BranchOption[]>(() => {
-    const map = new Map<number, string>();
-    for (const b of this.branchCatalog()) {
-      map.set(b.branchNo, `${b.branchNo} - ${b.branchName}`);
-    }
-    for (const row of this.activeRows()) {
-      const no = this.readRowNumber(row, 'warehouseNo');
-      const name = this.readRowText(row, 'warehouseName').trim();
-      if (no && !map.has(no)) {
-        map.set(no, name ? `${no} - ${name}` : `Şube ${no}`);
-      }
-    }
-    return [...map.entries()]
-      .map(([branchNo, label]) => ({ branchNo, label }))
-      .sort((a, b) => a.branchNo - b.branchNo);
+    return this.branchCatalog().map(b => ({branchNo: b.branchNo, label: `${b.branchNo} - ${b.branchName}`}));
   });
 
   protected readonly sortField = signal<'difference' | 'sale' | 'payment' | 'problems' | 'date' | 'warehouse'>('difference');
@@ -1040,23 +1028,14 @@ export class YeniKasaAnalizleriListComponent implements OnDestroy {
     ]);
   }
 
-  private loadBranchCatalog(): void {
-    if (
-      !this.canUseWarehouseScope() ||
-      typeof this.kasaIslemleriService.getKasaCiroAktarimiSubeleri !== 'function'
-    ) {
-      return;
-    }
-    this.kasaIslemleriService
-      .getKasaCiroAktarimiSubeleri()
-      .pipe(
-        catchError(() => of([] as KasaCiroBranchDto[])),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe((branches: KasaCiroBranchDto[]) => {
-        if (branches.length > 0) {
-          this.branchCatalog.set(branches);
-        }
+  protected loadBranchCatalog(): void {
+    if (!this.canUseWarehouseScope()) return;
+    this.branchError.set(null);
+    this.kasaIslemleriService.getYeniKasaSubeleri()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (branches: YeniKasaSubeDto[]) => this.branchCatalog.set(branches),
+        error: (error: unknown) => this.branchError.set(this.getErrorMessage(error, 'Şube listesi yüklenemedi.'))
       });
   }
 

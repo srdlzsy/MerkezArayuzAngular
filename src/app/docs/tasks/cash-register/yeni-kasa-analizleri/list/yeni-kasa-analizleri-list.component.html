@@ -101,6 +101,10 @@
                   }
                 </select>
               </label>
+              @if (branchError(); as message) {
+                <span role="alert">{{ message }}</span>
+                <button type="button" class="task-action task-action-ghost" (click)="loadBranchCatalog()">Şubeleri yenile</button>
+              }
             } @else {
               <div class="warehouse-chip">
                 <span>Aktif Şube</span>

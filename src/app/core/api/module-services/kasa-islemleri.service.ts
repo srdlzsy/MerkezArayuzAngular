@@ -138,6 +138,7 @@ import {
   LabelTagListHttpRequest,
   WarehouseOrderDateRangeHttpRequest,
   YeniKasaAnalizHttpRequest,
+  YeniKasaSubeDto,
   YeniKasaAnomalyItemDto,
   YeniKasaCiroOzetItemDto,
   YeniKasaDashboardOzetDto,
@@ -177,6 +178,10 @@ const BIRLIK_KART_ROOT = 'kasa-islemleri/birlik-kart-sorgulama';
   providedIn: 'root'
 })
 export class KasaIslemleriService extends BaseApiService {
+  getYeniKasaSubeleri(): Observable<YeniKasaSubeDto[]> {
+    return this.get<YeniKasaSubeDto[]>('kasa-islemleri/yeni-kasa-analizleri/subeler');
+  }
+
   getYeniKasaPromosyonAnalizi(request: YeniKasaAnalizHttpRequest) {
     return this.getWithQuery<PromotionSales[]>('kasa-islemleri/yeni-kasa-analizleri/promosyon-analizi', request);
   }

@@ -8,9 +8,10 @@ import { KasaIslemleriService } from '../../../../../core/api/module-services/ka
 import { YeniKasaAnalizleriListComponent } from './yeni-kasa-analizleri-list.component';
 
 describe('Yeni Kasa Analizleri', () => {
-  function setup(report = false) {
+  function setup(report = false, allWarehouses = false) {
     const health = new Subject<Partial<YeniKasaDashboardOzetDto>>();
     const service = {
+      getYeniKasaSubeleri: jasmine.createSpy('branches').and.returnValue(of([{branchNo: 116, branchName: 'Özlüce'}])),
       getYeniKasaFisDetay: jasmine.createSpy('detail'),
       getYeniKasaPromosyonAnalizi: jasmine.createSpy('campaigns').and.returnValue(of([
         { promotionId: 17, warehouseNo: 101, name: 'Kampanya', code: 'PTI1', receiptCount: 2,
@@ -28,7 +29,8 @@ describe('Yeni Kasa Analizleri', () => {
     };
     TestBed.configureTestingModule({
       providers: [
-        { provide: AuthService, useValue: { currentUser: () => null,
+        { provide: AuthService, useValue: { currentUser: () => allWarehouses
+          ? { permissions: ['kasa-islemleri.yeni-kasa-analizleri.all-warehouses'] } : null,
           getTaskPermissionCodes: () => report ? ['kasa-islemleri.yeni-kasa-analizleri.promosyon-analizi'] : []
         } },
         { provide: KasaIslemleriService, useValue: service }
@@ -37,6 +39,16 @@ describe('Yeni Kasa Analizleri', () => {
     const page = TestBed.runInInjectionContext(() => new YeniKasaAnalizleriListComponent());
     return { page, service, health };
   }
+
+  it('uses the analysis branch catalog only with cross-warehouse access', () => {
+    const {page, service} = setup(false, true);
+    expect(service.getYeniKasaSubeleri).toHaveBeenCalledTimes(1);
+    expect(page['branchSelectOptions']()).toEqual([{branchNo: 116, label: '116 - Özlüce'}]);
+  });
+
+  it('does not request a branch catalog for a single warehouse', () => {
+    expect(setup().service.getYeniKasaSubeleri).not.toHaveBeenCalled();
+  });
 
   it('shows silent registers even when the selected period has no sales', () => {
     const { health } = setup();
