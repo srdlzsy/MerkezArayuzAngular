@@ -122,6 +122,8 @@ button:enabled:hover { background: #e8f7f4; border-color: #0f766e; }
 .primary:enabled:hover { background: #115e59; border-color: #115e59; }
 .primary.accept { border-color: #059669; background: #059669; color: #fff; }
 .primary.accept:enabled:hover { background: #047857; border-color: #047857; }
+.primary.send.is-retry { border-color: #d97706; background: #d97706; color: #fff; }
+.primary.send.is-retry:enabled:hover { background: #b45309; border-color: #b45309; }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .age-pill {

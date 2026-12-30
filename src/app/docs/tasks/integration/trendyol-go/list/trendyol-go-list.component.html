@@ -1222,7 +1222,7 @@
     <ng-container *ngIf="priceStockSubView() === 'direct'">
       <div class="price-stock-controls is-direct-grid" [formGroup]="directPriceStockForm">
         <label class="field filter-select-field">
-          <span>Kapsam</span>
+          <span>Hedef şubeler</span>
           <select formControlName="targetScope">
             <option value="single">Seçili Mağaza</option>
             <option value="multiple">Çoklu Mağaza</option>
@@ -1241,7 +1241,7 @@
           <input type="date" formControlName="sinceDate" />
         </label>
         <label class="field catalog-search-field">
-          <span>Ürün / Barkod Ara</span>
+          <span>Ürün / barkod filtresi</span>
           <input
             type="search"
             formControlName="search"
@@ -1249,62 +1249,86 @@
             (keydown.enter)="$event.preventDefault(); loadDirectPreview()"
           />
         </label>
-        <div class="price-stock-actions-group">
-          <label
-            class="field checkbox-label"
-            *ngIf="!directMode()"
-            title="Trendyol Go kataloğunda bulunmayan ürünler otomatik katalog açma akışına alınır."
-          >
-            <input type="checkbox" formControlName="autoCreateMissingCatalog" />
-            <span>Eksikse Katalog Aç</span>
-          </label>
-          <label
-            class="field checkbox-label"
-            title="Tek başına seçilirse diğer aktif web ürünlerinin yalnız stokları güncellenir."
-          >
+        @let filters = directScopeFilters();
+        @let fullPrices = filters.syncWebProductPrices;
+        @let extraStocks = filters.syncWebProductStocks && !fullPrices;
+        @let query = (filters.search ?? '').trim();
+        @let selected = selectedDirectCount();
+        <div class="dispatch-options" role="group" aria-label="Gönderim seçenekleri">
+          @if (!directMode()) {
+            <label class="dispatch-option">
+              <input type="checkbox" formControlName="autoCreateMissingCatalog" />
+              <span><strong>Eksikse katalog aç</strong>
+                <small>Trendyol’da bulunmayan uygun ürünler için kayıt açmayı dene.</small>
+              </span>
+            </label>
+          }
+          <label class="dispatch-option">
             <input type="checkbox" formControlName="syncWebProductStocks" />
-            <span>Webe Açık Stokları da Güncelle</span>
+            <span><strong>Web stoklarını güncelle</strong>
+              <small>{{ fullPrices ? 'Stok ve fiyat aynı pakette gönderilir.' : 'Diğer aktif web ürünlerinin de yalnız stoklarını gönder.' }}</small>
+            </span>
           </label>
-          <label class="field checkbox-label" title="Fiyatı değişmemiş aktif web ürünlerini de fiyat ve stok paketine ekler.">
+          <label class="dispatch-option">
             <input type="checkbox" formControlName="syncWebProductPrices" />
-            <span>Tüm Web Ürünlerinin Fiyatını da Güncelle</span>
+            <span><strong>Değişmeyen fiyatları da gönder</strong>
+              <small>Seçim kapsamındaki aktif web ürünlerinin fiyat ve stoklarını güncelle.</small>
+            </span>
           </label>
-          <button
-            type="button"
-            class="secondary-button"
-            (click)="loadDirectPreview()"
-            [disabled]="loadingDirectPreview() || !directPreviewTargetStoreId()"
-          >
-            <i class="fa-solid fa-arrows-rotate" [class.is-spinning]="loadingDirectPreview()"></i>
-            <span>{{ loadingDirectPreview() ? 'Yükleniyor...' : 'Mikro\'dan Getir' }}</span>
-          </button>
-          <button
-            type="button"
-            class="primary-button"
-            (click)="dispatchDirectPriceStock()"
-            [disabled]="!canDispatchDirect() || busyAction() !== null"
-          >
-            <i class="fa-solid fa-paper-plane"></i>
-            <span>{{ directDispatchButtonLabel() }}</span>
-          </button>
+        </div>
+        <div class="dispatch-scope" [class.is-limited]="selected || query">
+          <div class="scope-copy" role="status" aria-atomic="true">
+            <strong><i class="fa-solid fa-store" aria-hidden="true"></i>
+              @switch (directTargetScope()) {
+                @case ('all') { Tüm şubeler ({{ bulkDispatchStores().length }}) }
+                @case ('multiple') { {{ selectedDirectStores().length }} seçili şube }
+                @default { {{ selectedStore()?.storeName || 'Şube seçilmedi' }} }
+              }
+            </strong>
+            <span class="scope-products">
+              <i class="fa-solid" [class.fa-filter]="selected || query" [class.fa-boxes-stacked]="!selected && !query" aria-hidden="true"></i>
+              @if (selected) { Yalnız {{ selected }} seçili barkod }
+              @else if (!query) {
+                {{ fullPrices ? 'Tüm aktif web ürünleri' : filters.mode === 'changed' ? 'Fiyatı değişen ürünler' : 'Tüm uygun ürünler' }}
+              }
+              @if (query) { {{ selected ? ' · ' : 'Yalnız ' }}“{{ query }}” aramasına uyanlar }
+            </span>
+            <span>Fiyat + stok</span>
+            @if (extraStocks) {
+              <span class="scope-extra">Diğer aktif web ürünlerine de sadece stok gönderilir.</span>
+            }
+            @if (fullPrices && isBranchPosSyncEnabled()) {
+              <span>Onaylanan fiyatlar şube kasasına da aktarılır.</span>
+            }
+          </div>
+          @if (selected) {
+            <button type="button" class="secondary-button compact-btn clear-barcodes" (click)="clearDirectBarcodeSelection()">
+              <i class="fa-solid fa-xmark" aria-hidden="true"></i> Barkod seçimini temizle
+            </button>
+          }
+          <div class="price-stock-actions-group">
+            <button
+              type="button"
+              class="secondary-button"
+              (click)="loadDirectPreview()"
+              [disabled]="loadingDirectPreview() || !directPreviewTargetStoreId()"
+            >
+              <i class="fa-solid fa-arrows-rotate" [class.is-spinning]="loadingDirectPreview()"></i>
+              <span>{{ loadingDirectPreview() ? 'Yükleniyor...' : 'Mikro\'dan Getir' }}</span>
+            </button>
+            <button
+              type="button"
+              class="primary-button"
+              (click)="dispatchDirectPriceStock()"
+              [disabled]="!canDispatchDirect() || busyAction() !== null"
+            >
+              <i class="fa-solid fa-paper-plane"></i>
+              <span>{{ directDispatchButtonLabel() }}</span>
+            </button>
+          </div>
         </div>
       </div>
 
-      @if (directPriceStockForm.controls.syncWebProductPrices.value) {
-        <div class="tg-full-sync" role="status">
-          <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
-          <span>
-            <strong>Fiyat ve stok birlikte gönderilecek.</strong>
-            @if (selectedDirectCount()) {
-              Yalnız {{ selectedDirectCount() }} seçili barkod.
-              <button type="button" class="secondary-button compact-btn" (click)="clearDirectBarcodeSelection()">Seçimi temizle</button>
-            }
-            @else if (directPriceStockForm.controls.search.value.trim()) { Yalnız aramaya uyan ürünler dahildir. }
-            @else { Seçilen şubelerde fiyatı değişmeyen aktif web ürünleri de dahildir. }
-            @if (isBranchPosSyncEnabled()) { Onaylanan fiyatlar şube kasasına da aktarılır. }
-          </span>
-        </div>
-      }
       <section
         class="multi-store-picker"
         [class.is-open]="multiStorePickerOpen()"

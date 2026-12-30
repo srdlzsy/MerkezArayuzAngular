@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { TrendyolGoBranchConnectionsComponent } from './trendyol-go-branch-connections.component';
-import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, Signal, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import type {
@@ -1405,6 +1405,7 @@ export class TrendyolGoListComponent {
     syncWebProductStocks: new FormControl<boolean>(true, { nonNullable: true }),
     syncWebProductPrices: new FormControl<boolean>(false, { nonNullable: true })
   });
+  protected readonly directScopeFilters: Signal<Partial<{ mode: 'changed' | 'all'; search: string; syncWebProductStocks: boolean; syncWebProductPrices: boolean }>> = toSignal(this.directPriceStockForm.valueChanges, { initialValue: this.directPriceStockForm.getRawValue() });
   protected readonly catalogSyncForm = new FormGroup({
     view: new FormControl<'actionable' | 'issues' | 'all' | 'existing'>('actionable', { nonNullable: true }),
     search: new FormControl('', {
@@ -3721,17 +3722,21 @@ export class TrendyolGoListComponent {
     const saleOffNote = mode === 'changed'
       ? `${sinceDate || 'Bugün'} tarihinde satışa kapatılan ürünler de seçim kapsamına göre satıştan kaldırılacak.`
       : 'Kapsamdaki satışa kapalı ürünler için kapatma isteği de gönderilecek.';
-    const notes = [`${targetLabel} için ${scopeDetail} (${modeLabel}) Trendyol Go’ya gönderilecek.`];
+    const notes = [targetLabel, modeLabel];
+    if (selectedBarcodes.length) notes.push(`Fiyat ve stok yalnızca seçili ${selectedBarcodes.length} barkod için gönderilecek.`);
+    else if (!search.trim()) notes.push(scopeDetail);
+    if (search.trim()) notes.push(`Fiyat ve stok için “${search.trim()}” arama filtresi de uygulanacak.`);
     if (syncWebProductPrices) {
-      notes.push('Kapsamdaki aktif web ürünleri fiyat değişmemiş olsa da gönderilecek.');
+      notes.push('Bu kapsamdaki aktif web ürünleri fiyat değişmemiş olsa da gönderilecek.');
       if (this.isBranchPosSyncEnabled()) notes.push('Onaylanan fiyatlar şube kasasına da aktarılır.');
     } else if (syncWebProductStocks) {
-      notes.push('Diğer aktif web ürünlerinin sadece stokları gönderilecek. Bu ek paketler kasaya yazılmaz.');
+      notes.push('Seçim ve arama dışında kalan diğer aktif web ürünlerinin de sadece stokları gönderilecek. Bu ek paketler kasaya yazılmaz.');
     }
+    if (autoCreateMissingCatalog) notes.push('Katalogda eksik olan uygun ürünler için kayıt açılması denenecek.');
     notes.push(saleOffNote, 'Devam edilsin mi?');
     const confirmed = await this.confirmDialog.confirm({
       title: 'Gönderim Onayı',
-      message: notes.join(' '),
+      message: notes.join('\n'),
       confirmText: 'Gönder',
       tone: 'warning'
     });

@@ -126,8 +126,18 @@
               </button>
             }
             @if (sendable) {
-              <button type="button" class="primary send" (click)="send(row)" [disabled]="busy() || loading()">
-                <i class="fa-solid" [ngClass]="checking() === row ? 'fa-spinner fa-spin' : 'fa-paper-plane'" aria-hidden="true"></i>
+              <button
+                type="button"
+                class="primary send"
+                [class.is-retry]="row.despatchAction === 'retry'"
+                (click)="send(row)"
+                [disabled]="busy() || loading()"
+              >
+                <i
+                  class="fa-solid"
+                  [ngClass]="checking() === row ? 'fa-spinner fa-spin' : row.despatchAction === 'retry' ? 'fa-rotate-right' : 'fa-paper-plane'"
+                  aria-hidden="true"
+                ></i>
                 {{ checking() === row ? 'Kontrol ediliyor…' :
                     row.despatchAction === 'retry' ? 'Tekrar Gönder' : 'E-İrsaliye Gönder' }}
               </button>

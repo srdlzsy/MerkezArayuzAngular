@@ -5,11 +5,27 @@
   (close)="duplicate.set(null)"
 >
   <ng-container *ngIf="duplicate() as item">
-    <strong>Ürün siparişte var</strong>
-    <p>{{ item.control.controls.stokKodu.value }} · {{ item.control.controls.stokIsmi.value }}</p>
-    <p>Mevcut miktar {{ item.current }} {{ item.unit }} + eklenen {{ item.step }} {{ item.unit }}</p>
-    <p><strong>Yeni toplam {{ item.total }} {{ item.unit }}</strong></p>
-    <div class="header-actions">
+    <div class="duplicate-dialog-head">
+      <span class="duplicate-icon" aria-hidden="true">
+        <i class="fa-solid fa-layer-group"></i>
+      </span>
+      <div>
+        <strong>Ürün siparişte var</strong>
+        <small>Bu ürün zaten sipariş listesinde bulunuyor; miktarı artırmak ister misiniz?</small>
+      </div>
+    </div>
+
+    <div class="duplicate-product">
+      <code>{{ item.control.controls.stokKodu.value }}</code>
+      <span>{{ item.control.controls.stokIsmi.value }}</span>
+    </div>
+
+    <div class="duplicate-calc">
+      <p>Mevcut miktar {{ item.current }} {{ item.unit }} + eklenen {{ item.step }} {{ item.unit }}</p>
+      <p class="duplicate-total"><strong>Yeni toplam {{ item.total }} {{ item.unit }}</strong></p>
+    </div>
+
+    <div class="header-actions duplicate-actions">
       <button type="button" class="ghost-button" autofocus (click)="duplicateDialog.close()">Vazgeç</button>
       <button type="button" class="ghost-button" (click)="resolveDuplicate(duplicateDialog, 'edit')">
         Mevcut miktarı düzenle

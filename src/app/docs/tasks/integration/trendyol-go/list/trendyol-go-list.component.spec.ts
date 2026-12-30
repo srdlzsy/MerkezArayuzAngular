@@ -206,6 +206,34 @@ describe('TrendyolGoListComponent scope and navigation', () => {
     expect(confirmDialog.confirm).toHaveBeenCalledTimes(2);
   });
 
+  it('distinguishes barcode scope from extra web stocks and clears selection without dispatching', () => {
+    const { component, fixture } = create();
+    component.activeView.set('price-stock');
+    component.priceStockSubView.set('direct');
+    component.directPriceStockForm.controls.targetScope.setValue('multiple');
+    component.selectedDirectStoreIds.set(new Set([1, 2]));
+    component.selectedDirectBarcodes.set(new Set(['001']));
+    fixture.detectChanges();
+    const scope = fixture.nativeElement.querySelector('.dispatch-scope') as HTMLElement;
+    expect(scope.textContent).toContain('2 seçili şube');
+    expect(scope.textContent).toContain('Yalnız 1 seçili barkod');
+    expect(scope.textContent).toContain('sadece stok');
+    component.directPriceStockForm.controls.syncWebProductPrices.setValue(true);
+    fixture.detectChanges();
+    expect(scope.textContent).toContain('Yalnız 1 seçili barkod');
+    expect(scope.textContent).not.toContain('sadece stok');
+    scope.querySelector<HTMLButtonElement>('.clear-barcodes')!.click();
+    fixture.detectChanges();
+    expect(scope.textContent).toContain('Tüm aktif web ürünleri');
+    expect(scope.querySelector('.clear-barcodes')).toBeNull();
+    component.directPriceStockForm.controls.search.setValue('süt');
+    fixture.detectChanges();
+    expect(scope.textContent).toContain('“süt” aramasına uyanlar');
+    expect(scope.textContent).not.toContain('Tüm aktif web ürünleri');
+    expect(service.dispatchTrendyolGoDirectPriceStock).not.toHaveBeenCalled();
+    fixture.destroy();
+  });
+
   it('sends a single price and inventory request for all active web products with opt-in and keeps barcode scope', async () => {
     const { component, fixture } = create();
     component.canUpdate = () => true;
@@ -218,7 +246,11 @@ describe('TrendyolGoListComponent scope and navigation', () => {
     expect(controls.syncWebProductStocks.value).toBeTrue();
     await component.dispatchDirectPriceStock();
     const options = confirmDialog.confirm.calls.mostRecent().args[0];
-    expect(typeof options === 'string' ? options : options.message).toContain('fiyat değişmemiş olsa da');
+    const message = typeof options === 'string' ? options : options.message;
+    expect(message).toContain('fiyat değişmemiş olsa da');
+    expect(message).toContain('seçili 1 barkod');
+    expect(message).toContain('“süt”');
+    expect(message).not.toContain('sadece stokları');
     expect(service.dispatchTrendyolGoDirectPriceStock).toHaveBeenCalledTimes(1);
     expect(service.dispatchTrendyolGoDirectPriceStock.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({
       syncWebProductPrices: true, syncWebProductStocks: false, search: 'süt', barcodes: ['001']
