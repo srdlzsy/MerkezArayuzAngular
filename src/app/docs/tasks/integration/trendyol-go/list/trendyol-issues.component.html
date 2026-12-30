@@ -1,0 +1,71 @@
+<dialog #panel aria-labelledby="issue-title" (cancel)="busy() && $event.preventDefault()">
+  <header>
+    <div><small>TRENDYOL GO · {{ ids ? 'Seçilen gönderim' : 'Günlük paketler' }}</small>
+      <h2 id="issue-title">Hata ve Eşleştirme Merkezi</h2></div>
+    <button [disabled]="!!busy()" (click)="panel.close()">Kapat</button>
+  </header>
+  <section>
+    <div class="tools">
+      <input type="date" aria-label="Gönderim tarihi" [disabled]="!!busy() || !!ids" [value]="date()"
+        (change)="date.set($any($event.target).value); load()"/>
+      <select aria-label="Depo" [disabled]="!!busy()" [value]="warehouse()" (change)="warehouse.set(+$any($event.target).value); reset()">
+        <option value="0">Tüm depolar</option>
+        @for (no of depots(); track no) { <option [value]="no">Depo {{no}}</option> }
+      </select>
+      <input type="search" [disabled]="!!busy()" placeholder="Ürün, barkod veya hata ara" aria-label="Ürün ara"
+        [value]="query()" (input)="query.set($any($event.target).value); reset()" />
+      <button [disabled]="!!busy()" (click)="load()">Kayıtları yenile</button>
+      @if (busy().startsWith('Mağazalar')) {
+        <button (click)="interrupted=true" [disabled]="interrupted">Durdur</button>
+      } @else {
+        <button class="primary" (click)="verify()" [disabled]="!!busy() || !scope().length">Güncel durumu kontrol et</button>
+      }
+    </div>
+    <p role="status">{{busy() || note() || 'Aynı barkodun farklı şubelerdeki durumları ayrı gösterilir. Kontrol, mağazadan güncel veriyi okur.'}}</p>
+    @if (warning()) { <p class="warn" role="alert">{{warning()}}</p> }
+    <div class="tools filters">
+      @for (t of totals(); track t.state) {
+        <button [class.active]="state()===t.state" [disabled]="!!busy()" (click)="state.set(t.state); reset()">
+          {{states[t.state] || 'Tüm barkodlar'}} <b>{{t.count}}</b>
+        </button>
+      }
+    </div>
+    <div class="tools action">
+      <strong>{{visible().length}} şube satırı</strong>
+      @if (canMap && missing().length) {
+        <button (click)="mapMissing()" [disabled]="!!busy()">Eksik ürünleri eşleştir</button>
+      }
+      @if (canSend && sendCount()) {
+        @if (confirming()) {
+          <span>{{targets().size}} mağazada {{sendCount()}} ürünün güncel fiyat ve stoğu gönderilecek.</span>
+          <button (click)="reset()">Vazgeç</button>
+        }
+        <button class="primary" [disabled]="!!busy()" (click)="dispatch()">
+          {{confirming() ? 'Onayla ve gönder' : 'Filtredeki hazırları gönder ('+sendCount()+')'}}
+        </button>
+      }
+    </div>
+    <div class="results">
+      @for (group of groups().slice(page()*40,page()*40+40); track group) {
+        @let row=group.first;
+        <details>
+          <summary><div><strong>{{row.productName || row.stockCode}}</strong>
+            <small>{{row.stockCode}} · {{row.barcode}}</small></div>
+            <div>{{reasons[row.cause] || row.cause}}<small>{{kinds[row.kind] || row.kind}}</small></div>
+            <b [attr.data-state]="row.state">{{states[row.state]}}</b>
+            <span>{{group.stores.size}} şube ▾</span>
+          </summary>
+          @for (line of group.items; track line) {
+            <p>Depo {{line.warehouseNo}} · {{line.detail || states[line.state]}}
+              @if (line.targetBarcode && line.targetBarcode!==line.barcode) { · Eşleşen barkod {{line.targetBarcode}} }
+            </p>
+          }
+        </details>
+      } @empty { @if(!busy()){<p>Bu kapsamda gösterilecek ürün yok.</p>} }
+    </div>
+    @if (groups().length>40) {
+      <footer><button [disabled]="!page()" (click)="page.set(page()-1)">Önceki</button>
+        Sayfa {{page()+1}} <button [disabled]="(page()+1)*40>=groups().length" (click)="page.set(page()+1)">Sonraki</button></footer>
+    }
+  </section>
+</dialog>

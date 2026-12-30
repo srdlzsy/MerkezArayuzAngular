@@ -244,6 +244,25 @@ export interface HksOperationDto {
   requestTemplate: unknown;
 }
 
+export interface TrendyolPosDailyTotal {
+  warehouseNo: number;
+  storeName: string;
+  taskCount: number;
+  itemCount: number;
+  blockedItemCount: number;
+  writtenItemCount?: number | null;
+  unmeasuredTaskCount: number;
+  lastCompletedAtUtc: string;
+}
+
+export interface TrendyolIssueRow {
+  storeId: number; warehouseNo: number; barcode: string; stockCode: string; kind: string;
+  cause: string; state: string; detail?: string | null; targetBarcode?: string | null; productName?: string | null;
+}
+export interface TrendyolIssueReview {
+  items: TrendyolIssueRow[]; unidentifiedBatches: number; previewHash?: string | null; verifiedAtUtc?: string | null;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -1123,10 +1142,20 @@ export class EntegrasyonIslemleriService extends BaseApiService {
     );
   }
 
+  reviewTrendyolIssues(request: {date: string; storeId?: number; verify?: boolean; batchIds?: string[]}) {
+    return this.post<TrendyolIssueReview, typeof request>('entegrasyon-islemleri/trendyol-go/workflow-issues/review', request);
+  }
+
   getTrendyolGoWorkflowStatus(take = 100, historySkip = 0) {
     return this.getWithQuery<ITrendyolGoWorkflowStatusApiDto>(
       'entegrasyon-islemleri/trendyol-go/workflow-status',
       { take, historySkip }
+    );
+  }
+
+  getTrendyolPosDailyTotals(date: string) {
+    return this.getWithQuery<TrendyolPosDailyTotal[]>(
+      'entegrasyon-islemleri/trendyol-go/branch-pos-sync-tasks/daily-totals', { date }
     );
   }
 

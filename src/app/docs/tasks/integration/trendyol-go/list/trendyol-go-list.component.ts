@@ -154,6 +154,10 @@ import {
   unwrapTrendyolGoOrderRecord
 } from './trendyol-go-batch.helpers';
 
+import { categoryGroups, scanBrands } from './trendyol-mapping-groups';
+import { TrendyolPosTotalsComponent } from './trendyol-pos-totals.component';
+import { TrendyolIssuesComponent } from './trendyol-issues.component';
+
 const TASK_ID = 'trendyol-go';
 const PERMISSION_PREFIX = 'entegrasyon-islemleri.trendyol-go';
 const PREVIEW_PAGE_SIZE = 100;
@@ -182,7 +186,7 @@ interface OrderImageLightboxItem {
   selector: 'app-trendyol-go-list',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, ReactiveFormsModule, TrendyolGoNavigationComponent, TrendyolGoBranchConnectionsComponent],
+  imports: [CommonModule, ReactiveFormsModule, TrendyolGoNavigationComponent, TrendyolGoBranchConnectionsComponent, TrendyolIssuesComponent, TrendyolPosTotalsComponent],
   templateUrl: './trendyol-go-list.component.html',
   styleUrl: './trendyol-go-list.component.scss'
 })
@@ -477,6 +481,19 @@ export class TrendyolGoListComponent {
   protected readonly canViewCatalog = computed(() => this.hasPermission('catalog-view'));
   protected readonly canCreateCatalog = computed(() => this.hasPermission('catalog-manage') && this.canAccessAllStores());
   protected readonly canViewWorkflows = computed(() => this.hasPermission('workflows-view') && this.canAccessAllStores());
+  protected readonly canReviewIssues = computed(() => this.canViewWorkflows() && this.canViewCatalog() && this.canViewPriceStock() && !this.directMode());
+  protected readonly canRetryPrices = computed(() => this.canReviewIssues() && this.hasPermission('price-stock-manage'));
+
+  protected reviewIssues(panel: TrendyolIssuesComponent, live = false): void {
+    const session = live ? this.directDispatchSession() : null;
+    const ids = live ? [...new Set(this.directDispatchModalRows().flatMap(row => [
+      ...row.batchRequestIds, ...row.catalogBatchRequestIds, ...row.metrics.batches.map(b => b.batchRequestId)
+    ]).filter(Boolean))] : undefined;
+    if (!this.canReviewIssues() || (live && !ids?.length)) return;
+    const instant = session?.startedAtMs ?? Date.now();
+    panel.open(new Date(instant + 3 * 3600000).toISOString().slice(0,10), ids);
+  }
+
   protected readonly canRetryPos = computed(() => this.hasPermission('workflows-manage') && this.canAccessAllStores());
   protected readonly canResolveMapping = computed(() => this.canViewCatalog() && this.canViewManagement()
     && this.canAccessAllStores() && this.hasPermission('management-manage') && this.hasPermission('catalog-manage') && this.storageEnabled());
@@ -878,60 +895,8 @@ export class TrendyolGoListComponent {
       .sort((a, b) => b.productCount - a.productCount || (a.name || a.code).localeCompare(b.name || b.code, 'tr-TR'));
   });
 
-  protected readonly quickMappingCategoryGroups = computed(() => {
-    const targets = this.quickMappingTargets();
-    const isSingle = targets.length === 1;
-    const savedMap = this.quickMappingSavedCategories();
-    const groups = new Map<
-      string,
-      {
-        key: string;
-        mikroCategoryCode: string | null;
-        mikroMainGroupCode: string | null;
-        name: string;
-        productCount: number;
-        stockCodes: string[];
-        sampleProducts: string[];
-        alreadyMappedCategoryId: number | null;
-      }
-    >();
-
-    for (const item of targets) {
-      if (!isSingle && item.trendyolCategoryId) continue;
-      const categoryCode = item.mikroCategoryCode?.trim() || null;
-      const stockCode = item.stockCode?.trim() || '';
-      if (!categoryCode && !stockCode) continue;
-      const key = categoryCode ? `cat:${categoryCode}` : `prod:${stockCode}`;
-      const existing = groups.get(key);
-      if (existing) {
-        existing.productCount++;
-        if (stockCode && !existing.stockCodes.includes(stockCode)) {
-          existing.stockCodes.push(stockCode);
-        }
-        if (existing.sampleProducts.length < 3 && item.productName) {
-          existing.sampleProducts.push(item.productName);
-        }
-      } else {
-        groups.set(key, {
-          key,
-          mikroCategoryCode: categoryCode,
-          mikroMainGroupCode: item.mikroMainGroupCode?.trim() || null,
-          name: categoryCode ? item.mikroCategoryName?.trim() || '' : item.productName || stockCode,
-          productCount: 1,
-          stockCodes: stockCode ? [stockCode] : [],
-          sampleProducts: item.productName ? [item.productName] : [],
-          alreadyMappedCategoryId: item.trendyolCategoryId ?? null
-        });
-      }
-    }
-
-    return Array.from(groups.values())
-      .map((group) => ({
-        ...group,
-        saved: savedMap[group.key] ?? null
-      }))
-      .sort((a, b) => b.productCount - a.productCount || (a.name || a.key).localeCompare(b.name || b.key, 'tr-TR'));
-  });
+  protected readonly quickMappingCategoryGroups = computed(() =>
+    categoryGroups(this.quickMappingTargets(), this.quickMappingSavedCategories()));
 
   protected readonly quickMappingPendingBrandCount = computed(
     () => this.quickMappingBrandGroups().filter((group) => !group.saved && !group.alreadyMappedBrandId).length
@@ -4703,7 +4668,7 @@ export class TrendyolGoListComponent {
 
   private quickMappingAutoScanSeq = 0;
 
-  protected async openCatalogIssuesForStore(storeId?: number | null): Promise<void> {
+  protected async openCatalogIssuesForStore(storeId?: number | null, issueBarcodes?: string[]): Promise<void> {
     if (!this.canResolveMapping()) return;
     this.closeDirectDispatchModal();
     const targetStoreId = storeId || this.selectedStoreId();
@@ -4736,7 +4701,7 @@ export class TrendyolGoListComponent {
 
     try {
       const [preview] = await Promise.all([
-        firstValueFrom(this.service.getTrendyolGoCatalogPreview(targetStoreId, 'issues', 0, '')),
+        firstValueFrom(this.service.getTrendyolGoCatalogPreview(targetStoreId, issueBarcodes ? 'all' : 'issues', 0, '')),
         overviewPromise
       ]);
 
@@ -4748,8 +4713,11 @@ export class TrendyolGoListComponent {
       this.catalogPreviewPage.set(0);
       this.keepSelectableCatalogBarcodes(preview);
 
+      const scope = new Set(issueBarcodes);
       const mappingItems = (preview.items ?? []).filter(
-        (item: ITrendyolGoCatalogPreviewItemApiDto) => item.status === 'MappingRequired' && !!item.stockCode
+        (item: ITrendyolGoCatalogPreviewItemApiDto) => !!item.stockCode && (issueBarcodes
+          ? !!item.barcode && scope.has(item.barcode) && ['MappingRequired','Ready'].includes(item.status ?? '')
+          : item.status === 'MappingRequired')
       );
 
       if (mappingItems.length > 0) {
@@ -4760,6 +4728,10 @@ export class TrendyolGoListComponent {
 
       this.quickMappingLoadingTargets.set(false);
       this.quickMappingModalOpen.set(false);
+      if (issueBarcodes && preview.snapshotStatus !== 'Preparing') {
+        this.setFeedback('info','Seçili depoda uygun eşleme bulunamadı. Ürünlerin katalog durumunu yenileyin.');
+        return;
+      }
       if (preview.snapshotStatus === 'Preparing') {
         this.setFeedback('info', 'Trendyol mağaza kataloğu hazırlanıyor. Birkaç saniye sonra tekrar açın.');
         this.loadCatalogSyncPreview();
@@ -4990,8 +4962,8 @@ export class TrendyolGoListComponent {
   private async scanAutoBrandMatches(): Promise<void> {
     const seq = ++this.quickMappingAutoScanSeq;
     const pending = this.quickMappingBrandGroups()
-      .filter((group) => !group.saved && !group.alreadyMappedBrandId)
-      .slice(0, 25);
+       .filter(group => !group.saved && !group.alreadyMappedBrandId && group.kind === 'mikroBrandCode'
+        && !!group.code && !!group.name);
 
     if (!pending.length) {
       this.quickMappingAutoBrandMatches.set([]);
@@ -4999,47 +4971,14 @@ export class TrendyolGoListComponent {
     }
 
     this.quickMappingAutoScanning.set(true);
-    const matches: { groupKey: string; groupName: string; productCount: number; brand: { id: number; name: string } }[] = [];
-    const chunkSize = 4;
-
+    const current = () => seq === this.quickMappingAutoScanSeq && !this.componentDestroyed;
     try {
-      for (let i = 0; i < pending.length; i += chunkSize) {
-        if (seq !== this.quickMappingAutoScanSeq) return;
-        const slice = pending.slice(i, i + chunkSize);
-        const results = await Promise.all(
-          slice.map(async (group) => {
-            const term = (group.name || group.code || '').trim();
-            if (term.length < 2) return null;
-            try {
-              const response = await firstValueFrom(
-                this.service.getTrendyolGoBrands({ page: 0, size: 15, name: term })
-              );
-              const options = this.parseTrendyolBrandOptions(response);
-              const ranked = rankTrendyolGoBrandMatches(term, options);
-              if (ranked.length > 0 && ranked[0].score >= 100) {
-                return {
-                  groupKey: group.key,
-                  groupName: group.name || group.code,
-                  productCount: group.productCount,
-                  brand: { id: ranked[0].id, name: ranked[0].name }
-                };
-              }
-            } catch {
-              // ignore individual scan failure
-            }
-            return null;
-          })
-        );
-        if (seq !== this.quickMappingAutoScanSeq) return;
-        for (const item of results) {
-          if (item) matches.push(item);
-        }
-        this.quickMappingAutoBrandMatches.set([...matches]);
-      }
+      const failed = await scanBrands(pending, async name => this.parseTrendyolBrandOptions(
+        await firstValueFrom(this.service.getTrendyolGoBrands({ page: 0, size: 15, name }))
+      ), current, matches => this.quickMappingAutoBrandMatches.set(matches));
+      if (current() && failed) this.quickMappingError.set(failed + ' marka sorgulanamadı. Elle arayabilirsiniz.');
     } finally {
-      if (seq === this.quickMappingAutoScanSeq) {
-        this.quickMappingAutoScanning.set(false);
-      }
+      if (current()) this.quickMappingAutoScanning.set(false);
     }
   }
 
@@ -5090,6 +5029,11 @@ export class TrendyolGoListComponent {
     const matches = this.quickMappingPendingAutoBrandMatches();
     if (!matches.length) return;
 
+    if (!await this.confirmDialog.confirm({
+      title: 'Tüm mağazalarda marka kuralları kaydedilsin mi?',
+      message: matches.map(m => m.groupName + ' → ' + m.brand.name + ' (' + m.productCount + ' ürün)').join(' · '),
+      confirmText: 'Kuralları kaydet', tone: 'warning'
+    }) || this.quickMappingSaving() || !this.quickMappingModalOpen()) return;
     const groupsByKey = new Map(this.quickMappingBrandGroups().map((group) => [group.key, group]));
     this.quickMappingError.set(null);
     this.quickMappingSaving.set(true);
@@ -5104,6 +5048,7 @@ export class TrendyolGoListComponent {
           ...current,
           [group.key]: match.brand
         }));
+        this.quickMappingDirty.set(true);
         savedAny = true;
         lastSavedKey = group.key;
       }
@@ -5246,6 +5191,48 @@ export class TrendyolGoListComponent {
     }
   }
 
+  protected readonly exactCategories = computed(() => {
+    const leaves = this.managementLeafCategories();
+    const rules = this.managementOverview()?.categoryMappings ?? [];
+    return this.quickMappingCategoryGroups().flatMap(group => {
+      const code = group.mikroCategoryCode;
+      if (group.saved || group.alreadyMappedCategoryId || !code || !group.name ||
+          rules.some(rule => rule.mikroCategoryCode === code &&
+            (!rule.mikroMainGroupCode || rule.mikroMainGroupCode === group.mikroMainGroupCode))) return [];
+      const matches = leaves.filter(item =>
+        item.name.trim().toLocaleUpperCase('tr') === group.name.trim().toLocaleUpperCase('tr'));
+      return matches.length === 1 ? [{group, code, category:matches[0]}] : [];
+    });
+  });
+
+  protected async applyExactCategories(): Promise<void> {
+    const matches = this.exactCategories();
+    if (!this.canResolveMapping() || !this.canUpdate() || this.quickMappingSaving() || !matches.length) return;
+    if (!await this.confirmDialog.confirm({
+      title: 'Tüm mağazalarda kategori kuralları kaydedilsin mi?',
+      message: matches.map(m => m.code + ' / ' + (m.group.mikroMainGroupCode || 'Tümü') +
+        ' → ' + m.category.path + ' (' + m.group.productCount + ' ürün)').join(' · '),
+      confirmText: 'Kuralları kaydet', tone: 'warning'
+    }) || this.quickMappingSaving() || !this.quickMappingModalOpen()) return;
+    this.quickMappingSaving.set(true);
+    this.quickMappingError.set(null);
+    try {
+      for (const {group,code,category} of matches) {
+        await firstValueFrom(this.service.upsertTrendyolGoCategoryMapping({
+          mikroCategoryCode:code,mikroMainGroupCode:group.mikroMainGroupCode,categoryId:category.categoryId
+        }));
+        this.quickMappingDirty.set(true);
+        this.quickMappingSavedCategories.update(current => ({...current, [group.key]: {
+          categoryId:category.categoryId,path:category.path,scopeLabel:'Kategori kuralı'
+        }}));
+      }
+      if (this.quickMappingPendingBrandCount() + this.quickMappingPendingCategoryCount()) this.returnToPendingMappings();
+      else this.quickMappingActiveTab.set('done');
+    } catch (error: unknown) {
+      this.quickMappingError.set(getErrorMessage(error,'Kategori kaydı durdu. Kaydedilen gruplar korunuyor.'));
+    } finally { this.quickMappingSaving.set(false); }
+  }
+
   protected async saveActiveQuickMappingCategory(): Promise<void> {
     if (!this.canUpdate() || this.quickMappingSaving()) return;
     const activeGroup = this.quickMappingActiveCategoryGroup();
@@ -5316,19 +5303,28 @@ export class TrendyolGoListComponent {
       );
       const previewHash = readyPreview.previewHash?.trim();
 
-      if (readyPreview.readyCount > 0 && previewHash) {
+      const targets = new Set(this.quickMappingTargets().map(row => row.barcode));
+      const barcodes = (readyPreview.items ?? []).flatMap((row: ITrendyolGoCatalogPreviewItemApiDto) =>
+        row.status === 'Ready' && row.barcode && targets.has(row.barcode) ? [row.barcode] : []);
+      if (barcodes.length && previewHash) {
+        if (!await this.confirmDialog.confirm({title:'Katalog gönderimini onaylayın',
+          message: barcodes.length + ' seçili ürün oluşturulacak. Onaydan sonra mağazaların fiyat ve stoklarını kontrol edin.',
+          confirmText:'Gönder',tone:'warning'})) {
+          this.quickMappingDispatchingReady.set(false);
+          return;
+        }
         const result = await firstValueFrom(
           this.service.dispatchTrendyolGoCatalog({
             storeId: readyPreview.storeId,
             previewHash,
-            sendAll: true,
-            barcodes: []
+            sendAll: false,
+            barcodes
           })
         );
         const batchIds = this.extractBatchIds(result.upstreamResponses);
         this.catalogBatchIds.set(batchIds);
         this.catalogBatchResults.set({});
-        const sentCount = result.sentCount ?? readyPreview.readyCount;
+        const sentCount = result.sentCount ?? barcodes.length;
         this.quickMappingDirty.set(false);
         this.quickMappingDispatchingReady.set(false);
         this.closeQuickMappingModal();
@@ -5337,7 +5333,7 @@ export class TrendyolGoListComponent {
         this.loadBatchWorkflows();
         this.setFeedback(
           'success',
-          `${sentCount} ürün Trendyol Go kataloğuna gönderildi. Onaylandığında fiyat ve stokları otomatik güncellenecek.`
+          `${sentCount} ürün Trendyol Go kataloğuna gönderildi. Onaydan sonra Hata ve Eşleştirme Merkezi’nden fiyat ve stokları kontrol edin.`
         );
         return;
       }

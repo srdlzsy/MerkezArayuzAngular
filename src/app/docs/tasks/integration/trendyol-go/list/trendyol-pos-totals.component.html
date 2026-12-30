@@ -1,0 +1,63 @@
+<section aria-label="Günlük şube toplamları">
+  <header>
+    <button type="button" class="title" [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">
+      <i class="fa-solid" [class.fa-chevron-down]="expanded()" [class.fa-chevron-right]="!expanded()"></i>
+      Günlük şube toplamları
+    </button>
+    <div class="tools">
+      <button type="button" [class.selected]="day() === dateOf()" (click)="load(dateOf())">Bugün</button>
+      <button type="button" [class.selected]="day() === dateOf(1)" (click)="load(dateOf(1))">Dün</button>
+      <input type="date" aria-label="Kasaya aktarım günü" [max]="dateOf()" [value]="day()" (change)="load($any($event.target).value)">
+      <button type="button" (click)="load()" [disabled]="loading()"><i class="fa-solid fa-rotate-right"></i> Yenile</button>
+    </div>
+  </header>
+  <div role="status">
+    @if (loading()) { Şube toplamları alınıyor… }
+    @else if (error()) { <span class="error">{{ error() }}</span> }
+    @else if (!rows().length) { Saklanan kuyruk geçmişinde bu gün için tamamlanmış aktarım bulunamadı. }
+    @else {
+      <div class="summary">
+        <strong>{{ visible().length }} şube</strong>
+        <span>{{ number.format(totals().tasks) }} başarılı görev</span>
+        <span>{{ number.format(totals().items) }} işlenen satır</span>
+        @if (totals().written !== null) {
+          <strong>{{ number.format(totals().written!) }} kasaya yazılan</strong>
+        }
+        <input type="search" placeholder="Şube veya depo no ara" aria-label="Özette şube ara"
+          [value]="search()" (input)="search.set($any($event.target).value)">
+      </div>
+    }
+  </div>
+  @if (expanded() && rows().length) {
+    @if (visible().length) {
+      <div class="scroll">
+        <table aria-label="Şube bazında başarılı kasa aktarımları">
+          <thead><tr><th>Depo / Şube</th><th>Görev</th><th>İşlenen</th><th>Kasaya yazılan</th><th>Satışa kapalı</th><th>Son aktarım</th></tr></thead>
+          <tbody>
+            @for (row of visible(); track row.warehouseNo) {
+              <tr>
+                <th scope="row">{{ row.warehouseNo }} {{ row.storeName }}</th>
+                <td>{{ number.format(row.taskCount) }}</td>
+                <td>{{ number.format(row.itemCount) }}</td>
+                <td class="written">{{ row.writtenItemCount == null ? 'Ölçülmedi' : number.format(row.writtenItemCount) }}</td>
+                <td>{{ number.format(row.blockedItemCount) }}</td>
+                <td>{{ row.lastCompletedAtUtc | date:'HH:mm:ss':'+0300' }}</td>
+              </tr>
+            }
+          </tbody>
+          <tfoot><tr>
+            <th scope="row">{{ search().trim() ? 'Filtre toplamı' : 'Genel toplam' }}</th>
+            <td>{{ number.format(totals().tasks) }}</td><td>{{ number.format(totals().items) }}</td>
+            <td>{{ totals().written == null ? 'Ölçülmedi' : number.format(totals().written!) }}</td>
+            <td>{{ number.format(totals().blocked) }}</td><td></td>
+          </tr></tfoot>
+        </table>
+      </div>
+      <p>Gün, Türkiye saatine göre aktarımın tamamlandığı tarihtir. Aynı ürün farklı görevlerde tekrar sayılır.
+        Satışa kapalı satırlar işlenenlere dahildir. Kasaya yazılanlar yalnızca eklenen veya güncellenen satırlardır.</p>
+      @if (totals().unmeasured) {
+        <p class="note">{{ totals().unmeasured }} eski görevde yazım sayısı tutulmadığı için ilgili toplamlar gösterilemiyor.</p>
+      }
+    } @else { <p>Aramayla eşleşen şube yok.</p> }
+  }
+</section>

@@ -2387,6 +2387,7 @@
   <section class="price-stock-workspace workflow-panel" *ngIf="activeView() === 'workflows' && !directMode()" aria-label="İşlem Takibi">
     <header class="workflow-heading">
       <h3>İşlem Takibi</h3>
+      <button type="button" class="secondary-button" *ngIf="canReviewIssues()" (click)="reviewIssues(issueCenter)">Hata ve Eşleştirme Merkezi</button>
       <span class="workflow-total" aria-live="polite">
         {{ filteredBatchWorkflows().length }} paket · {{ visibleWorkflowPosTasks().length }} kasa görevi
         <small *ngIf="lastWorkflowRefreshAtMs()"> · Son kontrol {{ lastWorkflowRefreshAtMs() | date:'HH:mm:ss' }}</small>
@@ -2522,14 +2523,14 @@
               <td data-label="Deneme">{{ task.attemptCount }}</td>
               <td data-label="Açıklama" class="error-cell" [title]="task.lastError || ''">
                 <strong *ngIf="task.lastError">{{ task.status === 'Processing' ? 'Önceki deneme: ' : '' }}{{ formatBranchPosErrorSummary(task.lastError) }}</strong>
-                <small *ngIf="task.status === 'Pending'">En erken deneme: {{ task.nextAttemptAtUtc | date:'dd.MM.yyyy HH:mm:ss' }}</small>
+                <small *ngIf="task.status === 'Pending'">En erken deneme: {{ task.nextAttemptAtUtc | date:'dd.MM.yyyy HH:mm:ss':'+0300' }}</small>
                 <small *ngIf="task.status === 'Processing'">Aktarım devam ediyor.</small>
                 <small *ngIf="task.status === 'Pending' && task.lastError">Otomatik denenecek. Yeniden göndermeyin.</small>
                 <small *ngIf="task.status === 'Failed'">Sorunu giderdikten sonra yalnız kasa aktarımını tekrar deneyin.</small>
-                <small *ngIf="task.status === 'Succeeded'">Aktarıldı {{ task.completedAtUtc | date:'dd.MM HH:mm' }}</small>
+                <small *ngIf="task.status === 'Succeeded'">Aktarıldı {{ task.completedAtUtc | date:'dd.MM HH:mm':'+0300' }}</small>
                 <details *ngIf="task.lastError" class="tg-technical"><summary>Teknik bilgiler</summary>{{ task.lastError }}</details>
               </td>
-              <td data-label="Tarih">{{ task.createdAtUtc | date:'dd.MM.yyyy HH:mm' }}</td>
+              <td data-label="Tarih">{{ task.createdAtUtc | date:'dd.MM.yyyy HH:mm':'+0300' }}</td>
               <td>
                 <button
                   type="button"
@@ -3808,6 +3809,7 @@
       <!-- ALT SEKME 6: ŞUBE KASA AKTARIM KUYRUĞU                              -->
       <!-- =================================================================== -->
       <div class="mgmt-tab-panel" *ngIf="activeManagementTab() === 'pos-queue' && !directMode()">
+        <app-trendyol-pos-totals />
         <section class="management-band mgmt-card">
           <div class="management-band-head mgmt-stores-head">
             <div class="mgmt-band-title">
@@ -3845,13 +3847,13 @@
                   <td>{{ task.attemptCount }}</td>
                   <td class="error-cell">
                     <strong *ngIf="task.lastError">{{ task.status === 'Processing' ? 'Önceki deneme: ' : '' }}{{ formatBranchPosErrorSummary(task.lastError) }}</strong>
-                    <small *ngIf="task.status === 'Pending'">En erken deneme: {{ task.nextAttemptAtUtc | date:'dd.MM.yyyy HH:mm:ss' }}</small>
+                    <small *ngIf="task.status === 'Pending'">En erken deneme: {{ task.nextAttemptAtUtc | date:'dd.MM.yyyy HH:mm:ss':'+0300' }}</small>
                     <small *ngIf="task.status === 'Processing'">Aktarım devam ediyor.</small>
                     <small *ngIf="task.status === 'Failed'">Otomatik deneme durduruldu.</small>
-                    <small *ngIf="task.status === 'Succeeded'">Aktarıldı {{ task.completedAtUtc | date:'dd.MM HH:mm' }}</small>
+                    <small *ngIf="task.status === 'Succeeded'">Aktarıldı {{ task.completedAtUtc | date:'dd.MM HH:mm':'+0300' }}</small>
                     <details *ngIf="task.lastError" class="tg-technical"><summary>Teknik bilgiler</summary>{{ task.lastError }}</details>
                   </td>
-                  <td>{{ task.createdAtUtc | date:'dd.MM.yyyy HH:mm' }}</td>
+                  <td>{{ task.createdAtUtc | date:'dd.MM.yyyy HH:mm':'+0300' }}</td>
                   <td>
                     <button
                       type="button"
@@ -4172,6 +4174,8 @@
         </div>
 
         <div class="dispatch-modal-actions">
+          <button type="button" class="secondary-button compact-btn" *ngIf="canReviewIssues() && modalSum.totalFailedItems > 0"
+            (click)="reviewIssues(issueCenter, true)">Hataları ürün bazında incele</button>
           <button
             type="button"
             class="excel-export-button compact-btn"
@@ -5273,6 +5277,10 @@
           <!-- ADIM 2: KATEGORİLER (SOL LİSTE + SAĞ TEKLİ EŞLEYİCİ) -->
           <div class="qm-split" *ngIf="quickMappingActiveTab() === 'categories'">
             <aside class="qm-sidebar" aria-label="Eşlenecek kategoriler">
+              <button type="button" class="secondary-button" *ngIf="exactCategories().length && canResolveMapping()"
+                [disabled]="quickMappingSaving()" (click)="applyExactCategories()">
+                {{exactCategories().length}} birebir kategori önerisini incele
+              </button>
               <div class="qm-sidebar-head">
                 <div class="qm-sidebar-title">
                   <span>Kategoriler</span>
@@ -5441,7 +5449,8 @@
                         [checked]="quickMappingCategoryMode() === 'categoryRule'"
                         (change)="quickMappingCategoryMode.set('categoryRule')"
                       />
-                      <span><strong>Tüm Kategori (Önerilen):</strong> <code>{{ activeCat.mikroCategoryCode }}</code> grubundaki tüm ürünleri eşler</span>
+                      <span><strong>Tüm şubeler</strong> · <code>{{ activeCat.mikroCategoryCode }}</code>
+                        {{activeCat.mikroMainGroupCode ? ' / Ana grup ' + activeCat.mikroMainGroupCode : ''}} kapsamındaki tüm ürünlere uygulanır</span>
                     </label>
                     <label>
                       <input
@@ -5821,3 +5830,6 @@
     </div>
   </div>
 </section>
+
+<app-trendyol-issues #issueCenter [canMap]="canResolveMapping()" [canSend]="canRetryPrices()"
+  (mapping)="openCatalogIssuesForStore($event.store, $event.barcodes)" (submitted)="loadBatchWorkflows()" />
