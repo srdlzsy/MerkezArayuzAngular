@@ -1,3 +1,25 @@
+<dialog
+  #duplicateDialog
+  class="duplicate-dialog"
+  aria-label="Ürün siparişte var"
+  (close)="duplicate.set(null)"
+>
+  <ng-container *ngIf="duplicate() as item">
+    <strong>Ürün siparişte var</strong>
+    <p>{{ item.control.controls.stokKodu.value }} · {{ item.control.controls.stokIsmi.value }}</p>
+    <p>Mevcut miktar {{ item.current }} {{ item.unit }} + eklenen {{ item.step }} {{ item.unit }}</p>
+    <p><strong>Yeni toplam {{ item.total }} {{ item.unit }}</strong></p>
+    <div class="header-actions">
+      <button type="button" class="ghost-button" autofocus (click)="duplicateDialog.close()">Vazgeç</button>
+      <button type="button" class="ghost-button" (click)="resolveDuplicate(duplicateDialog, 'edit')">
+        Mevcut miktarı düzenle
+      </button>
+      <button type="button" class="primary-button" (click)="resolveDuplicate(duplicateDialog, 'add')">
+        Miktarı ekle
+      </button>
+    </div>
+  </ng-container>
+</dialog>
 <section class="dialog-page" *ngIf="page as current">
   <header class="dialog-header">
     <div class="dialog-heading">
@@ -239,11 +261,11 @@
               class="result-item stock-result"
               [class.stock-result-disabled]="!canSelectStock(stock)"
               *ngFor="let stock of stockResults(); trackBy: trackByStock"
-              (click)="addKalem(stock)"
+              (click)="addKalem(stock, duplicateDialog)"
             >
               <div class="stock-result-main">
                 <strong>{{ stock.stockName }}</strong>
-                <span class="stock-code">{{ stock.stockCode }} / {{ stock.barcode || '-' }}</span>
+                <span class="stock-code">{{ stock.stockCode }} / {{ stock.barcode || '-' }} {{ stock.unitName }}</span>
                 <span class="package-note" *ngIf="(stock.unitMultiplier ?? 0) > 1"
                   >Koli ici: {{ stock.unitMultiplier }} {{ stock.unitName || 'birim' }}</span
                 >
@@ -341,6 +363,7 @@
                   type="number"
                   [attr.min]="isGreenGrocerCaseRequestOrder() ? 1 : (kalem.controls.koliKatsayisi.value ?? 1)"
                   [attr.step]="isGreenGrocerCaseRequestOrder() ? 1 : (kalem.controls.koliKatsayisi.value ?? 1)"
+                  #orderQuantity
                   formControlName="siparisMiktari"
                   [placeholder]="isGreenGrocerCaseRequestLine(kalem) ? 'Kasa' : 'Miktar'"
                   [class.error]="

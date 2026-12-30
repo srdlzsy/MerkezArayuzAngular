@@ -846,3 +846,17 @@
     justify-content: flex-start;
   }
 }
+
+.duplicate-dialog {
+  max-width: min(32rem, 92vw);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  color: var(--text);
+  padding: 1.2rem;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+
+  &::backdrop { background: rgb(15 23 42 / 45%); }
+  .header-actions { flex-wrap: wrap; }
+  strong { color: var(--accent-strong); }
+}

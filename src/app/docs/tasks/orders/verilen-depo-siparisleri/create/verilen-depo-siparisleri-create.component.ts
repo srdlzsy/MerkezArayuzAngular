@@ -1,6 +1,7 @@
+import { duplicateOrderLineMessage, orderSearchKey, orderStockKey } from './warehouse-order-lines';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChildren } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import type {
@@ -174,6 +175,14 @@ export class VerilenDepoSiparisleriCreateComponent extends DocsTaskDialogBase {
   );
   protected readonly warehouseResults = signal<IFurpaSourceWarehouseSearchItemApiDto[]>([]);
   protected readonly warehouseOptions = signal<IFurpaSourceWarehouseSearchItemApiDto[]>([]);
+  private readonly quantityInputs = viewChildren<ElementRef<HTMLInputElement>>('orderQuantity');
+  protected readonly duplicate = signal<{
+    control: KalemFormGroup;
+    current: number;
+    step: number;
+    total: number;
+    unit: string;
+  } | null>(null);
   protected readonly stockResults = signal<IFurpaProductSearchItemApiDto[]>([]);
   protected hideDelistedProducts = false;
   protected readonly selectedWarehouse = signal<IFurpaSourceWarehouseSearchItemApiDto | null>(null);
@@ -407,7 +416,8 @@ export class VerilenDepoSiparisleriCreateComponent extends DocsTaskDialogBase {
       });
   }
 
-  protected addKalem(stock: IFurpaProductSearchItemApiDto): void {
+  protected addKalem(stock: IFurpaProductSearchItemApiDto, dialog: HTMLDialogElement): void {
+    if (this.duplicate() || this.submitting()) return;
     if (!this.canSelectStock(stock)) {
       this.stockError.set(
         stock.operationDecision?.trim() || 'Secilen stok depo siparisi icin kullanilamaz.',
@@ -415,10 +425,10 @@ export class VerilenDepoSiparisleriCreateComponent extends DocsTaskDialogBase {
       return;
     }
 
-    const normalizedStockCode = stock.stockCode.trim().toLocaleUpperCase('tr-TR');
+    const normalizedStockCode = orderStockKey(stock.stockCode);
     const existingControl = this.kalemler.controls.find(
       (control) =>
-        control.controls.stokKodu.value.trim().toLocaleUpperCase('tr-TR') === normalizedStockCode,
+        orderStockKey(control.controls.stokKodu.value) === normalizedStockCode,
     );
 
     if (existingControl) {
@@ -434,18 +444,63 @@ export class VerilenDepoSiparisleriCreateComponent extends DocsTaskDialogBase {
         this.normalizePositiveNumber(existingControl.controls.birimKatsayisi.value) ??
         1;
       const current = Number(existingControl.controls.siparisMiktari.value ?? 0);
-      existingControl.controls.siparisMiktari.setValue(this.roundQuantity(current + step));
-      existingControl.controls.siparisMiktari.markAsDirty();
-      this.syncPackageQuantity(existingControl);
-      this.resolveGreenGrocerLine(existingControl);
-      this.stockQuery.setValue('');
-      this.stockResults.set([]);
-      this.stockError.set('');
+      const unit = existingControl.controls.birim.value.trim();
+      const incomingUnit = stock.unitName?.trim() || '';
+      const incomingFactor = this.normalizePositiveNumber(stock.secondaryUnitMultiplier);
+      if (
+        (unit && incomingUnit && unit.toUpperCase() !== incomingUnit.toUpperCase()) ||
+        (existingPackageFactor && incomingFactor && existingPackageFactor !== incomingFactor)
+      ) {
+        this.stockError.set(`${normalizedStockCode} listede var. Birim veya koli bilgisi uyuşmuyor. Mevcut satırı kontrol edin.`);
+        return;
+      }
+      const total = this.roundQuantity(current + step);
+      if (current > 0) {
+        this.duplicate.set({
+          control: existingControl,
+          current,
+          step,
+          total,
+          unit: this.isGreenGrocerCaseRequestLine(existingControl) ? 'kasa' : unit || incomingUnit,
+        });
+        dialog.showModal();
+      } else {
+        this.setOrderQuantity(existingControl, total);
+      }
       return;
     }
 
     const control = this.createKalemFormGroup(stock);
     this.kalemler.push(control);
+    this.resolveGreenGrocerLine(control);
+    this.stockQuery.setValue('');
+    this.stockResults.set([]);
+    this.stockError.set('');
+  }
+
+  protected resolveDuplicate(dialog: HTMLDialogElement, action: 'edit' | 'add'): void {
+    const pending = this.duplicate();
+    dialog.close();
+    if (!pending) return;
+    const index = this.kalemler.controls.indexOf(pending.control);
+    if (index < 0 || pending.control.controls.siparisMiktari.value !== pending.current) {
+      this.stockError.set('Satır değişti. Ürünü tekrar seçin.');
+      return;
+    }
+    if (action === 'edit') {
+      this.stockResults.set([]);
+      const field = this.quantityInputs()[index]?.nativeElement;
+      field?.focus();
+      field?.select();
+      return;
+    }
+    this.setOrderQuantity(pending.control, pending.total);
+  }
+
+  private setOrderQuantity(control: KalemFormGroup, quantity: number): void {
+    control.controls.siparisMiktari.setValue(quantity);
+    control.controls.siparisMiktari.markAsDirty();
+    this.syncPackageQuantity(control);
     this.resolveGreenGrocerLine(control);
     this.stockQuery.setValue('');
     this.stockResults.set([]);
@@ -627,7 +682,15 @@ export class VerilenDepoSiparisleriCreateComponent extends DocsTaskDialogBase {
     this.presetProductsAction.set(null);
   }
 
+  private duplicateMessage(): string {
+    return duplicateOrderLineMessage(this.kalemler.getRawValue().map((line) => ({
+      ...line,
+      quantity: this.resolveLineOrderQuantity(line),
+    })));
+  }
+
   protected submit(): void {
+    if (this.duplicate()) return;
     if (this.submitting() || this.safeCreateFailure()?.blocksSubmit) {
       return;
     }
@@ -648,6 +711,12 @@ export class VerilenDepoSiparisleriCreateComponent extends DocsTaskDialogBase {
 
     if (this.kalemler.length > 0 && this.getPositiveOrderLineCount() === 0) {
       this.stockError.set('Siparise cevrilecek en az bir kalemde miktar 0dan buyuk olmalidir.');
+      return;
+    }
+
+    const duplicate = this.duplicateMessage();
+    if (duplicate) {
+      this.submitError.set(duplicate);
       return;
     }
 
@@ -980,7 +1049,7 @@ export class VerilenDepoSiparisleriCreateComponent extends DocsTaskDialogBase {
   protected readonly trackByStock = (
     _index: number,
     stock: IFurpaProductSearchItemApiDto,
-  ): string => stock.stockCode?.trim() || stock.barcode?.trim() || `${_index}`;
+  ): string => orderSearchKey(stock.stockCode, stock.unitName);
 
   protected getStockSourceBadges(stock: IFurpaProductSearchItemApiDto): StockSourceBadge[] {
     const badges: StockSourceBadge[] = [];
@@ -1027,8 +1096,7 @@ export class VerilenDepoSiparisleriCreateComponent extends DocsTaskDialogBase {
     return badges;
   }
 
-  protected readonly trackByKalem = (index: number, control: KalemFormGroup): string =>
-    control.controls.stokKodu.value.trim() || `${index}`;
+  protected readonly trackByKalem = (_index: number, control: KalemFormGroup): KalemFormGroup => control;
 
   private applyWarehouseSelection(warehouse: IFurpaSourceWarehouseSearchItemApiDto): void {
     const previousWarehouseNo = this.selectedWarehouse()?.sourceWarehouseNo ?? null;
@@ -1246,7 +1314,7 @@ export class VerilenDepoSiparisleriCreateComponent extends DocsTaskDialogBase {
     this.stockResults.set([]);
     this.warehouseError.set('');
     this.stockError.set('');
-    this.submitError.set('');
+    this.submitError.set(this.duplicateMessage());
     this.safeCreateRetry.reset();
   }
 
@@ -1594,7 +1662,8 @@ export class VerilenDepoSiparisleriCreateComponent extends DocsTaskDialogBase {
     const uniqueStocks = new Map<string, IFurpaProductSearchItemApiDto>();
 
     for (const stock of results) {
-      const key = stock.stockCode?.trim().toLocaleUpperCase('tr-TR');
+      if (!stock.stockCode?.trim()) continue;
+      const key = orderSearchKey(stock.stockCode, stock.unitName);
 
       if (!key || uniqueStocks.has(key)) {
         continue;
