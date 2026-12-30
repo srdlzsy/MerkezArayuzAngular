@@ -46,13 +46,15 @@ h2 { font-size: 1.08rem; font-weight: 800; color: #0f172a; letter-spacing: -0.01
 
 .banner {
   display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.56rem 1.05rem;
+  align-items: flex-start;
+  gap: 0.48rem;
+  padding: 0.58rem 1.05rem;
   border-bottom: 1px solid #e2eae8;
   font-size: 0.79rem;
   font-weight: 600;
+  line-height: 1.45;
 }
+.banner i { margin-top: 0.16rem; flex-shrink: 0; }
 .banner-error { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
 .banner-warn { background: #fffbeb; color: #92400e; border-color: #fde68a; }
 .banner-info { background: #f0fdfa; color: #115e59; border-color: #ccfbf1; }
@@ -83,7 +85,18 @@ h2 { font-size: 1.08rem; font-weight: 800; color: #0f172a; letter-spacing: -0.01
 .doc-ref strong, .doc-date strong { display: block; color: #0f172a; font-weight: 700; }
 small { display: block; color: #64748b; font-size: 0.74rem; margin-top: 0.14rem; }
 .status-text { font-weight: 600; color: #1e293b; }
-.flow-note { color: #0f766e; font-weight: 600; }
+.flow-note {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.52rem;
+  border-radius: 999px;
+  background: #e8f7f4;
+  border: 1px solid #b5dfd7;
+  color: #115e59;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+small.flow-note { margin-top: 0.24rem; }
 
 .doc-actions { justify-content: flex-end; flex-wrap: wrap; }
 
@@ -107,6 +120,8 @@ button {
 button:enabled:hover { background: #e8f7f4; border-color: #0f766e; }
 .primary { border-color: #0f766e; background: #0f766e; color: #fff; }
 .primary:enabled:hover { background: #115e59; border-color: #115e59; }
+.primary.accept { border-color: #059669; background: #059669; color: #fff; }
+.primary.accept:enabled:hover { background: #047857; border-color: #047857; }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .age-pill {

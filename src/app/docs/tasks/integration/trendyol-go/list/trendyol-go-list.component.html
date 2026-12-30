@@ -2387,7 +2387,10 @@
   <section class="price-stock-workspace workflow-panel" *ngIf="activeView() === 'workflows' && !directMode()" aria-label="İşlem Takibi">
     <header class="workflow-heading">
       <h3>İşlem Takibi</h3>
-      <button type="button" class="secondary-button" *ngIf="canReviewIssues()" (click)="reviewIssues(issueCenter)">Hata ve Eşleştirme Merkezi</button>
+      <button type="button" class="secondary-button" *ngIf="canReviewIssues()" (click)="reviewIssues(issueCenter)">
+        <i class="fa-solid fa-wrench" aria-hidden="true"></i>
+        Hata ve Eşleştirme Merkezi
+      </button>
       <span class="workflow-total" aria-live="polite">
         {{ filteredBatchWorkflows().length }} paket · {{ visibleWorkflowPosTasks().length }} kasa görevi
         <small *ngIf="lastWorkflowRefreshAtMs()"> · Son kontrol {{ lastWorkflowRefreshAtMs() | date:'HH:mm:ss' }}</small>
@@ -4175,7 +4178,10 @@
 
         <div class="dispatch-modal-actions">
           <button type="button" class="secondary-button compact-btn" *ngIf="canReviewIssues() && modalSum.totalFailedItems > 0"
-            (click)="reviewIssues(issueCenter, true)">Hataları ürün bazında incele</button>
+            (click)="reviewIssues(issueCenter, true)">
+            <i class="fa-solid fa-magnifying-glass-chart" aria-hidden="true"></i>
+            Hataları ürün bazında incele
+          </button>
           <button
             type="button"
             class="excel-export-button compact-btn"
@@ -5279,6 +5285,7 @@
             <aside class="qm-sidebar" aria-label="Eşlenecek kategoriler">
               <button type="button" class="secondary-button" *ngIf="exactCategories().length && canResolveMapping()"
                 [disabled]="quickMappingSaving()" (click)="applyExactCategories()">
+                <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
                 {{exactCategories().length}} birebir kategori önerisini incele
               </button>
               <div class="qm-sidebar-head">

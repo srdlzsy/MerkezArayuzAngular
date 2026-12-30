@@ -84,6 +84,7 @@ export class TrendyolIssuesComponent {
   });
   protected readonly visible = computed(() => this.scope().filter(r=>!this.state() || r.state===this.state()));
   protected readonly groups = computed(()=>issueGroups(this.visible()));
+  protected readonly totalPages = computed(() => Math.max(1, Math.ceil(this.groups().length / 40)));
   protected readonly targets = computed(()=>retryTargets(this.visible()));
   protected readonly sendCount = computed(()=>[...this.targets().values()].reduce((n,set)=>n+set.size,0));
   protected readonly missing = computed(()=>this.visible().filter(r=>r.state==='Missing'));

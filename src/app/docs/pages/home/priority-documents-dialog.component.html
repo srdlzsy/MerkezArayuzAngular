@@ -43,9 +43,10 @@
 @if (result(); as page) {
   @if (data.query.priorityCode === 'despatchMetadata' && page.items.length) {
     <p class="banner banner-warn" role="status">
-      Gönderim kaydı var. Mikro’da belge numarası, ETTN (e-irsaliye kimliği) veya depo evrakının kilit durumu
-      tüm satırlarda doğrulanamadı. Tekrar göndermeyin. Listeyi yenileyin.
-      Uyarı sürerse depo, seri ve sıra numarasını desteğe iletin.
+      <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+      <span>Gönderim kaydı var. Mikro’da belge numarası, ETTN (e-irsaliye kimliği) veya depo evrakının kilit durumu
+        tüm satırlarda doğrulanamadı. Tekrar göndermeyin. Listeyi yenileyin.
+        Uyarı sürerse depo, seri ve sıra numarasını desteğe iletin.</span>
     </p>
   }
   @for (warning of page.warnings; track warning) {
