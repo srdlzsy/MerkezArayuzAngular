@@ -19,6 +19,7 @@ import { DOCS_PAGES } from '../../../../config/docs-pages.config';
 import { DocsContentPage } from '../../../../models/docs.models';
 
 type FeedbackTone = 'error' | 'info' | 'success';
+type DatePreset = 'today' | 'yesterday' | 'last7' | 'thisMonth' | 'custom';
 
 interface CiroFeedback {
   tone: FeedbackTone;
@@ -27,7 +28,7 @@ interface CiroFeedback {
 }
 
 interface CiroIssueRow extends KasaCiroImportIssueDto {
-  severity: 'Hata' | 'Uyari';
+  severity: 'Hata' | 'Uyarı';
   issueId: string;
 }
 
@@ -45,6 +46,15 @@ export class KasaCiroAktarimiListComponent {
   protected readonly importLoading = signal(false);
   protected readonly feedback = signal<CiroFeedback | null>(null);
   protected readonly importResult = signal<KasaCiroImportResultDto | null>(null);
+  protected readonly branchSearch = signal('');
+  protected readonly activeDatePreset = signal<DatePreset>('last7');
+
+  protected readonly datePresetOptions: readonly { value: Exclude<DatePreset, 'custom'>; label: string }[] = [
+    { value: 'today', label: 'Bugün' },
+    { value: 'yesterday', label: 'Dün' },
+    { value: 'last7', label: 'Son 7 Gün' },
+    { value: 'thisMonth', label: 'Bu Ay' }
+  ];
 
   protected readonly importForm = new FormGroup({
     startDate: new FormControl<string>(this.getRelativeDate(6), { nonNullable: true }),
@@ -66,31 +76,45 @@ export class KasaCiroAktarimiListComponent {
   private readonly numberFormatter = new Intl.NumberFormat('tr-TR');
   private readonly formVersion = signal(0);
 
+  protected readonly filteredBranches = computed(() => {
+    const term = this.branchSearch().trim().toLocaleLowerCase('tr-TR');
+    if (!term) return this.branches();
+
+    return this.branches().filter((branch) =>
+      this.getBranchLabel(branch).toLocaleLowerCase('tr-TR').includes(term)
+    );
+  });
+
+  protected readonly selectedBranchSet = computed(() => {
+    this.formVersion();
+    return new Set<number>(this.importForm.controls.branches.value);
+  });
+
   protected readonly selectedBranchCount = computed(() => {
     this.formVersion();
-
     return this.importForm.controls.branches.value.length;
   });
+
   protected readonly branchScopeLabel = computed(() => {
     this.formVersion();
-
     const selectedBranches = this.importForm.controls.branches.value;
 
     if (!selectedBranches.length) {
-      return 'Tum Subeler';
+      return 'Tüm Şubeler';
     }
 
     if (selectedBranches.length === 1) {
       return this.getBranchName(selectedBranches[0] ?? null);
     }
 
-    return `${selectedBranches.length} Sube`;
+    return `${selectedBranches.length} Şube`;
   });
+
   protected readonly importModeLabel = computed(() => {
     this.formVersion();
-
-    return this.importForm.controls.dryRun.value ? 'Onizleme' : 'Canli Aktarim';
+    return this.importForm.controls.dryRun.value ? 'Önizleme (Sadece Kontrol)' : 'Canlı Aktarım';
   });
+
   protected readonly resultTotalRows = computed(() => {
     const result = this.importResult();
 
@@ -107,6 +131,7 @@ export class KasaCiroAktarimiListComponent {
       this.toSafeNumber(result.updatedDiscountCards)
     );
   });
+
   protected readonly issueRows = computed<CiroIssueRow[]>(() => {
     const result = this.importResult();
 
@@ -117,7 +142,7 @@ export class KasaCiroAktarimiListComponent {
     return [
       ...(result.errors ?? []).map((issue, index) => this.buildIssueRow(issue, 'Hata', index)),
       ...(result.warnings ?? []).map((issue, index) =>
-        this.buildIssueRow(issue, 'Uyari', index)
+        this.buildIssueRow(issue, 'Uyarı', index)
       )
     ];
   });
@@ -128,6 +153,54 @@ export class KasaCiroAktarimiListComponent {
       .subscribe(() => this.formVersion.update((value) => value + 1));
 
     this.loadBranches();
+  }
+
+  protected applyDatePreset(preset: Exclude<DatePreset, 'custom'>): void {
+    const today = this.getToday();
+    let startDate = today;
+    let endDate = today;
+
+    switch (preset) {
+      case 'today':
+        startDate = today;
+        endDate = today;
+        break;
+      case 'yesterday':
+        startDate = this.getRelativeDate(1);
+        endDate = startDate;
+        break;
+      case 'last7':
+        startDate = this.getRelativeDate(6);
+        endDate = today;
+        break;
+      case 'thisMonth': {
+        const now = new Date();
+        startDate = formatDateOnly(new Date(now.getFullYear(), now.getMonth(), 1));
+        endDate = today;
+        break;
+      }
+    }
+
+    this.activeDatePreset.set(preset);
+    this.importForm.patchValue({ startDate, endDate });
+  }
+
+  protected onManualDateChange(): void {
+    this.activeDatePreset.set('custom');
+  }
+
+  protected onBranchSearchInput(event: Event): void {
+    const input = event.target as HTMLInputElement | null;
+    this.branchSearch.set(input?.value ?? '');
+  }
+
+  protected toggleBranch(branchNo: number): void {
+    const current = this.importForm.controls.branches.value;
+    const next = current.includes(branchNo)
+      ? current.filter((item) => item !== branchNo)
+      : [...current, branchNo].sort((a, b) => a - b);
+
+    this.importForm.controls.branches.setValue(next);
   }
 
   protected loadBranches(): void {
@@ -151,8 +224,8 @@ export class KasaCiroAktarimiListComponent {
           this.branches.set([]);
           this.feedback.set({
             tone: 'error',
-            title: 'Subeler yuklenemedi',
-            message: this.getErrorMessage(error, 'Kasa ciro aktarimi sube listesi alinamadi.')
+            title: 'Şubeler yüklenemedi',
+            message: this.getErrorMessage(error, 'Kasa ciro aktarımı şube listesi alınamadı.')
           });
         }
       });
@@ -178,9 +251,9 @@ export class KasaCiroAktarimiListComponent {
 
     if (!request.dryRun) {
       const confirmed = await this.confirmDialog.confirm({
-        title: 'Canli aktarim calistirilsin mi?',
-        message: 'Canli kasa ciro aktarimi baslatilacak.',
-        confirmText: 'Calistir',
+        title: 'Canlı aktarım çalıştırılsın mı?',
+        message: 'Seçilen tarih ve şube kapsamı için canlı kasa ciro aktarımı başlatılacak.',
+        confirmText: 'Çalıştır',
         tone: 'danger'
       });
 
@@ -204,17 +277,17 @@ export class KasaCiroAktarimiListComponent {
           this.importResult.set(result);
           this.feedback.set({
             tone: result.errors?.length ? 'error' : 'success',
-            title: result.errors?.length ? 'Aktarim hata ile tamamlandi' : 'Aktarim tamamlandi',
+            title: result.errors?.length ? 'Aktarım hata ile tamamlandı' : 'Aktarım tamamlandı',
             message: `${this.formatNumber(result.processedFiles)} dosya, ${this.formatNumber(
               result.processedBranches
-            )} sube, ${this.formatNumber(this.resultTotalRows())} satir islendi.`
+            )} şube, ${this.formatNumber(this.resultTotalRows())} satır işlendi.`
           });
         },
         error: (error: unknown) => {
           this.feedback.set({
             tone: 'error',
-            title: 'Aktarim calismadi',
-            message: this.getErrorMessage(error, 'Kasa ciro aktarimi istegi tamamlanamadi.')
+            title: 'Aktarım çalışmadı',
+            message: this.getErrorMessage(error, 'Kasa ciro aktarımı isteği tamamlanamadı.')
           });
         }
       });
@@ -222,7 +295,7 @@ export class KasaCiroAktarimiListComponent {
 
   protected getBranchLabel(branch: KasaCiroBranchDto): string {
     const region = branch.region?.trim();
-    const name = branch.branchName?.trim() || 'Sube';
+    const name = branch.branchName?.trim() || 'Şube';
 
     return region ? `${name} (${branch.branchNo}) - ${region}` : `${name} (${branch.branchNo})`;
   }
@@ -275,7 +348,7 @@ export class KasaCiroAktarimiListComponent {
 
   private buildIssueRow(
     issue: KasaCiroImportIssueDto,
-    severity: 'Hata' | 'Uyari',
+    severity: 'Hata' | 'Uyarı',
     index: number
   ): CiroIssueRow {
     return {
@@ -297,8 +370,8 @@ export class KasaCiroAktarimiListComponent {
     if (!startDate || !endDate || startDate > endDate) {
       this.feedback.set({
         tone: 'error',
-        title: 'Tarih araligi hatali',
-        message: 'Aktarim icin baslangic ve bitis tarihini dogru sirayla secin.'
+        title: 'Tarih aralığı hatalı',
+        message: 'Aktarım için başlangıç ve bitiş tarihini doğru sırayla seçin.'
       });
       return false;
     }
@@ -308,12 +381,12 @@ export class KasaCiroAktarimiListComponent {
 
   private getBranchName(branchNo: number | null): string {
     if (!branchNo) {
-      return 'Sube';
+      return 'Şube';
     }
 
     const branch = this.branches().find((item) => item.branchNo === branchNo);
 
-    return branch ? this.getBranchLabel(branch) : `Sube ${branchNo}`;
+    return branch ? this.getBranchLabel(branch) : `Şube ${branchNo}`;
   }
 
   private toSafeNumber(value: number | null | undefined): number {

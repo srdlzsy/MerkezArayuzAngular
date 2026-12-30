@@ -1,171 +1,284 @@
-<section class="task-page" *ngIf="page as current">
-  <article class="surface-card turnover-transfer-workspace">
-    <header class="page-head">
+<section class="transfer-page" *ngIf="page as current">
+  <!-- Command Header -->
+  <header class="command-header">
+    <div class="command-top">
       <div class="title-block">
-        <span class="section-kicker">Kasa Islemleri</span>
+        <span class="section-kicker">Kasa İşlemleri</span>
         <h2>{{ current.title }}</h2>
+        <p class="subtitle">
+          Şube ciro dosyalarını önizleyerek kontrol edin veya canlı aktarım ile sisteme işleyin.
+        </p>
       </div>
 
-      <div class="mode-pill" [class.is-live]="!importForm.controls.dryRun.value">
-        <span>Islem</span>
-        <strong>{{ importModeLabel() }}</strong>
+      <div class="mode-badge" [class.is-live]="!importForm.controls.dryRun.value">
+        <i
+          class="fa-solid"
+          [class.fa-shield-halved]="importForm.controls.dryRun.value"
+          [class.fa-bolt]="!importForm.controls.dryRun.value"
+          aria-hidden="true"
+        ></i>
+        <div>
+          <span>Çalışma Modu</span>
+          <strong>{{ importModeLabel() }}</strong>
+        </div>
       </div>
-    </header>
+    </div>
 
-    @if (!canList()) {
-      <p class="state-card" role="status">Şube listesini görüntüleme yetkiniz yok. Şube seçilmediğinde kapsam tüm şubelerdir.</p>
-    }
-    @if (!canImport()) {
-      <p class="state-card" role="status">Önizleme ve ciro aktarımı için aktarım yetkisi gerekiyor.</p>
-    }
+    <div class="kpi-strip">
+      <div class="kpi-pill is-hero">
+        <span>Kapsam</span>
+        <strong [title]="branchScopeLabel()">{{ branchScopeLabel() }}</strong>
+      </div>
+      <div class="kpi-pill">
+        <span>Seçili Şube</span>
+        <strong>{{ selectedBranchCount() ? selectedBranchCount() + ' şube' : 'Otomatik (Tümü)' }}</strong>
+      </div>
+      <div class="kpi-pill">
+        <span>İşlenen Dosya</span>
+        <strong>{{ formatNumber(importResult()?.processedFiles) }}</strong>
+      </div>
+      <div
+        class="kpi-pill"
+        [class.is-danger]="(importResult()?.errors?.length ?? 0) > 0"
+        [class.is-warn]="!(importResult()?.errors?.length ?? 0) && (importResult()?.warnings?.length ?? 0) > 0"
+      >
+        <span>Uyarı / Hata</span>
+        <strong>
+          {{ importResult()?.warnings?.length ?? 0 }} / {{ importResult()?.errors?.length ?? 0 }}
+        </strong>
+      </div>
+    </div>
+  </header>
 
-    <form class="transfer-grid" [formGroup]="importForm" (ngSubmit)="runImport()" novalidate>
-      <section class="form-panel">
-        <div class="form-grid">
-          <label class="field">
-            <span>Baslangic</span>
-            <input type="date" formControlName="startDate" />
-          </label>
+  <!-- Permission Banners -->
+  @if (!canList()) {
+    <p class="permission-banner" role="status">
+      <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+      <span>Şube listesini görüntüleme yetkiniz yok. Şube seçilmediğinde kapsam tüm şubelerdir.</span>
+    </p>
+  }
+  @if (!canImport()) {
+    <p class="permission-banner is-warn" role="status">
+      <i class="fa-solid fa-lock" aria-hidden="true"></i>
+      <span>Önizleme ve ciro aktarımı için aktarım yetkisi gerekiyor.</span>
+    </p>
+  }
 
-          <label class="field">
-            <span>Bitis</span>
-            <input type="date" formControlName="endDate" />
-          </label>
-
-          <label class="field field-wide" *ngIf="canList()">
-            <span>Subeler</span>
-            <select multiple size="8" formControlName="branches">
-              <option
-                *ngFor="let branch of branches(); trackBy: trackByBranch"
-                [ngValue]="branch.branchNo"
-              >
-                {{ getBranchLabel(branch) }}
-              </option>
-            </select>
-          </label>
-
-          <div class="branch-actions" *ngIf="canList()">
+  <!-- Transfer Configuration Form -->
+  <form class="surface-card config-card" [formGroup]="importForm" (ngSubmit)="runImport()" novalidate>
+    <div class="config-row">
+      <div class="date-section">
+        <div class="sub-head">
+          <span class="sub-title">Tarih Aralığı</span>
+          <div class="preset-group" role="group" aria-label="Hızlı tarih seçimi">
             <button
               type="button"
-              class="task-action task-action-secondary"
-              (click)="loadBranches()"
-              [disabled]="!canList() || branchesLoading()"
+              class="preset-pill"
+              *ngFor="let preset of datePresetOptions"
+              [class.is-active]="activeDatePreset() === preset.value"
+              (click)="applyDatePreset(preset.value)"
             >
-              {{ branchesLoading() ? 'Yukleniyor...' : 'Subeleri Yenile' }}
-            </button>
-            <button
-              type="button"
-              class="task-action task-action-secondary"
-              (click)="selectAllBranches()"
-              [disabled]="!branches().length"
-            >
-              Tumunu Sec
-            </button>
-            <button type="button" class="task-action task-action-secondary" (click)="clearBranches()">
-              Temizle
+              {{ preset.label }}
             </button>
           </div>
         </div>
 
-        <div class="transfer-actions">
-          <label class="check-field">
-            <input type="checkbox" formControlName="dryRun" />
-            <span>Sadece Kontrol</span>
+        <div class="date-inputs">
+          <label class="field">
+            <span>Başlangıç Tarihi</span>
+            <input type="date" formControlName="startDate" (change)="onManualDateChange()" />
           </label>
 
-          <button type="submit" class="task-action task-action-primary" [disabled]="!canImport() || importLoading()">
-            {{ importLoading() ? 'Calisiyor...' : 'Ciro Aktarimini Calistir' }}
-          </button>
-        </div>
-      </section>
-    </form>
-
-    <section class="metric-strip">
-      <article class="metric-card">
-        <span>Kapsam</span>
-        <strong>{{ branchScopeLabel() }}</strong>
-      </article>
-      <article class="metric-card">
-        <span>Secili Sube</span>
-        <strong>{{ selectedBranchCount() || 'Otomatik' }}</strong>
-      </article>
-      <article class="metric-card">
-        <span>Dosya</span>
-        <strong>{{ formatNumber(importResult()?.processedFiles) }}</strong>
-      </article>
-      <article class="metric-card">
-        <span>Uyari / Hata</span>
-        <strong>{{ importResult()?.warnings?.length ?? 0 }} / {{ importResult()?.errors?.length ?? 0 }}</strong>
-      </article>
-    </section>
-
-    <article
-      class="state-card"
-      *ngIf="feedback() as currentFeedback"
-      [class.state-card-error]="currentFeedback.tone === 'error'"
-      [class.state-card-success]="currentFeedback.tone === 'success'"
-      [class.state-card-info]="currentFeedback.tone === 'info'"
-    >
-      <h3>{{ currentFeedback.title }}</h3>
-      <p>{{ currentFeedback.message }}</p>
-    </article>
-
-    <section class="result-panel" *ngIf="importResult() as result">
-      <div class="result-head">
-        <div class="title-block">
-          <span class="section-kicker">Sonuc</span>
-          <h3>{{ result.status || 'Durum' }}</h3>
+          <label class="field">
+            <span>Bitiş Tarihi</span>
+            <input type="date" formControlName="endDate" (change)="onManualDateChange()" />
+          </label>
         </div>
       </div>
 
-      <section class="result-grid">
-        <article class="result-card">
-          <span>Gun</span>
-          <strong>{{ formatNumber(result.processedDays) }}</strong>
-        </article>
-        <article class="result-card">
-          <span>Sube</span>
-          <strong>{{ formatNumber(result.processedBranches) }}</strong>
-        </article>
-        <article class="result-card">
-          <span>Bos Sube</span>
-          <strong>{{ formatNumber(result.skippedEmptyBranches) }}</strong>
-        </article>
-        <article class="result-card">
-          <span>Toplam Satir</span>
-          <strong>{{ formatNumber(resultTotalRows()) }}</strong>
-        </article>
-      </section>
+      <div class="exec-section">
+        <span class="sub-title">Aktarım Kontrolü</span>
+        <div class="exec-controls">
+          <label class="check-card" [class.is-live]="!importForm.controls.dryRun.value">
+            <input type="checkbox" formControlName="dryRun" />
+            <div>
+              <strong>Sadece Kontrol (Önizleme)</strong>
+              <small>{{ importForm.controls.dryRun.value ? 'Veritabanına yazmaz, hataları raporlar' : 'Dikkat: Veritabanına canlı kayıt yazar' }}</small>
+            </div>
+          </label>
 
-      <section class="write-grid">
-        <article class="write-card">
-          <span>Toplam Kayit</span>
-          <strong>{{ formatNumber(result.insertedTotals) }} / {{ formatNumber(result.updatedTotals) }}</strong>
-        </article>
-        <article class="write-card">
-          <span>Detay</span>
-          <strong>{{ formatNumber(result.insertedDetails) }} / {{ formatNumber(result.updatedDetails) }}</strong>
-        </article>
-        <article class="write-card">
-          <span>Indirim Kart</span>
-          <strong>
-            {{ formatNumber(result.insertedDiscountCards) }} /
-            {{ formatNumber(result.updatedDiscountCards) }}
-          </strong>
-        </article>
-      </section>
-    </section>
+          <button
+            type="submit"
+            class="action-btn"
+            [class.action-primary]="importForm.controls.dryRun.value"
+            [class.action-danger]="!importForm.controls.dryRun.value"
+            [disabled]="!canImport() || importLoading()"
+          >
+            <i
+              class="fa-solid"
+              [class.fa-spinner]="importLoading()"
+              [class.fa-spin]="importLoading()"
+              [class.fa-play]="!importLoading()"
+              aria-hidden="true"
+            ></i>
+            {{
+              importLoading()
+                ? 'Çalışıyor...'
+                : importForm.controls.dryRun.value
+                  ? 'Önizlemeyi Çalıştır'
+                  : 'Canlı Aktarımı Çalıştır'
+            }}
+          </button>
+        </div>
+      </div>
+    </div>
 
-    <div class="table-wrap" *ngIf="issueRows().length">
+    <!-- Branch Multi-Select Picker (Visible only with list permission) -->
+    <div class="branch-picker" *ngIf="canList()">
+      <div class="branch-picker-head">
+        <div>
+          <span class="sub-title">Şube Filtresi</span>
+          <small class="hint-text">Seçim yapılmazsa tüm şubeler otomatik işlenir.</small>
+        </div>
+
+        <div class="branch-tools">
+          <div class="search-wrap">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input
+              type="search"
+              [value]="branchSearch()"
+              (input)="onBranchSearchInput($event)"
+              placeholder="Şube adı, no veya bölge ara..."
+              aria-label="Şube ara"
+            />
+          </div>
+
+          <button
+            type="button"
+            class="action-btn btn-sm"
+            (click)="loadBranches()"
+            [disabled]="!canList() || branchesLoading()"
+          >
+            <i class="fa-solid fa-rotate" [class.fa-spin]="branchesLoading()" aria-hidden="true"></i>
+            {{ branchesLoading() ? 'Yükleniyor...' : 'Şubeleri Yenile' }}
+          </button>
+          <button
+            type="button"
+            class="action-btn btn-sm"
+            (click)="selectAllBranches()"
+            [disabled]="!branches().length"
+          >
+            Tümünü Seç
+          </button>
+          <button
+            type="button"
+            class="action-btn btn-sm"
+            (click)="clearBranches()"
+            [disabled]="!selectedBranchCount()"
+          >
+            Temizle
+          </button>
+        </div>
+      </div>
+
+      <div class="branch-chip-grid" *ngIf="filteredBranches().length; else emptyBranches">
+        <button
+          type="button"
+          class="branch-chip"
+          *ngFor="let branch of filteredBranches(); trackBy: trackByBranch"
+          [class.is-selected]="selectedBranchSet().has(branch.branchNo)"
+          (click)="toggleBranch(branch.branchNo)"
+        >
+          <span class="branch-no">{{ branch.branchNo }}</span>
+          <span class="branch-name">{{ branch.branchName }}</span>
+          <span class="branch-region" *ngIf="branch.region">{{ branch.region }}</span>
+        </button>
+      </div>
+
+      <ng-template #emptyBranches>
+        <p class="empty-branches">
+          {{ branchesLoading() ? 'Şube listesi yükleniyor...' : 'Gösterilecek şube bulunamadı.' }}
+        </p>
+      </ng-template>
+    </div>
+  </form>
+
+  <!-- Feedback Banner -->
+  <article
+    class="feedback-banner"
+    *ngIf="feedback() as currentFeedback"
+    [class.is-error]="currentFeedback.tone === 'error'"
+    [class.is-success]="currentFeedback.tone === 'success'"
+    [class.is-info]="currentFeedback.tone === 'info'"
+  >
+    <strong>{{ currentFeedback.title }}</strong>
+    <span>{{ currentFeedback.message }}</span>
+  </article>
+
+  <!-- Result Panel -->
+  <section class="surface-card result-panel" *ngIf="importResult() as result">
+    <div class="result-head">
+      <div class="title-block">
+        <span class="section-kicker">Aktarım Sonucu</span>
+        <h3>{{ result.status || 'Tamamlandı' }}</h3>
+      </div>
+    </div>
+
+    <div class="result-grid">
+      <article class="result-card">
+        <span>İşlenen Gün</span>
+        <strong>{{ formatNumber(result.processedDays) }}</strong>
+      </article>
+      <article class="result-card">
+        <span>İşlenen Şube</span>
+        <strong>{{ formatNumber(result.processedBranches) }}</strong>
+      </article>
+      <article class="result-card">
+        <span>Boş Şube</span>
+        <strong>{{ formatNumber(result.skippedEmptyBranches) }}</strong>
+      </article>
+      <article class="result-card is-highlight">
+        <span>Toplam Satır</span>
+        <strong>{{ formatNumber(resultTotalRows()) }}</strong>
+      </article>
+    </div>
+
+    <div class="write-grid">
+      <article class="write-card">
+        <span>Toplam Kayıt (Ekle / Güncelle)</span>
+        <strong>{{ formatNumber(result.insertedTotals) }} / {{ formatNumber(result.updatedTotals) }}</strong>
+      </article>
+      <article class="write-card">
+        <span>Detay (Ekle / Güncelle)</span>
+        <strong>{{ formatNumber(result.insertedDetails) }} / {{ formatNumber(result.updatedDetails) }}</strong>
+      </article>
+      <article class="write-card">
+        <span>İndirim Kartı (Ekle / Güncelle)</span>
+        <strong>
+          {{ formatNumber(result.insertedDiscountCards) }} /
+          {{ formatNumber(result.updatedDiscountCards) }}
+        </strong>
+      </article>
+    </div>
+  </section>
+
+  <!-- Issues Table -->
+  <section class="surface-card table-card" *ngIf="issueRows().length">
+    <div class="table-head">
+      <h3>Uyarı ve Hata Kayıtları</h3>
+      <span class="issue-count">{{ issueRows().length }} kayıt</span>
+    </div>
+
+    <div class="table-wrap">
       <table class="data-table">
         <thead>
           <tr>
             <th>Tip</th>
             <th>Tarih</th>
-            <th>Sube</th>
+            <th>Şube</th>
             <th>Kasa</th>
             <th>Dosya</th>
-            <th>Satir</th>
+            <th>Satır</th>
             <th>Mesaj</th>
           </tr>
         </thead>
@@ -178,12 +291,12 @@
             <td>{{ formatDate(issue.date) }}</td>
             <td>{{ issue.branchNo ?? '-' }}</td>
             <td>{{ issue.cashRegisterNo ?? '-' }}</td>
-            <td>{{ issue.file || '-' }}</td>
+            <td class="mono-cell">{{ issue.file || '-' }}</td>
             <td>{{ issue.lineNo ?? '-' }}</td>
-            <td>{{ issue.message }}</td>
+            <td class="msg-cell">{{ issue.message }}</td>
           </tr>
         </tbody>
       </table>
     </div>
-  </article>
+  </section>
 </section>

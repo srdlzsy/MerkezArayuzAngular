@@ -259,6 +259,33 @@ export class DocsHomePageComponent {
 
   private openingDocuments = false;
 
+  protected opensDocumentsDialog(code: string): boolean {
+    return code === 'carryOver' || !!this.warehousePriorities()?.documentCodes?.includes(code);
+  }
+
+  protected isMetricActionable(metric: HomePriorityMetricDto): boolean {
+    return metric.value > 0 && (!!metric.route || this.opensDocumentsDialog(metric.code));
+  }
+
+  protected metricActionLabel(metric: HomePriorityMetricDto): string {
+    if (!metric.value) {
+      return 'Sorun yok';
+    }
+
+    if (this.opensDocumentsDialog(metric.code)) {
+      const severity = this.normalize(metric.severity);
+      return severity === 'critical' || severity === 'warning'
+        ? 'Sorunlu evrakları aç'
+        : 'Evrakları incele';
+    }
+
+    return metric.route ? 'İlgili ekrana git' : '';
+  }
+
+  protected priorityActionLabel(code: string): string {
+    return this.opensDocumentsDialog(code) ? 'Evrakları Gör' : 'Ekrana Git';
+  }
+
   protected async openCard(code: string, label: string, count: number, route?: string | null): Promise<void> {
     const board = this.warehousePriorities();
     if (!board || this.prioritiesLoading()) return;
