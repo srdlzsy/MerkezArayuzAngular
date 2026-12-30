@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, ElementRef, EventEmitter, Input, Output, ViewChild, computed, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, Subject, takeUntil } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EntegrasyonIslemleriService, type TrendyolIssueRow as Row } from '../../../../../core/api/module-services/entegrasyon-islemleri.service';
 
@@ -26,6 +26,23 @@ export function issueGroups(rows: readonly Row[]) {
     groups.set(key, group);
   }
   return [...groups.values()].sort((a,b) => b.stores.size - a.stores.size);
+}
+
+export function storesToVerify(rows: readonly Row[]) {
+  return [...new Set(rows.filter(r => !['Locked','Queued','Unknown'].includes(r.state)).map(r=>r.storeId))];
+}
+
+// A later verification of the same failure must not turn a submitted or uncertain item back into Ready.
+export function mergeReview(previous: Row[], incoming: Row[]) {
+  const key = (r: Row) => JSON.stringify([r.storeId,r.stockCode,r.barcode,r.kind]);
+  const protectedRows = new Map(previous.filter(r=>['Queued','Unknown'].includes(r.state)).map(r=>[key(r),r]));
+  const merged = incoming.map(r => {
+    const id = key(r);
+    const prior = protectedRows.get(id);
+    protectedRows.delete(id);
+    return prior ?? r;
+  });
+  return [...merged,...protectedRows.values()];
 }
 
 export function retryTargets(rows: readonly Row[]) {
@@ -91,7 +108,12 @@ export class TrendyolIssuesComponent {
   private hashes = new Map<number,string>();
   protected ids?: string[];
   protected interrupted = false;
-  private generation = 0;
+  protected readonly verifyStores = computed(() => storesToVerify(this.visible()));
+  private readonly stopReview = new Subject<void>();
+  protected stopVerification() {
+    this.interrupted = true;
+    this.stopReview.next();
+  }
   open(date: string, ids?: string[]) {
     if (this.busy()) return;
     this.date.set(date);
@@ -102,7 +124,6 @@ export class TrendyolIssuesComponent {
   protected reset() { this.page.set(0); this.confirming.set(false); }
   protected async load() {
     if (this.busy() || !this.date()) return;
-    this.generation++;
     this.hashes.clear();
     this.rows.set([]); this.warning.set(''); this.note.set('');
     this.warehouse.set(0); this.state.set(''); this.query.set(''); this.reset();
@@ -116,39 +137,43 @@ export class TrendyolIssuesComponent {
     finally { this.busy.set(''); }
   }
   protected async verify() {
-    if (this.busy()) return;
+    const ids = this.verifyStores();
+    if (this.busy() || !ids.length) return;
     this.reset(); this.interrupted=false;
-    const ids = [...new Set(this.scope().map(r=>r.storeId))];
     const failures: number[] = [];
-    const version = ++this.generation;
     const records = new Map<number,Row[]>();
     for (const row of this.rows()) {
       if (!records.has(row.storeId)) records.set(row.storeId,[]);
       records.get(row.storeId)!.push(row);
     }
-    for(const id of ids) {
-      this.hashes.delete(id);
-      records.set(id, records.get(id)!.map(r=>({...r,state:'Unchecked',targetBarcode:null})));
-    }
     let done=0;
+    const pending = [...ids];
+    const progress = () => this.busy.set('Mağazalar doğrulanıyor · '+done+' / '+ids.length+
+      (failures.length ? ' · '+failures.length+' kontrol edilemedi' : ''));
     const step = async () => {
-      const queue = pending;
-      while (queue.length && !this.interrupted && !this.destroy.destroyed) {
-        const storeId=queue.shift()!;
-        this.busy.set('Mağazalar doğrulanıyor · '+done+' / '+ids.length);
+      while (pending.length && !this.interrupted && !this.destroy.destroyed) {
+        const storeId=pending.shift()!;
+        const previous = records.get(storeId)!;
+        this.hashes.delete(storeId);
         try {
           const result=await firstValueFrom(this.service.reviewTrendyolIssues({
             date:this.date(),batchIds:this.ids,storeId,verify:true
-          }).pipe(takeUntilDestroyed(this.destroy)));
-          if (version!==this.generation) return;
-          records.set(storeId,result.items);
+          }).pipe(takeUntil(this.stopReview), takeUntilDestroyed(this.destroy)));
+          records.set(storeId,mergeReview(previous,result.items));
           if(result.previewHash) this.hashes.set(storeId,result.previewHash);
-        } catch { failures.push(records.get(storeId)?.[0]?.warehouseNo ?? storeId); }
+        } catch {
+          records.set(storeId,previous.map(r=>r.state==='Ready' ?
+            {...r,state:'Unchecked',targetBarcode:null} : r));
+          if (this.interrupted || this.destroy.destroyed) return;
+          failures.push(previous[0].warehouseNo);
+        }
         done++;
+        progress();
       }
     };
-    const pending = [...ids];
+    progress();
     await Promise.all([step(),step()]);
+    if (this.destroy.destroyed) return;
     this.rows.set([...records.values()].flat());
     this.note.set((done-failures.length)+' / '+ids.length+' mağaza doğrulandı.'+
       (failures.length?' Kontrol edilemeyen depolar '+failures.join(', '):'')+

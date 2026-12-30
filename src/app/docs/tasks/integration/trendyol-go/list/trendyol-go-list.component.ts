@@ -3863,7 +3863,9 @@ export class TrendyolGoListComponent {
 
           syncResults();
 
-          if (resultByStoreId.size === 1 || resultByStoreId.size % 3 === 0 || resultByStoreId.size === targetStores.length) {
+          // Polling continues while sending. Avoid reloading both queues for each fast group of stores.
+          if (resultByStoreId.size === 1 || (resultByStoreId.size % 3 === 0 &&
+            Date.now() - this.lastWorkflowRefreshAtMs() >= 6000)) {
             this.loadBatchWorkflows();
           }
         } catch (error: unknown) {
@@ -3917,7 +3919,8 @@ export class TrendyolGoListComponent {
             : session
         );
         this.busyAction.set(null);
-        this.loadBatchWorkflows();
+        if (this.loadingBatchWorkflows()) this.workflowReloadPending = true;
+        else this.loadBatchWorkflows();
         this.emitDirectDispatchCompletionFeedback();
       }
     }
@@ -4381,6 +4384,8 @@ export class TrendyolGoListComponent {
   protected readonly isCatalogPending = isTrendyolGoCatalogPending;
   protected readonly directStoreStatusLabel = formatTrendyolGoDirectStoreStatusLabel;
 
+  private workflowReloadPending = false;
+
   protected loadBatchWorkflows(): void {
     if (this.directMode() || !this.canViewWorkflows() || this.loadingBatchWorkflows()) return;
 
@@ -4394,7 +4399,13 @@ export class TrendyolGoListComponent {
     this.service.getTrendyolGoWorkflowStatus(take, page * this.workflowHistoryPageSize)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.loadingBatchWorkflows.set(false))
+        finalize(() => {
+          this.loadingBatchWorkflows.set(false);
+          if (this.workflowReloadPending && !this.componentDestroyed) {
+            this.workflowReloadPending = false;
+            this.loadBatchWorkflows();
+          }
+        })
       )
       .subscribe({
         next: (status: ITrendyolGoWorkflowStatusApiDto) => {

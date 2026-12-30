@@ -56,14 +56,14 @@
       </button>
 
       @if (busy().startsWith('Mağazalar')) {
-        <button type="button" class="danger" (click)="interrupted = true" [disabled]="interrupted">
+        <button type="button" class="danger" (click)="stopVerification()" [disabled]="interrupted">
           <i class="fa-solid fa-stop" aria-hidden="true"></i>
           Durdur
         </button>
       } @else {
-        <button type="button" class="primary" (click)="verify()" [disabled]="!!busy() || !scope().length">
+        <button type="button" class="primary" (click)="verify()" [disabled]="!!busy() || !verifyStores().length">
           <i class="fa-solid fa-magnifying-glass-chart" aria-hidden="true"></i>
-          Güncel durumu kontrol et
+          Mağazaları kontrol et ({{ verifyStores().length }})
         </button>
       }
     </div>
@@ -76,7 +76,7 @@
         [class.fa-circle-info]="!busy()"
         aria-hidden="true"
       ></i>
-      <span>{{ busy() || note() || 'Aynı barkodun farklı şubelerdeki durumları ayrı gösterilir. Kontrol, mağazadan güncel veriyi okur.' }}</span>
+      <span>{{ busy() || note() || 'Filtredeki mağazalar kontrol edilir. Katalog en fazla 2 dakika önce okunmuş olabilir. Mikro fiyat ve stokları yeniden kontrol edilir.' }}</span>
     </p>
 
     @if (warning()) {
