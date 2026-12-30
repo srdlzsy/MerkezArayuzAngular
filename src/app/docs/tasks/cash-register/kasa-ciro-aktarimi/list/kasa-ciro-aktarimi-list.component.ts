@@ -11,6 +11,8 @@ import type {
   KasaCiroImportResultDto
 } from '@interfaces';
 
+import { AuthService } from '../../../../../core/auth/services/auth.service';
+import { currentUserHasPermission } from '../../../core/admin-warehouse.helpers';
 import { KasaIslemleriService } from '../../../../../core/api/module-services/kasa-islemleri.service';
 import { AppConfirmDialogService } from '../../../../../core/ui/app-confirm-dialog/app-confirm-dialog.service';
 import { DOCS_PAGES } from '../../../../config/docs-pages.config';
@@ -51,6 +53,13 @@ export class KasaCiroAktarimiListComponent {
     dryRun: new FormControl<boolean>(true, { nonNullable: true })
   });
 
+  private readonly auth = inject(AuthService);
+  protected readonly canList = computed(() =>
+    currentUserHasPermission(this.auth.currentUser(), 'kasa-islemleri.kasa-ciro-aktarimi.list')
+  );
+  protected readonly canImport = computed(() =>
+    currentUserHasPermission(this.auth.currentUser(), 'kasa-islemleri.kasa-ciro-aktarimi.create')
+  );
   private readonly destroyRef = inject(DestroyRef);
   private readonly kasaIslemleriService = inject(KasaIslemleriService);
   private readonly confirmDialog = inject(AppConfirmDialogService);
@@ -122,6 +131,7 @@ export class KasaCiroAktarimiListComponent {
   }
 
   protected loadBranches(): void {
+    if (!this.canList() || this.branchesLoading()) return;
     this.branchesLoading.set(true);
     this.feedback.set(null);
 
@@ -159,6 +169,7 @@ export class KasaCiroAktarimiListComponent {
   }
 
   protected async runImport(): Promise<void> {
+    if (!this.canImport() || this.importLoading()) return;
     const request = this.buildImportRequest(true);
 
     if (!request) {
@@ -173,7 +184,7 @@ export class KasaCiroAktarimiListComponent {
         tone: 'danger'
       });
 
-      if (!confirmed) {
+      if (!confirmed || !this.canImport() || this.importLoading()) {
         return;
       }
     }

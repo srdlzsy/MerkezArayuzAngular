@@ -12,6 +12,13 @@
       </div>
     </header>
 
+    @if (!canList()) {
+      <p class="state-card" role="status">Şube listesini görüntüleme yetkiniz yok. Şube seçilmediğinde kapsam tüm şubelerdir.</p>
+    }
+    @if (!canImport()) {
+      <p class="state-card" role="status">Önizleme ve ciro aktarımı için aktarım yetkisi gerekiyor.</p>
+    }
+
     <form class="transfer-grid" [formGroup]="importForm" (ngSubmit)="runImport()" novalidate>
       <section class="form-panel">
         <div class="form-grid">
@@ -25,7 +32,7 @@
             <input type="date" formControlName="endDate" />
           </label>
 
-          <label class="field field-wide">
+          <label class="field field-wide" *ngIf="canList()">
             <span>Subeler</span>
             <select multiple size="8" formControlName="branches">
               <option
@@ -37,12 +44,12 @@
             </select>
           </label>
 
-          <div class="branch-actions">
+          <div class="branch-actions" *ngIf="canList()">
             <button
               type="button"
               class="task-action task-action-secondary"
               (click)="loadBranches()"
-              [disabled]="branchesLoading()"
+              [disabled]="!canList() || branchesLoading()"
             >
               {{ branchesLoading() ? 'Yukleniyor...' : 'Subeleri Yenile' }}
             </button>
@@ -66,7 +73,7 @@
             <span>Sadece Kontrol</span>
           </label>
 
-          <button type="submit" class="task-action task-action-primary" [disabled]="importLoading()">
+          <button type="submit" class="task-action task-action-primary" [disabled]="!canImport() || importLoading()">
             {{ importLoading() ? 'Calisiyor...' : 'Ciro Aktarimini Calistir' }}
           </button>
         </div>
