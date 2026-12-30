@@ -1,337 +1,489 @@
-<section class="task-page" *ngIf="page as current">
-  <article class="surface-card feedback-workspace">
-    <header class="page-head">
+<section class="common-page" *ngIf="page as current">
+  <!-- Header + KPI + Quick Filters -->
+  <header class="command-header">
+    <div class="command-top">
       <div class="title-block">
-        <span class="section-kicker">Ortak Islemler</span>
+        <span class="section-kicker">Ortak İşlemler</span>
         <h2>{{ current.title }}</h2>
+        <p class="subtitle">
+          Kapsam: <strong>{{ selectedScopeLabel() }}</strong>
+          · Şube geri bildirimlerini takip edin, yanıtlayın ve yeni talep iletin.
+        </p>
       </div>
 
-      <div class="metric-strip">
-        <article>
-          <span>Kayit</span>
-          <strong>{{ rows().length }}</strong>
-        </article>
-        <article>
-          <span>Yeni</span>
-          <strong>{{ newCount() }}</strong>
-        </article>
-        <article>
-          <span>Acik</span>
-          <strong>{{ openCount() }}</strong>
-        </article>
-        <article>
-          <span>Final</span>
-          <strong>{{ finalCount() }}</strong>
-        </article>
-        <article>
-          <button type="button" class="task-action task-action-primary" (click)="openCreateModal()">
-            Yeni Sikayet/Oneri
-          </button>
-        </article>
+      <div class="header-actions">
+        <button type="button" class="action-btn action-primary" (click)="openCreateModal()">
+          <i class="fa-solid fa-plus" aria-hidden="true"></i>
+          Yeni Şikayet / Öneri
+        </button>
+        <button
+          type="button"
+          class="action-btn"
+          (click)="loadRows()"
+          [disabled]="isLoading()"
+        >
+          <i class="fa-solid fa-rotate" [class.fa-spin]="isLoading()" aria-hidden="true"></i>
+          Yenile
+        </button>
+        <button
+          type="button"
+          class="action-btn action-ghost"
+          [class.is-active]="showAdvancedFilters()"
+          (click)="toggleAdvancedFilters()"
+        >
+          <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+          Detaylı Filtre
+        </button>
       </div>
-    </header>
+    </div>
 
-    <form class="filter-bar" [formGroup]="filterForm" (ngSubmit)="loadRows()" novalidate>
-      <label class="field">
-        <span>Durum</span>
-        <select formControlName="status">
-          <option *ngFor="let option of statusOptions" [ngValue]="option.value">
-            {{ option.label }}
-          </option>
-        </select>
+    <div class="kpi-strip">
+      <div class="kpi-pill is-hero">
+        <span>Toplam Kayıt</span>
+        <strong>{{ rows().length }}</strong>
+      </div>
+      <div class="kpi-pill" [class.is-warn]="newCount() > 0">
+        <span>Yeni (Bekleyen)</span>
+        <strong [class.text-warn]="newCount() > 0">{{ newCount() }}</strong>
+      </div>
+      <div class="kpi-pill">
+        <span>Açık / İşlemde</span>
+        <strong class="text-info">{{ openCount() }}</strong>
+      </div>
+      <div class="kpi-pill">
+        <span>Çözüldü / Kapalı</span>
+        <strong class="text-ok">{{ finalCount() }}</strong>
+      </div>
+    </div>
+
+    <div class="quick-bar">
+      <div class="pill-group" role="group" aria-label="Tarih aralığı">
+        <button
+          type="button"
+          class="filter-pill"
+          *ngFor="let preset of datePresetOptions"
+          [class.is-active]="activeDatePreset() === preset.value"
+          (click)="applyDatePreset(preset.value)"
+        >
+          {{ preset.label }}
+        </button>
+      </div>
+
+      <div class="pill-group" role="group" aria-label="Kayıt tipi">
+        <button
+          type="button"
+          class="filter-pill"
+          *ngFor="let opt of typeOptions"
+          [class.is-active]="activeTypeFilter() === opt.value"
+          (click)="setQuickType(opt.value)"
+        >
+          {{ opt.label }}
+        </button>
+      </div>
+
+      <div class="search-box">
+        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+        <input
+          type="search"
+          [value]="searchQuery()"
+          (input)="onSearchInput($event)"
+          placeholder="Başlık, mesaj, depo veya kişi ara..."
+        />
+      </div>
+    </div>
+
+    <div class="status-bar" role="group" aria-label="Durum filtresi">
+      <button
+        type="button"
+        class="status-filter-chip"
+        *ngFor="let opt of statusOptions"
+        [class.is-active]="activeStatusFilter() === opt.value"
+        (click)="setQuickStatus(opt.value)"
+      >
+        {{ opt.label }}
+      </button>
+    </div>
+
+    <form
+      class="advanced-bar"
+      *ngIf="showAdvancedFilters()"
+      [formGroup]="filterForm"
+      (ngSubmit)="loadRows()"
+      novalidate
+    >
+      <label class="field" *ngIf="canViewAll()">
+        <span>Depo No</span>
+        <input type="number" min="1" formControlName="warehouseNo" placeholder="Örn: 110" />
       </label>
 
       <label class="field">
-        <span>Tip</span>
-        <select formControlName="type">
-          <option *ngFor="let option of typeOptions" [ngValue]="option.value">
-            {{ option.label }}
-          </option>
-        </select>
+        <span>Başlangıç Tarihi</span>
+        <input type="date" formControlName="startDate" (change)="onManualDateChange()" />
       </label>
 
       <label class="field">
-        <span>Depo</span>
-        <input type="number" min="1" formControlName="warehouseNo" placeholder="110" />
-      </label>
-
-      <label class="field">
-        <span>Baslangic</span>
-        <input type="date" formControlName="startDate" />
-      </label>
-
-      <label class="field">
-        <span>Bitis</span>
-        <input type="date" formControlName="endDate" />
+        <span>Bitiş Tarihi</span>
+        <input type="date" formControlName="endDate" (change)="onManualDateChange()" />
       </label>
 
       <label class="field take-field">
-        <span>Take</span>
+        <span>Limit</span>
         <input type="number" min="1" max="500" formControlName="take" />
       </label>
 
-      <div class="filter-actions">
-        <button type="submit" class="task-action task-action-primary" [disabled]="isLoading()">
-          {{ isLoading() ? 'Yukleniyor...' : 'Listele' }}
+      <div class="advanced-actions">
+        <button type="submit" class="action-btn action-primary" [disabled]="isLoading()">
+          Uygula
         </button>
-        <button type="button" class="task-action task-action-secondary" (click)="clearFilters()">
-          Temizle
+        <button type="button" class="action-btn" (click)="clearFilters()">
+          Sıfırla
         </button>
-      </div>
-
-      <div class="scope-chip">
-        <span>Kapsam</span>
-        <strong>{{ selectedScopeLabel() }}</strong>
       </div>
     </form>
+  </header>
 
-    <article
-      class="state-card"
-      *ngIf="feedback() as currentFeedback"
-      [class.state-card-error]="currentFeedback.tone === 'error'"
-      [class.state-card-success]="currentFeedback.tone === 'success'"
-      [class.state-card-info]="currentFeedback.tone === 'info'"
-    >
-      <h3>{{ currentFeedback.title }}</h3>
-      <p>{{ currentFeedback.message }}</p>
-    </article>
-
-    <section class="content-grid">
-      <div class="list-panel">
-        <article class="state-card" *ngIf="isLoading()">
-          <h3>Liste yukleniyor</h3>
-          <p>{{ selectedScopeLabel() }} kapsamindaki sikayet/oneri kayitlari getiriliyor.</p>
-        </article>
-
-        <div class="table-wrap" *ngIf="!isLoading() && rows().length">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Durum</th>
-                <th>Tip</th>
-                <th>Baslik</th>
-                <th>Oncelik</th>
-                <th>Depo</th>
-                <th>Olusturan</th>
-                <th>Tarih</th>
-                <th>Not</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                *ngFor="let item of rows(); trackBy: trackByFeedback"
-                [class.is-selected]="selectedItem()?.id === item.id"
-                (click)="openDetail(item)"
-              >
-                <td>
-                  <span class="status-badge" [class]="getStatusTone(item.status)">
-                    {{ item.statusName || item.status }}
-                  </span>
-                </td>
-                <td>{{ item.typeName || item.type }}</td>
-                <td>
-                  <strong>{{ item.title }}</strong>
-                  <div class="table-meta">{{ item.message }}</div>
-                </td>
-                <td>
-                  <span [class]="getPriorityTone(item.priority)">
-                    {{ item.priorityName || item.priority }}
-                  </span>
-                </td>
-                <td>{{ item.warehouseName || '-' }} {{ item.warehouseNo ? '(' + item.warehouseNo + ')' : '' }}</td>
-                <td>{{ item.createdByFullName || item.createdByUsername || '-' }}</td>
-                <td>{{ formatDateTime(item.createdAtUtc) }}</td>
-                <td>{{ item.adminNote || '-' }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <article class="state-card" *ngIf="!isLoading() && !rows().length">
-          <h3>Kayit yok</h3>
-          <p>Secilen filtrelerle gosterilecek kayit bulunmuyor.</p>
-        </article>
-      </div>
-
-      <aside class="detail-panel">
-        <ng-container *ngIf="selectedItem() as selected; else noSelection">
-          <div class="detail-head">
-            <div>
-              <span class="section-kicker">{{ selected.typeName || selected.type }}</span>
-              <h3>{{ selected.title }}</h3>
-            </div>
-            <span class="status-badge" [class]="getStatusTone(selected.status)">
-              {{ selected.statusName || selected.status }}
-            </span>
-          </div>
-
-          <article class="state-card compact-state" *ngIf="isDetailLoading()">
-            <h3>Detay yukleniyor</h3>
-            <p>Secili kayit yenileniyor.</p>
-          </article>
-
-          <p class="message-body">{{ selected.message }}</p>
-
-          <dl class="detail-grid">
-            <div>
-              <dt>Oncelik</dt>
-              <dd [class]="getPriorityTone(selected.priority)">{{ selected.priorityName || selected.priority }}</dd>
-            </div>
-            <div>
-              <dt>Depo</dt>
-              <dd>{{ selected.warehouseName || '-' }} {{ selected.warehouseNo ? '(' + selected.warehouseNo + ')' : '' }}</dd>
-            </div>
-            <div>
-              <dt>Olusturan</dt>
-              <dd>{{ selected.createdByFullName || selected.createdByUsername || '-' }}</dd>
-            </div>
-            <div>
-              <dt>Olusturma</dt>
-              <dd>{{ formatDateTime(selected.createdAtUtc) }}</dd>
-            </div>
-            <div>
-              <dt>Okundu</dt>
-              <dd>{{ formatDateTime(selected.readAtUtc) }}</dd>
-            </div>
-            <div>
-              <dt>Kapanis</dt>
-              <dd>{{ formatDateTime(selected.closedAtUtc) }}</dd>
-            </div>
-          </dl>
-
-          <form
-            class="status-form"
-            *ngIf="canUpdate(); else readonlyDetail"
-            [formGroup]="statusForm"
-            (ngSubmit)="changeStatus()"
-            novalidate
-          >
-            <label class="field">
-              <span>Durum</span>
-              <select formControlName="status">
-                <option *ngFor="let option of updateStatusOptions" [ngValue]="option.value">
-                  {{ option.label }}
-                </option>
-              </select>
-            </label>
-
-            <label class="field">
-              <span>Admin Notu</span>
-              <textarea formControlName="adminNote" rows="6" maxlength="1000"></textarea>
-            </label>
-
-            <div class="detail-actions">
-              <button
-                type="button"
-                class="task-action task-action-secondary"
-                (click)="markAsRead()"
-                [disabled]="!!updatingAction()"
-              >
-                {{ updatingAction() === 'read' ? 'Isaretleniyor...' : 'Okundu' }}
-              </button>
-              <button
-                type="submit"
-                class="task-action task-action-primary"
-                [disabled]="!!updatingAction()"
-              >
-                {{ updatingAction() === 'status' ? 'Guncelleniyor...' : 'Durumu Kaydet' }}
-              </button>
-            </div>
-          </form>
-
-          <ng-template #readonlyDetail>
-            <article class="state-card readonly-note">
-              <h3>Salt okunur</h3>
-              <p>Bu kayit salt okunur; okundu, durum ve yonetim notu icin guncelleme yetkisi gerekir.</p>
-            </article>
-          </ng-template>
-        </ng-container>
-
-        <ng-template #noSelection>
-          <article class="state-card">
-            <h3>Kayit secilmedi</h3>
-            <p>Tablodan bir satir secildiginde detay burada gosterilir.</p>
-          </article>
-        </ng-template>
-      </aside>
-    </section>
+  <!-- Feedback Alert -->
+  <article
+    class="feedback"
+    *ngIf="feedback() as currentFeedback"
+    [class.feedback-error]="currentFeedback.tone === 'error'"
+    [class.feedback-success]="currentFeedback.tone === 'success'"
+    [class.feedback-info]="currentFeedback.tone === 'info'"
+  >
+    <strong>{{ currentFeedback.title }}</strong>
+    <span>{{ currentFeedback.message }}</span>
   </article>
 
+  <!-- Master-Detail Workspace -->
+  <section class="workspace-grid">
+    <!-- Left Column: Ticket Inbox -->
+    <div class="list-column">
+      <div class="list-column-head">
+        <span class="list-count">
+          {{ visibleRows().length }}
+          <ng-container *ngIf="visibleRows().length !== rows().length">
+            / {{ rows().length }}
+          </ng-container>
+          kayıt
+        </span>
+        <span class="scope-tag">{{ selectedScopeLabel() }}</span>
+      </div>
+
+      <div class="state-box" *ngIf="isLoading()">
+        <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+        <span>{{ selectedScopeLabel() }} kapsamındaki kayıtlar yükleniyor...</span>
+      </div>
+
+      <div class="ticket-list" *ngIf="!isLoading() && visibleRows().length">
+        <button
+          type="button"
+          class="ticket-item"
+          *ngFor="let item of visibleRows(); trackBy: trackByFeedback"
+          [class.is-selected]="selectedItem()?.id === item.id"
+          [class.is-high]="item.priority === 'High'"
+          [class.is-new]="item.status === 'New'"
+          [class.is-resolved]="item.status === 'Resolved' || item.status === 'Closed'"
+          (click)="openDetail(item)"
+        >
+          <div class="item-top">
+            <span
+              class="type-pill"
+              [class.type-complaint]="item.type === 'Complaint'"
+              [class.type-suggestion]="item.type === 'Suggestion'"
+            >
+              {{ getTypeLabel(item) }}
+            </span>
+            <span class="status-pill" [class]="getStatusTone(item.status)">
+              {{ getStatusLabel(item) }}
+            </span>
+            <span class="priority-pill" [class]="getPriorityTone(item.priority)">
+              {{ getPriorityLabel(item) }}
+            </span>
+            <span class="item-date">{{ formatDateTime(item.createdAtUtc) }}</span>
+          </div>
+
+          <div class="item-title">{{ item.title }}</div>
+          <div class="item-excerpt">{{ item.message }}</div>
+
+          <div class="item-foot">
+            <span class="meta-tag">
+              <i class="fa-solid fa-store" aria-hidden="true"></i>
+              {{ formatWarehouse(item) }}
+            </span>
+            <span class="meta-tag">
+              <i class="fa-solid fa-user" aria-hidden="true"></i>
+              {{ item.createdByFullName || item.createdByUsername || '-' }}
+            </span>
+            <span class="note-tag" *ngIf="item.adminNote?.trim()">
+              <i class="fa-solid fa-comment-dots" aria-hidden="true"></i>
+              Yanıtlı
+            </span>
+          </div>
+        </button>
+      </div>
+
+      <div class="empty-box" *ngIf="!isLoading() && !visibleRows().length">
+        <i class="fa-regular fa-comments" aria-hidden="true"></i>
+        <h3>Kayıt bulunamadı</h3>
+        <p>Seçilen tarih aralığı veya filtrelerle eşleşen şikayet / öneri kaydı yok.</p>
+      </div>
+    </div>
+
+    <!-- Right Column: Detail & Management Panel -->
+    <aside class="detail-column">
+      <ng-container *ngIf="selectedItem() as selected; else noSelection">
+        <div class="detail-head">
+          <div>
+            <div class="detail-badges">
+              <span
+                class="type-pill"
+                [class.type-complaint]="selected.type === 'Complaint'"
+                [class.type-suggestion]="selected.type === 'Suggestion'"
+              >
+                {{ getTypeLabel(selected) }}
+              </span>
+              <span class="status-pill" [class]="getStatusTone(selected.status)">
+                {{ getStatusLabel(selected) }}
+              </span>
+              <span class="priority-pill" [class]="getPriorityTone(selected.priority)">
+                Öncelik: {{ getPriorityLabel(selected) }}
+              </span>
+              <span class="loader-tag" *ngIf="isDetailLoading()">
+                <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+                Yenileniyor
+              </span>
+            </div>
+            <h3>{{ selected.title }}</h3>
+          </div>
+        </div>
+
+        <div class="message-box">{{ selected.message }}</div>
+
+        <dl class="meta-grid">
+          <div>
+            <dt>Depo / Şube</dt>
+            <dd>{{ formatWarehouse(selected) }}</dd>
+          </div>
+          <div>
+            <dt>Oluşturan</dt>
+            <dd>{{ selected.createdByFullName || selected.createdByUsername || '-' }}</dd>
+          </div>
+          <div>
+            <dt>Oluşturma Tarihi</dt>
+            <dd>{{ formatDateTime(selected.createdAtUtc) }}</dd>
+          </div>
+          <div>
+            <dt>Okunma Tarihi</dt>
+            <dd>{{ formatDateTime(selected.readAtUtc) }}</dd>
+          </div>
+          <div>
+            <dt>Kapanış Tarihi</dt>
+            <dd>{{ formatDateTime(selected.closedAtUtc) }}</dd>
+          </div>
+          <div>
+            <dt>Öncelik</dt>
+            <dd>{{ getPriorityLabel(selected) }}</dd>
+          </div>
+        </dl>
+
+        <!-- Manager Action Card -->
+        <form
+          class="manage-card"
+          *ngIf="canUpdate(); else readonlyDetail"
+          [formGroup]="statusForm"
+          (ngSubmit)="changeStatus()"
+          novalidate
+        >
+          <div class="manage-card-head">
+            <h4>Durum ve Yönetim Yanıtı</h4>
+            <button
+              type="button"
+              class="action-btn btn-sm"
+              (click)="markAsRead()"
+              [disabled]="!!updatingAction()"
+            >
+              <i class="fa-solid fa-check-double" aria-hidden="true"></i>
+              {{ updatingAction() === 'read' ? 'İşaretleniyor...' : 'Okundu İşaretle' }}
+            </button>
+          </div>
+
+          <div class="field">
+            <span>Durum Seçimi</span>
+            <div class="status-picker" role="group" aria-label="Kayıt durumu">
+              <button
+                type="button"
+                *ngFor="let opt of updateStatusOptions"
+                [class.is-active]="statusForm.controls.status.value === opt.value"
+                (click)="setStatusSelection(opt.value)"
+              >
+                {{ opt.label }}
+              </button>
+            </div>
+          </div>
+
+          <label class="field">
+            <span class="label-row">
+              <span>Yönetim Notu / Yanıtı</span>
+              <small>{{ statusForm.controls.adminNote.value.length }} / 1000</small>
+            </span>
+            <textarea
+              formControlName="adminNote"
+              rows="4"
+              maxlength="1000"
+              placeholder="Şubeye iletilecek açıklama veya çözüm notunu yazın..."
+            ></textarea>
+          </label>
+
+          <div class="manage-actions">
+            <button
+              type="submit"
+              class="action-btn action-primary"
+              [disabled]="!!updatingAction()"
+            >
+              <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
+              {{ updatingAction() === 'status' ? 'Güncelleniyor...' : 'Durumu Kaydet' }}
+            </button>
+          </div>
+        </form>
+
+        <!-- Read-only User View -->
+        <ng-template #readonlyDetail>
+          <section class="reply-card" *ngIf="selected.adminNote?.trim(); else noReplyYet">
+            <h4>
+              <i class="fa-solid fa-comment-dots" aria-hidden="true"></i>
+              Yönetim Yanıtı / Notu
+            </h4>
+            <p>{{ selected.adminNote }}</p>
+          </section>
+
+          <ng-template #noReplyYet>
+            <div class="readonly-hint">
+              <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+              <span>Henüz yönetim notu girilmedi. Durum ve yanıt güncellemeleri merkez yetkisi gerektirir.</span>
+            </div>
+          </ng-template>
+        </ng-template>
+      </ng-container>
+
+      <ng-template #noSelection>
+        <div class="empty-box">
+          <i class="fa-regular fa-hand-pointer" aria-hidden="true"></i>
+          <h3>Kayıt seçilmedi</h3>
+          <p>Soldaki listeden bir şikayet veya öneri seçtiğinizde tüm detaylar burada görünür.</p>
+        </div>
+      </ng-template>
+    </aside>
+  </section>
+
+  <!-- Create Modal -->
   <section class="modal-backdrop" *ngIf="createModalOpen()" (click)="closeCreateModal()">
     <form
-      class="feedback-modal"
+      class="modal-card"
       [formGroup]="feedbackForm"
       (click)="$event.stopPropagation()"
       (ngSubmit)="submitCreateForm()"
       novalidate
     >
-      <header class="feedback-head">
+      <header class="modal-head">
         <div>
-          <span class="section-kicker">Yeni Kayit</span>
-          <h3>Sikayet / Oneri Gonder</h3>
+          <span class="section-kicker">Yeni Kayıt</span>
+          <h3>Şikayet / Öneri Gönder</h3>
         </div>
         <button
           type="button"
-          class="task-action task-action-secondary"
+          class="modal-close"
           (click)="closeCreateModal()"
           [disabled]="submittingFeedback()"
+          aria-label="Kapat"
         >
-          Kapat
+          ×
         </button>
       </header>
 
-      <div class="modal-grid">
-        <label class="field">
-          <span>Tip</span>
-          <select formControlName="type">
-            <option *ngFor="let option of feedbackTypeOptions" [ngValue]="option.value">
-              {{ option.label }}
-            </option>
-          </select>
-        </label>
+      <div class="modal-body">
+        <div class="modal-two-col">
+          <div class="field">
+            <span>Kayıt Türü</span>
+            <div class="segment-group segment-two">
+              <button
+                type="button"
+                *ngFor="let opt of feedbackTypeOptions"
+                [class.is-active]="feedbackForm.controls.type.value === opt.value"
+                [class.is-complaint]="opt.value === 'Complaint' && feedbackForm.controls.type.value === opt.value"
+                (click)="setCreateType(opt.value)"
+              >
+                {{ opt.label }}
+              </button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>Öncelik</span>
+            <div class="segment-group">
+              <button
+                type="button"
+                *ngFor="let opt of feedbackPriorityOptions"
+                [class.is-active]="feedbackForm.controls.priority.value === opt.value"
+                [class.is-urgent]="opt.value === 'High' && feedbackForm.controls.priority.value === opt.value"
+                (click)="setCreatePriority(opt.value)"
+              >
+                {{ opt.label }}
+              </button>
+            </div>
+          </div>
+        </div>
 
         <label class="field">
-          <span>Oncelik</span>
-          <select formControlName="priority">
-            <option *ngFor="let option of feedbackPriorityOptions" [ngValue]="option.value">
-              {{ option.label }}
-            </option>
-          </select>
+          <span class="label-row">
+            <span>Başlık</span>
+            <small>{{ feedbackForm.controls.title.value.length }} / 120</small>
+          </span>
+          <input
+            type="text"
+            formControlName="title"
+            maxlength="120"
+            autocomplete="off"
+            placeholder="Kısa ve anlaşılır bir başlık yazın"
+          />
         </label>
 
-        <label class="field field-wide">
-          <span>Baslik</span>
-          <input type="text" formControlName="title" maxlength="120" autocomplete="off" />
+        <label class="field">
+          <span class="label-row">
+            <span>Mesaj / Açıklama</span>
+            <small>{{ feedbackForm.controls.message.value.length }} / 2000</small>
+          </span>
+          <textarea
+            formControlName="message"
+            maxlength="2000"
+            rows="6"
+            placeholder="Konuyu detaylarıyla açıklayın..."
+          ></textarea>
         </label>
 
-        <label class="field field-wide">
-          <span>Mesaj</span>
-          <textarea formControlName="message" maxlength="2000" rows="7"></textarea>
-        </label>
+        <article
+          class="feedback"
+          *ngIf="createModelMessage() as currentMessage"
+          [class.feedback-error]="currentMessage.tone === 'error'"
+          [class.feedback-success]="currentMessage.tone === 'success'"
+        >
+          <strong>{{ currentMessage.title }}</strong>
+          <span>{{ currentMessage.message }}</span>
+        </article>
       </div>
 
-      <article
-        class="feedback-message"
-        *ngIf="createModelMessage() as currentMessage"
-        [class.message-error]="currentMessage.tone === 'error'"
-        [class.message-success]="currentMessage.tone === 'success'"
-      >
-        <strong>{{ currentMessage.title }}</strong>
-        <span>{{ currentMessage.message }}</span>
-      </article>
-
-      <div class="modal-actions">
+      <footer class="modal-foot">
         <button
           type="button"
-          class="task-action task-action-secondary"
+          class="action-btn"
           (click)="closeCreateModal()"
           [disabled]="submittingFeedback()"
         >
-          Vazgec
+          Vazgeç
         </button>
-        <button type="submit" class="task-action task-action-primary" [disabled]="submittingFeedback()">
-          {{ submittingFeedback() ? 'Gonderiliyor...' : 'Gonder' }}
+        <button type="submit" class="action-btn action-primary" [disabled]="submittingFeedback()">
+          {{ submittingFeedback() ? 'Gönderiliyor...' : 'Gönder' }}
         </button>
-      </div>
+      </footer>
     </form>
   </section>
+</section>

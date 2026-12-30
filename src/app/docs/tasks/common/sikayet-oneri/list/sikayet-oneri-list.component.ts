@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
@@ -35,9 +35,27 @@ interface ActionFeedback {
   message: string;
 }
 
+export type DateRangePreset = 'today' | 'last7' | 'last30' | 'thisMonth' | 'all' | 'custom';
+
 const FEEDBACK_LIST_ALL_PERMISSION = 'ortak-islemler.sikayet-oneri.list-all';
 const FEEDBACK_LIST_PERMISSION = 'ortak-islemler.sikayet-oneri.list';
 const FEEDBACK_UPDATE_PERMISSION = 'ortak-islemler.sikayet-oneri.update';
+
+function formatLocalIsoDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function getDefaultDateRange(): { startDate: string; endDate: string } {
+  const today = new Date();
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29);
+  return {
+    startDate: formatLocalIsoDate(start),
+    endDate: formatLocalIsoDate(today)
+  };
+}
 
 @Component({
   selector: 'app-sikayet-oneri-list',
@@ -49,38 +67,58 @@ const FEEDBACK_UPDATE_PERMISSION = 'ortak-islemler.sikayet-oneri.update';
 export class SikayetOneriListComponent {
   protected readonly page: DocsContentPage = DOCS_PAGES['sikayet-oneri'];
   protected readonly statusOptions: readonly Option<FeedbackStatus>[] = [
-    { value: '', label: 'Tum Durumlar' },
+    { value: '', label: 'Tümü' },
     { value: 'New', label: 'Yeni' },
     { value: 'Read', label: 'Okundu' },
-    { value: 'InProgress', label: 'Islemde' },
-    { value: 'Resolved', label: 'Cozuldu' },
-    { value: 'Closed', label: 'Kapali' },
+    { value: 'InProgress', label: 'İşlemde' },
+    { value: 'Resolved', label: 'Çözüldü' },
+    { value: 'Closed', label: 'Kapalı' },
     { value: 'Rejected', label: 'Reddedildi' }
   ];
   protected readonly typeOptions: readonly Option<FeedbackItemType>[] = [
-    { value: '', label: 'Tum Tipler' },
-    { value: 'Complaint', label: 'Sikayet' },
-    { value: 'Suggestion', label: 'Oneri' }
+    { value: '', label: 'Tüm Tipler' },
+    { value: 'Complaint', label: 'Şikayet' },
+    { value: 'Suggestion', label: 'Öneri' }
   ];
-  protected readonly updateStatusOptions: readonly Option<FeedbackStatus>[] = [
+  protected readonly updateStatusOptions: readonly FeedbackOption<FeedbackStatus>[] = [
+    { value: 'New', label: 'Yeni' },
     { value: 'Read', label: 'Okundu' },
-    { value: 'InProgress', label: 'Islemde' },
-    { value: 'Resolved', label: 'Cozuldu' },
-    { value: 'Closed', label: 'Kapali' },
-    { value: 'Rejected', label: 'Reddedildi' },
-    { value: 'New', label: 'Yeni' }
+    { value: 'InProgress', label: 'İşlemde' },
+    { value: 'Resolved', label: 'Çözüldü' },
+    { value: 'Closed', label: 'Kapalı' },
+    { value: 'Rejected', label: 'Reddedildi' }
   ];
+  protected readonly datePresetOptions: readonly FeedbackOption<Exclude<DateRangePreset, 'custom'>>[] = [
+    { value: 'today', label: 'Bugün' },
+    { value: 'last7', label: 'Son 7 Gün' },
+    { value: 'last30', label: 'Son 30 Gün' },
+    { value: 'thisMonth', label: 'Bu Ay' },
+    { value: 'all', label: 'Tümü' }
+  ];
+  protected readonly feedbackTypeOptions: readonly FeedbackOption<FeedbackItemType>[] = [
+    { value: 'Complaint', label: 'Şikayet' },
+    { value: 'Suggestion', label: 'Öneri' }
+  ];
+  protected readonly feedbackPriorityOptions: readonly FeedbackOption<FeedbackPriority>[] = [
+    { value: 'Low', label: 'Düşük' },
+    { value: 'Normal', label: 'Normal' },
+    { value: 'High', label: 'Yüksek' }
+  ];
+
+  private readonly initialRange = getDefaultDateRange();
+
   protected readonly filterForm = new FormGroup({
     status: new FormControl<FeedbackStatus | ''>('', { nonNullable: true }),
     type: new FormControl<FeedbackItemType | ''>('', { nonNullable: true }),
     warehouseNo: new FormControl<number | null>(null),
-    startDate: new FormControl<string>(new Date().toISOString().split('T')[0], { nonNullable: true }),
-    endDate: new FormControl<string>(new Date().toISOString().split('T')[0], { nonNullable: true }),
+    startDate: new FormControl<string>(this.initialRange.startDate, { nonNullable: true }),
+    endDate: new FormControl<string>(this.initialRange.endDate, { nonNullable: true }),
     take: new FormControl<number>(100, {
       nonNullable: true,
       validators: [Validators.min(1), Validators.max(500)]
     })
   });
+
   protected readonly statusForm = new FormGroup({
     status: new FormControl<FeedbackStatus>('InProgress', {
       nonNullable: true,
@@ -91,57 +129,6 @@ export class SikayetOneriListComponent {
       validators: [Validators.maxLength(1000)]
     })
   });
-
-  private readonly authService = inject(AuthService);
-  private readonly destroyRef = inject(DestroyRef);
-  private readonly ortakIslemlerService = inject(OrtakIslemlerService);
-
-  protected readonly rows = signal<FeedbackItemDto[]>([]);
-  protected readonly selectedItem = signal<FeedbackItemDto | null>(null);
-  protected readonly feedback = signal<ActionFeedback | null>(null);
-  protected readonly createModalOpen = signal(false);
-  protected readonly createModelMessage = signal<ActionFeedback | null>(null);
-  protected readonly submittingFeedback = signal(false);
-  protected readonly isLoading = signal(false);
-  protected readonly isDetailLoading = signal(false);
-  protected readonly updatingAction = signal<'read' | 'status' | null>(null);
-
-  protected readonly canViewAll = computed(() =>
-    currentUserHasPermission(this.authService.currentUser(), FEEDBACK_LIST_ALL_PERMISSION)
-  );
-  protected readonly canList = computed(() =>
-    currentUserHasPermission(this.authService.currentUser(), FEEDBACK_LIST_PERMISSION)
-  );
-  protected readonly canUpdate = computed(() =>
-    currentUserHasPermission(this.authService.currentUser(), FEEDBACK_UPDATE_PERMISSION)
-  );
-  protected readonly openCount = computed(
-    () => this.rows().filter((row) => !this.isFinalStatus(row.status)).length
-  );
-  protected readonly newCount = computed(
-    () => this.rows().filter((row) => row.status === 'New').length
-  );
-  protected readonly finalCount = computed(
-    () => this.rows().filter((row) => this.isFinalStatus(row.status)).length
-  );
-  protected readonly selectedScopeLabel = computed(() => {
-    if (this.canViewAll()) {
-      const warehouseNo = this.toOptionalNumber(this.filterForm.getRawValue().warehouseNo);
-      return warehouseNo ? `Depo ${warehouseNo}` : 'Tum Depolar';
-    }
-
-    return 'Kendi Kayitlarim';
-  });
-
-  protected readonly feedbackTypeOptions: readonly FeedbackOption<FeedbackItemType>[] = [
-    { value: 'Complaint', label: 'Sikayet' },
-    { value: 'Suggestion', label: 'Oneri' }
-  ];
-  protected readonly feedbackPriorityOptions: readonly FeedbackOption<FeedbackPriority>[] = [
-    { value: 'Normal', label: 'Normal' },
-    { value: 'High', label: 'Yuksek' },
-    { value: 'Low', label: 'Dusuk' }
-  ];
 
   protected readonly feedbackForm = new FormGroup({
     type: new FormControl<FeedbackItemType>('Complaint', {
@@ -162,6 +149,80 @@ export class SikayetOneriListComponent {
     })
   });
 
+  private readonly authService = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly ortakIslemlerService = inject(OrtakIslemlerService);
+
+  protected readonly rows = signal<FeedbackItemDto[]>([]);
+  protected readonly selectedItem = signal<FeedbackItemDto | null>(null);
+  protected readonly feedback = signal<ActionFeedback | null>(null);
+  protected readonly createModalOpen = signal(false);
+  protected readonly createModelMessage = signal<ActionFeedback | null>(null);
+  protected readonly submittingFeedback = signal(false);
+  protected readonly isLoading = signal(false);
+  protected readonly isDetailLoading = signal(false);
+  protected readonly updatingAction = signal<'read' | 'status' | null>(null);
+  protected readonly showAdvancedFilters = signal(false);
+  protected readonly searchQuery = signal('');
+  protected readonly activeDatePreset = signal<DateRangePreset>('last30');
+  protected readonly activeStatusFilter = signal<FeedbackStatus | ''>('');
+  protected readonly activeTypeFilter = signal<FeedbackItemType | ''>('');
+
+  protected readonly canViewAll = computed(() =>
+    currentUserHasPermission(this.authService.currentUser(), FEEDBACK_LIST_ALL_PERMISSION)
+  );
+  protected readonly canList = computed(() =>
+    currentUserHasPermission(this.authService.currentUser(), FEEDBACK_LIST_PERMISSION)
+  );
+  protected readonly canUpdate = computed(() =>
+    currentUserHasPermission(this.authService.currentUser(), FEEDBACK_UPDATE_PERMISSION)
+  );
+
+  protected readonly openCount = computed(
+    () => this.rows().filter((row) => !this.isFinalStatus(row.status)).length
+  );
+  protected readonly newCount = computed(
+    () => this.rows().filter((row) => row.status === 'New').length
+  );
+  protected readonly finalCount = computed(
+    () => this.rows().filter((row) => this.isFinalStatus(row.status)).length
+  );
+
+  protected readonly visibleRows = computed(() => {
+    const query = this.searchQuery().trim().toLocaleLowerCase('tr-TR');
+    if (!query) {
+      return this.rows();
+    }
+
+    return this.rows().filter((row) => {
+      const haystack = [
+        row.title,
+        row.message,
+        row.adminNote,
+        row.warehouseName,
+        row.warehouseNo ? String(row.warehouseNo) : '',
+        row.createdByFullName,
+        row.createdByUsername,
+        this.getStatusLabel(row),
+        this.getTypeLabel(row)
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLocaleLowerCase('tr-TR');
+
+      return haystack.includes(query);
+    });
+  });
+
+  protected readonly selectedScopeLabel = computed(() => {
+    if (this.canViewAll()) {
+      const warehouseNo = this.toOptionalNumber(this.filterForm.getRawValue().warehouseNo);
+      return warehouseNo ? `Depo ${warehouseNo}` : 'Tüm Depolar';
+    }
+
+    return 'Kendi Kayıtlarım';
+  });
+
   constructor() {
     effect(() => {
       if (this.canViewAll()) {
@@ -176,6 +237,72 @@ export class SikayetOneriListComponent {
     this.loadRows();
   }
 
+  @HostListener('document:keydown.escape')
+  protected handleEscapeKey(): void {
+    if (this.createModalOpen()) {
+      this.closeCreateModal();
+    }
+  }
+
+  protected setQuickStatus(status: FeedbackStatus | ''): void {
+    this.activeStatusFilter.set(status);
+    this.filterForm.controls.status.setValue(status);
+    this.loadRows();
+  }
+
+  protected setQuickType(type: FeedbackItemType | ''): void {
+    this.activeTypeFilter.set(type);
+    this.filterForm.controls.type.setValue(type);
+    this.loadRows();
+  }
+
+  protected applyDatePreset(preset: Exclude<DateRangePreset, 'custom'>): void {
+    const today = new Date();
+    const todayIso = formatLocalIsoDate(today);
+    let startDate = '';
+    let endDate = '';
+
+    switch (preset) {
+      case 'today':
+        startDate = todayIso;
+        endDate = todayIso;
+        break;
+      case 'last7':
+        startDate = formatLocalIsoDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6));
+        endDate = todayIso;
+        break;
+      case 'last30':
+        startDate = formatLocalIsoDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29));
+        endDate = todayIso;
+        break;
+      case 'thisMonth':
+        startDate = formatLocalIsoDate(new Date(today.getFullYear(), today.getMonth(), 1));
+        endDate = todayIso;
+        break;
+      case 'all':
+        startDate = '';
+        endDate = '';
+        break;
+    }
+
+    this.activeDatePreset.set(preset);
+    this.filterForm.patchValue({ startDate, endDate });
+    this.loadRows();
+  }
+
+  protected onManualDateChange(): void {
+    this.activeDatePreset.set('custom');
+  }
+
+  protected onSearchInput(event: Event): void {
+    const input = event.target as HTMLInputElement | null;
+    this.searchQuery.set(input?.value ?? '');
+  }
+
+  protected toggleAdvancedFilters(): void {
+    this.showAdvancedFilters.update((value) => !value);
+  }
+
   protected loadRows(clearFeedback = true): void {
     if (!this.canList()) {
       this.rows.set([]);
@@ -183,17 +310,18 @@ export class SikayetOneriListComponent {
       this.feedback.set({
         tone: 'error',
         title: 'Yetki Yok',
-        message: 'Sikayet/Oneri listesini gormek icin listeleme yetkisi gerekiyor.'
+        message: 'Şikayet / Öneri listesini görmek için listeleme yetkisi gerekiyor.'
       });
       return;
     }
 
     const request = this.buildListRequest();
-
     if (!request) {
       return;
     }
 
+    this.activeStatusFilter.set(this.filterForm.controls.status.value);
+    this.activeTypeFilter.set(this.filterForm.controls.type.value);
     this.isLoading.set(true);
     if (clearFeedback) {
       this.feedback.set(null);
@@ -207,37 +335,40 @@ export class SikayetOneriListComponent {
       )
       .subscribe({
         next: (rows: FeedbackItemDto[]) => {
-          this.rows.set(rows ?? []);
-          this.selectedItem.set(rows?.[0] ?? null);
-          this.patchStatusForm(rows?.[0] ?? null);
+          const list = rows ?? [];
+          this.rows.set(list);
 
-          if (!rows?.length && clearFeedback) {
-            this.feedback.set({
-              tone: 'info',
-              title: 'Kayit bulunamadi',
-              message: 'Secilen filtrelerle sikayet/oneri kaydi donmedi.'
-            });
-          }
+          const currentId = this.selectedItem()?.id;
+          const nextSelection =
+            (currentId ? list.find((row) => row.id === currentId) : null) ?? list[0] ?? null;
+
+          this.selectedItem.set(nextSelection);
+          this.patchStatusForm(nextSelection);
         },
         error: (error: unknown) => {
           this.rows.set([]);
           this.selectedItem.set(null);
           this.feedback.set({
             tone: 'error',
-            title: 'Liste yuklenemedi',
-            message: this.getErrorMessage(error, 'Sikayet/oneri listesi alinirken hata olustu.')
+            title: 'Liste yüklenemedi',
+            message: this.getErrorMessage(error, 'Şikayet / Öneri listesi alınırken hata oluştu.')
           });
         }
       });
   }
 
   protected clearFilters(): void {
+    const defaultRange = getDefaultDateRange();
+    this.searchQuery.set('');
+    this.activeStatusFilter.set('');
+    this.activeTypeFilter.set('');
+    this.activeDatePreset.set('last30');
     this.filterForm.reset({
       status: '',
       type: '',
       warehouseNo: null,
-      startDate: '',
-      endDate: '',
+      startDate: defaultRange.startDate,
+      endDate: defaultRange.endDate,
       take: 100
     });
     this.loadRows();
@@ -258,12 +389,13 @@ export class SikayetOneriListComponent {
         next: (detail: FeedbackItemDto) => {
           this.selectedItem.set(detail);
           this.patchStatusForm(detail);
+          this.rows.update((rows) => rows.map((row) => (row.id === detail.id ? detail : row)));
         },
         error: (error: unknown) => {
           this.feedback.set({
             tone: 'error',
-            title: 'Detay yuklenemedi',
-            message: this.getErrorMessage(error, 'Kayit detayi alinirken hata olustu.')
+            title: 'Detay yüklenemedi',
+            message: this.getErrorMessage(error, 'Kayıt detayı alınırken hata oluştu.')
           });
         }
       });
@@ -283,13 +415,25 @@ export class SikayetOneriListComponent {
     this.createModelMessage.set(null);
   }
 
+  protected setCreateType(type: FeedbackItemType): void {
+    this.feedbackForm.controls.type.setValue(type);
+  }
+
+  protected setCreatePriority(priority: FeedbackPriority): void {
+    this.feedbackForm.controls.priority.setValue(priority);
+  }
+
+  protected setStatusSelection(status: FeedbackStatus): void {
+    this.statusForm.controls.status.setValue(status);
+  }
+
   protected submitCreateForm(): void {
     if (this.feedbackForm.invalid) {
       this.feedbackForm.markAllAsTouched();
       this.createModelMessage.set({
         tone: 'error',
-        title: 'Form hatali',
-        message: 'Lutfen tum zorunlu alanlari doldurunuz.'
+        title: 'Eksik veya hatalı alan',
+        message: 'Lütfen tüm zorunlu alanları doldurunuz.'
       });
       return;
     }
@@ -302,8 +446,8 @@ export class SikayetOneriListComponent {
       this.feedbackForm.markAllAsTouched();
       this.createModelMessage.set({
         tone: 'error',
-        title: 'Form hatali',
-        message: 'Baslik ve mesaj alanlari bos birakilamaz.'
+        title: 'Eksik alan',
+        message: 'Başlık ve mesaj alanları boş bırakılamaz.'
       });
       return;
     }
@@ -335,16 +479,16 @@ export class SikayetOneriListComponent {
           this.createModalOpen.set(false);
           this.feedback.set({
             tone: 'success',
-            title: 'Kayit olusturuldu',
-            message: `${created.typeName || 'Kayit'} ${created.statusName || 'Yeni'} durumunda acildi.`
+            title: 'Kayıt oluşturuldu',
+            message: `${this.getTypeLabel(created)} "${created.title}" (${this.getStatusLabel(created)}) olarak iletildi.`
           });
           this.loadRows(false);
         },
         error: (error: unknown) => {
           this.createModelMessage.set({
             tone: 'error',
-            title: 'Kayit olusturulamadi',
-            message: this.getErrorMessage(error, 'Sikayet/oneri kaydi olusturulurken hata olustu.')
+            title: 'Kayıt oluşturulamadı',
+            message: this.getErrorMessage(error, 'Şikayet / Öneri kaydı oluşturulurken hata oluştu.')
           });
         }
       });
@@ -352,7 +496,6 @@ export class SikayetOneriListComponent {
 
   protected markAsRead(): void {
     const item = this.selectedItem();
-
     if (!item || !this.canUpdate()) {
       return;
     }
@@ -367,12 +510,12 @@ export class SikayetOneriListComponent {
         finalize(() => this.updatingAction.set(null))
       )
       .subscribe({
-        next: (updated: FeedbackItemDto) => this.applyUpdatedItem(updated, 'Okundu isaretlendi'),
+        next: (updated: FeedbackItemDto) => this.applyUpdatedItem(updated, 'Okundu işaretlendi'),
         error: (error: unknown) => {
           this.feedback.set({
             tone: 'error',
-            title: 'Okundu isaretlenemedi',
-            message: this.getErrorMessage(error, 'Okundu aksiyonu basarisiz oldu.')
+            title: 'Okundu işaretlenemedi',
+            message: this.getErrorMessage(error, 'Okundu işlemi başarısız oldu.')
           });
         }
       });
@@ -380,7 +523,6 @@ export class SikayetOneriListComponent {
 
   protected changeStatus(): void {
     const item = this.selectedItem();
-
     if (!item || !this.canUpdate()) {
       return;
     }
@@ -390,7 +532,7 @@ export class SikayetOneriListComponent {
       this.feedback.set({
         tone: 'error',
         title: 'Durum eksik',
-        message: 'Durum secimi zorunludur.'
+        message: 'Durum seçimi zorunludur.'
       });
       return;
     }
@@ -411,15 +553,58 @@ export class SikayetOneriListComponent {
         finalize(() => this.updatingAction.set(null))
       )
       .subscribe({
-        next: (updated: FeedbackItemDto) => this.applyUpdatedItem(updated, 'Durum guncellendi'),
+        next: (updated: FeedbackItemDto) => this.applyUpdatedItem(updated, 'Durum güncellendi'),
         error: (error: unknown) => {
           this.feedback.set({
             tone: 'error',
-            title: 'Durum guncellenemedi',
-            message: this.getErrorMessage(error, 'Durum degisikligi basarisiz oldu.')
+            title: 'Durum güncellenemedi',
+            message: this.getErrorMessage(error, 'Durum değişikliği başarısız oldu.')
           });
         }
       });
+  }
+
+  protected getStatusLabel(item: Pick<FeedbackItemDto, 'status' | 'statusName'>): string {
+    switch (item.status) {
+      case 'New':
+        return 'Yeni';
+      case 'Read':
+        return 'Okundu';
+      case 'InProgress':
+        return 'İşlemde';
+      case 'Resolved':
+        return 'Çözüldü';
+      case 'Closed':
+        return 'Kapalı';
+      case 'Rejected':
+        return 'Reddedildi';
+      default:
+        return item.statusName || item.status || '-';
+    }
+  }
+
+  protected getTypeLabel(item: Pick<FeedbackItemDto, 'type' | 'typeName'>): string {
+    switch (item.type) {
+      case 'Complaint':
+        return 'Şikayet';
+      case 'Suggestion':
+        return 'Öneri';
+      default:
+        return item.typeName || item.type || '-';
+    }
+  }
+
+  protected getPriorityLabel(item: Pick<FeedbackItemDto, 'priority' | 'priorityName'>): string {
+    switch (item.priority) {
+      case 'High':
+        return 'Yüksek';
+      case 'Low':
+        return 'Düşük';
+      case 'Normal':
+        return 'Normal';
+      default:
+        return item.priorityName || item.priority || '-';
+    }
   }
 
   protected getStatusTone(status: FeedbackStatus | string | null): string {
@@ -435,7 +620,7 @@ export class SikayetOneriListComponent {
         return 'status-warn';
       case 'New':
       default:
-        return 'status-neutral';
+        return 'status-new';
     }
   }
 
@@ -450,15 +635,24 @@ export class SikayetOneriListComponent {
     }
   }
 
+  protected formatWarehouse(item: FeedbackItemDto): string {
+    const name = item.warehouseName?.trim();
+    if (name && item.warehouseNo) {
+      return `${item.warehouseNo} · ${name}`;
+    }
+    if (name) {
+      return name;
+    }
+    return item.warehouseNo ? `Depo ${item.warehouseNo}` : 'Genel';
+  }
+
   protected formatDateTime(value: string | null | undefined): string {
     const textValue = value?.trim() ?? '';
-
     if (!textValue) {
       return '-';
     }
 
     const date = new Date(textValue);
-
     if (Number.isNaN(date.getTime())) {
       return textValue;
     }
@@ -476,8 +670,8 @@ export class SikayetOneriListComponent {
       this.filterForm.markAllAsTouched();
       this.feedback.set({
         tone: 'error',
-        title: 'Filtre hatali',
-        message: 'Take degeri 1 ile 500 arasinda olmalidir.'
+        title: 'Filtre hatalı',
+        message: 'Limit (Take) değeri 1 ile 500 arasında olmalıdır.'
       });
       return null;
     }
@@ -508,7 +702,7 @@ export class SikayetOneriListComponent {
     this.feedback.set({
       tone: 'success',
       title,
-      message: `${updated.title} kaydi ${updated.statusName || updated.status} durumunda.`
+      message: `"${updated.title}" kaydı ${this.getStatusLabel(updated)} durumuna alındı.`
     });
   }
 
@@ -516,14 +710,12 @@ export class SikayetOneriListComponent {
     return status === 'Resolved' || status === 'Closed' || status === 'Rejected';
   }
 
-
   private toOptionalNumber(value: unknown): number | null {
     if (value === null || value === undefined || value === '') {
       return null;
     }
 
     const numericValue = Number(value);
-
     return Number.isFinite(numericValue) && numericValue > 0 ? numericValue : null;
   }
 
@@ -541,7 +733,6 @@ export class SikayetOneriListComponent {
     if (typeof httpError.error === 'object' && httpError.error !== null) {
       const body = httpError.error as Record<string, unknown>;
       const bodyMessage = body['message'] ?? body['title'] ?? body['detail'];
-
       if (typeof bodyMessage === 'string' && bodyMessage.trim()) {
         return bodyMessage;
       }

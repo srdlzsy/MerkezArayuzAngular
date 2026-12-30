@@ -1,55 +1,126 @@
-<header>
-  <div>
+<header class="dialog-head">
+  <div class="dialog-title-block">
+    <span class="dialog-kicker">Anasayfa · Öncelik Evrakları</span>
     <h2>{{ data.label }}</h2>
-    <small>
-      {{ (data.query.startDate || data.query.date) | date:'dd.MM.yyyy' }}
-      @if (data.query.endDate) { – {{ data.query.endDate | date:'dd.MM.yyyy' }} }
-      · {{ data.query.warehouseNo ? 'Depo ' + data.query.warehouseNo : 'Yetkili depolar' }}
+    <small class="dialog-meta">
+      <span class="meta-pill">
+        <i class="fa-regular fa-calendar" aria-hidden="true"></i>
+        {{ (data.query.startDate || data.query.date) | date:'dd.MM.yyyy' }}
+        @if (data.query.endDate) { – {{ data.query.endDate | date:'dd.MM.yyyy' }} }
+      </span>
+      <span class="meta-pill">
+        <i class="fa-solid fa-warehouse" aria-hidden="true"></i>
+        {{ data.query.warehouseNo ? 'Depo ' + data.query.warehouseNo : 'Yetkili depolar' }}
+      </span>
     </small>
   </div>
-  <button type="button" (click)="load(1, true)" [disabled]="loading()">Yenile</button>
-  <button type="button" (click)="ref.close(changed)">Kapat</button>
+
+  <div class="head-actions">
+    <button type="button" class="btn-ghost" (click)="load(1, true)" [disabled]="loading()">
+      <i class="fa-solid fa-arrows-rotate" [class.fa-spin]="loading()" aria-hidden="true"></i>
+      Yenile
+    </button>
+    <button type="button" class="btn-ghost" (click)="ref.close(changed)">
+      <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      Kapat
+    </button>
+  </div>
 </header>
-@if (error()) { <p role="alert">{{ error() }}</p> }
-@if (loading()) { <p role="status">Evraklar yükleniyor…</p> }
+
+@if (error()) {
+  <p class="banner banner-error" role="alert">
+    <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+    {{ error() }}
+  </p>
+}
+@if (loading()) {
+  <p class="banner banner-info" role="status">
+    <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+    Evraklar yükleniyor…
+  </p>
+}
+
 @if (result(); as page) {
-  @for (warning of page.warnings; track warning) { <p role="alert">{{ warning }}</p> }
-  @if (data.count >= 0 && page.totalCount !== data.count) {
-    <p role="status">Kayıt sayısı değişti. Kartta {{ data.count }} evrak vardı, güncel sayı {{ page.totalCount }}.</p>
+  @for (warning of page.warnings; track warning) {
+    <p class="banner banner-warn" role="alert">
+      <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+      {{ warning }}
+    </p>
   }
+  @if (data.count >= 0 && page.totalCount !== data.count) {
+    <p class="banner banner-warn" role="status">
+      <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+      Kayıt sayısı değişti. Kartta {{ data.count }} evrak vardı, güncel sayı {{ page.totalCount }}.
+    </p>
+  }
+
+  <div class="list-head" *ngIf="page.items.length > 0" aria-hidden="true">
+    <span>Evrak</span>
+    <span>Tarih &amp; Depo</span>
+    <span>Durum</span>
+    <span class="align-right">İşlemler</span>
+  </div>
+
   <div class="list" [attr.aria-busy]="loading()">
     @for (row of page.items; track row) {
-      <article>
-        <div><strong>{{ row.documentSerie }} / {{ row.documentOrderNo }}</strong>
+      <article class="doc-row">
+        <div class="doc-ref">
+          <strong>{{ row.documentSerie }} / {{ row.documentOrderNo }}</strong>
           <small>{{ labels[row.documentType] || row.documentType }}</small>
         </div>
-        <div>{{ row.documentDate | date:'dd.MM.yyyy' }}
-          <small>Depo {{ row.sourceWarehouseNo }} @if (row.targetWarehouseNo) { → {{ row.targetWarehouseNo }} }</small>
+
+        <div class="doc-date">
+          <strong>{{ row.documentDate | date:'dd.MM.yyyy' }}</strong>
+          <small class="warehouse-flow">
+            Depo {{ row.sourceWarehouseNo }}
+            @if (row.targetWarehouseNo) { → {{ row.targetWarehouseNo }} }
+          </small>
         </div>
-        <div>{{ row.status }}
+
+        <div class="doc-status">
+          <span class="status-text">{{ row.status }}</span>
           @if (data.query.priorityCode !== 'todayShipment' && data.query.priorityCode !== 'todayReceiving') {
-            <span [attr.data-age]="row.waitingDays > 2 ? 3 : row.waitingDays">{{ row.waitingDays }} gün</span>
+            <span class="age-pill" [attr.data-age]="row.waitingDays > 2 ? 3 : row.waitingDays">{{ row.waitingDays }} gün</span>
           }
-          @if (row.flowId && flowInfo()?.id === row.flowId) { <small>{{ flowInfo()?.message }}</small> }
+          @if (row.flowId && flowInfo()?.id === row.flowId) {
+            <small class="flow-note">{{ flowInfo()?.message }}</small>
+          }
         </div>
-        <nav>
+
+        <nav class="doc-actions">
           @if (canRead(row)) {
             @if (module(row) === 'mal-kabul-islemleri.depo-mal-kabulleri') {
-              <button (click)="pdf(row)" [disabled]="busy() || loading()">PDF</button>
-              <button (click)="pdf(row,true)" [disabled]="busy() || loading()">Yazdır</button>
+              <button type="button" (click)="pdf(row)" [disabled]="busy() || loading()">
+                <i class="fa-regular fa-file-pdf" aria-hidden="true"></i>
+                PDF
+              </button>
+              <button type="button" (click)="pdf(row,true)" [disabled]="busy() || loading()">
+                <i class="fa-solid fa-print" aria-hidden="true"></i>
+                Yazdır
+              </button>
             }
-            <button class="primary" (click)="inspect(row)" [disabled]="busy() || loading()">Detay</button>
+            <button type="button" class="primary" (click)="inspect(row)" [disabled]="busy() || loading()">
+              Detay
+            </button>
           }
         </nav>
       </article>
     } @empty {
-      @if (!loading()) { <p>Bu sayfada gösterilecek evrak yok.</p> }
+      @if (!loading()) {
+        <div class="empty-state">
+          <i class="fa-regular fa-folder-open" aria-hidden="true"></i>
+          <p>Bu sayfada gösterilecek evrak yok.</p>
+        </div>
+      }
     }
   </div>
-  <footer>
+
+  <footer class="dialog-foot">
     <strong>{{ page.totalCount }} evrak</strong>
-    <button [disabled]="loading() || page.page <= 1" (click)="load(page.page - 1)">Önceki</button>
-    <span>Sayfa {{ page.page }}</span>
-    <button [disabled]="loading() || page.page * page.pageSize >= page.totalCount" (click)="load(page.page + 1)">Sonraki</button>
+    <div class="pager">
+      <button type="button" [disabled]="loading() || page.page <= 1" (click)="load(page.page - 1)">Önceki</button>
+      <span class="page-indicator">Sayfa {{ page.page }} / {{ totalPages(page) }}</span>
+      <button type="button" [disabled]="loading() || page.page * page.pageSize >= page.totalCount" (click)="load(page.page + 1)">Sonraki</button>
+    </div>
   </footer>
 }

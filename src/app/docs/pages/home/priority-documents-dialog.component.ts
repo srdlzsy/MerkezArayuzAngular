@@ -89,6 +89,10 @@ export class PriorityDocumentsDialogComponent {
       ? 'iade-islemleri.gelen-depo-iadeleri' : 'sevk-islemleri.gelen-depolar-arasi-sevkler';
   }
 
+  protected totalPages(page: HomePriorityPage): number {
+    return Math.max(1, Math.ceil(page.totalCount / Math.max(1, page.pageSize)));
+  }
+
   protected canRead(row: HomePriorityDocument): boolean {
     const module = this.module(row);
     return (!!row.flowId || !!details[module.split('.')[1]]) && currentUserHasPermission(this.auth.currentUser(), module + '.detail');

@@ -2,22 +2,25 @@ import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { finalize } from 'rxjs';
+import { catchError, finalize, of } from 'rxjs';
 import type {
   AnnouncementDto,
   AnnouncementManagementListHttpRequest,
   AnnouncementPriority,
-  AnnouncementReadReceiptListDto,
   AnnouncementReadReceiptDto,
+  AnnouncementReadReceiptListDto,
   AnnouncementReadSummaryDto,
   AnnouncementStatus,
   AnnouncementTargetType,
   AnnouncementTargetUserDto,
-  SaveAnnouncementHttpRequest
+  SaveAnnouncementHttpRequest,
+  WarehouseLookupItemDto
 } from '@interfaces';
 
+import { AramaService } from '../../../../../core/api/module-services/arama.service';
 import { OrtakIslemlerService } from '../../../../../core/api/module-services/ortak-islemler.service';
 import { AuthService } from '../../../../../core/auth/services/auth.service';
+import { AppConfirmDialogService } from '../../../../../core/ui/app-confirm-dialog/app-confirm-dialog.service';
 import { DOCS_PAGES } from '../../../../config/docs-pages.config';
 import { DocsContentPage } from '../../../../models/docs.models';
 import {
@@ -53,29 +56,30 @@ const ANNOUNCEMENT_ALL_WAREHOUSES_PERMISSION = 'ortak-islemler.duyurular.all-war
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule],
   templateUrl: './duyurular-list.component.html',
-  styleUrl: './duyurular-list.component.scss'
+  styleUrl: './duyurular-list.component.scss',
+  host: { '(document:keydown.escape)': 'handleEscapeKey()' }
 })
 export class DuyurularListComponent {
   protected readonly page: DocsContentPage = DOCS_PAGES['duyurular'];
   protected readonly statusOptions: readonly Option<AnnouncementStatus>[] = [
-    { value: '', label: 'Tum Durumlar' },
-    { value: 'Published', label: 'Yayinda' },
-    { value: 'Archived', label: 'Arsivde' }
+    { value: '', label: 'Tüm Durumlar' },
+    { value: 'Published', label: 'Yayında' },
+    { value: 'Archived', label: 'Arşivde' }
   ];
   protected readonly targetTypeOptions: readonly Option<AnnouncementTargetType>[] = [
-    { value: '', label: 'Tum Hedefler' },
-    { value: 'AllWarehouses', label: 'Tum Depolar' },
+    { value: '', label: 'Tüm Hedefler' },
+    { value: 'AllWarehouses', label: 'Tüm Depolar' },
     { value: 'Warehouse', label: 'Depo' },
-    { value: 'User', label: 'Kullanici' }
+    { value: 'User', label: 'Kullanıcı' }
   ];
   protected readonly saveTargetTypeOptions: readonly StrictOption<AnnouncementTargetType>[] = [
-    { value: 'Warehouse', label: 'Depo' },
-    { value: 'User', label: 'Kullanici' },
-    { value: 'AllWarehouses', label: 'Tum Depolar' }
+    { value: 'Warehouse', label: 'Seçili Depolar' },
+    { value: 'User', label: 'Belirli Kullanıcılar' },
+    { value: 'AllWarehouses', label: 'Tüm Depolar' }
   ];
   protected readonly priorityOptions: readonly StrictOption<AnnouncementPriority>[] = [
     { value: 'Normal', label: 'Normal' },
-    { value: 'Important', label: 'Onemli' },
+    { value: 'Important', label: 'Önemli' },
     { value: 'Urgent', label: 'Acil' }
   ];
 
@@ -114,10 +118,13 @@ export class DuyurularListComponent {
     startsAtLocal: new FormControl<string>('', { nonNullable: true }),
     expiresAtLocal: new FormControl<string>('', { nonNullable: true })
   });
+
   protected readonly targetUserSearchControl = new FormControl<string>('', { nonNullable: true });
   protected readonly targetUserWarehouseControl = new FormControl<number | null>(null);
 
   private readonly authService = inject(AuthService);
+  private readonly aramaService = inject(AramaService);
+  private readonly confirmDialog = inject(AppConfirmDialogService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly ortakIslemlerService = inject(OrtakIslemlerService);
 
@@ -139,6 +146,13 @@ export class DuyurularListComponent {
   protected readonly targetUserSearchMessage = signal('');
   private targetUserSearchRequestId = 0;
 
+  // Yeni modern arayüz durumları
+  protected readonly searchQuery = signal('');
+  protected readonly priorityFilter = signal<AnnouncementPriority | ''>('');
+  protected readonly advancedFiltersOpen = signal(false);
+  protected readonly availableWarehouses = signal<WarehouseLookupItemDto[]>([]);
+  protected readonly warehouseSearchQuery = signal('');
+
   protected readonly canCreate = computed(() =>
     currentUserHasPermission(this.authService.currentUser(), ANNOUNCEMENT_CREATE_PERMISSION)
   );
@@ -158,6 +172,7 @@ export class DuyurularListComponent {
   protected readonly currentWarehouseLabel = computed(() =>
     formatCurrentWarehouseLabel(this.authService.currentUser())
   );
+
   protected readonly publishedCount = computed(
     () => this.rows().filter((row) => row.status === 'Published').length
   );
@@ -167,12 +182,41 @@ export class DuyurularListComponent {
   protected readonly urgentCount = computed(
     () => this.rows().filter((row) => row.priority === 'Urgent').length
   );
+
+  protected readonly filteredRows = computed(() => {
+    const query = this.searchQuery().trim().toLocaleLowerCase('tr-TR');
+    const priority = this.priorityFilter();
+
+    return this.rows().filter((row) => {
+      if (priority && row.priority !== priority) return false;
+      if (!query) return true;
+
+      return [
+        row.title,
+        row.message,
+        row.createdByFullName,
+        row.createdByUsername,
+        this.targetSummary(row)
+      ].some((value) => (value ?? '').toLocaleLowerCase('tr-TR').includes(query));
+    });
+  });
+
+  protected readonly filteredModalWarehouses = computed(() => {
+    const query = this.warehouseSearchQuery().trim().toLocaleLowerCase('tr-TR');
+    const list = this.availableWarehouses();
+    if (!query) return list;
+    return list.filter(
+      (wh) =>
+        String(wh.warehouseNo).includes(query) ||
+        (wh.warehouseName ?? '').toLocaleLowerCase('tr-TR').includes(query)
+    );
+  });
+
   protected readonly selectedScopeLabel = computed(() => {
     if (this.canUseAllWarehouses()) {
       const warehouseNo = this.toOptionalNumber(this.filterForm.getRawValue().targetWarehouseNo);
-      return warehouseNo ? `Depo ${warehouseNo}` : 'Yetkili kapsam';
+      return warehouseNo ? `Depo ${warehouseNo}` : 'Tüm Depolar';
     }
-
     return this.currentWarehouseLabel();
   });
 
@@ -199,8 +243,63 @@ export class DuyurularListComponent {
         }
       });
 
+    this.loadWarehouseLookup();
     this.resetAnnouncementForm();
     this.loadRows();
+  }
+
+  protected handleEscapeKey(): void {
+    if (this.modalOpen()) {
+      this.closeModal();
+    }
+  }
+
+  protected setSearchQuery(event: Event): void {
+    this.searchQuery.set((event.target as HTMLInputElement | null)?.value ?? '');
+  }
+
+  protected setPriorityFilter(priority: AnnouncementPriority | ''): void {
+    this.priorityFilter.set(priority);
+  }
+
+  protected selectQuickStatus(status: AnnouncementStatus | ''): void {
+    this.filterForm.patchValue({
+      status,
+      includeArchived: status === 'Archived'
+    });
+    this.loadRows();
+  }
+
+  protected toggleAdvancedFilters(): void {
+    this.advancedFiltersOpen.update((v) => !v);
+  }
+
+  protected setWarehouseSearchQuery(event: Event): void {
+    this.warehouseSearchQuery.set((event.target as HTMLInputElement | null)?.value ?? '');
+  }
+
+  protected isModalWarehouseSelected(warehouseNo: number): boolean {
+    return this.parsePositiveNumberList(
+      this.announcementForm.controls.targetWarehouseNosText.value
+    ).includes(warehouseNo);
+  }
+
+  protected toggleModalWarehouse(warehouseNo: number): void {
+    const current = this.parsePositiveNumberList(
+      this.announcementForm.controls.targetWarehouseNosText.value
+    );
+    const next = current.includes(warehouseNo)
+      ? current.filter((n) => n !== warehouseNo)
+      : [...current, warehouseNo].sort((a, b) => a - b);
+
+    this.announcementForm.controls.targetWarehouseNosText.setValue(next.join(', '));
+    this.announcementForm.controls.targetWarehouseNosText.markAsDirty();
+  }
+
+  protected selectedModalWarehouseCount(): number {
+    return this.parsePositiveNumberList(
+      this.announcementForm.controls.targetWarehouseNosText.value
+    ).length;
   }
 
   protected loadRows(clearFeedback = true): void {
@@ -209,17 +308,14 @@ export class DuyurularListComponent {
       this.selectedItem.set(null);
       this.feedback.set({
         tone: 'error',
-        title: 'Yetki Yok',
-        message: 'Duyuru listesini gormek icin listeleme yetkisi gerekiyor.'
+        title: 'Yetki Gerekli',
+        message: 'Duyuru listesini görmek için listeleme yetkisi gerekiyor.'
       });
       return;
     }
 
     const request = this.buildListRequest();
-
-    if (!request) {
-      return;
-    }
+    if (!request) return;
 
     this.isLoading.set(true);
     if (clearFeedback) {
@@ -236,13 +332,16 @@ export class DuyurularListComponent {
         next: (rows: AnnouncementDto[]) => {
           const normalizedRows = (rows ?? []).map((row) => this.normalizeAnnouncement(row));
           this.rows.set(normalizedRows);
-          this.selectedItem.set(normalizedRows[0] ?? null);
+          const currentSelectedId = this.selectedItem()?.id;
+          const nextSelected =
+            normalizedRows.find((r) => r.id === currentSelectedId) ?? normalizedRows[0] ?? null;
+          this.selectedItem.set(nextSelected);
 
           if (!normalizedRows.length && clearFeedback) {
             this.feedback.set({
               tone: 'info',
-              title: 'Duyuru bulunamadi',
-              message: 'Secilen filtrelerle duyuru kaydi donmedi.'
+              title: 'Duyuru bulunamadı',
+              message: 'Seçilen filtrelerle eşleşen duyuru kaydı bulunmuyor.'
             });
           }
         },
@@ -251,14 +350,16 @@ export class DuyurularListComponent {
           this.selectedItem.set(null);
           this.feedback.set({
             tone: 'error',
-            title: 'Liste yuklenemedi',
-            message: this.getErrorMessage(error, 'Duyurular alinirken hata olustu.')
+            title: 'Liste yüklenemedi',
+            message: this.getErrorMessage(error, 'Duyurular alınırken hata oluştu.')
           });
         }
       });
   }
 
   protected clearFilters(): void {
+    this.searchQuery.set('');
+    this.priorityFilter.set('');
     this.filterForm.reset({
       status: '',
       targetType: '',
@@ -288,17 +389,15 @@ export class DuyurularListComponent {
         error: (error: unknown) => {
           this.feedback.set({
             tone: 'error',
-            title: 'Detay yuklenemedi',
-            message: this.getErrorMessage(error, 'Duyuru detayi alinirken hata olustu.')
+            title: 'Detay yüklenemedi',
+            message: this.getErrorMessage(error, 'Duyuru detayı alınırken hata oluştu.')
           });
         }
       });
   }
 
   protected loadReadReceipts(item: AnnouncementDto): void {
-    if (this.readReceiptsLoading()) {
-      return;
-    }
+    if (this.readReceiptsLoading()) return;
 
     this.readReceiptsLoading.set(true);
     this.readReceiptsError.set('');
@@ -332,7 +431,7 @@ export class DuyurularListComponent {
         },
         error: (error: unknown) => {
           this.readReceiptsError.set(
-            this.getErrorMessage(error, 'Okuyan kullanici listesi alinirken hata olustu.')
+            this.getErrorMessage(error, 'Okuyan kullanıcı listesi alınırken hata oluştu.')
           );
         }
       });
@@ -343,33 +442,30 @@ export class DuyurularListComponent {
       this.feedback.set({
         tone: 'error',
         title: 'Yetki gerekli',
-        message: 'Yeni duyuru olusturmak icin create yetkisi gerekir.'
+        message: 'Yeni duyuru oluşturmak için oluşturma yetkisi gerekir.'
       });
       return;
     }
 
     this.editingItem.set(null);
     this.resetAnnouncementForm();
+    this.warehouseSearchQuery.set('');
     this.modalMessage.set(null);
     this.modalOpen.set(true);
   }
 
   protected openEditModal(item: AnnouncementDto): void {
-    if (!this.canUpdate()) {
-      return;
-    }
+    if (!this.canUpdate()) return;
 
     this.editingItem.set(item);
     this.patchAnnouncementForm(item);
+    this.warehouseSearchQuery.set('');
     this.modalMessage.set(null);
     this.modalOpen.set(true);
   }
 
   protected closeModal(): void {
-    if (this.saving()) {
-      return;
-    }
-
+    if (this.saving()) return;
     this.modalOpen.set(false);
     this.modalMessage.set(null);
   }
@@ -379,17 +475,14 @@ export class DuyurularListComponent {
       this.announcementForm.markAllAsTouched();
       this.modalMessage.set({
         tone: 'error',
-        title: 'Form hatali',
-        message: 'Baslik, mesaj ve hedef bilgilerini kontrol edin.'
+        title: 'Form eksik',
+        message: 'Başlık, mesaj ve hedef bilgilerini kontrol edin.'
       });
       return;
     }
 
     const request = this.buildSaveRequest();
-
-    if (!request) {
-      return;
-    }
+    if (!request) return;
 
     const editing = this.editingItem();
     this.saving.set(true);
@@ -407,23 +500,31 @@ export class DuyurularListComponent {
       .subscribe({
         next: (saved: AnnouncementDto) => {
           this.modalOpen.set(false);
-          this.applySavedAnnouncement(saved, editing ? 'Duyuru guncellendi' : 'Duyuru olusturuldu');
+          this.applySavedAnnouncement(saved, editing ? 'Duyuru güncellendi' : 'Duyuru yayınlandı');
         },
         error: (error: unknown) => {
           this.modalMessage.set({
             tone: 'error',
-            title: editing ? 'Guncellenemedi' : 'Olusturulamadi',
-            message: this.getErrorMessage(error, 'Duyuru kaydedilirken hata olustu.')
+            title: editing ? 'Güncellenemedi' : 'Oluşturulamadı',
+            message: this.getErrorMessage(error, 'Duyuru kaydedilirken hata oluştu.')
           });
         }
       });
   }
-  protected archiveSelected(): void {
-    const item = this.selectedItem();
 
-    if (!item || !this.canArchive()) {
-      return;
-    }
+  protected async archiveSelected(): Promise<void> {
+    const item = this.selectedItem();
+    if (!item || !this.canArchive() || this.archiving()) return;
+
+    const confirmed = await this.confirmDialog.confirm({
+      title: 'Duyuru arşivlensin mi?',
+      message: `"${item.title}" başlıklı duyuru yayından kaldırılıp arşive taşınacak.`,
+      confirmText: 'Arşivle',
+      cancelText: 'Vazgeç',
+      tone: 'danger'
+    });
+
+    if (!confirmed) return;
 
     this.archiving.set(true);
     this.feedback.set(null);
@@ -435,12 +536,12 @@ export class DuyurularListComponent {
         finalize(() => this.archiving.set(false))
       )
       .subscribe({
-        next: (updated: AnnouncementDto) => this.applySavedAnnouncement(updated, 'Duyuru arsivlendi'),
+        next: (updated: AnnouncementDto) => this.applySavedAnnouncement(updated, 'Duyuru arşivlendi'),
         error: (error: unknown) => {
           this.feedback.set({
             tone: 'error',
-            title: 'Arsivlenemedi',
-            message: this.getErrorMessage(error, 'Duyuru arsivlenirken hata olustu.')
+            title: 'Arşivlenemedi',
+            message: this.getErrorMessage(error, 'Duyuru arşivlenirken hata oluştu.')
           });
         }
       });
@@ -448,6 +549,15 @@ export class DuyurularListComponent {
 
   protected currentFormTargetType(): AnnouncementTargetType {
     return this.announcementForm.controls.targetType.value;
+  }
+
+  protected setFormPriority(priority: AnnouncementPriority): void {
+    this.announcementForm.controls.priority.setValue(priority);
+  }
+
+  protected setFormTargetType(type: AnnouncementTargetType): void {
+    if (this.targetTypeDisabled(type)) return;
+    this.announcementForm.controls.targetType.setValue(type);
   }
 
   protected targetTypeDisabled(type: AnnouncementTargetType): boolean {
@@ -465,15 +575,32 @@ export class DuyurularListComponent {
     }
   }
 
+  protected getPriorityLabel(item: AnnouncementDto): string {
+    if (item.priorityName?.trim()) return item.priorityName;
+    if (item.priority === 'Urgent') return 'Acil';
+    if (item.priority === 'Important') return 'Önemli';
+    return 'Normal';
+  }
+
+  protected getStatusLabel(item: AnnouncementDto): string {
+    if (item.statusName?.trim()) return item.statusName;
+    return item.status === 'Archived' ? 'Arşivde' : 'Yayında';
+  }
+
   protected getStatusTone(status: AnnouncementStatus | string | null): string {
     return status === 'Archived' ? 'status-neutral' : 'status-success';
+  }
+
+  protected getReadProgressPercent(summary: AnnouncementReadSummaryDto | null): number {
+    if (!summary || !summary.targetUserCount || summary.targetUserCount <= 0) return 0;
+    return Math.min(100, Math.round((summary.readCount / summary.targetUserCount) * 100));
   }
 
   protected targetSummary(item: AnnouncementDto): string {
     const targets = item.targets ?? [];
 
     if (targets.some((target) => target.type === 'AllWarehouses')) {
-      return 'Tum Depolar';
+      return 'Tüm Depolar';
     }
 
     const warehouses = targets
@@ -486,7 +613,7 @@ export class DuyurularListComponent {
 
     const users = targets
       .filter((target) => target.type === 'User')
-      .map((target) => target.userFullName || target.username || target.userId || 'Kullanici');
+      .map((target) => target.userFullName || target.username || target.userId || 'Kullanıcı');
 
     return users.length ? users.join(', ') : '-';
   }
@@ -500,9 +627,7 @@ export class DuyurularListComponent {
   }
 
   protected searchTargetUsers(): void {
-    if (this.targetUserSearchLoading()) {
-      return;
-    }
+    if (this.targetUserSearchLoading()) return;
 
     const search = this.targetUserSearchControl.value.trim();
     const warehouseNo = this.canUseAllWarehouses()
@@ -535,25 +660,20 @@ export class DuyurularListComponent {
       )
       .subscribe({
         next: (users: AnnouncementTargetUserDto[]) => {
-          if (requestId !== this.targetUserSearchRequestId) {
-            return;
-          }
+          if (requestId !== this.targetUserSearchRequestId) return;
 
           const selectedIds = new Set(this.selectedTargetUsers().map((user) => user.id));
           const nextUsers = (users ?? []).filter((user) => !selectedIds.has(user.id));
           this.targetUserResults.set(nextUsers);
 
           if (!nextUsers.length) {
-            this.targetUserSearchMessage.set('Uygun aktif kullanici bulunamadi.');
+            this.targetUserSearchMessage.set('Uygun aktif kullanıcı bulunamadı.');
           }
         },
         error: (error: unknown) => {
-          if (requestId !== this.targetUserSearchRequestId) {
-            return;
-          }
-
+          if (requestId !== this.targetUserSearchRequestId) return;
           this.targetUserSearchMessage.set(
-            this.getErrorMessage(error, 'Kullanici aramasi yapilirken hata olustu.')
+            this.getErrorMessage(error, 'Kullanıcı araması yapılırken hata oluştu.')
           );
         }
       });
@@ -561,7 +681,6 @@ export class DuyurularListComponent {
 
   protected selectTargetUser(user: AnnouncementTargetUserDto): void {
     const currentUsers = this.selectedTargetUsers();
-
     if (!currentUsers.some((item) => item.id === user.id)) {
       this.selectedTargetUsers.set([...currentUsers, user]);
     }
@@ -576,26 +695,15 @@ export class DuyurularListComponent {
 
   protected targetUserLabel(user: AnnouncementTargetUserDto): string {
     const displayName = user.displayName?.trim();
-
-    if (displayName) {
-      return displayName;
-    }
-
-    return this.buildTargetUserDisplayName(user);
+    return displayName || this.buildTargetUserDisplayName(user);
   }
 
   protected formatDateTime(value: string | null | undefined): string {
     const textValue = value?.trim() ?? '';
-
-    if (!textValue) {
-      return '-';
-    }
+    if (!textValue) return '-';
 
     const date = new Date(textValue);
-
-    if (Number.isNaN(date.getTime())) {
-      return textValue;
-    }
+    if (Number.isNaN(date.getTime())) return textValue;
 
     return new Intl.DateTimeFormat('tr-TR', {
       dateStyle: 'short',
@@ -607,14 +715,36 @@ export class DuyurularListComponent {
   protected readonly trackByReadReceipt = (_index: number, item: AnnouncementReadReceiptDto): string =>
     `${item.userId}_${item.readAtUtc}`;
   protected readonly trackByTargetUser = (_index: number, item: AnnouncementTargetUserDto): string => item.id;
+  protected readonly trackByWarehouse = (index: number, item: WarehouseLookupItemDto): string =>
+    `${item.warehouseNo}-${index}`;
+
+  private loadWarehouseLookup(): void {
+    this.aramaService
+      .listAllWarehouses(200)
+      .pipe(
+        catchError(() => of([] as WarehouseLookupItemDto[])),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((items: WarehouseLookupItemDto[]) => {
+        const unique = new Map<number, WarehouseLookupItemDto>();
+        for (const item of items ?? []) {
+          if (Number.isFinite(item.warehouseNo) && !unique.has(item.warehouseNo)) {
+            unique.set(item.warehouseNo, item);
+          }
+        }
+        this.availableWarehouses.set(
+          Array.from(unique.values()).sort((a, b) => a.warehouseNo - b.warehouseNo)
+        );
+      });
+  }
 
   private buildListRequest(): AnnouncementManagementListHttpRequest | null {
     if (this.filterForm.invalid) {
       this.filterForm.markAllAsTouched();
       this.feedback.set({
         tone: 'error',
-        title: 'Filtre hatali',
-        message: 'Take degeri 1 ile 500 arasinda olmalidir.'
+        title: 'Filtre hatalı',
+        message: 'Limit değeri 1 ile 500 arasında olmalıdır.'
       });
       return null;
     }
@@ -643,8 +773,8 @@ export class DuyurularListComponent {
     if (!title || !message) {
       this.modalMessage.set({
         tone: 'error',
-        title: 'Form hatali',
-        message: 'Baslik ve mesaj bos birakilamaz.'
+        title: 'Form eksik',
+        message: 'Başlık ve mesaj boş bırakılamaz.'
       });
       return null;
     }
@@ -653,15 +783,13 @@ export class DuyurularListComponent {
     let targetWarehouseNos: number[] | null = null;
     let targetUserIds: string[] | null = null;
 
-    if (targetType === 'AllWarehouses') {
-      if (!this.canUseAllWarehouses()) {
-        this.modalMessage.set({
-          tone: 'error',
-          title: 'Yetki gerekli',
-          message: 'Tum depolara duyuru icin all-warehouses yetkisi gerekir.'
-        });
-        return null;
-      }
+    if (targetType === 'AllWarehouses' && !this.canUseAllWarehouses()) {
+      this.modalMessage.set({
+        tone: 'error',
+        title: 'Yetki gerekli',
+        message: 'Tüm depolara duyuru göndermek için tüm depolar yetkisi gerekir.'
+      });
+      return null;
     }
 
     if (targetType === 'Warehouse') {
@@ -676,16 +804,19 @@ export class DuyurularListComponent {
         this.modalMessage.set({
           tone: 'error',
           title: 'Hedef depo eksik',
-          message: 'Depo hedefi icin en az bir depo no girin.'
+          message: 'En az bir hedef depo seçin veya depo numarası girin.'
         });
         return null;
       }
 
-      if (!this.canUseAllWarehouses() && targetWarehouseNos.some((value) => value !== this.currentWarehouseNo())) {
+      if (
+        !this.canUseAllWarehouses() &&
+        targetWarehouseNos.some((value) => value !== this.currentWarehouseNo())
+      ) {
         this.modalMessage.set({
           tone: 'error',
-          title: 'Kapsam disi depo',
-          message: 'Bu yetkiyle sadece kendi deponuza duyuru hedefleyebilirsiniz.'
+          title: 'Kapsam dışı depo',
+          message: 'Bu yetkiyle yalnızca kendi deponuza duyuru hedefleyebilirsiniz.'
         });
         return null;
       }
@@ -699,8 +830,8 @@ export class DuyurularListComponent {
       if (!targetUserIds.length) {
         this.modalMessage.set({
           tone: 'error',
-          title: 'Hedef kullanici eksik',
-          message: 'Kullanici hedefi icin aramadan en az bir kullanici secin.'
+          title: 'Hedef kullanıcı eksik',
+          message: 'Kullanıcı hedefi için aramadan en az bir kullanıcı seçin.'
         });
         return null;
       }
@@ -756,22 +887,17 @@ export class DuyurularListComponent {
   }
 
   private resolveTargetType(item: AnnouncementDto): AnnouncementTargetType {
-    if (item.targets?.some((target) => target.type === 'AllWarehouses')) {
-      return 'AllWarehouses';
-    }
-
-    if (item.targets?.some((target) => target.type === 'User')) {
-      return 'User';
-    }
-
+    if (item.targets?.some((target) => target.type === 'AllWarehouses')) return 'AllWarehouses';
+    if (item.targets?.some((target) => target.type === 'User')) return 'User';
     return 'Warehouse';
   }
 
   private resolveTargetWarehouseNos(item: AnnouncementDto): number[] {
     return (item.targets ?? [])
       .map((target) => target.warehouseNo)
-      .filter((value, index, items): value is number =>
-        value !== null && value !== undefined && items.indexOf(value) === index
+      .filter(
+        (value, index, items): value is number =>
+          value !== null && value !== undefined && items.indexOf(value) === index
       );
   }
 
@@ -780,10 +906,7 @@ export class DuyurularListComponent {
 
     for (const target of item.targets ?? []) {
       const userId = target.userId?.trim() ?? '';
-
-      if (target.type !== 'User' || !userId || users.has(userId)) {
-        continue;
-      }
+      if (target.type !== 'User' || !userId || users.has(userId)) continue;
 
       const username = target.username?.trim() ?? '';
       const fullName = target.userFullName?.trim() ?? '';
@@ -827,16 +950,14 @@ export class DuyurularListComponent {
     this.selectedItem.set(normalized);
     this.rows.update((rows) => {
       const exists = rows.some((row) => row.id === normalized.id);
-      const nextRows = exists
+      return exists
         ? rows.map((row) => (row.id === normalized.id ? normalized : row))
         : [normalized, ...rows];
-
-      return nextRows;
     });
     this.feedback.set({
       tone: 'success',
       title,
-      message: `${normalized.title} ${normalized.statusName || normalized.status} durumunda.`
+      message: `"${normalized.title}" (${this.getStatusLabel(normalized)}) kaydedildi.`
     });
   }
 
@@ -851,81 +972,47 @@ export class DuyurularListComponent {
 
   private parsePositiveNumberList(value: string): number[] {
     const uniqueValues = new Set<number>();
-
     for (const part of value.split(/[\s,;]+/)) {
       const numericValue = Number(part.trim());
-
       if (Number.isFinite(numericValue) && numericValue > 0) {
         uniqueValues.add(Math.trunc(numericValue));
       }
     }
-
     return Array.from(uniqueValues);
   }
 
   private toOptionalNumber(value: unknown): number | null {
-    if (value === null || value === undefined || value === '') {
-      return null;
-    }
-
+    if (value === null || value === undefined || value === '') return null;
     const numericValue = Number(value);
-
     return Number.isFinite(numericValue) && numericValue > 0 ? Math.trunc(numericValue) : null;
   }
 
   private toOptionalUtc(value: string): string | null {
     const normalizedValue = value.trim();
-
-    if (!normalizedValue) {
-      return null;
-    }
-
+    if (!normalizedValue) return null;
     const date = new Date(normalizedValue);
-
     return Number.isNaN(date.getTime()) ? null : date.toISOString();
   }
 
   private toLocalInputValue(value: string | null | undefined): string {
     const textValue = value?.trim() ?? '';
-
-    if (!textValue) {
-      return '';
-    }
-
+    if (!textValue) return '';
     const date = new Date(textValue);
-
-    if (Number.isNaN(date.getTime())) {
-      return '';
-    }
-
+    if (Number.isNaN(date.getTime())) return '';
     const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
     return localDate.toISOString().slice(0, 16);
   }
 
   private getErrorMessage(error: unknown, fallback: string): string {
-    if (typeof error !== 'object' || error === null) {
-      return fallback;
-    }
-
+    if (typeof error !== 'object' || error === null) return fallback;
     const httpError = error as { error?: unknown; message?: unknown };
-
-    if (typeof httpError.error === 'string' && httpError.error.trim()) {
-      return httpError.error;
-    }
-
+    if (typeof httpError.error === 'string' && httpError.error.trim()) return httpError.error;
     if (typeof httpError.error === 'object' && httpError.error !== null) {
       const body = httpError.error as Record<string, unknown>;
       const bodyMessage = body['message'] ?? body['title'] ?? body['detail'];
-
-      if (typeof bodyMessage === 'string' && bodyMessage.trim()) {
-        return bodyMessage;
-      }
+      if (typeof bodyMessage === 'string' && bodyMessage.trim()) return bodyMessage;
     }
-
-    if (typeof httpError.message === 'string' && httpError.message.trim()) {
-      return httpError.message;
-    }
-
+    if (typeof httpError.message === 'string' && httpError.message.trim()) return httpError.message;
     return fallback;
   }
 }
