@@ -1,25 +1,15 @@
-# angularv20
+# Furpa Merkez • Angular
 
-Furpa Merkez icin Angular 20 tabanli istemci uygulamasidir. Proje, paylasilan guncel OpenAPI yapisindaki `/api/...` endpointlerini esas alir.
+## İlk inceleme
 
-## Guncel API yonu
+- [Proje akışı](PROJE_GELISTIRME_REHBERI.md) · [UI standartları](docs/UI_GELISTIRME_STANDARTLARI.md) · [API sözleşmesi](API_SOZLESME_REFERANSI.md) · [İstek ve yanıt örnekleri](UI_API_DOKUMANI.md)
+- [Modül ve controller dizini](https://github.com/srdlzsy/MerkezAp-/blob/main/docs/MODUL_REHBERI.md) · [Sunucu rehberleri](https://github.com/srdlzsy/MerkezAp-/blob/main/docs/README.md)
+- [Şube seçimi ve kasa analizi](YENI_KASA_ANALIZLERI.md) · [Mal kabul ve fark iadesi](DEPO_MAL_KABUL_BARKOD_VE_FARK_IADESI.md) · [Barkod](docs/BARKOD_COZUMLEME_VE_ARAMA_REHBERI.md) · [SKT](docs/SKT_RAF_KONTROLU.md)
+- [Trendyol Go](TRENDYOL_GO_ENTEGRASYONU.md) · [AXATA](AXATA_ENTEGRASYON_ALTYAPISI.md) · [Worker müdahalesi](WORKER_YONETIM_VE_MUDAHALE_REHBERI.md)
 
-Aktif servisler ve dokumantasyon kaynaklari su moduller etrafinda toplanir:
+Bir hatayı izlerken önce Ağ sekmesinde istek yolu, durum kodu ve depo filtresini kontrol edin. HTTP yolunu `src/app/core/api/module-services` içinde, servisi çağıran bileşeni `src/app/docs/tasks` altında arayın. DTO, yetki ve görünürlük kontrollerini ayrı ayrı doğrulayın.
 
-- `/api/auth`
-- `/api/arama-islemleri`
-- `/api/siparis-islemleri`
-- `/api/mal-kabul-islemleri`
-- `/api/sevk-islemleri`
-- `/api/iade-islemleri`
-- `/api/stok-islemleri`
-- `/api/kasa-islemleri`
-- `/api/operations`
-
-Notlar:
-
-- Eski `/api/v2/...` referanslari temizlendi.
-- Paylasilan OpenAPI icinde tanimli olmayan task ve endpoint kayitlari projeden cikarildi.
+Ortak rehberler API deposunun `docs` klasöründen gelir. Değişiklikleri kaynakta yapın ve API deposundan `./tools/Sync-ClientDocs.ps1` ile kontrol edin. Bağlantısı GitHub'a giden ortak belgeler için API deposunda okuma erişimi gerekir.
 
 ## Klasorler
 
